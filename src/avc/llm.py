@@ -102,12 +102,15 @@ class GeminiInteractionsClient:
         state_store: StateStore,
         smart_model_daily_cap: int = 18,
         fallback_model: str = "",
+        allow_fast_fallback: bool = True,
+        name: str = "gemini",
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for live Gemini calls (or use --mock-llm).")
         from google import genai
         from google.genai import types
 
+        self.name = name
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
@@ -120,6 +123,7 @@ class GeminiInteractionsClient:
         self.fast_model = fast_model
         self.daily_call_budget = daily_call_budget
         self.smart_model_daily_cap = smart_model_daily_cap
+        self.allow_fast_fallback = allow_fast_fallback
         self.state_store = state_store
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
@@ -135,15 +139,21 @@ class GeminiInteractionsClient:
         )
 
     def _select_model(self, fast: bool) -> str:
+        if fast:
+            return self.fast_model
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         company = self.state_store.load_company_state()
         smart_calls_today = company.smart_model_calls_today if company.llm_calls_date == today else 0
-        if fast or smart_calls_today >= self.smart_model_daily_cap:
+        if smart_calls_today >= self.smart_model_daily_cap:
+            if not self.allow_fast_fallback:
+                raise RuntimeError("Smart Gemini daily cap reached; deferring to next smart provider.")
             return self.fast_model
         if not self._smart_exhausted and self.model != self.fast_model:
             return self.model
         if self._has_distinct_fallback():
             return self.fallback_model
+        if not self.allow_fast_fallback:
+            raise RuntimeError("Smart Gemini models exhausted; deferring to next smart provider.")
         return self.fast_model
 
     def _consume_budget(self, chosen_model: str) -> None:
@@ -210,6 +220,8 @@ class GeminiInteractionsClient:
                         if not self._is_fallback_error(fb_exc):
                             raise
                         self._fallback_exhausted = True
+                        if not self.allow_fast_fallback:
+                            raise
                         logger.warning(
                             "Mid-tier model %s failed (%s); falling back to fast model %s.",
                             self.fallback_model,
@@ -223,6 +235,9 @@ class GeminiInteractionsClient:
                         )
             elif chosen_model == self.fallback_model:
                 self._fallback_exhausted = True
+
+            if not self.allow_fast_fallback:
+                raise
 
             logger.warning(
                 "Model %s failed (%s); falling back to fast model %s.",
@@ -1406,28 +1421,53 @@ class OpenAICompatibleProvider:
 
 
 class MultiProviderLLMClient:
-    """Stacks multiple free-tier LLM providers with automatic rollover on quota/errors."""
+    """Stacks multiple free-tier LLM providers with best-to-worst smart routing."""
 
-    def __init__(self, providers: List[LLMProtocol]) -> None:
+    def __init__(
+        self,
+        providers: List[LLMProtocol],
+        *,
+        fast_providers: Optional[List[LLMProtocol]] = None,
+    ) -> None:
         if not providers:
             raise ValueError("MultiProviderLLMClient requires at least one provider.")
         self.providers = list(providers)
+        self.fast_providers = list(fast_providers) if fast_providers else list(providers)
         self.exhausted_indices: set[int] = set()
+        self._exhausted_ids: set[int] = set()
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
 
+    def _all_unique_providers(self) -> List[LLMProtocol]:
+        seen: set[int] = set()
+        unique: List[LLMProtocol] = []
+        for p in self.providers + self.fast_providers:
+            pid = id(p)
+            if pid not in seen:
+                seen.add(pid)
+                unique.append(p)
+        return unique
+
     def _sync_stats(self) -> None:
-        self.calls_made_in_run = sum(p.calls_made_in_run for p in self.providers)
+        unique = self._all_unique_providers()
+        self.calls_made_in_run = sum(p.calls_made_in_run for p in unique)
         merged: dict[str, int] = {}
-        for p in self.providers:
+        for p in unique:
             for k, v in p.model_usage.items():
                 merged[k] = merged.get(k, 0) + v
         self.model_usage = merged
 
-    def _call_across_pool(self, fn):
+    def _mark_exhausted(self, provider: LLMProtocol) -> None:
+        self._exhausted_ids.add(id(provider))
+        for idx, p in enumerate(self.providers):
+            if p is provider:
+                self.exhausted_indices.add(idx)
+
+    def _call_across_pool(self, fn, *, fast: bool = False):
+        pool = self.fast_providers if fast else self.providers
         last_exc: Optional[Exception] = None
-        for idx, provider in enumerate(self.providers):
-            if idx in self.exhausted_indices:
+        for idx, provider in enumerate(pool):
+            if id(provider) in self._exhausted_ids:
                 continue
             try:
                 result = fn(provider)
@@ -1435,12 +1475,12 @@ class MultiProviderLLMClient:
                 return result
             except BudgetExceededError as exc:
                 last_exc = exc
-                self.exhausted_indices.add(idx)
+                self._mark_exhausted(provider)
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
                 if _is_exhausting_provider_error(exc):
-                    self.exhausted_indices.add(idx)
+                    self._mark_exhausted(provider)
                 logger.warning("Provider #%d (%s) failed (%s); rolling over.", idx + 1, type(provider).__name__, exc)
         self._sync_stats()
         if last_exc is not None:
@@ -1461,7 +1501,8 @@ class MultiProviderLLMClient:
                 prompt=prompt,
                 response_model=response_model,
                 fast=fast,
-            )
+            ),
+            fast=fast,
         )
 
     def generate_grounded_text(
@@ -1478,7 +1519,8 @@ class MultiProviderLLMClient:
                 prompt=prompt,
                 use_search=use_search,
                 fast=fast,
-            )
+            ),
+            fast=fast,
         )
 
 
@@ -1487,25 +1529,24 @@ def build_free_llm_pool(
     overrides: Dict[str, Any],
     state_store: StateStore,
 ) -> LLMProtocol:
-    """Build an ordered multi-provider pool from all configured free-tier AI APIs."""
-    providers: List[LLMProtocol] = []
+    """Build an ordered multi-provider pool trying best smart models first before fast fallbacks."""
+    extra_providers: List[LLMProtocol] = []
 
-    if settings.gemini_api_key:
-        providers.append(
-            GeminiInteractionsClient(
-                api_key=settings.gemini_api_key,
-                model=overrides["model"],
-                fast_model=overrides["fast_model"],
-                rpm_limit=settings.rpm_limit,
-                daily_call_budget=overrides["daily_call_budget"],
-                state_store=state_store,
-                smart_model_daily_cap=overrides["smart_model_daily_cap"],
-                fallback_model=settings.fallback_model,
+    # Ordered best -> worst for smart coding, planning, and QA tasks
+    if settings.cerebras_api_key:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="cerebras",
+                endpoint_url="https://api.cerebras.ai/v1/chat/completions",
+                api_key=settings.cerebras_api_key,
+                smart_model="gpt-oss-120b",
+                fast_model="llama-3.3-70b",
+                rpm_limit=20,
             )
         )
 
     if settings.enable_github_models and settings.github_token:
-        providers.append(
+        extra_providers.append(
             OpenAICompatibleProvider(
                 name="github_models",
                 endpoint_url="https://models.github.ai/inference/chat/completions",
@@ -1516,20 +1557,8 @@ def build_free_llm_pool(
             )
         )
 
-    if settings.groq_api_key:
-        providers.append(
-            OpenAICompatibleProvider(
-                name="groq",
-                endpoint_url="https://api.groq.com/openai/v1/chat/completions",
-                api_key=settings.groq_api_key,
-                smart_model="llama-3.3-70b-versatile",
-                fast_model="llama-3.1-8b-instant",
-                rpm_limit=20,
-            )
-        )
-
     if settings.openrouter_api_key:
-        providers.append(
+        extra_providers.append(
             OpenAICompatibleProvider(
                 name="openrouter",
                 endpoint_url="https://openrouter.ai/api/v1/chat/completions",
@@ -1544,32 +1573,8 @@ def build_free_llm_pool(
             )
         )
 
-    if settings.cerebras_api_key:
-        providers.append(
-            OpenAICompatibleProvider(
-                name="cerebras",
-                endpoint_url="https://api.cerebras.ai/v1/chat/completions",
-                api_key=settings.cerebras_api_key,
-                smart_model="gpt-oss-120b",
-                fast_model="llama-3.3-70b",
-                rpm_limit=20,
-            )
-        )
-
-    if settings.mistral_api_key:
-        providers.append(
-            OpenAICompatibleProvider(
-                name="mistral",
-                endpoint_url="https://api.mistral.ai/v1/chat/completions",
-                api_key=settings.mistral_api_key,
-                smart_model="mistral-small-latest",
-                fast_model="open-mistral-7b",
-                rpm_limit=15,
-            )
-        )
-
     if settings.hf_api_token:
-        providers.append(
+        extra_providers.append(
             OpenAICompatibleProvider(
                 name="huggingface",
                 endpoint_url="https://router.huggingface.co/v1/chat/completions",
@@ -1580,11 +1585,78 @@ def build_free_llm_pool(
             )
         )
 
-    if not providers:
-        raise ValueError(
-            "No LLM provider credentials configured (set GEMINI_API_KEY, GITHUB_TOKEN, GROQ_API_KEY, "
-            "OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+    if settings.groq_api_key:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="groq",
+                endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+                api_key=settings.groq_api_key,
+                smart_model="llama-3.3-70b-versatile",
+                fast_model="llama-3.1-8b-instant",
+                rpm_limit=20,
+            )
         )
-    if len(providers) == 1:
-        return providers[0]
-    return MultiProviderLLMClient(providers)
+
+    if settings.mistral_api_key:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="mistral",
+                endpoint_url="https://api.mistral.ai/v1/chat/completions",
+                api_key=settings.mistral_api_key,
+                smart_model="mistral-small-latest",
+                fast_model="open-mistral-7b",
+                rpm_limit=15,
+            )
+        )
+
+    if not settings.gemini_api_key:
+        if not extra_providers:
+            raise ValueError(
+                "No LLM provider credentials configured (set GEMINI_API_KEY, GITHUB_TOKEN, GROQ_API_KEY, "
+                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+            )
+        if len(extra_providers) == 1:
+            return extra_providers[0]
+        return MultiProviderLLMClient(extra_providers)
+
+    if not extra_providers:
+        return GeminiInteractionsClient(
+            api_key=settings.gemini_api_key,
+            model=overrides["model"],
+            fast_model=overrides["fast_model"],
+            rpm_limit=settings.rpm_limit,
+            daily_call_budget=overrides["daily_call_budget"],
+            state_store=state_store,
+            smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            fallback_model=settings.fallback_model,
+            allow_fast_fallback=True,
+            name="gemini",
+        )
+
+    gemini_smart = GeminiInteractionsClient(
+        api_key=settings.gemini_api_key,
+        model=overrides["model"],
+        fast_model=overrides["fast_model"],
+        rpm_limit=settings.rpm_limit,
+        daily_call_budget=overrides["daily_call_budget"],
+        state_store=state_store,
+        smart_model_daily_cap=overrides["smart_model_daily_cap"],
+        fallback_model=settings.fallback_model,
+        allow_fast_fallback=False,
+        name="gemini",
+    )
+    gemini_fast = GeminiInteractionsClient(
+        api_key=settings.gemini_api_key,
+        model=overrides["fast_model"],
+        fast_model=overrides["fast_model"],
+        rpm_limit=settings.rpm_limit,
+        daily_call_budget=overrides["daily_call_budget"],
+        state_store=state_store,
+        smart_model_daily_cap=overrides["smart_model_daily_cap"],
+        allow_fast_fallback=True,
+        name="gemini_fast",
+    )
+
+    smart_providers: List[LLMProtocol] = [gemini_smart] + extra_providers + [gemini_fast]
+    fast_providers: List[LLMProtocol] = [gemini_fast] + extra_providers
+    return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers)
