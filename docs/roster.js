@@ -9,7 +9,7 @@
       title: "Chief Executive",
       gender: "F",
       bio: "Decisive strategist who guards the $0 treasury floor and greenlights bold moonshots.",
-      voice: { baseHz: 265, formantHz: 1380, jitter: 0.08, wave: "triangle", rateMs: 48 },
+      voice: { baseHz: 252, formantHz: 1380, tractScale: 1.08, jitter: 0.07, wave: "triangle", rateMs: 52, breath: 0.032, liveliness: 0.9 },
       look: {
         skin: "#e8b490",
         hair: "#3b2314",
@@ -27,7 +27,7 @@
       title: "Market Researcher",
       gender: "F",
       bio: "Hunts Hacker News & GitHub signals for emerging niches before they saturate.",
-      voice: { baseHz: 336, formantHz: 1760, jitter: 0.12, wave: "triangle", rateMs: 40 },
+      voice: { baseHz: 322, formantHz: 1760, tractScale: 1.18, jitter: 0.13, wave: "triangle", rateMs: 36, breath: 0.04, liveliness: 1.25 },
       look: {
         skin: "#f0c29e",
         hair: "#171717",
@@ -45,7 +45,7 @@
       title: "Lead Builder",
       gender: "M",
       bio: "Ships multi-file web apps, games, and self-improvement PRs with zero placeholders.",
-      voice: { baseHz: 142, formantHz: 810, jitter: 0.07, wave: "sawtooth", rateMs: 46 },
+      voice: { baseHz: 128, formantHz: 810, tractScale: 0.86, jitter: 0.06, wave: "triangle", rateMs: 54, breath: 0.028, liveliness: 0.85 },
       look: {
         skin: "#c6865c",
         hair: "#1f1a17",
@@ -63,7 +63,7 @@
       title: "Growth & Launch",
       gender: "M",
       bio: "Crafts crisp positioning, SEO hooks, and launch copy that converts without spam.",
-      voice: { baseHz: 176, formantHz: 1020, jitter: 0.11, wave: "sawtooth", rateMs: 42 },
+      voice: { baseHz: 160, formantHz: 1020, tractScale: 0.94, jitter: 0.11, wave: "triangle", rateMs: 42, breath: 0.035, liveliness: 1.18 },
       look: {
         skin: "#8d5524",
         hair: "#18181b",
@@ -81,7 +81,7 @@
       title: "QA Critic",
       gender: "F",
       bio: "Holds hard veto power; rejects broken builds, thin templates, and policy risks.",
-      voice: { baseHz: 298, formantHz: 1520, jitter: 0.06, wave: "triangle", rateMs: 44 },
+      voice: { baseHz: 282, formantHz: 1520, tractScale: 1.12, jitter: 0.07, wave: "triangle", rateMs: 44, breath: 0.026, liveliness: 1.0 },
       look: {
         skin: "#6b3e26",
         hair: "#111827",
@@ -142,22 +142,28 @@
   }
 
   function buildVoiceForGender(gender, seed) {
-    const offset = ((seed % 5) - 2) * 8;
+    const offset = ((seed % 5) - 2) * 7;
     if (gender === "M") {
       return {
-        baseHz: 148 + offset,
+        baseHz: 142 + offset,
         formantHz: 860 + offset * 4,
+        tractScale: 0.88 + (seed % 4) * 0.02,
         jitter: 0.08,
-        wave: "sawtooth",
-        rateMs: 46,
+        wave: "triangle",
+        rateMs: 48,
+        breath: 0.03,
+        liveliness: 0.95,
       };
     }
     return {
-      baseHz: 304 + offset,
-      formantHz: 1580 + offset * 6,
+      baseHz: 286 + offset * 1.4,
+      formantHz: 1560 + offset * 6,
+      tractScale: 1.1 + (seed % 4) * 0.02,
       jitter: 0.09,
       wave: "triangle",
       rateMs: 42,
+      breath: 0.034,
+      liveliness: 1.08,
     };
   }
 

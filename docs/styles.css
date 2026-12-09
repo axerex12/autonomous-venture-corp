@@ -195,52 +195,77 @@ h2 { margin: 0 0 1rem; font-size: 1.05rem; color: #e5e7eb; }
 
 /* Okami-style Speech & Thought Bubbles */
 .office-bubble {
+  --bubble-ty: -100%;
   position: absolute;
-  transform: translate(-50%, -100%);
-  max-width: 270px;
-  min-width: 145px;
-  padding: 0.48rem 0.65rem;
+  transform: translate(-50%, var(--bubble-ty));
+  max-width: 278px;
+  min-width: 150px;
+  padding: 0.52rem 0.72rem;
   border-radius: 10px;
   font-size: 0.76rem;
-  line-height: 1.35;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  line-height: 1.38;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
   z-index: 5;
   transition: left 0.18s linear, top 0.18s linear;
+  animation: okamiPopIn 0.24s cubic-bezier(0.22, 1.32, 0.36, 1);
 }
 .okami-bubble {
-  background: #fdf6e3;
+  background: linear-gradient(175deg, #fffaf0 0%, #f4e7cb 100%);
   color: #1c1917;
-  border: 2.5px solid #292524;
-  border-radius: 6px 12px 6px 12px;
+  border: 2.5px solid #241e19;
+  border-radius: 8px 14px 6px 14px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(120, 90, 50, 0.22);
 }
 .okami-bubble::after {
   content: "";
   position: absolute;
-  bottom: -8px;
+  bottom: -9px;
   left: 50%;
   transform: translateX(-50%);
-  border-width: 8px 6px 0 6px;
+  border-width: 9px 7px 0 7px;
   border-style: solid;
-  border-color: #292524 transparent transparent transparent;
+  border-color: #241e19 transparent transparent transparent;
 }
 .okami-bubble.veto {
-  background: #fef2f2;
-  border-color: #b91c1c;
+  background: linear-gradient(175deg, #fff5f5 0%, #fee2e2 100%);
+  border-color: #991b1b;
 }
 .okami-bubble.veto::after {
-  border-top-color: #b91c1c;
+  border-top-color: #991b1b;
 }
 .office-bubble.below {
-  transform: translate(-50%, 0);
+  --bubble-ty: 0%;
 }
 .okami-bubble.below::after {
-  top: -8px;
+  top: -9px;
   bottom: auto;
-  border-width: 0 6px 8px 6px;
-  border-color: transparent transparent #292524 transparent;
+  border-width: 0 7px 9px 7px;
+  border-color: transparent transparent #241e19 transparent;
 }
 .okami-bubble.veto.below::after {
-  border-bottom-color: #b91c1c;
+  border-bottom-color: #991b1b;
+}
+.office-bubble.react-shake {
+  animation: okamiPopIn 0.2s ease-out, okamiShake 0.36s ease-in-out 0.12s;
+}
+.office-bubble.react-bounce {
+  animation: okamiPopIn 0.22s ease-out, okamiBounce 0.42s ease-out 0.16s;
+}
+@keyframes okamiPopIn {
+  0% { opacity: 0; transform: translate(-50%, var(--bubble-ty)) scale(0.76); }
+  70% { opacity: 1; transform: translate(-50%, var(--bubble-ty)) scale(1.04); }
+  100% { opacity: 1; transform: translate(-50%, var(--bubble-ty)) scale(1); }
+}
+@keyframes okamiShake {
+  0%, 100% { transform: translate(-50%, var(--bubble-ty)); }
+  20% { transform: translate(calc(-50% - 4px), var(--bubble-ty)); }
+  40% { transform: translate(calc(-50% + 4px), var(--bubble-ty)); }
+  60% { transform: translate(calc(-50% - 3px), var(--bubble-ty)); }
+  80% { transform: translate(calc(-50% + 2px), var(--bubble-ty)); }
+}
+@keyframes okamiBounce {
+  0%, 100% { transform: translate(-50%, var(--bubble-ty)); }
+  45% { transform: translate(-50%, calc(var(--bubble-ty) - 5px)); }
 }
 .thought-bubble {
   background: rgba(15, 23, 42, 0.92);

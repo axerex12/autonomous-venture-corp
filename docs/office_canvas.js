@@ -456,8 +456,8 @@
 
     computeStepDuration(ev) {
       const baseMs = ev && ev.bubble_type === "speech"
-        ? Math.max(2600, Math.min(5400, 1400 + (ev.text || "").length * 18))
-        : 2200;
+        ? Math.max(3000, Math.min(6200, 1650 + (ev.text || "").length * 23))
+        : 2300;
       return baseMs / this.speed;
     }
 
@@ -557,7 +557,13 @@
 
       const wrap = document.createElement("div");
       const kindClass = ev.bubble_type === "thought" ? "thought-bubble" : ev.bubble_type === "action" ? "action-bubble" : "okami-bubble";
-      wrap.className = `office-bubble ${kindClass}${ev.mood === "veto" ? " veto" : ""}`;
+      let reactClass = "";
+      if (ev.kind === "qa_veto" || ev.mood === "veto" || ev.mood === "alert") {
+        reactClass = " react-shake";
+      } else if (ev.mood === "celebrating" || ev.mood === "excited") {
+        reactClass = " react-bounce";
+      }
+      wrap.className = `office-bubble ${kindClass}${ev.mood === "veto" ? " veto" : ""}${reactClass}`;
 
       const header = document.createElement("div");
       header.className = "bubble-speaker";
@@ -577,7 +583,8 @@
         bodyEl: body,
         fullText: clipped,
         charIdx: silent ? clipped.length : 0,
-        lastCharAt: performance.now(),
+        nextCharAt: performance.now() + 50,
+        nonSpaceCount: 0,
         silent: Boolean(silent),
       };
       this.positionBubble();
@@ -634,19 +641,42 @@
         }
       }
 
-      // Typewriter reveal + Okami syllable sound
+      // Typewriter reveal with natural spoken rhythm + Okami syllable sound
       if (this.activeBubble && this.activeBubble.charIdx < this.activeBubble.fullText.length) {
         const actor = this.actors.get(this.activeBubble.actorId);
-        const rate = ((actor && actor.profile.voice.rateMs) || 44) / Math.min(2.5, this.speed);
-        if (now - this.activeBubble.lastCharAt >= rate) {
-          this.activeBubble.lastCharAt = now;
-          const nextIdx = Math.min(this.activeBubble.fullText.length, this.activeBubble.charIdx + 2);
-          const ch = this.activeBubble.fullText[this.activeBubble.charIdx];
+        const baseRate = ((actor && actor.profile.voice.rateMs) || 44) / Math.min(2.5, this.speed);
+        if (now >= this.activeBubble.nextCharAt) {
+          const stepChars = this.speed >= 2 ? 2 : 1;
+          const prevIdx = this.activeBubble.charIdx;
+          const nextIdx = Math.min(this.activeBubble.fullText.length, prevIdx + stepChars);
+          const ch = this.activeBubble.fullText[prevIdx];
           this.activeBubble.charIdx = nextIdx;
           this.activeBubble.bodyEl.textContent = this.activeBubble.fullText.slice(0, nextIdx);
+
+          const isSpace = /\s/.test(ch);
+          if (!isSpace) {
+            this.activeBubble.nonSpaceCount = (this.activeBubble.nonSpaceCount || 0) + 1;
+          }
+
+          let pauseMs = 0;
+          if (",;:".includes(ch)) {
+            pauseMs = 135 / this.speed;
+          } else if (".!?".includes(ch)) {
+            pauseMs = 245 / this.speed;
+          }
+          const jitter = 0.88 + Math.random() * 0.24; // +-12% human rhythm jitter
+          this.activeBubble.nextCharAt = now + baseRate * stepChars * jitter + pauseMs;
+
           if (!this.activeBubble.silent && actor && this.activeBubble.el.classList.contains("okami-bubble")) {
-            if (window.AVCOkamiVoice && nextIdx % 2 === 0) {
+            const shouldSpeak =
+              !isSpace && (this.activeBubble.nonSpaceCount % 2 === 1 || ch === "!" || ch === "?");
+            if (shouldSpeak && window.AVCOkamiVoice) {
               window.AVCOkamiVoice.speakSyllable(actor.profile.voice, ch, nextIdx);
+            }
+            if (ch === "!") {
+              this.activeBubble.el.classList.remove("react-bounce");
+              void this.activeBubble.el.offsetWidth;
+              this.activeBubble.el.classList.add("react-bounce");
             }
           }
         }
