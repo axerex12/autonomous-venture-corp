@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Protocol, Type, TypeVar
@@ -724,6 +725,7 @@ class MockLLMClient:
         force_action: str | None = None,
         qa_results_sequence: list[dict] | None = None,
         initial_bad_html: bool = False,
+        decision_overrides: dict | None = None,
     ) -> None:
         self.qa_approve = qa_approve
         self.qa_score = qa_score
@@ -731,6 +733,7 @@ class MockLLMClient:
         self.force_action = force_action
         self.qa_results_sequence = list(qa_results_sequence) if qa_results_sequence else None
         self.initial_bad_html = initial_bad_html
+        self.decision_overrides = dict(decision_overrides) if decision_overrides else None
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self._qa_index = 0
@@ -792,10 +795,16 @@ class MockLLMClient:
 
         if name == "DebateTurn":
             role = "CEO"
+            matched_core = False
             for candidate in ("RESEARCHER", "BUILDER", "GROWTH", "QA_CRITIC", "CEO"):
                 if candidate in system_instruction.upper():
                     role = candidate
+                    matched_core = True
                     break
+            if not matched_core:
+                match = re.search(r"You are\s+([A-Za-z0-9_-]{1,40})", system_instruction)
+                if match:
+                    role = match.group(1)
             return response_model.model_validate(
                 {
                     "summary": f"{role} reviewed the market brief and active portfolio.",
@@ -809,6 +818,21 @@ class MockLLMClient:
 
         if name == "BoardroomDecision":
             action = self.force_action or "launch_venture"
+            if self.decision_overrides:
+                base_payload: Dict[str, Any] = {
+                    "action": action,
+                    "venture_type": None,
+                    "target_venture_id": None,
+                    "title": "",
+                    "thesis": "",
+                    "price_cents": 0,
+                    "spend_vendor": None,
+                    "spend_amount_cents": 0,
+                    "spend_purpose": "",
+                    "rationale": "Mock decision override.",
+                }
+                base_payload.update(self.decision_overrides)
+                return response_model.model_validate(base_payload)
             if action == "request_human_help":
                 return response_model.model_validate(
                     {

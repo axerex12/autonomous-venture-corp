@@ -15,6 +15,7 @@ from avc.models import (
     SprintMeeting,
     utc_now,
 )
+from avc.scaling import CompanyScaler
 from avc.state import StateStore
 from avc.treasury import TreasuryManager
 
@@ -156,7 +157,12 @@ class TelegramController:
                     target.human_reply = note or ("Resolved by owner" if cmd == "/resolve" else "Declined by owner")
                     target.resolved_at = utc_now()
                     self.state_store.save_human_requests(requests)
-                    self.send_message(f"Marked {req_id} as {target.status.value.upper()}.")
+                    reply_msg = f"Marked {req_id} as {target.status.value.upper()}."
+                    if cmd == "/resolve":
+                        upgrades = CompanyScaler(self.state_store).apply_resolved_reinvestments()
+                        if upgrades:
+                            reply_msg += "\nApplied scaling upgrades:\n- " + "\n- ".join(upgrades)
+                    self.send_message(reply_msg)
                 handled.append(cmd)
 
         if max_offset != company.telegram_update_offset:

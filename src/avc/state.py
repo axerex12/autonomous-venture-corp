@@ -7,11 +7,12 @@ import os
 import tempfile
 import uuid
 from pathlib import Path
-from typing import List, Optional, Tuple, Type, TypeVar
+from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 from pydantic import BaseModel
 
 from avc.models import (
+    CompanyConfig,
     CompanyPlaybook,
     CompanyState,
     DashboardSnapshot,
@@ -89,6 +90,17 @@ class StateStore:
 
     def save_company_state(self, state: CompanyState) -> None:
         self._write_model(self.company_state_path, state)
+
+    # --- Company Config ---
+    @property
+    def company_config_path(self) -> Path:
+        return self.state_dir / "company_config.json"
+
+    def load_company_config(self) -> CompanyConfig:
+        return self._read_model(self.company_config_path, CompanyConfig, CompanyConfig())
+
+    def save_company_config(self, config: CompanyConfig) -> None:
+        self._write_model(self.company_config_path, config)
 
     # --- Playbook ---
     @property
@@ -185,6 +197,7 @@ class StateStore:
         instructions: str,
         required_secrets: Optional[List[str]] = None,
         venture_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> Tuple[HumanRequest, bool]:
         """Return existing OPEN request if dedupe_key matches; otherwise create and save a new one."""
         requests = self.load_human_requests()
@@ -202,6 +215,7 @@ class StateStore:
             instructions=instructions,
             required_secrets=list(required_secrets or []),
             venture_id=venture_id,
+            metadata=dict(metadata or {}),
         )
         requests.append(req)
         self.save_human_requests(requests)
@@ -240,6 +254,7 @@ class StateStore:
         ledger = self.load_ledger()
         latest_sprint = self.load_latest_sprint()
         playbook = self.load_playbook()
+        company_config = self.load_company_config()
 
         colab_url = ""
         if github_repo_slug:
@@ -258,6 +273,7 @@ class StateStore:
             recent_ledger=ledger[-25:],
             latest_sprint=latest_sprint,
             playbook=playbook,
+            company_config=company_config,
             colab_notebook_url=colab_url,
         )
         out_path = self.docs_dir / "data" / "dashboard.json"

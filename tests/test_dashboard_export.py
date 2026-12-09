@@ -18,6 +18,9 @@ def test_dashboard_export_and_static_assets(tmp_path: Path) -> None:
     assert data["dry_run"] is True
     assert "playbook" in data
     assert isinstance(data["playbook"], dict)
+    assert "company_config" in data
+    assert isinstance(data["company_config"], dict)
+    assert data["company_config"]["model_tier"] == "free"
     assert "colab.research.google.com/github/owner/autonomous-venture-corp" in data["colab_notebook_url"]
 
 

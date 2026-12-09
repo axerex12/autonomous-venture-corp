@@ -15,6 +15,7 @@ from avc.agents import (
     GrowthAgent,
     QACriticAgent,
     ResearcherAgent,
+    SpecialistDebateParticipant,
 )
 from avc.config import Settings
 from avc.funnel import PromoPublisher
@@ -37,6 +38,7 @@ from avc.models import (
 )
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
+from avc.scaling import SCALING_VENDORS, CompanyScaler
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -80,6 +82,7 @@ class BoardroomOrchestrator:
             self.scraper = None
 
         self.playbook = playbook or PlaybookManager(state_store)
+        self.scaler = CompanyScaler(state_store)
         self.promo_publisher = promo_publisher or PromoPublisher(
             dry_run=settings.dry_run,
             devto_api_key=settings.devto_api_key,
@@ -415,8 +418,10 @@ class BoardroomOrchestrator:
         sprint_id = datetime.now(timezone.utc).strftime("sprint_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
         sprint = SprintMeeting(sprint_id=sprint_id)
 
-        # 1. Poll Telegram commands (including /pause kill switch)
+        # 1. Poll Telegram commands (including /pause kill switch) & apply resolved reinvestments
         self.telegram.process_updates()
+        self.scaler.apply_resolved_reinvestments()
+        company_config = self.scaler.load()
         company = self.state_store.load_company_state()
         if company.paused:
             sprint.status = "paused"
@@ -532,7 +537,8 @@ class BoardroomOrchestrator:
                 )
                 debate_context = (
                     f"Research Brief: {brief.model_dump_json()}\n"
-                    f"Portfolio ({len(active_ventures)}/{self.settings.max_active_ventures} active): {portfolio_summary}\n"
+                    f"Portfolio ({len(active_ventures)}/{company_config.max_active_ventures} active): {portfolio_summary}\n"
+                    f"{self.scaler.format_for_prompt(company_config)}\n"
                     f"Moonshot Portfolio Ratio: {moonshot_ratio_note}\n"
                     f"Treasury: {treasury_summary}\n"
                     f"Owner Requests History: {human_reqs_summary}\n"
@@ -542,12 +548,17 @@ class BoardroomOrchestrator:
                 if market_signals_text:
                     debate_context += f"\n\n{market_signals_text}"
 
+                participants = list(self.debaters) + [
+                    SpecialistDebateParticipant(spec, self.llm)
+                    for spec in company_config.specialists
+                    if spec.active
+                ]
                 messages: List[BoardroomMessage] = []
                 for rnd in range(1, self.settings.max_debate_rounds + 1):
-                    for participant in self.debaters:
+                    for participant in participants:
                         msg = participant.speak(round_number=rnd, context=debate_context)
                         messages.append(msg)
-                        debate_context += f"\n[{msg.role.value} R{rnd}]: {msg.proposal_or_critique}"
+                        debate_context += f"\n[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
                 sprint.messages = messages
 
                 decision = self.ceo.decide(debate_context)
@@ -620,6 +631,10 @@ class BoardroomOrchestrator:
                 self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
             return f"Requested owner help ({req.request_id}): {req.title}"
 
+        if decision.action == "update_company_config":
+            _, summary = self.scaler.apply_ceo_config_update(decision)
+            return f"Updated company config: {summary}"
+
         if decision.action == "reinvest_treasury":
             if not decision.spend_vendor or decision.spend_amount_cents <= 0:
                 return "Reinvest requested with invalid vendor or zero amount; skipped."
@@ -631,6 +646,38 @@ class BoardroomOrchestrator:
                     purpose=decision.spend_purpose or decision.rationale,
                 )
             )
+            if (
+                spend_res.approved
+                and decision.spend_vendor in SCALING_VENDORS
+                and spend_res.ledger_entry_id
+            ):
+                vendor = decision.spend_vendor
+                dollars = decision.spend_amount_cents / 100.0
+                req, created = self.state_store.create_or_get_open_request(
+                    dedupe_key=f"reinvest:{vendor}:{spend_res.ledger_entry_id}",
+                    category=HumanRequestCategory.APPROVAL,
+                    title=f"Approve ${dollars:.2f} treasury reinvestment for {vendor}",
+                    why_needed=(
+                        f"CEO authorized ${dollars:.2f} ({decision.spend_amount_cents} cents) from earned "
+                        f"treasury for {vendor}: {decision.spend_purpose or decision.rationale}"
+                    ),
+                    instructions=(
+                        f"Transfer/top-up ${dollars:.2f} to {vendor}, then reply /resolve <request_id> "
+                        "to unlock the automated scaling upgrade."
+                    ),
+                    venture_id=decision.target_venture_id,
+                    metadata={
+                        "reinvestment": {
+                            "vendor": vendor,
+                            "amount_cents": decision.spend_amount_cents,
+                            "ledger_entry_id": spend_res.ledger_entry_id,
+                            "applied": False,
+                        }
+                    },
+                )
+                if created:
+                    self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+                return f"{spend_res.reason} Reinvestment request {req.request_id} filed for owner approval."
             return spend_res.reason
 
         if decision.action == "advance_venture" and decision.target_venture_id:
