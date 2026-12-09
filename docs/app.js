@@ -9,15 +9,463 @@ function el(tag, className, text) {
   return node;
 }
 
+let dashboardData = null;
+let sprintsList = [];
+let activeSprint = null;
+let officeEngine = null;
+let isLocalServer = false;
+let sseSource = null;
+let selectedCharacterProfile = null;
+
 async function loadDashboard() {
   try {
     const res = await fetch("./data/dashboard.json", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    dashboardData = data;
     render(data);
+    initOfficeFromData(data);
   } catch (err) {
     document.getElementById("meta-line").textContent =
       "No dashboard.json snapshot found yet. Run `avc sprint --dry-run --mock-llm` to generate one.";
+    if (window.AVCRoster && officeEngine) {
+      const demo = window.AVCRoster.buildOfflineDemoSprint();
+      loadSprintIntoOffice(demo, []);
+    }
+  }
+}
+
+function ensureOfficeEngine() {
+  if (officeEngine) return officeEngine;
+  const canvas = document.getElementById("office-canvas");
+  const bubbleLayer = document.getElementById("bubble-layer");
+  const captionEl = document.getElementById("office-caption");
+  if (!canvas || !window.AVCOffice) return null;
+
+  officeEngine = window.AVCOffice.create({
+    canvas,
+    bubbleLayer,
+    captionEl,
+    onStepChange: (idx, ev, events) => {
+      syncTransportUI(idx, events);
+      renderDialogueTab(events, idx);
+      renderTraceTab(events, idx);
+    },
+    onPlayStateChange: (playing) => {
+      const btn = document.getElementById("btn-play");
+      if (btn) btn.textContent = playing ? "⏸ Pause" : "▶ Play";
+    },
+    onSelectCharacter: (profile) => {
+      openCharacterCard(profile);
+    },
+    onSelectWhiteboard: () => {
+      activateInspectorTab("plans");
+    },
+    onSelectGpuRack: () => {
+      activateInspectorTab("trace");
+    },
+  });
+  return officeEngine;
+}
+
+function initOfficeFromData(data) {
+  const engine = ensureOfficeEngine();
+  if (!engine) return;
+
+  const recent = Array.isArray(data.recent_sprints) && data.recent_sprints.length > 0
+    ? data.recent_sprints.slice().reverse()
+    : (data.latest_sprint ? [data.latest_sprint] : []);
+
+  sprintsList = recent;
+  const sel = document.getElementById("sprint-select");
+  if (sel) {
+    sel.innerHTML = "";
+    if (recent.length === 0) {
+      const opt = el("option", "", "No sprints yet (try Demo)");
+      opt.value = "";
+      sel.appendChild(opt);
+    } else {
+      recent.forEach((sp, idx) => {
+        const title = sp.decision && sp.decision.title ? ` — ${sp.decision.title}` : "";
+        const opt = el("option", "", `${sp.sprint_id}${title}`);
+        opt.value = String(idx);
+        sel.appendChild(opt);
+      });
+    }
+  }
+
+  if (recent.length > 0) {
+    loadSprintIntoOffice(recent[0], data.ventures || []);
+  } else if (window.AVCRoster) {
+    loadSprintIntoOffice(window.AVCRoster.buildOfflineDemoSprint(), []);
+  }
+}
+
+function loadSprintIntoOffice(sprint, ventures) {
+  const engine = ensureOfficeEngine();
+  if (!engine || !sprint) return;
+  activeSprint = sprint;
+  const cfg = (dashboardData && dashboardData.company_config) || {};
+  const gpuQ = (dashboardData && dashboardData.gpu_queue) || [];
+  engine.loadSprint(sprint, ventures || (dashboardData ? dashboardData.ventures : []), cfg, gpuQ);
+  renderPlansTab(sprint, ventures || (dashboardData ? dashboardData.ventures : []));
+}
+
+function syncTransportUI(idx, events) {
+  const total = (events || []).length;
+  const scrubber = document.getElementById("step-scrubber");
+  const counter = document.getElementById("step-counter");
+  if (scrubber) {
+    scrubber.max = String(Math.max(0, total - 1));
+    scrubber.value = String(Math.max(0, idx));
+  }
+  if (counter) {
+    counter.textContent = total > 0 ? `${idx + 1}/${total}` : "0/0";
+  }
+}
+
+function activateInspectorTab(tabName) {
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => {
+    p.classList.toggle("active", p.id === `tab-${tabName}`);
+  });
+}
+
+function renderDialogueTab(events, activeIdx) {
+  const panel = document.getElementById("tab-dialogue");
+  if (!panel) return;
+  panel.innerHTML = "";
+  if (!events || events.length === 0) {
+    panel.appendChild(el("div", "meta", "No sprint events yet."));
+    return;
+  }
+
+  events.forEach((ev, idx) => {
+    const profile = window.AVCRoster.resolveCharacter(ev.actor_role, ev.specialist_name, null);
+    const card = el("div", `feed-item${idx === activeIdx ? " active" : ""}`);
+    card.style.borderLeftColor = profile.look.accent || "#38bdf8";
+
+    const head = el("div", "feed-head");
+    head.appendChild(el("span", "", `${profile.name} (${profile.title})`));
+    head.appendChild(el("span", "", `#${idx + 1} · ${ev.kind}`));
+    card.appendChild(head);
+
+    card.appendChild(el("div", "", ev.text || ev.title));
+    card.addEventListener("click", () => {
+      if (officeEngine) {
+        officeEngine.pause();
+        officeEngine.seekTo(idx);
+      }
+    });
+    panel.appendChild(card);
+    if (idx === activeIdx) {
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  });
+}
+
+function renderPlansTab(sprint, ventures) {
+  const panel = document.getElementById("tab-plans");
+  if (!panel) return;
+  panel.innerHTML = "";
+
+  if (!sprint) {
+    panel.appendChild(el("div", "meta", "Select a sprint to inspect plans & specs."));
+    return;
+  }
+
+  if (sprint.decision) {
+    const d = sprint.decision;
+    const decBox = el("div", "item");
+    decBox.appendChild(el("div", "item-head", `CEO PLAN · ${d.action.toUpperCase()}`));
+    decBox.appendChild(el("strong", "", d.title || d.improve_title || d.action));
+    if (d.thesis) decBox.appendChild(el("div", "meta", `Thesis: ${d.thesis}`));
+    if (d.rationale) decBox.appendChild(el("div", "meta", `Rationale: ${d.rationale}`));
+    panel.appendChild(decBox);
+  }
+
+  if (sprint.research_brief) {
+    const resBox = el("div", "item");
+    resBox.appendChild(el("div", "item-head", "RESEARCH BRIEF"));
+    resBox.appendChild(el("div", "", sprint.research_brief.slice(0, 650) + (sprint.research_brief.length > 650 ? "..." : "")));
+    panel.appendChild(resBox);
+  }
+
+  // Venture Phase Kanban
+  const vList = ventures || [];
+  if (vList.length > 0) {
+    const phases = ["spec", "build_core", "build_polish", "launch_page", "published"];
+    const kanban = el("div", "kanban-row");
+    phases.forEach((ph) => {
+      const col = el("div", "kanban-col");
+      col.appendChild(el("h4", "", ph.replace("_", " ")));
+      vList
+        .filter((v) => (v.status === "published" ? "published" : v.phase) === ph)
+        .slice(-4)
+        .forEach((v) => {
+          col.appendChild(el("div", "kanban-pill", v.title));
+        });
+      kanban.appendChild(col);
+    });
+    panel.appendChild(kanban);
+  }
+
+  if (Array.isArray(sprint.market_signals) && sprint.market_signals.length > 0) {
+    const sigBox = el("div", "item");
+    sigBox.appendChild(el("div", "item-head", `MARKET SIGNALS (${sprint.market_signals.length})`));
+    sprint.market_signals.slice(0, 5).forEach((s) => {
+      const row = el("div", "meta", `• [${s.source}] ${s.title}`);
+      sigBox.appendChild(row);
+    });
+    panel.appendChild(sigBox);
+  }
+}
+
+function renderTraceTab(events, activeIdx) {
+  const panel = document.getElementById("tab-trace");
+  if (!panel) return;
+  panel.innerHTML = "";
+  if (!events || events.length === 0) {
+    panel.appendChild(el("div", "meta", "No execution trace recorded."));
+    return;
+  }
+
+  const maxMs = Math.max(100, ...events.map((e) => e.duration_ms || 0));
+  events.forEach((ev, idx) => {
+    const profile = window.AVCRoster.resolveCharacter(ev.actor_role, ev.specialist_name, null);
+    const card = el("div", `feed-item${idx === activeIdx ? " active" : ""}`);
+    const head = el("div", "feed-head");
+    head.appendChild(el("span", "", `${ev.kind} · ${profile.name}`));
+    head.appendChild(el("span", "", `${ev.duration_ms || 0} ms${ev.model ? ` · ${ev.model}` : ""}`));
+    card.appendChild(head);
+    card.appendChild(el("div", "", ev.title));
+
+    const barWrap = el("div", "trace-bar-wrap");
+    const bar = el("div", "trace-bar");
+    const pct = ev.duration_ms > 0 ? Math.max(6, Math.round((ev.duration_ms / maxMs) * 100)) : 8;
+    bar.style.width = `${pct}%`;
+    bar.style.background = profile.look.accent || "#38bdf8";
+    barWrap.appendChild(bar);
+    card.appendChild(barWrap);
+
+    if (ev.detail && idx === activeIdx) {
+      card.appendChild(el("div", "meta", ev.detail.slice(0, 320)));
+    }
+    card.addEventListener("click", () => {
+      if (officeEngine) {
+        officeEngine.pause();
+        officeEngine.seekTo(idx);
+      }
+    });
+    panel.appendChild(card);
+  });
+}
+
+function openCharacterCard(profile) {
+  selectedCharacterProfile = profile;
+  const card = document.getElementById("character-card");
+  if (!card || !profile) return;
+  document.getElementById("char-name").textContent = profile.name;
+  document.getElementById("char-title").textContent = `${profile.title} (${profile.gender === "M" ? "Boy" : "Girl"} Voice)`;
+  document.getElementById("char-bio").textContent = profile.bio || "";
+
+  const latestBox = document.getElementById("char-latest");
+  const events = officeEngine ? officeEngine.events : [];
+  const match = events.slice().reverse().find((e) => {
+    if (profile.specialistKey) return e.specialist_name === profile.specialistKey;
+    return e.actor_role === profile.role && !e.specialist_name;
+  });
+  latestBox.textContent = match ? `Latest: "${match.text || match.title}"` : "Currently at workstation.";
+  card.classList.remove("hidden");
+}
+
+function openCastModal() {
+  const modal = document.getElementById("cast-modal");
+  const list = document.getElementById("cast-form-list");
+  if (!modal || !list || !window.AVCRoster) return;
+  list.innerHTML = "";
+  const roles = ["CEO", "RESEARCHER", "BUILDER", "GROWTH", "QA_CRITIC"];
+  roles.forEach((role) => {
+    const ch = window.AVCRoster.getCoreCharacter(role);
+    const row = el("div", "item cast-row");
+    row.appendChild(el("strong", "", role));
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.value = ch.name;
+    nameInput.dataset.role = role;
+    nameInput.className = "cast-name-input";
+    row.appendChild(nameInput);
+
+    const genderSel = document.createElement("select");
+    genderSel.dataset.role = role;
+    genderSel.className = "cast-gender-select";
+    const optF = el("option", "", "Girl (High)");
+    optF.value = "F";
+    const optM = el("option", "", "Boy (Deep)");
+    optM.value = "M";
+    genderSel.appendChild(optF);
+    genderSel.appendChild(optM);
+    genderSel.value = ch.gender;
+    row.appendChild(genderSel);
+    list.appendChild(row);
+  });
+  modal.classList.remove("hidden");
+}
+
+function setupControls() {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => activateInspectorTab(btn.dataset.tab));
+  });
+
+  const sprintSel = document.getElementById("sprint-select");
+  if (sprintSel) {
+    sprintSel.addEventListener("change", () => {
+      const idx = Number(sprintSel.value);
+      if (!Number.isNaN(idx) && sprintsList[idx]) {
+        loadSprintIntoOffice(sprintsList[idx], dashboardData ? dashboardData.ventures : []);
+      }
+    });
+  }
+
+  document.getElementById("btn-play")?.addEventListener("click", () => {
+    const engine = ensureOfficeEngine();
+    if (!engine) return;
+    if (engine.playing) engine.pause();
+    else engine.play();
+  });
+  document.getElementById("btn-prev")?.addEventListener("click", () => {
+    officeEngine?.pause();
+    officeEngine?.stepPrev();
+  });
+  document.getElementById("btn-next")?.addEventListener("click", () => {
+    officeEngine?.pause();
+    officeEngine?.stepNext();
+  });
+  document.getElementById("speed-select")?.addEventListener("change", (e) => {
+    officeEngine?.setSpeed(e.target.value);
+  });
+  document.getElementById("step-scrubber")?.addEventListener("input", (e) => {
+    officeEngine?.pause();
+    officeEngine?.seekTo(Number(e.target.value));
+  });
+
+  const voiceBtn = document.getElementById("btn-voice");
+  voiceBtn?.addEventListener("click", () => {
+    if (!window.AVCOkamiVoice) return;
+    const next = window.AVCOkamiVoice.setEnabled(!window.AVCOkamiVoice.isEnabled());
+    voiceBtn.textContent = next ? "🔊 Voice ON" : "🔇 Voice OFF";
+    voiceBtn.classList.toggle("active", next);
+    if (next) window.AVCOkamiVoice.playSfx("click");
+  });
+
+  document.getElementById("voice-volume")?.addEventListener("input", (e) => {
+    window.AVCOkamiVoice?.setVolume(e.target.value);
+  });
+
+  const ecoBtn = document.getElementById("btn-eco");
+  ecoBtn?.addEventListener("click", () => {
+    if (!officeEngine) return;
+    const next = !officeEngine.ecoPaused;
+    officeEngine.setEcoPaused(next);
+    ecoBtn.textContent = next ? "⚡ Eco ON (Paused)" : "⚡ Eco";
+    ecoBtn.classList.toggle("active", next);
+  });
+
+  document.getElementById("btn-demo-sprint")?.addEventListener("click", async () => {
+    if (isLocalServer) {
+      try {
+        const res = await fetch("/api/demo-sprint", { method: "POST" });
+        if (res.ok) {
+          const engine = ensureOfficeEngine();
+          if (engine) {
+            engine.events = [];
+            engine.currentIndex = -1;
+            engine.liveMode = true;
+          }
+          return;
+        }
+      } catch (err) {
+        // Fallback to offline demo
+      }
+    }
+    if (window.AVCRoster) {
+      const demo = window.AVCRoster.buildOfflineDemoSprint();
+      loadSprintIntoOffice(demo, []);
+      officeEngine?.play();
+    }
+  });
+
+  document.getElementById("btn-close-char")?.addEventListener("click", () => {
+    document.getElementById("character-card")?.classList.add("hidden");
+  });
+  document.getElementById("btn-hear-voice")?.addEventListener("click", () => {
+    if (selectedCharacterProfile && window.AVCOkamiVoice) {
+      window.AVCOkamiVoice.previewVoice(selectedCharacterProfile.voice, `Hi, I am ${selectedCharacterProfile.name}!`);
+    }
+  });
+
+  document.getElementById("btn-cast")?.addEventListener("click", openCastModal);
+  document.getElementById("btn-close-cast")?.addEventListener("click", () => {
+    document.getElementById("cast-modal")?.classList.add("hidden");
+  });
+  document.getElementById("btn-reset-cast")?.addEventListener("click", () => {
+    window.AVCRoster?.resetOverrides();
+    document.getElementById("cast-modal")?.classList.add("hidden");
+    if (activeSprint) loadSprintIntoOffice(activeSprint, dashboardData?.ventures || []);
+  });
+  document.getElementById("btn-save-cast")?.addEventListener("click", () => {
+    const next = {};
+    document.querySelectorAll(".cast-name-input").forEach((inp) => {
+      const role = inp.dataset.role;
+      const gSel = document.querySelector(`.cast-gender-select[data-role="${role}"]`);
+      next[role] = { name: inp.value.trim(), gender: gSel ? gSel.value : "F" };
+    });
+    window.AVCRoster?.saveOverrides(next);
+    document.getElementById("cast-modal")?.classList.add("hidden");
+    if (activeSprint) loadSprintIntoOffice(activeSprint, dashboardData?.ventures || []);
+  });
+}
+
+async function detectLiveServer() {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    if (!res.ok) return;
+    const info = await res.json();
+    if (!info || info.mode !== "local_live") return;
+    isLocalServer = true;
+    const badge = document.getElementById("live-badge");
+    if (badge) {
+      badge.textContent = "LIVE SSE";
+      badge.className = "badge live";
+    }
+    sseSource = new EventSource("/api/events");
+    sseSource.addEventListener("agent_event", (msg) => {
+      try {
+        const ev = JSON.parse(msg.data);
+        const engine = ensureOfficeEngine();
+        if (engine) {
+          if (ev.seq === 1) {
+            engine.events = [];
+            engine.currentIndex = -1;
+          }
+          engine.pushLiveEvent(ev);
+        }
+      } catch (err) {
+        // Ignore malformed SSE frame
+      }
+    });
+    sseSource.addEventListener("demo_complete", (msg) => {
+      try {
+        const sp = JSON.parse(msg.data);
+        renderPlansTab(sp, []);
+      } catch (err) {
+        // Ignore
+      }
+    });
+  } catch (err) {
+    // Static GitHub Pages mode — stay in REPLAY mode silently
   }
 }
 
@@ -92,7 +540,9 @@ function render(data) {
     activeSpecialists.forEach((s) => {
       const box = el("div", "item");
       const stage = (s.specialty_stage || "general").toUpperCase();
-      box.appendChild(el("div", "item-head", `${s.name || "Specialist"} [${stage}]`));
+      const persona = window.AVCRoster ? window.AVCRoster.resolveCharacter("SPECIALIST", s.name, s.specialty_stage) : null;
+      const label = persona ? `${persona.name} — ${s.name}` : (s.name || "Specialist");
+      box.appendChild(el("div", "item-head", `${label} [${stage}]`));
       box.appendChild(el("div", "", s.focus ? `Focus: ${s.focus}` : "Generalist specialist support"));
       box.appendChild(
         el(
@@ -234,13 +684,9 @@ function render(data) {
     summaryEl.textContent = `[${sprint.sprint_id}] ${sprint.outcome_summary}`;
     (sprint.messages || []).forEach((m) => {
       const box = el("div", "item");
-      box.appendChild(
-        el(
-          "div",
-          "item-head",
-          `${m.specialist_name ? `${m.specialist_name} (${m.role})` : m.role} — Round ${m.round_number}`
-        )
-      );
+      const persona = window.AVCRoster ? window.AVCRoster.resolveCharacter(m.role, m.specialist_name, null) : null;
+      const who = persona ? `${persona.name} (${m.specialist_name ? `${m.specialist_name} / ${m.role}` : m.role})` : (m.specialist_name ? `${m.specialist_name} (${m.role})` : m.role);
+      box.appendChild(el("div", "item-head", `${who} — Round ${m.round_number}`));
       box.appendChild(el("div", "", m.proposal_or_critique));
       msgList.appendChild(box);
     });
@@ -263,4 +709,6 @@ function render(data) {
   }
 }
 
+setupControls();
+detectLiveServer();
 loadDashboard();

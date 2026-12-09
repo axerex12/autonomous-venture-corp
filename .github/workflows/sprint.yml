@@ -8,7 +8,7 @@ on:
       dry_run:
         description: "Run in safe dry-run mode (true) or live publish mode (false)"
         required: false
-        default: "true"
+        default: "false"
         type: choice
         options:
           - "true"
@@ -51,7 +51,7 @@ jobs:
       - name: Run Boardroom Sprint
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'true' }}
+          AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'false' }}
           AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}

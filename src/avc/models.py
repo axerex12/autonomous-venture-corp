@@ -179,6 +179,66 @@ class QAReviewResult(BaseModel):
     feedback: str = ""
 
 
+class AgentEvent(BaseModel):
+    event_id: str
+    seq: int = 0
+    timestamp: datetime = Field(default_factory=utc_now)
+    sprint_id: str = ""
+    actor_role: str
+    specialist_name: Optional[str] = None
+    kind: Literal[
+        "sprint_start",
+        "research_signals",
+        "research_brief",
+        "specialist_work",
+        "debate_turn",
+        "decision",
+        "roster_hire",
+        "roster_fire",
+        "roster_retire",
+        "plan_spec",
+        "build_step",
+        "qa_check",
+        "qa_veto",
+        "qa_pass",
+        "repair_pass",
+        "gpu_queue",
+        "publish",
+        "self_improve",
+        "human_request",
+        "sprint_end",
+    ]
+    bubble_type: Literal["speech", "thought", "action", "none"] = "action"
+    room: Literal[
+        "research_desk",
+        "boardroom",
+        "whiteboard",
+        "builder_desk",
+        "growth_desk",
+        "qa_lab",
+        "gpu_rack",
+        "coffee_nook",
+        "entrance",
+    ] = "boardroom"
+    mood: Literal[
+        "neutral",
+        "thinking",
+        "talking",
+        "excited",
+        "alert",
+        "celebrating",
+        "veto",
+        "leaving",
+    ] = "neutral"
+    title: str
+    text: str
+    detail: str = ""
+    duration_ms: int = 0
+    model: str = ""
+    venture_id: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
 class SprintMeeting(BaseModel):
     sprint_id: str
     started_at: datetime = Field(default_factory=utc_now)
@@ -193,6 +253,7 @@ class SprintMeeting(BaseModel):
     market_signals: List[Dict[str, Any]] = Field(default_factory=list)
     repair_passes: int = 0
     model_usage: Dict[str, int] = Field(default_factory=dict)
+    events: List[AgentEvent] = Field(default_factory=list)
 
 
 class VentureRecord(BaseModel):
@@ -343,6 +404,7 @@ class DashboardSnapshot(BaseModel):
     human_requests: List[HumanRequest] = Field(default_factory=list)
     recent_ledger: List[LedgerEntry]
     latest_sprint: Optional[SprintMeeting] = None
+    recent_sprints: List[SprintMeeting] = Field(default_factory=list)
     playbook: Optional[CompanyPlaybook] = None
     company_config: Optional[CompanyConfig] = None
     colab_notebook_url: str = ""

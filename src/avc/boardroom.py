@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from avc.agents import (
     BuilderAgent,
@@ -23,6 +24,7 @@ from avc.config import Settings
 from avc.funnel import PromoPublisher
 from avc.llm import BudgetExceededError, LLMProtocol, MockLLMClient
 from avc.models import (
+    AgentEvent,
     AgentRole,
     BoardroomDecision,
     BoardroomMessage,
@@ -79,12 +81,16 @@ class BoardroomOrchestrator:
         playbook: Optional[PlaybookManager] = None,
         promo_publisher: Optional[PromoPublisher] = None,
         self_improve_engine: Optional[SelfImprovementEngine] = None,
+        event_sink: Optional[Callable[[AgentEvent], None]] = None,
+        stream_live_events: bool = True,
     ) -> None:
         self.settings = settings
         self.state_store = state_store
         self.llm = llm
         self.treasury = treasury
         self.telegram = telegram
+        self.event_sink = event_sink
+        self.stream_live_events = stream_live_events
 
         if scraper is not None:
             self.scraper: Optional[MarketResearchScraper] = scraper
@@ -240,11 +246,119 @@ class BoardroomOrchestrator:
                 venture.contributing_specialists.append(name)
                 existing[name.lower()] = name
 
+    @staticmethod
+    def _stage_room(stage: SpecialtyStage) -> str:
+        mapping = {
+            SpecialtyStage.RESEARCH: "research_desk",
+            SpecialtyStage.BUILD: "builder_desk",
+            SpecialtyStage.GROWTH: "growth_desk",
+            SpecialtyStage.QA: "qa_lab",
+            SpecialtyStage.SELF_IMPROVE: "builder_desk",
+            SpecialtyStage.GENERAL: "boardroom",
+        }
+        return mapping.get(stage, "boardroom")
+
+    def _emit_event(
+        self,
+        sprint: SprintMeeting,
+        *,
+        actor_role: str,
+        kind: str,
+        title: str,
+        text: str,
+        detail: str = "",
+        bubble_type: str = "action",
+        room: str = "boardroom",
+        mood: str = "neutral",
+        specialist_name: Optional[str] = None,
+        duration_ms: int = 0,
+        model: str = "",
+        venture_id: Optional[str] = None,
+        metadata: Optional[dict] = None,
+    ) -> AgentEvent:
+        ev = AgentEvent(
+            event_id=f"evt_{uuid.uuid4().hex[:8]}",
+            seq=len(sprint.events) + 1,
+            sprint_id=sprint.sprint_id,
+            actor_role=actor_role,
+            specialist_name=specialist_name,
+            kind=kind,  # type: ignore[arg-type]
+            bubble_type=bubble_type,  # type: ignore[arg-type]
+            room=room,  # type: ignore[arg-type]
+            mood=mood,  # type: ignore[arg-type]
+            title=title,
+            text=text,
+            detail=detail,
+            duration_ms=max(0, int(duration_ms)),
+            model=model,
+            venture_id=venture_id,
+            metadata=dict(metadata or {}),
+        )
+        sprint.events.append(ev)
+        if self.stream_live_events:
+            try:
+                self.state_store.append_live_event(ev)
+            except Exception as exc:
+                logger.debug("Live event append failed (ignored): %s", exc)
+        if self.event_sink is not None:
+            try:
+                self.event_sink(ev)
+            except Exception as exc:
+                logger.debug("Event sink failed (ignored): %s", exc)
+        return ev
+
+    def _emit_roster_events(self, sprint: SprintMeeting, notes: List[str]) -> None:
+        for note in notes:
+            low = note.lower()
+            if low.startswith("hired specialist ") or low.startswith("reactivated specialist "):
+                spec_name = note.split("specialist ", 1)[1].split(" [", 1)[0].strip()
+                self._emit_event(
+                    sprint,
+                    actor_role="SPECIALIST",
+                    specialist_name=spec_name,
+                    kind="roster_hire",
+                    bubble_type="speech",
+                    room="entrance",
+                    mood="excited",
+                    title=f"Joined Team: {spec_name}",
+                    text=f"Reporting for duty! {note}",
+                    detail=note,
+                )
+            elif low.startswith("fired specialist "):
+                spec_name = note.split("specialist ", 1)[1].strip()
+                self._emit_event(
+                    sprint,
+                    actor_role="SPECIALIST",
+                    specialist_name=spec_name,
+                    kind="roster_fire",
+                    bubble_type="speech",
+                    room="entrance",
+                    mood="leaving",
+                    title=f"Offboarded: {spec_name}",
+                    text=f"Packing up my desk. {note}",
+                    detail=note,
+                )
+            elif low.startswith("retired specialist "):
+                spec_name = note.split("specialist ", 1)[1].strip()
+                self._emit_event(
+                    sprint,
+                    actor_role="SPECIALIST",
+                    specialist_name=spec_name,
+                    kind="roster_retire",
+                    bubble_type="speech",
+                    room="entrance",
+                    mood="leaving",
+                    title=f"Retired: {spec_name}",
+                    text=f"Stepping back from active duty. {note}",
+                    detail=note,
+                )
+
     def _run_stage_specialists(
         self,
         stage: SpecialtyStage,
         task_context: str,
         company_config: Optional[CompanyConfig] = None,
+        sprint: Optional[SprintMeeting] = None,
     ) -> Tuple[str, List[str]]:
         cfg = company_config or self.scaler.load()
         matching: List[SpecialistAgentConfig] = [
@@ -256,7 +370,9 @@ class BoardroomOrchestrator:
         notes: List[str] = []
         names: List[str] = []
         for spec in matching:
+            t0 = time.perf_counter()
             res = SpecialistExecutor(spec, self.llm).execute_stage(stage, task_context)
+            dt_ms = int((time.perf_counter() - t0) * 1000)
             names.append(spec.name)
             checklist_txt = "; ".join(res.checklist[:4]) if res.checklist else ""
             entry = f"[{spec.name} | {stage.value}]: {res.contribution}"
@@ -264,6 +380,20 @@ class BoardroomOrchestrator:
                 entry += f" Checklist: {checklist_txt}"
             notes.append(entry)
             logger.info("Stage [%s] executed by %s", stage.value, spec.name)
+            if sprint is not None:
+                self._emit_event(
+                    sprint,
+                    actor_role="SPECIALIST",
+                    specialist_name=spec.name,
+                    kind="specialist_work",
+                    bubble_type="thought",
+                    room=self._stage_room(stage),
+                    mood="thinking",
+                    title=f"{spec.name} ({stage.value})",
+                    text=res.contribution[:220],
+                    detail=entry,
+                    duration_ms=dt_ms,
+                )
 
         return "\n".join(notes), names
 
@@ -475,13 +605,51 @@ class BoardroomOrchestrator:
         for attempt in range(max_attempts):
             valid, errors = plugin.static_validate(venture)
             if not valid:
+                self._emit_event(
+                    sprint,
+                    actor_role="QA_CRITIC",
+                    kind="qa_veto",
+                    bubble_type="speech",
+                    room="qa_lab",
+                    mood="veto",
+                    title=f"Static Check Failed: {venture.title}",
+                    text="; ".join(errors[:2]) or "Static validation failed.",
+                    detail="\n".join(errors),
+                    venture_id=venture.venture_id,
+                    metadata={"errors": errors, "attempt": attempt + 1},
+                )
                 if attempt < self.settings.max_repair_passes:
                     sprint.repair_passes += 1
+                    self._emit_event(
+                        sprint,
+                        actor_role="BUILDER",
+                        kind="repair_pass",
+                        bubble_type="thought",
+                        room="builder_desk",
+                        mood="alert",
+                        title=f"Repair Pass #{sprint.repair_passes}: {venture.title}",
+                        text=f"Fixing static validation issues: {'; '.join(errors[:2])}",
+                        detail="\n".join(errors),
+                        venture_id=venture.venture_id,
+                    )
+                    t_rep = time.perf_counter()
                     venture = plugin.repair(
                         venture,
                         static_errors=errors,
                         qa_feedback="Static validation failed.",
                         blocking_issues=errors,
+                    )
+                    self._emit_event(
+                        sprint,
+                        actor_role="BUILDER",
+                        kind="build_step",
+                        bubble_type="action",
+                        room="builder_desk",
+                        mood="neutral",
+                        title=f"Applied Repair #{sprint.repair_passes}",
+                        text=f"Updated files for {venture.title}, re-submitting to QA.",
+                        duration_ms=int((time.perf_counter() - t_rep) * 1000),
+                        venture_id=venture.venture_id,
                     )
                     self.state_store.upsert_venture(venture)
                     continue
@@ -502,28 +670,96 @@ class BoardroomOrchestrator:
             qa_spec_notes, qa_spec_names = self._run_stage_specialists(
                 SpecialtyStage.QA,
                 qa_payload[:2500],
+                sprint=sprint,
             )
             if qa_spec_names:
                 self._record_venture_contributors(venture, qa_spec_names)
                 self.state_store.upsert_venture(venture)
                 qa_payload = f"{qa_payload}\n\nSpecialist QA Notes:\n{qa_spec_notes}"
 
+            self._emit_event(
+                sprint,
+                actor_role="QA_CRITIC",
+                kind="qa_check",
+                bubble_type="thought",
+                room="qa_lab",
+                mood="thinking",
+                title=f"Auditing {venture.title}",
+                text=f"Inspecting {venture.title} for completeness, polish, and policy compliance...",
+                venture_id=venture.venture_id,
+            )
+            t_qa = time.perf_counter()
             qa_result = self.qa_critic.review(qa_payload)
+            dt_qa = int((time.perf_counter() - t_qa) * 1000)
             last_qa = qa_result
             sprint.qa_result = qa_result
             venture.qa_score = qa_result.score
             venture.qa_feedback = qa_result.feedback
 
             if self._qa_passes(qa_result):
+                self._emit_event(
+                    sprint,
+                    actor_role="QA_CRITIC",
+                    kind="qa_pass",
+                    bubble_type="speech",
+                    room="qa_lab",
+                    mood="celebrating",
+                    title=f"QA Approved ({qa_result.score}/100)",
+                    text=qa_result.feedback or f"{venture.title} passed QA with {qa_result.score}/100!",
+                    detail=qa_result.model_dump_json(indent=2),
+                    duration_ms=dt_qa,
+                    venture_id=venture.venture_id,
+                    metadata={"score": qa_result.score},
+                )
                 return True, venture, qa_result
+
+            self._emit_event(
+                sprint,
+                actor_role="QA_CRITIC",
+                kind="qa_veto",
+                bubble_type="speech",
+                room="qa_lab",
+                mood="veto",
+                title=f"QA Veto ({qa_result.score}/100)",
+                text="; ".join(qa_result.blocking_issues[:2]) or qa_result.feedback or "Quality bar not met.",
+                detail=qa_result.model_dump_json(indent=2),
+                duration_ms=dt_qa,
+                venture_id=venture.venture_id,
+                metadata={"score": qa_result.score, "blocking_issues": qa_result.blocking_issues},
+            )
 
             if attempt < self.settings.max_repair_passes:
                 sprint.repair_passes += 1
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="repair_pass",
+                    bubble_type="thought",
+                    room="builder_desk",
+                    mood="alert",
+                    title=f"Repair Pass #{sprint.repair_passes}: {venture.title}",
+                    text=f"Addressing QA feedback: {qa_result.feedback[:180]}",
+                    detail=json.dumps(qa_result.blocking_issues),
+                    venture_id=venture.venture_id,
+                )
+                t_rep = time.perf_counter()
                 venture = plugin.repair(
                     venture,
                     static_errors=[],
                     qa_feedback=qa_result.feedback,
                     blocking_issues=qa_result.blocking_issues,
+                )
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="build_step",
+                    bubble_type="action",
+                    room="builder_desk",
+                    mood="neutral",
+                    title=f"Applied Repair #{sprint.repair_passes}",
+                    text=f"Repaired {venture.title} and re-queued for QA audit.",
+                    duration_ms=int((time.perf_counter() - t_rep) * 1000),
+                    venture_id=venture.venture_id,
                 )
                 self.state_store.upsert_venture(venture)
                 continue
@@ -547,6 +783,7 @@ class BoardroomOrchestrator:
         plugin: VenturePlugin,
         venture: VentureRecord,
         qa_score: Optional[int],
+        sprint: Optional[SprintMeeting] = None,
     ) -> str:
         if not self.settings.dry_run:
             missing = self._missing_publish_secrets(venture.venture_type)
@@ -570,16 +807,45 @@ class BoardroomOrchestrator:
                 )
                 if created:
                     self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+                if sprint is not None:
+                    self._emit_event(
+                        sprint,
+                        actor_role="CEO",
+                        kind="human_request",
+                        bubble_type="speech",
+                        room="boardroom",
+                        mood="alert",
+                        title=f"Awaiting Owner Secrets ({req.request_id})",
+                        text=f"{venture.title} is ready! Need {', '.join(missing)} to publish live.",
+                        venture_id=venture.venture_id,
+                    )
                 return (
                     f"Built & QA-approved {venture.title} ({qa_score}/100); "
                     f"awaiting owner secrets ({', '.join(missing)}) [request {req.request_id}]."
                 )
 
+        t_pub = time.perf_counter()
         venture = plugin.publish(venture)
+        dt_pub = int((time.perf_counter() - t_pub) * 1000)
         self.state_store.upsert_venture(venture)
         self.scaler.record_venture_outcome(venture.contributing_specialists, shipped=True)
         if qa_score is not None:
             self.playbook.record_publish_success(venture, qa_score)
+        if sprint is not None:
+            self._emit_event(
+                sprint,
+                actor_role="GROWTH",
+                kind="publish",
+                bubble_type="speech",
+                room="whiteboard",
+                mood="celebrating",
+                title=f"Shipped: {venture.title}",
+                text=f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'})! QA {qa_score}/100.",
+                detail=venture.published_url,
+                duration_ms=dt_pub,
+                venture_id=venture.venture_id,
+                metadata={"published_url": venture.published_url, "qa_score": qa_score},
+            )
         return (
             f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'}) -> "
             f"{venture.published_url} (QA {qa_score}/100)"
@@ -589,6 +855,21 @@ class BoardroomOrchestrator:
         sprint_id = datetime.now(timezone.utc).strftime("sprint_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
         sprint = SprintMeeting(sprint_id=sprint_id)
         logger.info("Starting sprint %s (dry_run=%s)", sprint_id, self.settings.dry_run)
+        if self.stream_live_events:
+            try:
+                self.state_store.clear_live_events()
+            except Exception:
+                pass
+        self._emit_event(
+            sprint,
+            actor_role="CEO",
+            kind="sprint_start",
+            bubble_type="action",
+            room="whiteboard",
+            mood="neutral",
+            title=f"Sprint Started: {sprint_id}",
+            text=f"Kicking off autonomous sprint ({'DRY-RUN' if self.settings.dry_run else 'LIVE'} mode).",
+        )
 
         # 1. Poll Telegram commands (including /pause kill switch) & apply resolved reinvestments
         self.telegram.process_updates()
@@ -679,12 +960,26 @@ class BoardroomOrchestrator:
                 logger.info("Gathering live market research signals...")
                 market_signals_text = ""
                 if self.scraper is not None and self.settings.enable_live_research:
+                    t_sig = time.perf_counter()
                     try:
                         digest = self.scraper.gather_digest()
                         market_signals_text = digest.to_prompt_text()
                         sprint.market_signals = [
                             item.model_dump(mode="json") for item in digest.items[:10]
                         ]
+                        self._emit_event(
+                            sprint,
+                            actor_role="RESEARCHER",
+                            kind="research_signals",
+                            bubble_type="thought",
+                            room="research_desk",
+                            mood="thinking",
+                            title="Scanned Live Market Signals",
+                            text=f"Collected {len(sprint.market_signals)} fresh HN/GitHub signals.",
+                            detail=market_signals_text[:1200],
+                            duration_ms=int((time.perf_counter() - t_sig) * 1000),
+                            metadata={"signals_count": len(sprint.market_signals)},
+                        )
                     except Exception as exc:
                         logger.warning("Live market scraper failed (continuing): %s", exc)
                         market_signals_text = ""
@@ -694,6 +989,7 @@ class BoardroomOrchestrator:
                     SpecialtyStage.RESEARCH,
                     f"Portfolio: {portfolio_summary}\nSignals:\n{market_signals_text[:1500]}",
                     company_config=company_config,
+                    sprint=sprint,
                 )
                 combined_signals = market_signals_text
                 if research_spec_notes:
@@ -701,6 +997,7 @@ class BoardroomOrchestrator:
                         f"{market_signals_text}\n\nSpecialist Research Notes:\n{research_spec_notes}".strip()
                     )
                 logger.info("Running RESEARCHER brief...")
+                t_res = time.perf_counter()
                 raw_notes, brief = self.researcher.gather_brief(
                     portfolio_summary,
                     treasury_summary,
@@ -709,7 +1006,25 @@ class BoardroomOrchestrator:
                     playbook_text=playbook_text,
                     moonshot_ratio_note=moonshot_ratio_note,
                 )
+                dt_res = int((time.perf_counter() - t_res) * 1000)
                 sprint.research_brief = raw_notes
+                self._emit_event(
+                    sprint,
+                    actor_role="RESEARCHER",
+                    kind="research_brief",
+                    bubble_type="speech",
+                    room="whiteboard",
+                    mood="talking",
+                    title=f"Research Brief: {brief.top_opportunity}",
+                    text=brief.summary,
+                    detail=raw_notes,
+                    duration_ms=dt_res,
+                    metadata={
+                        "top_opportunity": brief.top_opportunity,
+                        "venture_type": brief.recommended_venture_type.value,
+                        "target_audience": brief.target_audience,
+                    },
+                )
 
                 human_reqs_summary = json.dumps(
                     [
@@ -745,16 +1060,55 @@ class BoardroomOrchestrator:
                 messages: List[BoardroomMessage] = []
                 for rnd in range(1, self.settings.max_debate_rounds + 1):
                     for participant in participants:
+                        t_msg = time.perf_counter()
                         msg = participant.speak(round_number=rnd, context=debate_context)
+                        dt_msg = int((time.perf_counter() - t_msg) * 1000)
                         messages.append(msg)
                         logger.info("Boardroom R%d [%s]: %s", rnd, msg.speaker_label, msg.summary)
                         debate_context += f"\n[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
+                        self._emit_event(
+                            sprint,
+                            actor_role="SPECIALIST" if msg.specialist_name else msg.role.value,
+                            specialist_name=msg.specialist_name,
+                            kind="debate_turn",
+                            bubble_type="speech",
+                            room="boardroom",
+                            mood="talking",
+                            title=f"Boardroom Round {rnd}: {msg.speaker_label}",
+                            text=msg.proposal_or_critique,
+                            detail=f"Summary: {msg.summary}\nRecommended: {msg.recommended_action}",
+                            duration_ms=dt_msg,
+                            metadata={
+                                "round": rnd,
+                                "summary": msg.summary,
+                                "recommended_action": msg.recommended_action,
+                            },
+                        )
                 sprint.messages = messages
 
                 logger.info("CEO making final sprint decision...")
+                t_dec = time.perf_counter()
                 decision = self.ceo.decide(debate_context)
+                dt_dec = int((time.perf_counter() - t_dec) * 1000)
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)
+                self._emit_event(
+                    sprint,
+                    actor_role="CEO",
+                    kind="decision",
+                    bubble_type="speech",
+                    room="boardroom",
+                    mood="excited",
+                    title=f"CEO Decision: {decision.action}",
+                    text=decision.rationale or f"Executing {decision.action}: {decision.title or decision.improve_title}",
+                    detail=decision.model_dump_json(indent=2),
+                    duration_ms=dt_dec,
+                    metadata={
+                        "action": decision.action,
+                        "title": decision.title or decision.improve_title,
+                        "thesis": decision.thesis,
+                    },
+                )
 
             # 5. Apply inline roster changes alongside any normal sprint decision, then execute
             roster_notes: List[str] = []
@@ -762,6 +1116,7 @@ class BoardroomOrchestrator:
                 _, roster_notes = self.scaler.apply_inline_roster_changes(decision)
                 if roster_notes:
                     logger.info("Inline roster updates: %s", "; ".join(roster_notes))
+                    self._emit_roster_events(sprint, roster_notes)
 
             if decision is not None:
                 sprint.outcome_summary = self._execute_decision(
@@ -787,6 +1142,21 @@ class BoardroomOrchestrator:
         sprint.llm_calls_used = self.llm.calls_made_in_run
         sprint.model_usage = dict(getattr(self.llm, "model_usage", {}))
         sprint.finished_at = utc_now()
+        self._emit_event(
+            sprint,
+            actor_role="CEO",
+            kind="sprint_end",
+            bubble_type="speech",
+            room="boardroom",
+            mood="celebrating" if sprint.status == "completed" else "alert",
+            title=f"Sprint Finished ({sprint.status})",
+            text=sprint.outcome_summary,
+            metadata={
+                "status": sprint.status,
+                "llm_calls_used": sprint.llm_calls_used,
+                "model_usage": sprint.model_usage,
+            },
+        )
 
         company = self.state_store.load_company_state()
         company.sprint_count += 1
@@ -835,18 +1205,42 @@ class BoardroomOrchestrator:
             )
             if created:
                 self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+            self._emit_event(
+                sprint,
+                actor_role="CEO",
+                kind="human_request",
+                bubble_type="speech",
+                room="boardroom",
+                mood="alert",
+                title=f"Owner Request: {req.title}",
+                text=req.why_needed[:220],
+                detail=req.instructions,
+                venture_id=decision.target_venture_id,
+            )
             return f"Requested owner help ({req.request_id}): {req.title}"
 
         if decision.action == "update_company_config":
             _, summary = self.scaler.apply_ceo_config_update(decision)
+            self._emit_roster_events(sprint, [n.strip() for n in summary.split(";") if n.strip()])
             return f"Updated company config: {summary}"
 
         if decision.action == "self_improve":
             si_notes, _ = self._run_stage_specialists(
                 SpecialtyStage.SELF_IMPROVE,
                 f"Title: {decision.improve_title or decision.title}\nGoal: {decision.improve_goal or decision.rationale}",
+                sprint=sprint,
             )
             si_playbook = f"{playbook_text}\n\n{si_notes}".strip() if si_notes else playbook_text
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="self_improve",
+                bubble_type="thought",
+                room="builder_desk",
+                mood="thinking",
+                title=f"Self-Improve: {decision.improve_title or decision.title}",
+                text=decision.improve_goal or decision.rationale or "Upgrading company tooling.",
+            )
             rec = self.self_improve_engine.run_improvement(
                 title=decision.improve_title or decision.title or "Autonomous Tool Upgrade",
                 goal=decision.improve_goal or decision.rationale or "Add missing capability with tests.",
@@ -862,6 +1256,17 @@ class BoardroomOrchestrator:
             job = self.enqueue_deep_think_job(
                 prompt=decision.deep_think_prompt or decision.rationale or "Deep strategic & architectural analysis.",
                 context=decision.deep_think_context or playbook_text,
+                venture_id=decision.target_venture_id,
+            )
+            self._emit_event(
+                sprint,
+                actor_role="CEO",
+                kind="gpu_queue",
+                bubble_type="action",
+                room="gpu_rack",
+                mood="thinking",
+                title=f"Queued Deep-Think GPU Job {job.job_id}",
+                text=f"Offloading deep analysis ({job.estimated_cu:.2f} CU) to Colab GPU worker.",
                 venture_id=decision.target_venture_id,
             )
             return f"Queued Colab deep_think_llm burst job {job.job_id} ({job.estimated_cu:.2f} CU)."
@@ -924,10 +1329,35 @@ class BoardroomOrchestrator:
                 build_notes, build_names = self._run_stage_specialists(
                     SpecialtyStage.BUILD,
                     f"Building core files for {venture.title}: {venture.thesis}",
+                    sprint=sprint,
                 )
                 self._record_venture_contributors(venture, build_names)
                 eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="build_step",
+                    bubble_type="thought",
+                    room="builder_desk",
+                    mood="thinking",
+                    title=f"Building Core: {venture.title}",
+                    text=f"Coding index.html, styles.css, app.js, and data.js for {venture.title}...",
+                    venture_id=venture.venture_id,
+                )
+                t_b = time.perf_counter()
                 venture = plugin.run_build_core_phase(venture, playbook_text=eff_pb)
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="build_step",
+                    bubble_type="action",
+                    room="builder_desk",
+                    mood="neutral",
+                    title=f"Core Build Complete: {venture.title}",
+                    text=f"Core files written; advancing to {venture.phase.value}.",
+                    duration_ms=int((time.perf_counter() - t_b) * 1000),
+                    venture_id=venture.venture_id,
+                )
                 self.state_store.upsert_venture(venture)
                 passed, venture, _ = self._validate_and_qa_with_repairs(
                     plugin, venture, sprint, run_qa_critic=False
@@ -940,11 +1370,36 @@ class BoardroomOrchestrator:
                 build_notes, build_names = self._run_stage_specialists(
                     SpecialtyStage.BUILD,
                     f"Polishing {venture.title}: {venture.thesis}",
+                    sprint=sprint,
                 )
                 if build_names:
                     self._record_venture_contributors(venture, build_names)
                     venture.metadata["specialist_build_notes"] = build_notes
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="build_step",
+                    bubble_type="thought",
+                    room="builder_desk",
+                    mood="thinking",
+                    title=f"Polishing & Docs: {venture.title}",
+                    text=f"Writing guide.md, README.md, and running polish checks for {venture.title}...",
+                    venture_id=venture.venture_id,
+                )
+                t_b = time.perf_counter()
                 venture = plugin.run_build_polish_phase(venture)
+                self._emit_event(
+                    sprint,
+                    actor_role="BUILDER",
+                    kind="build_step",
+                    bubble_type="action",
+                    room="builder_desk",
+                    mood="neutral",
+                    title=f"Polish Complete: {venture.title}",
+                    text=f"Package bundled; advancing to {venture.phase.value}.",
+                    duration_ms=int((time.perf_counter() - t_b) * 1000),
+                    venture_id=venture.venture_id,
+                )
                 self.state_store.upsert_venture(venture)
                 passed, venture, _ = self._validate_and_qa_with_repairs(
                     plugin, venture, sprint, run_qa_critic=False
@@ -957,11 +1412,36 @@ class BoardroomOrchestrator:
                 growth_notes, growth_names = self._run_stage_specialists(
                     SpecialtyStage.GROWTH,
                     f"Preparing launch & conversion copy for {venture.title}: {venture.thesis}",
+                    sprint=sprint,
                 )
                 if growth_names:
                     self._record_venture_contributors(venture, growth_names)
                     venture.metadata["specialist_growth_notes"] = growth_notes
+                self._emit_event(
+                    sprint,
+                    actor_role="GROWTH",
+                    kind="build_step",
+                    bubble_type="thought",
+                    room="growth_desk",
+                    mood="thinking",
+                    title=f"Launch Prep: {venture.title}",
+                    text=f"Crafting SEO title, landing copy, and social posts for {venture.title}...",
+                    venture_id=venture.venture_id,
+                )
+                t_g = time.perf_counter()
                 venture = plugin.run_launch_prep_phase(venture)
+                self._emit_event(
+                    sprint,
+                    actor_role="GROWTH",
+                    kind="build_step",
+                    bubble_type="action",
+                    room="growth_desk",
+                    mood="neutral",
+                    title=f"Launch Kit Ready: {venture.title}",
+                    text=f"Growth kit attached; submitting {venture.title} for QA review.",
+                    duration_ms=int((time.perf_counter() - t_g) * 1000),
+                    venture_id=venture.venture_id,
+                )
                 self.state_store.upsert_venture(venture)
                 passed, venture, qa_result = self._validate_and_qa_with_repairs(
                     plugin, venture, sprint, run_qa_critic=True
@@ -974,7 +1454,7 @@ class BoardroomOrchestrator:
                         )
                     return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
                 return self._publish_or_request_secrets(
-                    plugin, venture, qa_result.score if qa_result else venture.qa_score
+                    plugin, venture, qa_result.score if qa_result else venture.qa_score, sprint=sprint
                 )
 
             return f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
@@ -1006,7 +1486,7 @@ class BoardroomOrchestrator:
                     )
                 return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
             return self._publish_or_request_secrets(
-                plugin, venture, qa_result.score if qa_result else venture.qa_score
+                plugin, venture, qa_result.score if qa_result else venture.qa_score, sprint=sprint
             )
 
         # launch_venture or resume_gpu_venture
@@ -1040,31 +1520,73 @@ class BoardroomOrchestrator:
             build_notes, build_names = self._run_stage_specialists(
                 SpecialtyStage.BUILD,
                 f"Spec & architecture for {venture.title}: {venture.thesis}",
+                sprint=sprint,
             )
             self._record_venture_contributors(venture, build_names)
             eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
+            t_sp = time.perf_counter()
             venture = plugin.run_spec_phase(venture, playbook_text=eff_pb)
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="plan_spec",
+                bubble_type="thought",
+                room="whiteboard",
+                mood="thinking",
+                title=f"Architecture Spec: {venture.title}",
+                text=f"Designed spec & acceptance criteria for {venture.title}.",
+                detail=json.dumps(venture.spec, indent=2),
+                duration_ms=int((time.perf_counter() - t_sp) * 1000),
+                venture_id=venture.venture_id,
+                metadata={"spec": venture.spec},
+            )
             self.state_store.upsert_venture(venture)
             return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
 
         build_notes, build_names = self._run_stage_specialists(
             SpecialtyStage.BUILD,
             f"Building {venture.title}: {venture.thesis}",
+            sprint=sprint,
         )
         self._record_venture_contributors(venture, build_names)
         growth_notes, growth_names = self._run_stage_specialists(
             SpecialtyStage.GROWTH,
             f"Launch copy & positioning for {venture.title}: {venture.thesis}",
+            sprint=sprint,
         )
         if growth_names:
             self._record_venture_contributors(venture, growth_names)
             venture.metadata["specialist_growth_notes"] = growth_notes
 
+        self._emit_event(
+            sprint,
+            actor_role="BUILDER",
+            kind="build_step",
+            bubble_type="thought",
+            room="builder_desk",
+            mood="thinking",
+            title=f"Building {venture.title}",
+            text=f"Assembling {venture.title} ({venture.venture_type.value})...",
+            venture_id=venture.venture_id,
+        )
         eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
+        t_bld = time.perf_counter()
         if isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
             venture = plugin.build(venture, playbook_text=eff_pb)
         else:
             venture = plugin.build(venture)
+        self._emit_event(
+            sprint,
+            actor_role="BUILDER",
+            kind="build_step",
+            bubble_type="action",
+            room="builder_desk",
+            mood="neutral",
+            title=f"Build Ready: {venture.title}",
+            text=f"Completed build for {venture.title}; sending to QA.",
+            duration_ms=int((time.perf_counter() - t_bld) * 1000),
+            venture_id=venture.venture_id,
+        )
         self.state_store.upsert_venture(venture)
 
         if venture.status == VentureStatus.AWAITING_GPU:
@@ -1078,6 +1600,17 @@ class BoardroomOrchestrator:
                         "/blob/main/colab/gpu_burst_worker.ipynb"
                     )
                 self.telegram.send_gpu_burst_alert(job, colab_url=colab_url)
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="gpu_queue",
+                bubble_type="action",
+                room="gpu_rack",
+                mood="thinking",
+                title=f"Queued GPU Job {venture.gpu_job_id}",
+                text=f"Waiting for Colab GPU render for {venture.title}.",
+                venture_id=venture.venture_id,
+            )
             return f"Built spec for {venture.title}; queued Colab GPU job {venture.gpu_job_id}."
 
         passed, venture, qa_result = self._validate_and_qa_with_repairs(
@@ -1092,5 +1625,5 @@ class BoardroomOrchestrator:
             return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
 
         return self._publish_or_request_secrets(
-            plugin, venture, qa_result.score if qa_result else venture.qa_score
+            plugin, venture, qa_result.score if qa_result else venture.qa_score, sprint=sprint
         )

@@ -16,6 +16,7 @@ from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
 from avc.scaling import CompanyScaler
+from avc.server import serve_office
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -116,6 +117,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("playbook", help="Print the current institutional company playbook.")
     sub.add_parser("config", help="Print the current dynamic company scaling configuration.")
     sub.add_parser("research-preview", help="Fetch and print live market research signals.")
+
+    p_serve = sub.add_parser("serve", help="Start on-demand local Office HQ live viewer (SSE).")
+    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_serve.add_argument("--port", type=int, default=8790, help="Bind port (default: 8790).")
+    p_serve.add_argument("--open", action="store_true", help="Open Office HQ in your default browser.")
 
     args = parser.parse_args(argv)
 
@@ -252,6 +258,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         scraper = MarketResearchScraper()
         digest = scraper.gather_digest()
         print(digest.to_prompt_text())
+        return 0
+
+    if args.command == "serve":
+        serve_office(
+            state_store,
+            host=args.host,
+            port=args.port,
+            open_browser=args.open,
+        )
         return 0
 
     return 1

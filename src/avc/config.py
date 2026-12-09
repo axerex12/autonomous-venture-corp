@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
-    dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")
+    dry_run: bool = Field(default=False, validation_alias="AVC_DRY_RUN")
     model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
     fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")
     use_search_grounding: bool = Field(default=False, validation_alias="AVC_USE_SEARCH_GROUNDING")
