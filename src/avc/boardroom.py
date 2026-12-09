@@ -171,6 +171,7 @@ class BoardroomOrchestrator:
                     refresh_token=settings.youtube_refresh_token,
                     dry_run=settings.dry_run,
                 ),
+                checkout_publisher=digital_publisher,
             )
         )
         self.registry.register(
@@ -182,6 +183,7 @@ class BoardroomOrchestrator:
                 enable_playwright=settings.enable_playwright_check,
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
+                checkout_publisher=digital_publisher,
             )
         )
 

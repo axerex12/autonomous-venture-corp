@@ -504,6 +504,14 @@ function render(data) {
       storeA.rel = "noopener noreferrer";
       links.push(storeA);
     }
+    const checkoutUrl = v.metadata && v.metadata.checkout_url;
+    if (checkoutUrl && checkoutUrl !== v.published_url) {
+      const chkA = el("a", "", "Checkout");
+      chkA.href = checkoutUrl;
+      chkA.target = "_blank";
+      chkA.rel = "noopener noreferrer";
+      links.push(chkA);
+    }
     if (links.length === 0) {
       linkTd.textContent = "-";
     } else {

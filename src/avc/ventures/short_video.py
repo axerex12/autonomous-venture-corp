@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import httpx
 
@@ -21,6 +22,9 @@ from avc.models import (
 )
 from avc.state import StateStore
 from avc.ventures.base import VenturePlugin
+from avc.ventures.digital_product import LemonSqueezyPublisher, StripePublisher
+
+logger = logging.getLogger(__name__)
 
 
 def _format_srt_timestamp(seconds: int) -> str:
@@ -131,11 +135,23 @@ class ShortVideoPlugin(VenturePlugin):
         builder: BuilderAgent,
         growth: GrowthAgent,
         publisher: YouTubePublisher,
+        checkout_publisher: Optional[StripePublisher | LemonSqueezyPublisher] = None,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
         self.growth = growth
         self.publisher = publisher
+        self.checkout_publisher = checkout_publisher
+
+    def _can_create_checkout(self) -> bool:
+        pub = self.checkout_publisher
+        if pub is None:
+            return False
+        if pub.dry_run:
+            return True
+        if isinstance(pub, StripePublisher):
+            return bool(pub.secret_key)
+        return bool(getattr(pub, "api_key", "") and getattr(pub, "store_id", ""))
 
     def build(self, venture: VentureRecord) -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
@@ -228,6 +244,23 @@ class ShortVideoPlugin(VenturePlugin):
         return True, []
 
     def publish(self, venture: VentureRecord) -> VentureRecord:
+        if (
+            not venture.metadata.get("checkout_url")
+            and self._can_create_checkout()
+            and self.checkout_publisher is not None
+        ):
+            try:
+                if venture.price_cents <= 0:
+                    venture.price_cents = 900
+                desc = str(venture.metadata.get("description") or venture.thesis)
+                ext_id, checkout_url = self.checkout_publisher.create_product(venture, desc)
+                venture.metadata["checkout_url"] = checkout_url
+                venture.metadata["checkout_external_id"] = ext_id
+                if checkout_url and checkout_url not in desc:
+                    venture.metadata["description"] = f"{desc}\n\nGet it / Support here: {checkout_url}".strip()
+            except Exception as exc:
+                logger.warning("Checkout link creation failed for %s: %s", venture.venture_id, exc)
+
         video_path = Path(venture.bundle_path)
         vid, url = self.publisher.upload_video(venture, video_path=video_path)
         venture.external_id = vid
@@ -239,5 +272,6 @@ class ShortVideoPlugin(VenturePlugin):
         return venture
 
     def sync_metrics(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
-        # YouTube AdSense revenue requires YouTube Analytics API + Partner threshold; v1 returns [] safely.
+        if self.checkout_publisher is not None:
+            return self.checkout_publisher.sync_revenue(ventures)
         return []

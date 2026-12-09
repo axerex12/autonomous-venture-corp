@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 import zipfile
 from pathlib import Path
@@ -26,7 +27,13 @@ from avc.validator import (
     validate_bundle_zip,
 )
 from avc.ventures.base import VenturePlugin
-from avc.ventures.digital_product import _safe_artifact_path
+from avc.ventures.digital_product import (
+    LemonSqueezyPublisher,
+    StripePublisher,
+    _safe_artifact_path,
+)
+
+logger = logging.getLogger(__name__)
 
 _PACKAGEABLE_SUFFIXES = {".html", ".css", ".js", ".md", ".svg", ".txt"}
 
@@ -75,6 +82,7 @@ class WildcardExperimentPlugin(VenturePlugin):
         enable_playwright: bool = True,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
+        checkout_publisher: Optional[StripePublisher | LemonSqueezyPublisher] = None,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
@@ -83,6 +91,17 @@ class WildcardExperimentPlugin(VenturePlugin):
         self.enable_playwright = enable_playwright
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=dry_run)
+        self.checkout_publisher = checkout_publisher
+
+    def _can_create_checkout(self) -> bool:
+        pub = self.checkout_publisher
+        if pub is None:
+            return False
+        if pub.dry_run:
+            return True
+        if isinstance(pub, StripePublisher):
+            return bool(pub.secret_key)
+        return bool(getattr(pub, "api_key", "") and getattr(pub, "store_id", ""))
 
     @staticmethod
     def _write_files_safely(artifact_dir: Path, files: Dict[str, str]) -> None:
@@ -417,11 +436,26 @@ class WildcardExperimentPlugin(VenturePlugin):
         keywords = list(venture.metadata.get("keywords") or [])
         monetization_hook = str(venture.metadata.get("monetization_hook") or "")
         checkout_url = str(venture.metadata.get("checkout_url") or "")
+        checkout_ext_id = str(venture.metadata.get("checkout_external_id") or "")
         features = list(
             venture.metadata.get("features")
             or (venture.spec.get("features") if isinstance(venture.spec, dict) else [])
             or []
         )
+
+        if not checkout_url and self._can_create_checkout() and self.checkout_publisher is not None:
+            try:
+                if venture.price_cents <= 0:
+                    venture.price_cents = 900
+                checkout_ext_id, checkout_url = self.checkout_publisher.create_product(
+                    venture, sales_copy
+                )
+                venture.metadata["checkout_url"] = checkout_url
+                venture.metadata["checkout_external_id"] = checkout_ext_id
+            except Exception as exc:
+                logger.warning("Checkout link creation failed for %s: %s", venture.venture_id, exc)
+                checkout_url = ""
+                checkout_ext_id = ""
 
         _, live_url = deploy_experiment_page(
             docs_dir=self.state_store.docs_dir,
@@ -439,9 +473,13 @@ class WildcardExperimentPlugin(VenturePlugin):
             checkout_url=checkout_url,
         )
 
-        venture.external_id = f"exp_{venture.venture_id}"
-        venture.published_url = live_url
         venture.demo_url = live_url
+        if not self.dry_run and checkout_url:
+            venture.external_id = checkout_ext_id or f"exp_{venture.venture_id}"
+            venture.published_url = checkout_url
+        else:
+            venture.external_id = f"exp_{venture.venture_id}"
+            venture.published_url = live_url
         venture.dry_run = self.dry_run
 
         promo_summary = self.promo_publisher.run_promo_campaign(
@@ -483,4 +521,6 @@ class WildcardExperimentPlugin(VenturePlugin):
         return venture
 
     def sync_metrics(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        if self.checkout_publisher is not None:
+            return self.checkout_publisher.sync_revenue(ventures)
         return []
