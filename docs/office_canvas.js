@@ -48,6 +48,7 @@
       this.canvas = options.canvas;
       this.ctx = this.canvas.getContext("2d");
       this.ctx.imageSmoothingEnabled = false;
+      this.labelLayer = options.labelLayer || null;
       this.bubbleLayer = options.bubbleLayer;
       this.captionEl = options.captionEl;
 
@@ -70,8 +71,9 @@
       this.ecoPaused = false;
 
       this.particles = [];
-      this.stamps = [];
       this.activeBubble = null;
+      this.actorLabelEls = new Map();
+      this.wbProjectEl = null;
       this.stepAdvanceAt = 0;
       this.idleTimer = 0;
       this.gpuQueuedCount = 0;
@@ -80,9 +82,85 @@
       this.lastFrameTime = 0;
       this.rafId = null;
 
+      this.initLabels();
       this.syncBaseCast([]);
       this.bindEvents();
       this.startLoop();
+    }
+
+    initLabels() {
+      if (!this.labelLayer) return;
+      this.labelLayer.innerHTML = "";
+      this.actorLabelEls.clear();
+
+      const wb = document.createElement("div");
+      wb.className = "wb-overlay";
+      const wbHead = document.createElement("div");
+      wbHead.className = "wb-heading";
+      wbHead.textContent = "STRATEGY BOARD";
+      const wbProj = document.createElement("div");
+      wbProj.className = "wb-project";
+      wbProj.textContent = this.whiteboardLabel || "READY";
+      wb.appendChild(wbHead);
+      wb.appendChild(wbProj);
+      this.labelLayer.appendChild(wb);
+      this.wbProjectEl = wbProj;
+
+      const zones = [
+        { text: "RESEARCH", x: 15.8, y: 19.5 },
+        { text: "GPU RACK", x: 91.5, y: 24.5 },
+        { text: "COFFEE", x: 91.5, y: 33.5 },
+        { text: "BOARDROOM", x: 50.0, y: 64.5 },
+        { text: "BUILD LAB", x: 18.5, y: 85.5 },
+        { text: "GROWTH", x: 50.5, y: 86.0 },
+        { text: "QA LAB", x: 81.0, y: 83.0 },
+        { text: "DOOR", x: 94.5, y: 88.0 },
+      ];
+      zones.forEach((z) => {
+        const el = document.createElement("div");
+        el.className = "zone-label";
+        el.textContent = z.text;
+        el.style.left = `${z.x}%`;
+        el.style.top = `${z.y}%`;
+        this.labelLayer.appendChild(el);
+      });
+    }
+
+    syncActorLabels() {
+      if (!this.labelLayer) return;
+      for (const [id, tag] of this.actorLabelEls.entries()) {
+        if (!this.actors.has(id)) {
+          tag.remove();
+          this.actorLabelEls.delete(id);
+        }
+      }
+      for (const actor of this.actors.values()) {
+        let tag = this.actorLabelEls.get(actor.id);
+        const firstName = actor.profile.name.split(" ")[0];
+        if (!tag) {
+          tag = document.createElement("div");
+          tag.className = "actor-tag";
+          this.labelLayer.appendChild(tag);
+          this.actorLabelEls.set(actor.id, tag);
+        }
+        if (tag.textContent !== firstName) {
+          tag.textContent = firstName;
+        }
+        tag.style.color = actor.profile.look.accent || "#f8fafc";
+        tag.style.left = `${(actor.x / WIDTH) * 100}%`;
+        tag.style.top = `${((actor.y + 5) / HEIGHT) * 100}%`;
+      }
+    }
+
+    showVetoStamp(x, y) {
+      if (!this.labelLayer) return;
+      const stamp = document.createElement("div");
+      stamp.className = "veto-stamp";
+      stamp.textContent = "VETO!";
+      stamp.style.left = `${clamp((x / WIDTH) * 100, 12, 88)}%`;
+      stamp.style.top = `${clamp(((y - 24) / HEIGHT) * 100, 12, 85)}%`;
+      this.labelLayer.appendChild(stamp);
+      setTimeout(() => stamp.remove(), 1700);
     }
 
     bindEvents() {
@@ -158,9 +236,6 @@
       c.fillRect(187, 10, 106, 24);
       c.fillStyle = "#64748b";
       c.fillRect(190, 37, 100, 2);
-      c.fillStyle = "#0f172a";
-      c.font = "bold 6px monospace";
-      c.fillText("STRATEGY BOARD", 192, 17);
 
       // Potted plants
       const drawPlant = (x, y) => {
@@ -270,18 +345,6 @@
       drawPlant(140, 60);
       drawPlant(344, 60);
       drawPlant(18, 248);
-
-      // Zone Labels
-      c.fillStyle = "#94a3b8";
-      c.font = "6px monospace";
-      c.fillText("RESEARCH", 52, 58);
-      c.fillText("BOARDROOM", 218, 178);
-      c.fillText("BUILD LAB", 56, 228);
-      c.fillText("GROWTH", 224, 228);
-      c.fillText("QA LAB", 372, 220);
-      c.fillText("GPU RACK", 422, 68);
-      c.fillText("COFFEE", 426, 134);
-      c.fillText("DOOR", 446, 245);
     }
 
     syncBaseCast(specialists) {
@@ -385,10 +448,13 @@
       this.activeBubble = null;
       this.clearBubbleDOM();
       this.particles = [];
-      this.stamps = [];
       this.whiteboardLabel = (sprint && sprint.decision && sprint.decision.title)
-        ? sprint.decision.title.slice(0, 16)
+        ? sprint.decision.title.slice(0, 18)
         : "SPRINT";
+      if (this.wbProjectEl) {
+        this.wbProjectEl.textContent = this.whiteboardLabel;
+      }
+      this.syncActorLabels();
       this.setPlaying(false);
       if (this.events.length > 0) {
         this.applyEvent(0, true);
@@ -492,7 +558,7 @@
         actor.targetY = door.y;
         if (!silent && window.AVCOkamiVoice) window.AVCOkamiVoice.playSfx(ev.kind === "roster_fire" ? "fire" : "retire");
       } else if (ev.kind === "qa_veto") {
-        this.stamps.push({ x: actor.x, y: actor.y - 24, life: 55, text: "VETO!" });
+        this.showVetoStamp(actor.x, actor.y);
         if (!silent && window.AVCOkamiVoice) window.AVCOkamiVoice.playSfx("qa_veto");
       } else if (ev.kind === "qa_pass" || ev.kind === "publish") {
         this.spawnConfetti(actor.x, actor.y - 16, ev.kind === "publish" ? 28 : 16);
@@ -502,7 +568,10 @@
       }
 
       if (ev.kind === "decision" && ev.metadata && ev.metadata.title) {
-        this.whiteboardLabel = String(ev.metadata.title).slice(0, 16);
+        this.whiteboardLabel = String(ev.metadata.title).slice(0, 18);
+        if (this.wbProjectEl) {
+          this.wbProjectEl.textContent = this.whiteboardLabel;
+        }
       }
 
       this.showBubbleForEvent(actor, ev, silent);
@@ -694,18 +763,13 @@
         }
       }
 
-      // Update confetti & stamps
+      // Update confetti
       this.particles = this.particles.filter((p) => {
         p.x += p.vx;
         p.y += p.vy;
         p.vy += 0.08;
         p.life -= 1;
         return p.life > 0;
-      });
-      this.stamps = this.stamps.filter((s) => {
-        s.y -= 0.15;
-        s.life -= 1;
-        return s.life > 0;
       });
     }
 
@@ -723,11 +787,6 @@
         ctx.fillRect(428, sy, 3, 2);
       }
 
-      // Whiteboard live label
-      ctx.fillStyle = "#0284c7";
-      ctx.font = "bold 6px monospace";
-      ctx.fillText(this.whiteboardLabel, 192, 26);
-
       // Coffee steam pixels
       const steamOffset = Math.floor(this.tick / 6) % 4;
       ctx.fillStyle = "rgba(248, 250, 252, 0.55)";
@@ -739,20 +798,12 @@
       for (const actor of sorted) {
         this.drawCharacter(ctx, actor);
       }
+      this.syncActorLabels();
 
       // Confetti
       for (const p of this.particles) {
         ctx.fillStyle = p.color;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
-      }
-
-      // QA Veto stamps
-      for (const s of this.stamps) {
-        ctx.fillStyle = "#ef4444";
-        ctx.fillRect(Math.round(s.x - 14), Math.round(s.y - 6), 28, 10);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 7px monospace";
-        ctx.fillText(s.text, Math.round(s.x - 11), Math.round(s.y + 1));
       }
     }
 
@@ -829,16 +880,6 @@
         ctx.fillStyle = "#ef4444";
         ctx.fillRect(x + 4, y - 10, 3, 4);
       }
-
-      // Name pill below feet
-      const firstName = actor.profile.name.split(" ")[0];
-      ctx.font = "bold 6px monospace";
-      const tw = ctx.measureText(firstName).width;
-      const pw = Math.max(18, Math.ceil(tw) + 4);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(Math.round(x - pw / 2), Math.round(actor.y) + 5, pw, 8);
-      ctx.fillStyle = look.accent || "#f8fafc";
-      ctx.fillText(firstName, Math.round(x - tw / 2), Math.round(actor.y) + 11);
     }
   }
 

@@ -1,6 +1,4 @@
 (function () {
-  const STORAGE_KEY = "avc_roster_overrides_v1";
-
   const DEFAULT_CORE_CAST = {
     CEO: {
       id: "CEO",
@@ -116,31 +114,6 @@
     return h >>> 0;
   }
 
-  function loadOverrides() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (err) {
-      return {};
-    }
-  }
-
-  function saveOverrides(overrides) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides || {}));
-    } catch (err) {
-      // Ignore storage quota issues
-    }
-  }
-
-  function resetOverrides() {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (err) {
-      // Ignore
-    }
-  }
-
   function buildVoiceForGender(gender, seed) {
     const offset = ((seed % 5) - 2) * 7;
     if (gender === "M") {
@@ -169,23 +142,7 @@
 
   function getCoreCharacter(role) {
     const key = String(role || "CEO").toUpperCase();
-    const base = DEFAULT_CORE_CAST[key] || DEFAULT_CORE_CAST.CEO;
-    const overrides = loadOverrides();
-    const ov = overrides[key];
-    if (!ov) return base;
-    const gender = ov.gender === "M" || ov.gender === "F" ? ov.gender : base.gender;
-    const voice = ov.gender && ov.gender !== base.gender
-      ? buildVoiceForGender(gender, key.charCodeAt(0))
-      : { ...base.voice };
-    if (typeof ov.pitchDelta === "number" && !Number.isNaN(ov.pitchDelta)) {
-      voice.baseHz = Math.max(95, Math.min(440, voice.baseHz + ov.pitchDelta));
-    }
-    return {
-      ...base,
-      name: (ov.name && ov.name.trim()) ? ov.name.trim() : base.name,
-      gender,
-      voice,
-    };
+    return DEFAULT_CORE_CAST[key] || DEFAULT_CORE_CAST.CEO;
   }
 
   function getAllCoreCharacters() {
@@ -456,9 +413,6 @@
     getCoreCharacter,
     getAllCoreCharacters,
     resolveCharacter,
-    loadOverrides,
-    saveOverrides,
-    resetOverrides,
     synthesizeSprintEvents,
     buildOfflineDemoSprint,
   };

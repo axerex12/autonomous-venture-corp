@@ -36,12 +36,14 @@ async function loadDashboard() {
 function ensureOfficeEngine() {
   if (officeEngine) return officeEngine;
   const canvas = document.getElementById("office-canvas");
+  const labelLayer = document.getElementById("label-layer");
   const bubbleLayer = document.getElementById("bubble-layer");
   const captionEl = document.getElementById("office-caption");
   if (!canvas || !window.AVCOffice) return null;
 
   officeEngine = window.AVCOffice.create({
     canvas,
+    labelLayer,
     bubbleLayer,
     captionEl,
     onStepChange: (idx, ev, events) => {
@@ -279,39 +281,6 @@ function openCharacterCard(profile) {
   card.classList.remove("hidden");
 }
 
-function openCastModal() {
-  const modal = document.getElementById("cast-modal");
-  const list = document.getElementById("cast-form-list");
-  if (!modal || !list || !window.AVCRoster) return;
-  list.innerHTML = "";
-  const roles = ["CEO", "RESEARCHER", "BUILDER", "GROWTH", "QA_CRITIC"];
-  roles.forEach((role) => {
-    const ch = window.AVCRoster.getCoreCharacter(role);
-    const row = el("div", "item cast-row");
-    row.appendChild(el("strong", "", role));
-    const nameInput = document.createElement("input");
-    nameInput.type = "text";
-    nameInput.value = ch.name;
-    nameInput.dataset.role = role;
-    nameInput.className = "cast-name-input";
-    row.appendChild(nameInput);
-
-    const genderSel = document.createElement("select");
-    genderSel.dataset.role = role;
-    genderSel.className = "cast-gender-select";
-    const optF = el("option", "", "Girl (High)");
-    optF.value = "F";
-    const optM = el("option", "", "Boy (Deep)");
-    optM.value = "M";
-    genderSel.appendChild(optF);
-    genderSel.appendChild(optM);
-    genderSel.value = ch.gender;
-    row.appendChild(genderSel);
-    list.appendChild(row);
-  });
-  modal.classList.remove("hidden");
-}
-
 function setupControls() {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => activateInspectorTab(btn.dataset.tab));
@@ -386,27 +355,6 @@ function setupControls() {
     if (selectedCharacterProfile && window.AVCOkamiVoice) {
       window.AVCOkamiVoice.previewVoice(selectedCharacterProfile.voice, `Hi, I am ${selectedCharacterProfile.name}!`);
     }
-  });
-
-  document.getElementById("btn-cast")?.addEventListener("click", openCastModal);
-  document.getElementById("btn-close-cast")?.addEventListener("click", () => {
-    document.getElementById("cast-modal")?.classList.add("hidden");
-  });
-  document.getElementById("btn-reset-cast")?.addEventListener("click", () => {
-    window.AVCRoster?.resetOverrides();
-    document.getElementById("cast-modal")?.classList.add("hidden");
-    if (activeSprint) loadSprintIntoOffice(activeSprint, dashboardData?.ventures || []);
-  });
-  document.getElementById("btn-save-cast")?.addEventListener("click", () => {
-    const next = {};
-    document.querySelectorAll(".cast-name-input").forEach((inp) => {
-      const role = inp.dataset.role;
-      const gSel = document.querySelector(`.cast-gender-select[data-role="${role}"]`);
-      next[role] = { name: inp.value.trim(), gender: gSel ? gSel.value : "F" };
-    });
-    window.AVCRoster?.saveOverrides(next);
-    document.getElementById("cast-modal")?.classList.add("hidden");
-    if (activeSprint) loadSprintIntoOffice(activeSprint, dashboardData?.ventures || []);
   });
 }
 
