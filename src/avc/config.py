@@ -30,11 +30,12 @@ class Settings(BaseSettings):
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
     dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")
-    model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
-    fast_model: str = Field(default="gemini-3.5-flash-lite", validation_alias="AVC_FAST_MODEL")
+    model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_MODEL")
+    fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")
+    use_search_grounding: bool = Field(default=False, validation_alias="AVC_USE_SEARCH_GROUNDING")
     rpm_limit: int = Field(default=10, ge=1, validation_alias="AVC_RPM_LIMIT")
     daily_call_budget: int = Field(default=80, ge=1, validation_alias="AVC_DAILY_CALL_BUDGET")
-    max_debate_rounds: int = Field(default=2, ge=1, le=5, validation_alias="AVC_MAX_DEBATE_ROUNDS")
+    max_debate_rounds: int = Field(default=1, ge=1, le=5, validation_alias="AVC_MAX_DEBATE_ROUNDS")
     max_active_ventures: int = Field(default=3, ge=1, validation_alias="AVC_MAX_ACTIVE_VENTURES")
     qa_min_score: int = Field(default=75, ge=0, le=100, validation_alias="AVC_QA_MIN_SCORE")
     allowed_vendors: List[str] = Field(

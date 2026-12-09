@@ -92,7 +92,9 @@ class ResearcherAgent:
     def __init__(self, llm: LLMProtocol) -> None:
         self.llm = llm
 
-    def gather_brief(self, portfolio_summary: str, treasury_summary: str) -> tuple[str, ResearchBrief]:
+    def gather_brief(
+        self, portfolio_summary: str, treasury_summary: str, *, use_search: bool = False
+    ) -> tuple[str, ResearchBrief]:
         raw_notes = self.llm.generate_grounded_text(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.RESEARCHER],
             prompt=(
@@ -101,7 +103,7 @@ class ResearcherAgent:
                 f"Current Portfolio: {portfolio_summary}\n"
                 f"Treasury: {treasury_summary}"
             ),
-            use_search=True,
+            use_search=use_search,
         )
         brief = self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.RESEARCHER],

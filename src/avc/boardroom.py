@@ -258,7 +258,11 @@ class BoardroomOrchestrator:
                 decision = None
             else:
                 # 4. Run bounded 5-agent boardroom discussion
-                raw_notes, brief = self.researcher.gather_brief(portfolio_summary, treasury_summary)
+                raw_notes, brief = self.researcher.gather_brief(
+                    portfolio_summary,
+                    treasury_summary,
+                    use_search=self.settings.use_search_grounding,
+                )
                 sprint.research_brief = raw_notes
 
                 human_reqs_summary = json.dumps(
