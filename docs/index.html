@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomous Venture Corp — Command Center</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Autonomous Venture Corp</h1>
+      <p class="subtitle">5-Agent Self-Funded Venture Engine (Free-Tier Gemini + Colab GPU Bursts)</p>
+    </div>
+    <div class="badges">
+      <span id="mode-badge" class="badge">LOADING</span>
+      <span id="status-badge" class="badge">...</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card kpis">
+      <h2>Treasury &amp; Compute</h2>
+      <div class="kpi-row">
+        <div class="kpi">
+          <span class="label">Available Profit</span>
+          <strong id="kpi-balance">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Total Earned</span>
+          <strong id="kpi-earned">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Total Spent</span>
+          <strong id="kpi-spent">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Colab CU Est.</span>
+          <strong id="kpi-cu">0.0 / 200</strong>
+        </div>
+      </div>
+      <p class="meta" id="meta-line">Waiting for first sprint snapshot...</p>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Colab GPU Burst Queue</h2>
+        <a id="colab-link" class="btn hidden" target="_blank" rel="noopener noreferrer">Launch Colab Worker</a>
+      </div>
+      <div id="gpu-queue-list" class="list"></div>
+    </section>
+
+    <section class="card full-width">
+      <h2>Venture Portfolio</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>QA Score</th>
+              <th>Price</th>
+              <th>Earned</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody id="ventures-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card full-width">
+      <h2>Latest Boardroom Transcript</h2>
+      <div id="boardroom-summary" class="boardroom-summary"></div>
+      <div id="boardroom-messages" class="list"></div>
+    </section>
+
+    <section class="card full-width">
+      <h2>Recent Treasury Ledger</h2>
+      <div id="ledger-list" class="list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

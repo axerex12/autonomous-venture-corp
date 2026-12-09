@@ -1,0 +1,183 @@
+"""Pydantic v2 domain models for Autonomous Venture Corp."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+def utc_now() -> datetime:
+    """Return timezone-aware UTC timestamp."""
+    return datetime.now(timezone.utc)
+
+
+class AgentRole(str, Enum):
+    CEO = "CEO"
+    RESEARCHER = "RESEARCHER"
+    BUILDER = "BUILDER"
+    GROWTH = "GROWTH"
+    QA_CRITIC = "QA_CRITIC"
+
+
+class VentureType(str, Enum):
+    DIGITAL_PRODUCT = "digital_product"
+    SHORT_VIDEO = "short_video"
+
+
+class VentureStatus(str, Enum):
+    PROPOSED = "proposed"
+    BUILDING = "building"
+    AWAITING_GPU = "awaiting_gpu"
+    QA_REVIEW = "qa_review"
+    QA_REJECTED = "qa_rejected"
+    PUBLISHED = "published"
+    KILLED = "killed"
+
+
+class LedgerEntryType(str, Enum):
+    REVENUE = "revenue"
+    EXPENSE = "expense"
+
+
+class GPUJobStatus(str, Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class BoardroomMessage(BaseModel):
+    role: AgentRole
+    round_number: int = Field(ge=0)
+    summary: str
+    proposal_or_critique: str
+    recommended_action: str
+
+
+class BoardroomDecision(BaseModel):
+    action: Literal[
+        "launch_venture",
+        "resume_gpu_venture",
+        "reinvest_treasury",
+        "kill_venture",
+        "hold_and_monitor",
+    ]
+    venture_type: Optional[VentureType] = None
+    target_venture_id: Optional[str] = None
+    title: str = ""
+    thesis: str = ""
+    price_cents: int = Field(default=900, ge=0)
+    spend_vendor: Optional[str] = None
+    spend_amount_cents: int = Field(default=0, ge=0)
+    spend_purpose: str = ""
+    rationale: str = ""
+
+
+class QAReviewResult(BaseModel):
+    approved: bool
+    score: int = Field(ge=0, le=100)
+    policy_violations: List[str] = Field(default_factory=list)
+    blocking_issues: List[str] = Field(default_factory=list)
+    feedback: str = ""
+
+
+class SprintMeeting(BaseModel):
+    sprint_id: str
+    started_at: datetime = Field(default_factory=utc_now)
+    finished_at: Optional[datetime] = None
+    status: Literal["completed", "paused", "skipped_budget", "error"] = "completed"
+    research_brief: str = ""
+    messages: List[BoardroomMessage] = Field(default_factory=list)
+    decision: Optional[BoardroomDecision] = None
+    qa_result: Optional[QAReviewResult] = None
+    outcome_summary: str = ""
+    llm_calls_used: int = 0
+
+
+class VentureRecord(BaseModel):
+    venture_id: str
+    title: str
+    venture_type: VentureType
+    status: VentureStatus = VentureStatus.PROPOSED
+    thesis: str = ""
+    price_cents: int = Field(default=0, ge=0)
+    artifact_dir: str = ""
+    bundle_path: str = ""
+    external_id: str = ""
+    published_url: str = ""
+    dry_run: bool = True
+    qa_score: Optional[int] = None
+    qa_feedback: str = ""
+    gpu_job_id: Optional[str] = None
+    revenue_cents: int = Field(default=0, ge=0)
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class GPUJob(BaseModel):
+    job_id: str
+    venture_id: str
+    job_type: Literal["short_video_render", "image_pack"] = "short_video_render"
+    status: GPUJobStatus = GPUJobStatus.QUEUED
+    spec_path: str
+    output_path: str = ""
+    estimated_cu: float = Field(default=0.3, ge=0.0)
+    actual_cu: float = Field(default=0.0, ge=0.0)
+    error_message: str = ""
+    created_at: datetime = Field(default_factory=utc_now)
+    completed_at: Optional[datetime] = None
+
+
+class LedgerEntry(BaseModel):
+    entry_id: str
+    entry_type: LedgerEntryType
+    amount_cents: int = Field(gt=0)
+    vendor: str
+    venture_id: Optional[str] = None
+    description: str
+    external_ref: Optional[str] = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class SpendRequest(BaseModel):
+    vendor: str
+    amount_cents: int = Field(gt=0)
+    venture_id: Optional[str] = None
+    purpose: str
+
+
+class SpendDecision(BaseModel):
+    approved: bool
+    reason: str
+    available_before_cents: int
+    available_after_cents: int
+    ledger_entry_id: Optional[str] = None
+
+
+class CompanyState(BaseModel):
+    paused: bool = False
+    pause_reason: str = ""
+    sprint_count: int = 0
+    last_sprint_id: Optional[str] = None
+    last_sprint_at: Optional[datetime] = None
+    llm_calls_today: int = 0
+    llm_calls_date: str = ""
+    telegram_update_offset: int = 0
+    colab_cu_monthly_budget: float = 200.0
+    colab_cu_estimated_used: float = 0.0
+
+
+class DashboardSnapshot(BaseModel):
+    generated_at: datetime = Field(default_factory=utc_now)
+    dry_run: bool = True
+    company: CompanyState
+    treasury: Dict[str, int]
+    ventures: List[VentureRecord]
+    gpu_queue: List[GPUJob]
+    recent_ledger: List[LedgerEntry]
+    latest_sprint: Optional[SprintMeeting] = None
+    colab_notebook_url: str = ""

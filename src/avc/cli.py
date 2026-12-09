@@ -1,0 +1,175 @@
+"""Command-line interface for Autonomous Venture Corp (avc)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from avc.boardroom import BoardroomOrchestrator
+from avc.config import Settings
+from avc.llm import GeminiInteractionsClient, MockLLMClient
+from avc.models import GPUJobStatus, utc_now
+from avc.state import StateStore
+from avc.telegram_bot import TelegramController
+from avc.treasury import TreasuryManager
+
+
+def _build_runtime(
+    *,
+    dry_run_override: Optional[bool] = None,
+    mock_llm: bool = False,
+) -> tuple[Settings, StateStore, TreasuryManager, TelegramController, BoardroomOrchestrator]:
+    settings = Settings()
+    if dry_run_override is not None:
+        settings.dry_run = dry_run_override
+
+    state_store = StateStore(
+        state_dir=settings.resolved_state_dir,
+        docs_dir=settings.resolved_docs_dir,
+    )
+    treasury = TreasuryManager(state_store=state_store, allowed_vendors=settings.allowed_vendors)
+    telegram = TelegramController(
+        bot_token=settings.telegram_bot_token,
+        chat_id=settings.telegram_chat_id,
+        state_store=state_store,
+        treasury=treasury,
+    )
+    llm = (
+        MockLLMClient()
+        if mock_llm
+        else GeminiInteractionsClient(
+            api_key=settings.gemini_api_key,
+            model=settings.model,
+            fast_model=settings.fast_model,
+            rpm_limit=settings.rpm_limit,
+            daily_call_budget=settings.daily_call_budget,
+            state_store=state_store,
+        )
+    )
+    orchestrator = BoardroomOrchestrator(
+        settings=settings,
+        state_store=state_store,
+        llm=llm,
+        treasury=treasury,
+        telegram=telegram,
+    )
+    return settings, state_store, treasury, telegram, orchestrator
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(prog="avc", description="Autonomous Venture Corp CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_sprint = sub.add_parser("sprint", help="Run one autonomous boardroom sprint.")
+    mode_group = p_sprint.add_mutually_exclusive_group()
+    mode_group.add_argument("--dry-run", action="store_true", help="Force dry-run publishing mode.")
+    mode_group.add_argument("--live", action="store_true", help="Force live publishing mode.")
+    p_sprint.add_argument("--mock-llm", action="store_true", help="Use deterministic offline mock LLM.")
+
+    sub.add_parser("status", help="Print current company, treasury, and GPU queue status.")
+    sub.add_parser("pause", help="Activate emergency kill switch (pause future sprints).")
+    sub.add_parser("resume", help="Resume autonomous sprints.")
+    sub.add_parser("export-dashboard", help="Export docs/data/dashboard.json from current state.")
+
+    p_gpu = sub.add_parser("gpu-complete", help="Mark a Colab GPU job as completed.")
+    p_gpu.add_argument("job_id", help="ID of the GPU job to mark completed.")
+    p_gpu.add_argument("--output-path", required=True, help="Path to rendered output artifact.")
+    p_gpu.add_argument("--cu-used", type=float, default=0.3, help="Estimated Colab Compute Units used.")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "sprint":
+        override = True if args.dry_run else (False if args.live else None)
+        _, _, _, _, orchestrator = _build_runtime(dry_run_override=override, mock_llm=args.mock_llm)
+        sprint = orchestrator.run_sprint()
+        print(f"[{sprint.sprint_id}] status={sprint.status} | {sprint.outcome_summary}")
+        return 0 if sprint.status in ("completed", "paused", "skipped_budget") else 1
+
+    settings = Settings()
+    state_store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    treasury = TreasuryManager(state_store, settings.allowed_vendors)
+
+    if args.command == "status":
+        company = state_store.load_company_state()
+        ventures = state_store.load_ventures()
+        gpu_queue = state_store.load_gpu_queue()
+        print(
+            json.dumps(
+                {
+                    "paused": company.paused,
+                    "sprint_count": company.sprint_count,
+                    "treasury": treasury.summary(),
+                    "ventures_count": len(ventures),
+                    "gpu_queued": sum(1 for j in gpu_queue if j.status == GPUJobStatus.QUEUED),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "pause":
+        company = state_store.load_company_state()
+        company.paused = True
+        company.pause_reason = "Paused via CLI"
+        state_store.save_company_state(company)
+        state_store.export_dashboard(
+            dry_run=settings.dry_run,
+            treasury_summary=treasury.summary(),
+            github_repo_slug=settings.github_repo_slug,
+        )
+        print("Company PAUSED.")
+        return 0
+
+    if args.command == "resume":
+        company = state_store.load_company_state()
+        company.paused = False
+        company.pause_reason = ""
+        state_store.save_company_state(company)
+        state_store.export_dashboard(
+            dry_run=settings.dry_run,
+            treasury_summary=treasury.summary(),
+            github_repo_slug=settings.github_repo_slug,
+        )
+        print("Company RESUMED.")
+        return 0
+
+    if args.command == "export-dashboard":
+        out = state_store.export_dashboard(
+            dry_run=settings.dry_run,
+            treasury_summary=treasury.summary(),
+            github_repo_slug=settings.github_repo_slug,
+        )
+        print(f"Exported dashboard snapshot to {out}")
+        return 0
+
+    if args.command == "gpu-complete":
+        jobs = state_store.load_gpu_queue()
+        target = next((j for j in jobs if j.job_id == args.job_id), None)
+        if not target:
+            print(f"GPU job not found: {args.job_id}", file=sys.stderr)
+            return 1
+        target.status = GPUJobStatus.COMPLETED
+        target.output_path = str(Path(args.output_path))
+        target.actual_cu = args.cu_used
+        target.completed_at = utc_now()
+        state_store.upsert_gpu_job(target)
+
+        company = state_store.load_company_state()
+        company.colab_cu_estimated_used += args.cu_used
+        state_store.save_company_state(company)
+        state_store.export_dashboard(
+            dry_run=settings.dry_run,
+            treasury_summary=treasury.summary(),
+            github_repo_slug=settings.github_repo_slug,
+        )
+        print(f"Marked GPU job {args.job_id} COMPLETED -> {target.output_path}")
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

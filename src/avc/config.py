@@ -1,0 +1,76 @@
+"""Runtime configuration loaded from environment variables and .env."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import List
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+DEFAULT_ALLOWED_VENDORS = [
+    "gemini_api",
+    "colab_compute",
+    "cloudflare_registrar",
+    "namecheap_api",
+    "runpod_api",
+]
+
+
+class Settings(BaseSettings):
+    """Application settings with AVC_ prefix for core flags and direct names for external keys."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
+    )
+
+    # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
+    dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")
+    model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
+    fast_model: str = Field(default="gemini-3.5-flash-lite", validation_alias="AVC_FAST_MODEL")
+    rpm_limit: int = Field(default=10, ge=1, validation_alias="AVC_RPM_LIMIT")
+    daily_call_budget: int = Field(default=80, ge=1, validation_alias="AVC_DAILY_CALL_BUDGET")
+    max_debate_rounds: int = Field(default=2, ge=1, le=5, validation_alias="AVC_MAX_DEBATE_ROUNDS")
+    max_active_ventures: int = Field(default=3, ge=1, validation_alias="AVC_MAX_ACTIVE_VENTURES")
+    qa_min_score: int = Field(default=75, ge=0, le=100, validation_alias="AVC_QA_MIN_SCORE")
+    allowed_vendors: List[str] = Field(
+        default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),
+        validation_alias="AVC_ALLOWED_VENDORS",
+    )
+
+    # Paths
+    root_dir: Path = Field(default_factory=lambda: Path.cwd(), validation_alias="AVC_ROOT_DIR")
+    state_dir: Path | None = Field(default=None, validation_alias="AVC_STATE_DIR")
+    docs_dir: Path | None = Field(default=None, validation_alias="AVC_DOCS_DIR")
+
+    # External API keys (direct env var names)
+    gemini_api_key: str = Field(default="", validation_alias="GEMINI_API_KEY")
+    lemonsqueezy_api_key: str = Field(default="", validation_alias="LEMONSQUEEZY_API_KEY")
+    lemonsqueezy_store_id: str = Field(default="", validation_alias="LEMONSQUEEZY_STORE_ID")
+    youtube_client_id: str = Field(default="", validation_alias="YOUTUBE_CLIENT_ID")
+    youtube_client_secret: str = Field(default="", validation_alias="YOUTUBE_CLIENT_SECRET")
+    youtube_refresh_token: str = Field(default="", validation_alias="YOUTUBE_REFRESH_TOKEN")
+    telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
+    telegram_chat_id: str = Field(default="", validation_alias="TELEGRAM_CHAT_ID")
+    github_repo_slug: str = Field(default="", validation_alias="GITHUB_REPO_SLUG")
+
+    @field_validator("allowed_vendors", mode="before")
+    @classmethod
+    def _parse_allowed_vendors(cls, value: object) -> List[str]:
+        if isinstance(value, str):
+            return [v.strip() for v in value.split(",") if v.strip()]
+        if isinstance(value, list):
+            return [str(v).strip() for v in value if str(v).strip()]
+        return list(DEFAULT_ALLOWED_VENDORS)
+
+    @property
+    def resolved_state_dir(self) -> Path:
+        return self.state_dir if self.state_dir is not None else self.root_dir / "state"
+
+    @property
+    def resolved_docs_dir(self) -> Path:
+        return self.docs_dir if self.docs_dir is not None else self.root_dir / "docs"

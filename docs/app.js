@@ -1,0 +1,123 @@
+function fmtMoney(cents) {
+  return `$${((cents || 0) / 100).toFixed(2)}`;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function loadDashboard() {
+  try {
+    const res = await fetch("./data/dashboard.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    render(data);
+  } catch (err) {
+    document.getElementById("meta-line").textContent =
+      "No dashboard.json snapshot found yet. Run `avc sprint --dry-run --mock-llm` to generate one.";
+  }
+}
+
+function render(data) {
+  const modeBadge = document.getElementById("mode-badge");
+  modeBadge.textContent = data.dry_run ? "DRY-RUN" : "LIVE";
+  modeBadge.className = `badge ${data.dry_run ? "warn" : "ok"}`;
+
+  const statusBadge = document.getElementById("status-badge");
+  statusBadge.textContent = data.company.paused ? "PAUSED" : "ACTIVE";
+  statusBadge.className = `badge ${data.company.paused ? "err" : "ok"}`;
+
+  const t = data.treasury || {};
+  document.getElementById("kpi-balance").textContent = fmtMoney(t.available_balance_cents);
+  document.getElementById("kpi-earned").textContent = fmtMoney(t.total_revenue_cents);
+  document.getElementById("kpi-spent").textContent = fmtMoney(t.total_expense_cents);
+  document.getElementById("kpi-cu").textContent =
+    `${(data.company.colab_cu_estimated_used || 0).toFixed(1)} / ${data.company.colab_cu_monthly_budget || 200}`;
+
+  document.getElementById("meta-line").textContent =
+    `Sprints: ${data.company.sprint_count} | Last Sprint: ${data.company.last_sprint_id || "none"} | Updated: ${data.generated_at}`;
+
+  const colabLink = document.getElementById("colab-link");
+  if (data.colab_notebook_url) {
+    colabLink.href = data.colab_notebook_url;
+    colabLink.classList.remove("hidden");
+  }
+
+  // GPU Queue
+  const gpuList = document.getElementById("gpu-queue-list");
+  gpuList.innerHTML = "";
+  const jobs = data.gpu_queue || [];
+  if (jobs.length === 0) {
+    gpuList.appendChild(el("div", "item", "No Colab GPU jobs queued."));
+  } else {
+    jobs.slice().reverse().slice(0, 8).forEach((j) => {
+      const box = el("div", "item");
+      box.appendChild(el("div", "item-head", `${j.job_id} (${j.job_type}) — ${j.status.toUpperCase()}`));
+      box.appendChild(el("div", "", `Venture: ${j.venture_id} | Est CU: ${j.estimated_cu}`));
+      gpuList.appendChild(box);
+    });
+  }
+
+  // Ventures
+  const vBody = document.getElementById("ventures-body");
+  vBody.innerHTML = "";
+  (data.ventures || []).slice().reverse().forEach((v) => {
+    const tr = document.createElement("tr");
+    tr.appendChild(el("td", "", v.title));
+    tr.appendChild(el("td", "", v.venture_type));
+    tr.appendChild(el("td", "", v.status));
+    tr.appendChild(el("td", "", v.qa_score !== null && v.qa_score !== undefined ? `${v.qa_score}/100` : "-"));
+    tr.appendChild(el("td", "", fmtMoney(v.price_cents)));
+    tr.appendChild(el("td", "", fmtMoney(v.revenue_cents)));
+    const linkTd = document.createElement("td");
+    if (v.published_url) {
+      const a = el("a", "", v.dry_run ? "Dry-Run URL" : "Live URL");
+      a.href = v.published_url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      linkTd.appendChild(a);
+    } else {
+      linkTd.textContent = "-";
+    }
+    tr.appendChild(linkTd);
+    vBody.appendChild(tr);
+  });
+
+  // Boardroom
+  const summaryEl = document.getElementById("boardroom-summary");
+  const msgList = document.getElementById("boardroom-messages");
+  msgList.innerHTML = "";
+  const sprint = data.latest_sprint;
+  if (!sprint) {
+    summaryEl.textContent = "No boardroom transcript recorded yet.";
+  } else {
+    summaryEl.textContent = `[${sprint.sprint_id}] ${sprint.outcome_summary}`;
+    (sprint.messages || []).forEach((m) => {
+      const box = el("div", "item");
+      box.appendChild(el("div", "item-head", `${m.role} — Round ${m.round_number}`));
+      box.appendChild(el("div", "", m.proposal_or_critique));
+      msgList.appendChild(box);
+    });
+  }
+
+  // Ledger
+  const ledgerList = document.getElementById("ledger-list");
+  ledgerList.innerHTML = "";
+  const entries = data.recent_ledger || [];
+  if (entries.length === 0) {
+    ledgerList.appendChild(el("div", "item", "No ledger transactions yet ($0.00 starting budget)."));
+  } else {
+    entries.slice().reverse().forEach((e) => {
+      const box = el("div", "item");
+      const sign = e.entry_type === "revenue" ? "+" : "-";
+      box.appendChild(el("div", "item-head", `${e.entry_type.toUpperCase()} | ${e.vendor} | ${e.created_at}`));
+      box.appendChild(el("div", "", `${sign}${fmtMoney(e.amount_cents)} — ${e.description}`));
+      ledgerList.appendChild(box);
+    });
+  }
+}
+
+loadDashboard();

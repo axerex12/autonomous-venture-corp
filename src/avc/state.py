@@ -1,0 +1,192 @@
+"""Atomic JSON state persistence and GitHub Pages dashboard export."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import List, Optional, Type, TypeVar
+
+from pydantic import BaseModel
+
+from avc.models import (
+    CompanyState,
+    DashboardSnapshot,
+    GPUJob,
+    LedgerEntry,
+    SprintMeeting,
+    VentureRecord,
+)
+
+T = TypeVar("T", bound=BaseModel)
+
+
+class StateStore:
+    """Manages persistent JSON state under state/ and exports docs/data/dashboard.json."""
+
+    def __init__(self, state_dir: Path, docs_dir: Path) -> None:
+        self.state_dir = state_dir
+        self.docs_dir = docs_dir
+        self.sprints_dir = self.state_dir / "sprints"
+        self.artifacts_dir = self.state_dir / "artifacts"
+        self.ensure_dirs()
+
+    def ensure_dirs(self) -> None:
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.sprints_dir.mkdir(parents=True, exist_ok=True)
+        self.artifacts_dir.mkdir(parents=True, exist_ok=True)
+        (self.docs_dir / "data").mkdir(parents=True, exist_ok=True)
+
+    def _atomic_write_text(self, path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp_", suffix=".json")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            os.replace(tmp_name, path)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
+
+    def _read_model(self, path: Path, model_cls: Type[T], default: T) -> T:
+        if not path.exists():
+            return default
+        raw = path.read_text(encoding="utf-8").strip()
+        if not raw:
+            return default
+        return model_cls.model_validate_json(raw)
+
+    def _write_model(self, path: Path, model: BaseModel) -> None:
+        self._atomic_write_text(path, model.model_dump_json(indent=2) + "\n")
+
+    def _read_list(self, path: Path, item_cls: Type[T]) -> List[T]:
+        if not path.exists():
+            return []
+        raw = path.read_text(encoding="utf-8").strip()
+        if not raw:
+            return []
+        items = json.loads(raw)
+        return [item_cls.model_validate(item) for item in items]
+
+    def _write_list(self, path: Path, items: List[BaseModel]) -> None:
+        payload = [item.model_dump(mode="json") for item in items]
+        self._atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
+
+    # --- Company State ---
+    @property
+    def company_state_path(self) -> Path:
+        return self.state_dir / "company_state.json"
+
+    def load_company_state(self) -> CompanyState:
+        return self._read_model(self.company_state_path, CompanyState, CompanyState())
+
+    def save_company_state(self, state: CompanyState) -> None:
+        self._write_model(self.company_state_path, state)
+
+    # --- Ledger ---
+    @property
+    def ledger_path(self) -> Path:
+        return self.state_dir / "ledger.json"
+
+    def load_ledger(self) -> List[LedgerEntry]:
+        return self._read_list(self.ledger_path, LedgerEntry)
+
+    def save_ledger(self, entries: List[LedgerEntry]) -> None:
+        self._write_list(self.ledger_path, entries)
+
+    # --- Ventures ---
+    @property
+    def ventures_path(self) -> Path:
+        return self.state_dir / "ventures.json"
+
+    def load_ventures(self) -> List[VentureRecord]:
+        return self._read_list(self.ventures_path, VentureRecord)
+
+    def save_ventures(self, ventures: List[VentureRecord]) -> None:
+        self._write_list(self.ventures_path, ventures)
+
+    def upsert_venture(self, venture: VentureRecord) -> None:
+        ventures = self.load_ventures()
+        for idx, existing in enumerate(ventures):
+            if existing.venture_id == venture.venture_id:
+                ventures[idx] = venture
+                self.save_ventures(ventures)
+                return
+        ventures.append(venture)
+        self.save_ventures(ventures)
+
+    # --- GPU Queue ---
+    @property
+    def gpu_queue_path(self) -> Path:
+        return self.state_dir / "gpu_queue.json"
+
+    def load_gpu_queue(self) -> List[GPUJob]:
+        return self._read_list(self.gpu_queue_path, GPUJob)
+
+    def save_gpu_queue(self, jobs: List[GPUJob]) -> None:
+        self._write_list(self.gpu_queue_path, jobs)
+
+    def upsert_gpu_job(self, job: GPUJob) -> None:
+        jobs = self.load_gpu_queue()
+        for idx, existing in enumerate(jobs):
+            if existing.job_id == job.job_id:
+                jobs[idx] = job
+                self.save_gpu_queue(jobs)
+                return
+        jobs.append(job)
+        self.save_gpu_queue(jobs)
+
+    # --- Sprints ---
+    def save_sprint(self, sprint: SprintMeeting) -> Path:
+        path = self.sprints_dir / f"{sprint.sprint_id}.json"
+        self._write_model(path, sprint)
+        return path
+
+    def load_latest_sprint(self) -> Optional[SprintMeeting]:
+        files = sorted(self.sprints_dir.glob("*.json"))
+        if not files:
+            return None
+        return self._read_model(files[-1], SprintMeeting, SprintMeeting(sprint_id="empty"))
+
+    # --- Artifacts ---
+    def venture_artifact_dir(self, venture_id: str) -> Path:
+        path = self.artifacts_dir / venture_id
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    # --- Dashboard Export ---
+    def export_dashboard(
+        self,
+        *,
+        dry_run: bool,
+        treasury_summary: dict[str, int],
+        github_repo_slug: str = "",
+    ) -> Path:
+        company = self.load_company_state()
+        ventures = self.load_ventures()
+        gpu_queue = self.load_gpu_queue()
+        ledger = self.load_ledger()
+        latest_sprint = self.load_latest_sprint()
+
+        colab_url = ""
+        if github_repo_slug:
+            colab_url = (
+                f"https://colab.research.google.com/github/{github_repo_slug}"
+                "/blob/main/colab/gpu_burst_worker.ipynb"
+            )
+
+        snapshot = DashboardSnapshot(
+            dry_run=dry_run,
+            company=company,
+            treasury=treasury_summary,
+            ventures=ventures,
+            gpu_queue=gpu_queue,
+            recent_ledger=ledger[-25:],
+            latest_sprint=latest_sprint,
+            colab_notebook_url=colab_url,
+        )
+        out_path = self.docs_dir / "data" / "dashboard.json"
+        self._write_model(out_path, snapshot)
+        return out_path

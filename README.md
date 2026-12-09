@@ -1,0 +1,36 @@
+# Autonomous Venture Corp (`avc`)
+
+A self-funded, 5-agent autonomous venture company designed to run on **GitHub Actions** + **Free-Tier Gemini API** (`google-genai >= 3.5.0` Interactions API), reserving your **200 Google Colab Compute Units/month** strictly for on-demand GPU burst jobs.
+
+## Architecture
+- **5-Role Boardroom**: `RESEARCHER`, `CEO`, `BUILDER`, `GROWTH`, and `QA_CRITIC` (hard veto power before any auto-publish).
+- **Pluggable Venture Engine**:
+  - `digital_product`: Builds self-contained HTML/JS tools + Markdown playbooks (`bundle.zip`) and publishes via **Lemon Squeezy JSON:API**.
+  - `short_video`: Generates script/SRT/render specs, queues a Colab GPU render job in `state/gpu_queue.json`, and uploads completed MP4s via **YouTube Data API v3**.
+- **Strict Self-Funded Treasury**: Starts at `$0.00`. Agents can only spend verified earned profit (`available = earned - spent >= 0`) and only with allowlisted API vendors (`gemini_api`, `colab_compute`, `cloudflare_registrar`, `namecheap_api`, `runpod_api`).
+- **Telegram Control & Kill Switch**: Stateless `getUpdates` polling for `/pause`, `/resume`, `/status`, `/budget`, `/queue` plus sprint digests and GPU burst alerts.
+- **GitHub Pages Command Center**: Static dashboard in `docs/` reading `docs/data/dashboard.json`.
+
+## Quick Start (Local Dry-Run)
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+
+# Run a safe offline sprint using MockLLMClient
+avc sprint --dry-run --mock-llm
+
+# Inspect status or run tests
+avc status
+pytest -v
+```
+
+## GitHub Actions & Live Setup
+1. **Push this repository to GitHub** and enable **GitHub Pages** (`Settings -> Pages -> Source: Deploy from branch -> main /docs`).
+2. **Add Repository Secrets** (`Settings -> Secrets and variables -> Actions`):
+   - `GEMINI_API_KEY` (required for live agent reasoning)
+   - `LEMONSQUEEZY_API_KEY`, `LEMONSQUEEZY_STORE_ID`
+   - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+3. **Dry-Run First**: Leave `AVC_DRY_RUN=true` until you verify generated artifacts in `state/artifacts/` and `docs/data/dashboard.json`. Set repository variable `AVC_DRY_RUN=false` when ready for full auto-publish.
+4. **Colab GPU Bursts**: When Telegram alerts you of a queued video render, open `colab/gpu_burst_worker.ipynb` in Google Colab, run all cells, and it will render the MP4, push state back to GitHub, and call `runtime.unassign()` automatically.
