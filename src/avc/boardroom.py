@@ -82,7 +82,6 @@ class BoardroomOrchestrator:
         promo_publisher: Optional[PromoPublisher] = None,
         self_improve_engine: Optional[SelfImprovementEngine] = None,
         event_sink: Optional[Callable[[AgentEvent], None]] = None,
-        stream_live_events: bool = True,
     ) -> None:
         self.settings = settings
         self.state_store = state_store
@@ -90,7 +89,6 @@ class BoardroomOrchestrator:
         self.treasury = treasury
         self.telegram = telegram
         self.event_sink = event_sink
-        self.stream_live_events = stream_live_events
 
         if scraper is not None:
             self.scraper: Optional[MarketResearchScraper] = scraper
@@ -295,11 +293,6 @@ class BoardroomOrchestrator:
             metadata=dict(metadata or {}),
         )
         sprint.events.append(ev)
-        if self.stream_live_events:
-            try:
-                self.state_store.append_live_event(ev)
-            except Exception as exc:
-                logger.debug("Live event append failed (ignored): %s", exc)
         if self.event_sink is not None:
             try:
                 self.event_sink(ev)
@@ -855,11 +848,6 @@ class BoardroomOrchestrator:
         sprint_id = datetime.now(timezone.utc).strftime("sprint_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
         sprint = SprintMeeting(sprint_id=sprint_id)
         logger.info("Starting sprint %s (dry_run=%s)", sprint_id, self.settings.dry_run)
-        if self.stream_live_events:
-            try:
-                self.state_store.clear_live_events()
-            except Exception:
-                pass
         self._emit_event(
             sprint,
             actor_role="CEO",

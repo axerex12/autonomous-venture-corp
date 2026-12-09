@@ -13,8 +13,6 @@ let dashboardData = null;
 let sprintsList = [];
 let activeSprint = null;
 let officeEngine = null;
-let isLocalServer = false;
-let sseSource = null;
 let selectedCharacterProfile = null;
 
 async function loadDashboard() {
@@ -373,23 +371,7 @@ function setupControls() {
     ecoBtn.classList.toggle("active", next);
   });
 
-  document.getElementById("btn-demo-sprint")?.addEventListener("click", async () => {
-    if (isLocalServer) {
-      try {
-        const res = await fetch("/api/demo-sprint", { method: "POST" });
-        if (res.ok) {
-          const engine = ensureOfficeEngine();
-          if (engine) {
-            engine.events = [];
-            engine.currentIndex = -1;
-            engine.liveMode = true;
-          }
-          return;
-        }
-      } catch (err) {
-        // Fallback to offline demo
-      }
-    }
+  document.getElementById("btn-demo-sprint")?.addEventListener("click", () => {
     if (window.AVCRoster) {
       const demo = window.AVCRoster.buildOfflineDemoSprint();
       loadSprintIntoOffice(demo, []);
@@ -426,47 +408,6 @@ function setupControls() {
     document.getElementById("cast-modal")?.classList.add("hidden");
     if (activeSprint) loadSprintIntoOffice(activeSprint, dashboardData?.ventures || []);
   });
-}
-
-async function detectLiveServer() {
-  try {
-    const res = await fetch("/api/health", { cache: "no-store" });
-    if (!res.ok) return;
-    const info = await res.json();
-    if (!info || info.mode !== "local_live") return;
-    isLocalServer = true;
-    const badge = document.getElementById("live-badge");
-    if (badge) {
-      badge.textContent = "LIVE SSE";
-      badge.className = "badge live";
-    }
-    sseSource = new EventSource("/api/events");
-    sseSource.addEventListener("agent_event", (msg) => {
-      try {
-        const ev = JSON.parse(msg.data);
-        const engine = ensureOfficeEngine();
-        if (engine) {
-          if (ev.seq === 1) {
-            engine.events = [];
-            engine.currentIndex = -1;
-          }
-          engine.pushLiveEvent(ev);
-        }
-      } catch (err) {
-        // Ignore malformed SSE frame
-      }
-    });
-    sseSource.addEventListener("demo_complete", (msg) => {
-      try {
-        const sp = JSON.parse(msg.data);
-        renderPlansTab(sp, []);
-      } catch (err) {
-        // Ignore
-      }
-    });
-  } catch (err) {
-    // Static GitHub Pages mode — stay in REPLAY mode silently
-  }
 }
 
 function render(data) {
@@ -785,6 +726,5 @@ function startNextSprintTimer() {
 }
 
 setupControls();
-detectLiveServer();
 loadDashboard();
 startNextSprintTimer();

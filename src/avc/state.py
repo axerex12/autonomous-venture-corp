@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 from pydantic import BaseModel
 
 from avc.models import (
-    AgentEvent,
     CompanyConfig,
     CompanyPlaybook,
     CompanyState,
@@ -268,34 +267,6 @@ class StateStore:
                 continue
             sprints.append(SprintMeeting.model_validate_json(raw))
         return sprints
-
-    # --- Live Event Stream (JSONL for local SSE) ---
-    @property
-    def live_events_path(self) -> Path:
-        return self.state_dir / "live_events.jsonl"
-
-    def clear_live_events(self) -> None:
-        if self.live_events_path.exists():
-            self.live_events_path.unlink()
-
-    def append_live_event(self, event: AgentEvent) -> None:
-        self.state_dir.mkdir(parents=True, exist_ok=True)
-        with self.live_events_path.open("a", encoding="utf-8") as handle:
-            handle.write(event.model_dump_json() + "\n")
-            handle.flush()
-
-    def read_live_events(self, after_seq: int = 0) -> List[AgentEvent]:
-        if not self.live_events_path.exists():
-            return []
-        events: List[AgentEvent] = []
-        for line in self.live_events_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            ev = AgentEvent.model_validate_json(line)
-            if ev.seq > after_seq:
-                events.append(ev)
-        return events
 
     # --- Artifacts ---
     def venture_artifact_dir(self, venture_id: str) -> Path:

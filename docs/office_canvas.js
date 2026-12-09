@@ -68,7 +68,6 @@
       this.playing = false;
       this.speed = 1;
       this.ecoPaused = false;
-      this.liveMode = false;
 
       this.particles = [];
       this.stamps = [];
@@ -444,16 +443,6 @@
       this.applyEvent(clamped, true);
     }
 
-    pushLiveEvent(ev) {
-      if (!ev) return;
-      this.liveMode = true;
-      const exists = this.events.some((e) => e.event_id && e.event_id === ev.event_id);
-      if (!exists) {
-        this.events.push(ev);
-      }
-      this.applyEvent(this.events.length - 1, false);
-    }
-
     computeStepDuration(ev) {
       const baseMs = ev && ev.bubble_type === "speech"
         ? Math.max(3000, Math.min(6200, 1650 + (ev.text || "").length * 23))
@@ -693,7 +682,7 @@
       }
 
       // Ambient idle wandering when paused
-      if (!this.playing && !this.liveMode && now - this.idleTimer > 4800) {
+      if (!this.playing && now - this.idleTimer > 4800) {
         this.idleTimer = now;
         const all = Array.from(this.actors.values()).filter((a) => !a.leaving);
         if (all.length > 0) {
