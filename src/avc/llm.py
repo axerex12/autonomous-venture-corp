@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Protocol, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
 
+import httpx
 from pydantic import BaseModel
 
 from avc.state import StateStore
+
+if TYPE_CHECKING:
+    from avc.config import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -1229,3 +1234,342 @@ class MockLLMClient:
             )
 
         raise ValueError(f"MockLLMClient does not support schema: {name}")
+
+
+def _extract_json_text(raw: str) -> str:
+    """Strip markdown code fences and isolate the outermost JSON object/array if needed."""
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].lstrip().startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    if text.startswith("{") or text.startswith("["):
+        return text
+    first_obj = text.find("{")
+    last_obj = text.rfind("}")
+    if first_obj != -1 and last_obj > first_obj:
+        return text[first_obj : last_obj + 1]
+    return text
+
+
+def _is_exhausting_provider_error(exc: Exception) -> bool:
+    """True when a provider error indicates quota exhaustion, auth failure, or missing model."""
+    msg = str(exc).lower()
+    markers = (
+        "401",
+        "402",
+        "403",
+        "404",
+        "429",
+        "unauthorized",
+        "forbidden",
+        "quota",
+        "resource_exhausted",
+        "rate limit",
+        "insufficient",
+        "not found",
+        "unsupported",
+    )
+    return any(m in msg for m in markers)
+
+
+class OpenAICompatibleProvider:
+    """Generic OpenAI-compatible chat completions client for free inference APIs."""
+
+    def __init__(
+        self,
+        *,
+        name: str,
+        endpoint_url: str,
+        api_key: str,
+        smart_model: str,
+        fast_model: str,
+        rpm_limit: int = 15,
+        extra_headers: Optional[Dict[str, str]] = None,
+        transport: Optional[httpx.BaseTransport] = None,
+    ) -> None:
+        if not api_key:
+            raise ValueError(f"API key is required for {name}.")
+        self.name = name
+        self.endpoint_url = endpoint_url
+        self.api_key = api_key.strip()
+        self.smart_model = smart_model
+        self.fast_model = fast_model
+        self.extra_headers = dict(extra_headers or {})
+        self.transport = transport
+        self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
+        self.calls_made_in_run = 0
+        self.model_usage: dict[str, int] = {}
+
+    def _headers(self) -> Dict[str, str]:
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        headers.update(self.extra_headers)
+        return headers
+
+    def _post_chat(
+        self,
+        *,
+        model: str,
+        system_instruction: str,
+        prompt: str,
+        json_mode: bool = False,
+    ) -> str:
+        self.rate_limiter.wait()
+        payload: Dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+
+        with httpx.Client(timeout=60.0, transport=self.transport) as client:
+            resp = client.post(self.endpoint_url, headers=self._headers(), json=payload)
+            if json_mode and resp.status_code == 400:
+                # Some open-weight models reject response_format=json_object; retry without it
+                payload.pop("response_format", None)
+                resp = client.post(self.endpoint_url, headers=self._headers(), json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError(f"{self.name} returned empty choices")
+        content = (choices[0].get("message") or {}).get("content") or ""
+        self.calls_made_in_run += 1
+        usage_key = f"{self.name}:{model}"
+        self.model_usage[usage_key] = self.model_usage.get(usage_key, 0) + 1
+        return str(content)
+
+    def generate_structured(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+        response_model: Type[T],
+        fast: bool = False,
+    ) -> T:
+        target_model = self.fast_model if fast else self.smart_model
+        schema_json = json.dumps(response_model.model_json_schema())
+        sys_msg = (
+            f"{system_instruction}\n\n"
+            "CRITICAL: Respond ONLY with valid JSON matching this JSON Schema (no markdown fences or commentary):\n"
+            f"{schema_json}"
+        )
+        raw = self._post_chat(
+            model=target_model,
+            system_instruction=sys_msg,
+            prompt=prompt,
+            json_mode=True,
+        )
+        cleaned = _extract_json_text(raw)
+        return response_model.model_validate_json(cleaned)
+
+    def generate_grounded_text(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+        use_search: bool = True,
+        fast: bool = False,
+    ) -> str:
+        target_model = self.fast_model if fast else self.smart_model
+        return self._post_chat(
+            model=target_model,
+            system_instruction=system_instruction,
+            prompt=prompt,
+            json_mode=False,
+        )
+
+
+class MultiProviderLLMClient:
+    """Stacks multiple free-tier LLM providers with automatic rollover on quota/errors."""
+
+    def __init__(self, providers: List[LLMProtocol]) -> None:
+        if not providers:
+            raise ValueError("MultiProviderLLMClient requires at least one provider.")
+        self.providers = list(providers)
+        self.exhausted_indices: set[int] = set()
+        self.calls_made_in_run = 0
+        self.model_usage: dict[str, int] = {}
+
+    def _sync_stats(self) -> None:
+        self.calls_made_in_run = sum(p.calls_made_in_run for p in self.providers)
+        merged: dict[str, int] = {}
+        for p in self.providers:
+            for k, v in p.model_usage.items():
+                merged[k] = merged.get(k, 0) + v
+        self.model_usage = merged
+
+    def _call_across_pool(self, fn):
+        last_exc: Optional[Exception] = None
+        for idx, provider in enumerate(self.providers):
+            if idx in self.exhausted_indices:
+                continue
+            try:
+                result = fn(provider)
+                self._sync_stats()
+                return result
+            except BudgetExceededError as exc:
+                last_exc = exc
+                self.exhausted_indices.add(idx)
+                logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
+            except Exception as exc:
+                last_exc = exc
+                if _is_exhausting_provider_error(exc):
+                    self.exhausted_indices.add(idx)
+                logger.warning("Provider #%d (%s) failed (%s); rolling over.", idx + 1, type(provider).__name__, exc)
+        self._sync_stats()
+        if last_exc is not None:
+            raise last_exc
+        raise RuntimeError("All free LLM providers in the pool were exhausted.")
+
+    def generate_structured(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+        response_model: Type[T],
+        fast: bool = False,
+    ) -> T:
+        return self._call_across_pool(
+            lambda p: p.generate_structured(
+                system_instruction=system_instruction,
+                prompt=prompt,
+                response_model=response_model,
+                fast=fast,
+            )
+        )
+
+    def generate_grounded_text(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+        use_search: bool = True,
+        fast: bool = False,
+    ) -> str:
+        return self._call_across_pool(
+            lambda p: p.generate_grounded_text(
+                system_instruction=system_instruction,
+                prompt=prompt,
+                use_search=use_search,
+                fast=fast,
+            )
+        )
+
+
+def build_free_llm_pool(
+    settings: "Settings",
+    overrides: Dict[str, Any],
+    state_store: StateStore,
+) -> LLMProtocol:
+    """Build an ordered multi-provider pool from all configured free-tier AI APIs."""
+    providers: List[LLMProtocol] = []
+
+    if settings.gemini_api_key:
+        providers.append(
+            GeminiInteractionsClient(
+                api_key=settings.gemini_api_key,
+                model=overrides["model"],
+                fast_model=overrides["fast_model"],
+                rpm_limit=settings.rpm_limit,
+                daily_call_budget=overrides["daily_call_budget"],
+                state_store=state_store,
+                smart_model_daily_cap=overrides["smart_model_daily_cap"],
+                fallback_model=settings.fallback_model,
+            )
+        )
+
+    if settings.enable_github_models and settings.github_token:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="github_models",
+                endpoint_url="https://models.github.ai/inference/chat/completions",
+                api_key=settings.github_token,
+                smart_model="openai/gpt-4o",
+                fast_model="openai/gpt-4o-mini",
+                rpm_limit=10,
+            )
+        )
+
+    if settings.groq_api_key:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="groq",
+                endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+                api_key=settings.groq_api_key,
+                smart_model="llama-3.3-70b-versatile",
+                fast_model="llama-3.1-8b-instant",
+                rpm_limit=20,
+            )
+        )
+
+    if settings.openrouter_api_key:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="openrouter",
+                endpoint_url="https://openrouter.ai/api/v1/chat/completions",
+                api_key=settings.openrouter_api_key,
+                smart_model="openrouter/free",
+                fast_model="meta-llama/llama-3.3-70b-instruct:free",
+                rpm_limit=15,
+                extra_headers={
+                    "HTTP-Referer": "https://github.com/axerex12/autonomous-venture-corp",
+                    "X-Title": "Autonomous Venture Corp",
+                },
+            )
+        )
+
+    if settings.cerebras_api_key:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="cerebras",
+                endpoint_url="https://api.cerebras.ai/v1/chat/completions",
+                api_key=settings.cerebras_api_key,
+                smart_model="gpt-oss-120b",
+                fast_model="llama-3.3-70b",
+                rpm_limit=20,
+            )
+        )
+
+    if settings.mistral_api_key:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="mistral",
+                endpoint_url="https://api.mistral.ai/v1/chat/completions",
+                api_key=settings.mistral_api_key,
+                smart_model="mistral-small-latest",
+                fast_model="open-mistral-7b",
+                rpm_limit=15,
+            )
+        )
+
+    if settings.hf_api_token:
+        providers.append(
+            OpenAICompatibleProvider(
+                name="huggingface",
+                endpoint_url="https://router.huggingface.co/v1/chat/completions",
+                api_key=settings.hf_api_token,
+                smart_model="Qwen/Qwen2.5-72B-Instruct",
+                fast_model="meta-llama/Llama-3.3-70B-Instruct",
+                rpm_limit=10,
+            )
+        )
+
+    if not providers:
+        raise ValueError(
+            "No LLM provider credentials configured (set GEMINI_API_KEY, GITHUB_TOKEN, GROQ_API_KEY, "
+            "OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+        )
+    if len(providers) == 1:
+        return providers[0]
+    return MultiProviderLLMClient(providers)

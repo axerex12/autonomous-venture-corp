@@ -11,7 +11,7 @@ from typing import List, Optional
 
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
-from avc.llm import GeminiInteractionsClient, MockLLMClient
+from avc.llm import MockLLMClient, build_free_llm_pool
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
@@ -64,16 +64,7 @@ def _build_runtime(
     llm = (
         MockLLMClient()
         if mock_llm
-        else GeminiInteractionsClient(
-            api_key=settings.gemini_api_key,
-            model=overrides["model"],
-            fast_model=overrides["fast_model"],
-            rpm_limit=settings.rpm_limit,
-            daily_call_budget=overrides["daily_call_budget"],
-            state_store=state_store,
-            smart_model_daily_cap=overrides["smart_model_daily_cap"],
-            fallback_model=settings.fallback_model,
-        )
+        else build_free_llm_pool(settings, overrides, state_store)
     )
     orchestrator = BoardroomOrchestrator(
         settings=settings,

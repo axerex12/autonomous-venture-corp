@@ -56,6 +56,12 @@ class Settings(BaseSettings):
 
     # External API keys (direct env var names)
     gemini_api_key: str = Field(default="", validation_alias="GEMINI_API_KEY")
+    groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
+    openrouter_api_key: str = Field(default="", validation_alias="OPENROUTER_API_KEY")
+    cerebras_api_key: str = Field(default="", validation_alias="CEREBRAS_API_KEY")
+    mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")
+    hf_api_token: str = Field(default="", validation_alias="HF_API_TOKEN")
+    enable_github_models: bool = Field(default=True, validation_alias="AVC_ENABLE_GITHUB_MODELS")
     stripe_secret_key: str = Field(default="", validation_alias="STRIPE_SECRET_KEY")
     stripe_currency: str = Field(default="usd", validation_alias="AVC_STRIPE_CURRENCY")
     lemonsqueezy_api_key: str = Field(default="", validation_alias="LEMONSQUEEZY_API_KEY")
