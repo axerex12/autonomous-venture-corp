@@ -1,0 +1,633 @@
+"""Deterministic static, JS-syntax, and headless-render validation for venture artifacts."""
+
+from __future__ import annotations
+
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+import zipfile
+
+from pydantic import BaseModel, Field
+
+EXCLUDED_METADATA_JSONS = frozenset(
+    {
+        "growth_kit.json",
+        "spec.json",
+        "lemonsqueezy_dryrun.json",
+        "promo_posts.json",
+        "devto_dryrun.json",
+        "bluesky_dryrun.json",
+    }
+)
+
+UNFINISHED_MARKER_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
+    ("TODO", re.compile(r"\bTODO\b", re.IGNORECASE)),
+    ("FIXME", re.compile(r"\bFIXME\b", re.IGNORECASE)),
+    ("TBD", re.compile(r"\bTBD\b", re.IGNORECASE)),
+    ("lorem ipsum", re.compile(r"lorem\s+ipsum", re.IGNORECASE)),
+    ("[insert ...]", re.compile(r"\[insert\s+[^\]]+\]", re.IGNORECASE)),
+    ("coming soon", re.compile(r"\bcoming\s+soon\b", re.IGNORECASE)),
+    ("placeholder text", re.compile(r"\bplaceholder\s+text\b", re.IGNORECASE)),
+    ("replace me", re.compile(r"\breplace\s+me\b", re.IGNORECASE)),
+)
+
+INTERACTIVE_JS_PATTERN = re.compile(
+    r"(addEventListener\b|\bonclick\b|\bfunction\b|=>)",
+    re.IGNORECASE,
+)
+LOCAL_STORAGE_PATTERN = re.compile(r"\blocalStorage\b")
+EXPORT_PATTERN = re.compile(
+    r"(\bBlob\b|\bdownload\b|\bcreateObjectURL\b|text/csv|application/json)"
+)
+REAL_HTML_ELEMENT_TAGS = frozenset(
+    {
+        "body",
+        "main",
+        "section",
+        "article",
+        "header",
+        "footer",
+        "nav",
+        "aside",
+        "div",
+        "form",
+        "table",
+        "button",
+        "input",
+        "select",
+        "textarea",
+        "h1",
+        "h2",
+        "p",
+        "ul",
+        "ol",
+        "canvas",
+        "svg",
+    }
+)
+
+
+class ValidationResult(BaseModel):
+    """Structured result of static + dynamic artifact validation."""
+
+    passed: bool
+    errors: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    metrics: Dict[str, Any] = Field(default_factory=dict)
+
+
+class _ArtifactHTMLParser(HTMLParser):
+    """HTMLParser subclass separating visible text, comments, and inline scripts from tag attributes."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.visible_text_parts: List[str] = []
+        self.comments: List[str] = []
+        self.inline_scripts: List[Tuple[str, str]] = []
+        self.inline_styles: List[str] = []
+        self.script_srcs: List[str] = []
+        self.stylesheet_hrefs: List[str] = []
+        self.tags_seen: set[str] = set()
+
+        self._in_script = False
+        self._script_type = ""
+        self._script_buf: List[str] = []
+        self._in_style = False
+        self._style_buf: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        lower_tag = tag.lower()
+        self.tags_seen.add(lower_tag)
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+
+        if lower_tag == "script":
+            src = attr_map.get("src", "").strip()
+            if src:
+                self.script_srcs.append(src)
+            else:
+                self._in_script = True
+                self._script_type = attr_map.get("type", "").strip().lower()
+                self._script_buf = []
+        elif lower_tag == "style":
+            self._in_style = True
+            self._style_buf = []
+        elif lower_tag == "link":
+            rel = attr_map.get("rel", "").lower().split()
+            href = attr_map.get("href", "").strip()
+            if "stylesheet" in rel and href:
+                self.stylesheet_hrefs.append(href)
+
+    def handle_endtag(self, tag: str) -> None:
+        lower_tag = tag.lower()
+        if lower_tag == "script" and self._in_script:
+            content = "".join(self._script_buf)
+            if content.strip():
+                self.inline_scripts.append((self._script_type, content))
+            self._in_script = False
+            self._script_type = ""
+            self._script_buf = []
+        elif lower_tag == "style" and self._in_style:
+            content = "".join(self._style_buf)
+            if content.strip():
+                self.inline_styles.append(content)
+            self._in_style = False
+            self._style_buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self._script_buf.append(data)
+        elif self._in_style:
+            self._style_buf.append(data)
+        else:
+            self.visible_text_parts.append(data)
+
+    def handle_comment(self, data: str) -> None:
+        self.comments.append(data)
+
+    @property
+    def visible_text(self) -> str:
+        return " ".join(part.strip() for part in self.visible_text_parts if part.strip())
+
+
+def _find_unfinished_markers(text: str, location: str) -> List[str]:
+    """Scan a text segment for genuine unfinished placeholder/TODO markers."""
+    if not text:
+        return []
+    found: List[str] = []
+    for label, pattern in UNFINISHED_MARKER_PATTERNS:
+        if pattern.search(text):
+            found.append(f"{location} contains unfinished marker '{label}'.")
+    return found
+
+
+def _is_external_ref(ref: str) -> bool:
+    """Return True if a script/stylesheet reference is external or non-file URI."""
+    lower = ref.strip().lower()
+    if not lower or lower.startswith("//"):
+        return True
+    parsed = urlparse(lower)
+    return parsed.scheme in {"http", "https", "data", "blob", "mailto", "javascript"}
+
+
+def _resolve_local_ref(artifact_dir: Path, ref: str) -> Optional[Path]:
+    """Resolve a local relative asset reference inside artifact_dir, or None if invalid."""
+    clean = ref.split("#", 1)[0].split("?", 1)[0].strip()
+    if not clean:
+        return None
+    root = artifact_dir.resolve()
+    target = (root / clean).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    return target
+
+
+def _balanced_delimiter_check(source_name: str, code: str) -> List[str]:
+    """Fallback JS syntax sanity check for balanced (), {}, [] ignoring strings and comments."""
+    pairs = {"(": ")", "{": "}", "[": "]"}
+    closing = {")": "(", "}": "{", "]": "["}
+    stack: List[Tuple[str, int]] = []
+
+    i = 0
+    n = len(code)
+    line = 1
+    in_line_comment = False
+    in_block_comment = False
+    quote_char = ""
+    escaped = False
+
+    while i < n:
+        ch = code[i]
+        nxt = code[i + 1] if i + 1 < n else ""
+
+        if ch == "\n":
+            line += 1
+            in_line_comment = False
+            escaped = False
+            i += 1
+            continue
+
+        if in_line_comment:
+            i += 1
+            continue
+
+        if in_block_comment:
+            if ch == "*" and nxt == "/":
+                in_block_comment = False
+                i += 2
+            else:
+                i += 1
+            continue
+
+        if quote_char:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote_char:
+                quote_char = ""
+            i += 1
+            continue
+
+        if ch == "/" and nxt == "/":
+            in_line_comment = True
+            i += 2
+            continue
+        if ch == "/" and nxt == "*":
+            in_block_comment = True
+            i += 2
+            continue
+        if ch in {"'", '"', "`"}:
+            quote_char = ch
+            i += 1
+            continue
+
+        if ch in pairs:
+            stack.append((ch, line))
+        elif ch in closing:
+            if not stack or stack[-1][0] != closing[ch]:
+                return [
+                    f"JS syntax error in {source_name} (line {line}): unmatched '{ch}'."
+                ]
+            stack.pop()
+
+        i += 1
+
+    if stack:
+        open_ch, open_line = stack[-1]
+        return [
+            f"JS syntax error in {source_name} (line {open_line}): unclosed '{open_ch}'."
+        ]
+    return []
+
+
+def check_js_syntax(js_sources: Dict[str, str]) -> List[str]:
+    """Validate JS syntax for each source using `node --check` or balanced-delimiter fallback."""
+    if not js_sources:
+        return []
+
+    errors: List[str] = []
+    node_bin = shutil.which("node")
+
+    if node_bin:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            for idx, (name, code) in enumerate(js_sources.items()):
+                if not code.strip():
+                    continue
+                tmp_file = tmp_root / f"check_{idx}.js"
+                tmp_file.write_text(code, encoding="utf-8")
+                try:
+                    proc = subprocess.run(
+                        [node_bin, "--check", str(tmp_file)],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    if proc.returncode != 0:
+                        detail = (proc.stderr or proc.stdout or "syntax error").strip()
+                        first_line = detail.splitlines()[0] if detail else "syntax error"
+                        errors.append(f"JS syntax error in {name}: {first_line}")
+                except subprocess.TimeoutExpired:
+                    errors.append(f"JS syntax check timed out for {name}.")
+                except OSError:
+                    errors.extend(_balanced_delimiter_check(name, code))
+        return errors
+
+    for name, code in js_sources.items():
+        if code.strip():
+            errors.extend(_balanced_delimiter_check(name, code))
+    return errors
+
+
+def check_playwright_render(
+    index_html_path: Path,
+) -> Tuple[List[str], List[str], Dict[str, Any]]:
+    """Render index.html in headless Chromium to catch runtime errors and empty renders."""
+    errors: List[str] = []
+    warnings: List[str] = []
+    metrics: Dict[str, Any] = {"playwright_checked": False}
+
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
+    except ImportError:
+        warnings.append(
+            "Playwright is not installed; skipped headless browser render check."
+        )
+        return errors, warnings, metrics
+
+    if not index_html_path.exists():
+        errors.append(f"Cannot render missing file: {index_html_path}")
+        return errors, warnings, metrics
+
+    page_errors: List[str] = []
+    console_errors: List[str] = []
+    failed_local_requests: List[str] = []
+
+    try:
+        with sync_playwright() as p:
+            try:
+                browser = p.chromium.launch(headless=True)
+            except Exception as exc:  # noqa: BLE001
+                warnings.append(
+                    f"Playwright browser unavailable ({exc}); skipped headless render check."
+                )
+                return errors, warnings, metrics
+
+            try:
+                page = browser.new_page()
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.on(
+                    "console",
+                    lambda msg: (
+                        console_errors.append(msg.text)
+                        if msg.type == "error"
+                        else None
+                    ),
+                )
+                page.on(
+                    "requestfailed",
+                    lambda req: (
+                        failed_local_requests.append(req.url)
+                        if req.url.startswith("file://")
+                        else None
+                    ),
+                )
+
+                page.goto(index_html_path.resolve().as_uri(), wait_until="load")
+                body_text = page.evaluate(
+                    "() => (document.body && document.body.innerText ? document.body.innerText.trim() : '')"
+                )
+                interactive_count = page.locator(
+                    "button, input, select, textarea"
+                ).count()
+                metrics["playwright_checked"] = True
+                metrics["rendered_text_chars"] = len(body_text)
+                metrics["interactive_element_count"] = interactive_count
+
+                for err in page_errors:
+                    errors.append(f"Runtime pageerror: {err}")
+                for err in console_errors:
+                    errors.append(f"Console error: {err}")
+                for url in failed_local_requests:
+                    errors.append(f"Failed local request: {url}")
+                if len(body_text) < 50:
+                    errors.append(
+                        f"Rendered body text too short ({len(body_text)} chars < 50)."
+                    )
+                if interactive_count < 1:
+                    errors.append(
+                        "Rendered page has no interactive elements (button, input, select, textarea)."
+                    )
+            finally:
+                browser.close()
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(
+            f"Playwright render check failed to run ({exc}); skipped headless check."
+        )
+        metrics["playwright_checked"] = False
+
+    return errors, warnings, metrics
+
+
+def _collect_web_assets(artifact_dir: Path) -> List[Path]:
+    """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs)."""
+    assets: List[Path] = []
+    for path in sorted(artifact_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        name = path.name
+        suffix = path.suffix.lower()
+        if path == artifact_dir / "index.html":
+            assets.append(path)
+        elif suffix in {".css", ".js"}:
+            assets.append(path)
+        elif suffix == ".json" and name not in EXCLUDED_METADATA_JSONS:
+            assets.append(path)
+    return assets
+
+
+def validate_artifact_dir(
+    artifact_dir: Path,
+    *,
+    require_persistence: bool = True,
+    require_export: bool = True,
+    min_code_bytes: int = 1800,
+    min_guide_chars: int = 300,
+    require_docs: bool = True,
+    enable_playwright: bool = True,
+) -> ValidationResult:
+    """Validate an unzipped venture artifact directory for richness, syntax, and renderability."""
+    artifact_dir = Path(artifact_dir)
+    errors: List[str] = []
+    warnings: List[str] = []
+    metrics: Dict[str, Any] = {
+        "total_code_bytes": 0,
+        "file_count": 0,
+        "guide_chars": 0,
+        "has_local_storage": False,
+        "has_export": False,
+        "has_interactivity": False,
+        "js_syntax_checked": False,
+        "playwright_checked": False,
+    }
+
+    if not artifact_dir.exists() or not artifact_dir.is_dir():
+        return ValidationResult(
+            passed=False,
+            errors=[f"Artifact directory does not exist: {artifact_dir}"],
+            metrics=metrics,
+        )
+
+    index_path = artifact_dir / "index.html"
+    if not index_path.exists():
+        return ValidationResult(
+            passed=False,
+            errors=["Missing required file: index.html"],
+            metrics=metrics,
+        )
+
+    html_raw = index_path.read_text(encoding="utf-8", errors="ignore")
+    html_lower = html_raw.lower()
+    if "<html" not in html_lower and "<!doctype html" not in html_lower:
+        errors.append("index.html does not appear to be valid HTML (<html or <!doctype html missing).")
+
+    parser = _ArtifactHTMLParser()
+    parser.feed(html_raw)
+    parser.close()
+
+    if "<body" not in html_lower and not (parser.tags_seen & REAL_HTML_ELEMENT_TAGS):
+        errors.append("index.html is missing <body> or real HTML elements.")
+
+    assets = _collect_web_assets(artifact_dir)
+    metrics["file_count"] = len(assets)
+    metrics["total_code_bytes"] = sum(
+        len(p.read_bytes()) for p in assets if p.exists()
+    )
+
+    if metrics["total_code_bytes"] < min_code_bytes:
+        errors.append(
+            f"Total web asset code size ({metrics['total_code_bytes']} bytes) is below minimum {min_code_bytes} bytes."
+        )
+
+    guide_path = artifact_dir / "guide.md"
+    if guide_path.exists():
+        guide_text = guide_path.read_text(encoding="utf-8", errors="ignore").strip()
+        metrics["guide_chars"] = len(guide_text)
+    else:
+        guide_text = ""
+        metrics["guide_chars"] = 0
+
+    if require_docs:
+        if not guide_path.exists():
+            errors.append("Missing required documentation file: guide.md")
+        elif metrics["guide_chars"] < min_guide_chars:
+            errors.append(
+                f"guide.md length ({metrics['guide_chars']} chars) is below minimum {min_guide_chars} chars."
+            )
+
+    # Check unfinished markers in HTML visible text, comments, inline scripts/styles, and external JS/CSS
+    errors.extend(_find_unfinished_markers(parser.visible_text, "index.html visible text"))
+    for idx, comment in enumerate(parser.comments, start=1):
+        errors.extend(_find_unfinished_markers(comment, f"index.html comment #{idx}"))
+    for idx, (_, script_code) in enumerate(parser.inline_scripts, start=1):
+        errors.extend(_find_unfinished_markers(script_code, f"index.html inline <script> #{idx}"))
+    for idx, style_code in enumerate(parser.inline_styles, start=1):
+        errors.extend(_find_unfinished_markers(style_code, f"index.html inline <style> #{idx}"))
+
+    # Verify local <script src="..."> and <link rel="stylesheet" href="..."> resolve
+    for src in parser.script_srcs:
+        if not _is_external_ref(src):
+            resolved = _resolve_local_ref(artifact_dir, src)
+            if resolved is None or not resolved.is_file():
+                errors.append(f"Broken local script reference in index.html: {src}")
+
+    for href in parser.stylesheet_hrefs:
+        if not _is_external_ref(href):
+            resolved = _resolve_local_ref(artifact_dir, href)
+            if resolved is None or not resolved.is_file():
+                errors.append(f"Broken local stylesheet reference in index.html: {href}")
+
+    # Collect JS sources (inline non-JSON scripts + external .js files)
+    js_sources: Dict[str, str] = {}
+    for idx, (script_type, script_code) in enumerate(parser.inline_scripts, start=1):
+        if "json" in script_type:
+            continue
+        js_sources[f"index.html:<script#{idx}>"] = script_code
+
+    for asset in assets:
+        if asset == index_path:
+            continue
+        rel_name = asset.relative_to(artifact_dir).as_posix()
+        content = asset.read_text(encoding="utf-8", errors="ignore")
+        if asset.suffix.lower() == ".js":
+            js_sources[rel_name] = content
+            errors.extend(_find_unfinished_markers(content, rel_name))
+        elif asset.suffix.lower() == ".css":
+            errors.extend(_find_unfinished_markers(content, rel_name))
+
+    all_js_text = "\n".join(js_sources.values())
+    combined_html_js = f"{html_raw}\n{all_js_text}"
+
+    has_interactivity = bool(INTERACTIVE_JS_PATTERN.search(all_js_text)) or bool(
+        re.search(r"\bonclick\s*=", html_raw, re.IGNORECASE)
+    )
+    has_local_storage = bool(LOCAL_STORAGE_PATTERN.search(all_js_text))
+    has_export = bool(EXPORT_PATTERN.search(combined_html_js))
+
+    metrics["has_interactivity"] = has_interactivity
+    metrics["has_local_storage"] = has_local_storage
+    metrics["has_export"] = has_export
+
+    if not has_interactivity:
+        errors.append(
+            "No interactive JavaScript detected (expected addEventListener, onclick, function, or =>)."
+        )
+    if require_persistence and not has_local_storage:
+        errors.append("No localStorage persistence detected.")
+    if require_export and not has_export:
+        errors.append(
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+        )
+
+    if js_sources:
+        errors.extend(check_js_syntax(js_sources))
+        metrics["js_syntax_checked"] = True
+
+    if enable_playwright:
+        pw_errors, pw_warnings, pw_metrics = check_playwright_render(index_path)
+        errors.extend(pw_errors)
+        warnings.extend(pw_warnings)
+        metrics.update(pw_metrics)
+
+    return ValidationResult(
+        passed=len(errors) == 0,
+        errors=errors,
+        warnings=warnings,
+        metrics=metrics,
+    )
+
+
+def validate_bundle_zip(
+    bundle_path: Path,
+    *,
+    require_persistence: bool = True,
+    require_export: bool = True,
+    min_code_bytes: int = 1800,
+    min_guide_chars: int = 300,
+    enable_playwright: bool = True,
+) -> ValidationResult:
+    """Validate a venture bundle.zip by verifying integrity, required files, and artifact dir."""
+    bundle_path = Path(bundle_path)
+    if not bundle_path.exists() or bundle_path.stat().st_size == 0:
+        return ValidationResult(
+            passed=False,
+            errors=[f"Bundle file missing or empty: {bundle_path}"],
+        )
+
+    try:
+        with zipfile.ZipFile(bundle_path, "r") as zf:
+            bad_member = zf.testzip()
+            if bad_member is not None:
+                return ValidationResult(
+                    passed=False,
+                    errors=[f"Corrupted member in bundle.zip: {bad_member}"],
+                )
+            names = set(zf.namelist())
+            missing_errors: List[str] = []
+            for required in ("index.html", "guide.md", "README.md"):
+                if required not in names:
+                    missing_errors.append(f"Bundle missing required file: {required}")
+
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                zf.extractall(tmp_dir)
+                result = validate_artifact_dir(
+                    Path(tmp_dir),
+                    require_persistence=require_persistence,
+                    require_export=require_export,
+                    min_code_bytes=min_code_bytes,
+                    min_guide_chars=min_guide_chars,
+                    require_docs=True,
+                    enable_playwright=enable_playwright,
+                )
+    except zipfile.BadZipFile:
+        return ValidationResult(
+            passed=False,
+            errors=["bundle.zip is corrupted."],
+        )
+
+    combined_errors = missing_errors + [
+        err for err in result.errors if err not in missing_errors
+    ]
+    return ValidationResult(
+        passed=len(combined_errors) == 0,
+        errors=combined_errors,
+        warnings=result.warnings,
+        metrics=result.metrics,
+    )
