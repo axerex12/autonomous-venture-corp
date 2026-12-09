@@ -38,6 +38,14 @@ class VentureStatus(str, Enum):
     KILLED = "killed"
 
 
+class VenturePhase(str, Enum):
+    SPEC = "spec"
+    BUILD_CORE = "build_core"
+    BUILD_POLISH = "build_polish"
+    LAUNCH_PAGE = "launch_page"
+    POST_LAUNCH = "post_launch"
+
+
 class HumanRequestStatus(str, Enum):
     OPEN = "open"
     RESOLVED = "resolved"
@@ -74,6 +82,8 @@ class BoardroomMessage(BaseModel):
 class BoardroomDecision(BaseModel):
     action: Literal[
         "launch_venture",
+        "advance_venture",
+        "iterate_venture",
         "resume_gpu_venture",
         "reinvest_treasury",
         "kill_venture",
@@ -115,6 +125,9 @@ class SprintMeeting(BaseModel):
     qa_result: Optional[QAReviewResult] = None
     outcome_summary: str = ""
     llm_calls_used: int = 0
+    market_signals: List[Dict[str, Any]] = Field(default_factory=list)
+    repair_passes: int = 0
+    model_usage: Dict[str, int] = Field(default_factory=dict)
 
 
 class VentureRecord(BaseModel):
@@ -122,12 +135,16 @@ class VentureRecord(BaseModel):
     title: str
     venture_type: VentureType
     status: VentureStatus = VentureStatus.PROPOSED
+    phase: VenturePhase = VenturePhase.SPEC
+    phase_sprint_count: int = 0
     thesis: str = ""
     price_cents: int = Field(default=0, ge=0)
     artifact_dir: str = ""
     bundle_path: str = ""
     external_id: str = ""
     published_url: str = ""
+    demo_url: str = ""
+    spec: Dict[str, Any] = Field(default_factory=dict)
     dry_run: bool = True
     qa_score: Optional[int] = None
     qa_feedback: str = ""
@@ -186,6 +203,8 @@ class CompanyState(BaseModel):
     last_sprint_at: Optional[datetime] = None
     llm_calls_today: int = 0
     llm_calls_date: str = ""
+    smart_model_calls_today: int = 0
+    fast_model_calls_today: int = 0
     telegram_update_offset: int = 0
     colab_cu_monthly_budget: float = 200.0
     colab_cu_estimated_used: float = 0.0
@@ -206,6 +225,24 @@ class HumanRequest(BaseModel):
     resolved_at: Optional[datetime] = None
 
 
+class PlaybookLesson(BaseModel):
+    lesson_id: str
+    category: Literal["qa_rejection", "saturated_niche", "win", "pricing", "distribution", "kill"]
+    venture_id: Optional[str] = None
+    title: str = ""
+    lesson: str
+    tags: List[str] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class CompanyPlaybook(BaseModel):
+    saturated_niches: List[str] = Field(default_factory=list)
+    rejected_patterns: List[str] = Field(default_factory=list)
+    winning_patterns: List[str] = Field(default_factory=list)
+    lessons: List[PlaybookLesson] = Field(default_factory=list)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
 class DashboardSnapshot(BaseModel):
     generated_at: datetime = Field(default_factory=utc_now)
     dry_run: bool = True
@@ -216,4 +253,5 @@ class DashboardSnapshot(BaseModel):
     human_requests: List[HumanRequest] = Field(default_factory=list)
     recent_ledger: List[LedgerEntry]
     latest_sprint: Optional[SprintMeeting] = None
+    playbook: Optional[CompanyPlaybook] = None
     colab_notebook_url: str = ""
