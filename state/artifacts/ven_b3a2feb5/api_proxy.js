@@ -1,0 +1,1 @@
+const APIProxy = { verifyServer: (serverId) => new Promise(resolve => setTimeout(() => resolve({ active: true, latency: '24ms' }), 500)) };

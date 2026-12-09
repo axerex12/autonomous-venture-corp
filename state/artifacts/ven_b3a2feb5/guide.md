@@ -1,0 +1,2 @@
+# Verification Methodology
+Servers are verified by executing a heartbeat check against the standardized `/health` endpoint defined in the MCP spec. Only servers responding within 500ms are marked as verified.
