@@ -13,6 +13,7 @@ from avc.agents import BuilderAgent, GrowthAgent
 from avc.models import (
     GPUJob,
     GPUJobStatus,
+    VenturePhase,
     VentureRecord,
     VentureStatus,
     VentureType,
@@ -232,6 +233,7 @@ class ShortVideoPlugin(VenturePlugin):
         venture.external_id = vid
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
+        venture.phase = VenturePhase.POST_LAUNCH
         venture.status = VentureStatus.PUBLISHED
         venture.updated_at = utc_now()
         return venture

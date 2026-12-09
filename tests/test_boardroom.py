@@ -17,6 +17,7 @@ def _make_orchestrator(
 ):
     settings = Settings(
         AVC_DRY_RUN=True,
+        AVC_MULTI_SPRINT_MODE=False,
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
         AVC_DOCS_DIR=tmp_path / "docs",

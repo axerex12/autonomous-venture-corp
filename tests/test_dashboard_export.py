@@ -16,6 +16,8 @@ def test_dashboard_export_and_static_assets(tmp_path: Path) -> None:
     assert out.exists()
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["dry_run"] is True
+    assert "playbook" in data
+    assert isinstance(data["playbook"], dict)
     assert "colab.research.google.com/github/owner/autonomous-venture-corp" in data["colab_notebook_url"]
 
 

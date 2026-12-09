@@ -13,6 +13,7 @@ from avc.treasury import TreasuryManager
 def _make_orch(tmp_path: Path, *, dry_run: bool = True, force_action: str | None = None):
     settings = Settings(
         AVC_DRY_RUN=dry_run,
+        AVC_MULTI_SPRINT_MODE=False,
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
         AVC_DOCS_DIR=tmp_path / "docs",
