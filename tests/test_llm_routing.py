@@ -265,7 +265,7 @@ def test_disconnect_triggers_retry_and_smart_fallback(tmp_path: Path) -> None:
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite",
     ]
-    assert all(c["timeout"] == 60.0 for c in fake.calls)
+    assert all(c["timeout"] == 30.0 for c in fake.calls)
 
 
 @pytest.mark.parametrize(
@@ -291,7 +291,41 @@ def test_read_timeout_and_remote_protocol_fallback(tmp_path: Path, err_msg: str)
     assert out == "recovered text"
     assert client._smart_exhausted is True
     assert [c["model"] for c in fake.calls] == ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
-    assert all(c["timeout"] == 60.0 for c in fake.calls)
+    assert all(c["timeout"] == 30.0 for c in fake.calls)
+
+
+def test_gemini_client_disables_sdk_retries_and_caps_fast_retries(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    real_client = GeminiInteractionsClient(
+        api_key="test-key",
+        model="gemini-4-hydrogen",
+        fast_model="gemini-3.1-flash-lite",
+        rpm_limit=1000,
+        daily_call_budget=300,
+        smart_model_daily_cap=18,
+        state_store=store,
+    )
+    http_opts = real_client._client._api_client._http_options
+    assert http_opts.timeout == 30000
+    assert http_opts.retry_options is not None
+    assert http_opts.retry_options.attempts == 1
+
+    calls = 0
+
+    def _always_timeout(_kw):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("ReadTimeout: timed out")
+
+    real_client._client = SimpleNamespace(interactions=_FakeInteractions(_always_timeout))
+    with pytest.raises(RuntimeError, match="ReadTimeout"):
+        real_client.generate_structured(
+            system_instruction="sys",
+            prompt="p",
+            response_model=_DummyOutput,
+            fast=True,
+        )
+    assert calls == 2
 
 
 def test_mock_llm_client_rich_outputs_and_new_schemas() -> None:

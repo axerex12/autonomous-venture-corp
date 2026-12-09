@@ -28,6 +28,13 @@ _FALLBACK_ERROR_MARKERS = (
     "404",
     "not found",
     "unsupported",
+    "500",
+    "502",
+    "503",
+    "504",
+    "unavailable",
+    "overloaded",
+    "deadline",
     "server disconnected",
     "disconnected",
     "remoteprotocol",
@@ -99,8 +106,15 @@ class GeminiInteractionsClient:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for live Gemini calls (or use --mock-llm).")
         from google import genai
+        from google.genai import types
 
-        self._client = genai.Client(api_key=api_key)
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=30000,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         self.model = model
         self.fallback_model = (fallback_model or "").strip()
         self.fast_model = fast_model
@@ -228,8 +242,9 @@ class GeminiInteractionsClient:
         return any(marker in msg for marker in _FALLBACK_ERROR_MARKERS)
 
     def _call_with_retry(self, fn, *, allow_fallback: bool = False):
+        max_attempts = 1 if allow_fallback else 2
         backoff = 2.0
-        for attempt in range(4):
+        for attempt in range(max_attempts):
             self.rate_limiter.wait()
             try:
                 return fn()
@@ -257,9 +272,9 @@ class GeminiInteractionsClient:
                         "eof",
                     )
                 )
-                if not transient or attempt == 3:
+                if not transient or attempt >= max_attempts - 1:
                     raise
-                logger.warning("Transient Gemini error (attempt %d/4): %s", attempt + 1, exc)
+                logger.warning("Transient Gemini error (attempt %d/%d): %s", attempt + 1, max_attempts, exc)
                 time.sleep(backoff)
                 backoff *= 2.0
         raise RuntimeError("Unreachable retry state")
@@ -281,7 +296,7 @@ class GeminiInteractionsClient:
                 system_instruction=system_instruction,
                 input=prompt,
                 store=False,
-                timeout=60.0,
+                timeout=30.0,
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
@@ -310,7 +325,7 @@ class GeminiInteractionsClient:
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
-                "timeout": 60.0,
+                "timeout": 30.0,
             }
             if tools:
                 kwargs["tools"] = tools
@@ -1331,7 +1346,7 @@ class OpenAICompatibleProvider:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
-        with httpx.Client(timeout=60.0, transport=self.transport) as client:
+        with httpx.Client(timeout=30.0, transport=self.transport) as client:
             resp = client.post(self.endpoint_url, headers=self._headers(), json=payload)
             if json_mode and resp.status_code == 400:
                 # Some open-weight models reject response_format=json_object; retry without it
