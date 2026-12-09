@@ -30,5 +30,9 @@ def test_colab_notebook_and_workflow_valid() -> None:
     assert nb["nbformat"] == 4
     assert len(nb["cells"]) >= 3
 
-    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+    wf_text = wf_path.read_text(encoding="utf-8")
+    assert "[skip ci]" not in wf_text
+    assert "docs/experiments" in wf_text
+
+    wf = yaml.safe_load(wf_text)
     assert "jobs" in wf and "run-sprint" in wf["jobs"]

@@ -8,12 +8,13 @@ A self-funded, 5-agent autonomous venture company designed to run on **GitHub Ac
 - **Live Research & Headless Render QA (v2)**: Optional live market research (`AVC_ENABLE_LIVE_RESEARCH`) and Playwright Chromium render checks (`AVC_ENABLE_PLAYWRIGHT_CHECK`) validate interactive products before publishing.
 - **Pluggable Venture Engine & Live Demos**:
   - `digital_product`: Builds self-contained HTML/JS tools + Markdown playbooks (`bundle.zip`), publishes live interactive demos to `docs/products/`, and lists products via **Lemon Squeezy JSON:API**.
+  - `wildcard_experiment`: Targets ~30% of the venture portfolio for high-upside moonshot experiments, publishing interactive prototypes to `docs/experiments/<venture_id>/`.
   - `short_video`: Generates script/SRT/render specs, queues a Colab GPU render job in `state/gpu_queue.json`, and uploads completed MP4s via **YouTube Data API v3**.
   - **Growth Distribution (v2)**: Optional automated publishing to **Dev.to** (`DEVTO_API_KEY`) and **Bluesky** (`BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`).
 - **Company Playbook & Lessons Learned (v2)**: Tracks winning patterns, saturated niches, rejected patterns, and sprint lessons across runs.
 - **Strict Self-Funded Treasury**: Starts at `$0.00`. Agents can only spend verified earned profit (`available = earned - spent >= 0`) and only with allowlisted API vendors (`gemini_api`, `colab_compute`, `cloudflare_registrar`, `namecheap_api`, `runpod_api`).
 - **Telegram Control & Kill Switch**: Stateless `getUpdates` polling for `/pause`, `/resume`, `/status`, `/budget`, `/queue` plus sprint digests and GPU burst alerts.
-- **GitHub Pages Command Center**: Static dashboard in `docs/` reading `docs/data/dashboard.json`, including LLM call counters, venture phases, live product demo links, and the company playbook.
+- **GitHub Pages Command Center**: Static dashboard in `docs/` reading `docs/data/dashboard.json`, including LLM call counters, venture phases, live product demo and experiment links, and the company playbook. Sprint commits automatically trigger GitHub Pages rebuilds after every sprint.
 
 ## Quick Start (Local Dry-Run)
 ```powershell
