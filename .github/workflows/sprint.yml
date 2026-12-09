@@ -51,7 +51,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'true' }}
-          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-2.5-flash' }}
+          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-4-hydrogen' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}
           AVC_SMART_MODEL_DAILY_CAP: ${{ vars.AVC_SMART_MODEL_DAILY_CAP || '18' }}
@@ -60,6 +60,8 @@ jobs:
           AVC_ENABLE_LIVE_RESEARCH: ${{ vars.AVC_ENABLE_LIVE_RESEARCH || 'true' }}
           AVC_ENABLE_PLAYWRIGHT_CHECK: ${{ vars.AVC_ENABLE_PLAYWRIGHT_CHECK || 'true' }}
           AVC_USE_SEARCH_GROUNDING: ${{ vars.AVC_USE_SEARCH_GROUNDING || 'false' }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          AVC_STRIPE_CURRENCY: ${{ vars.AVC_STRIPE_CURRENCY || 'usd' }}
           LEMONSQUEEZY_API_KEY: ${{ secrets.LEMONSQUEEZY_API_KEY }}
           LEMONSQUEEZY_STORE_ID: ${{ secrets.LEMONSQUEEZY_STORE_ID }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}

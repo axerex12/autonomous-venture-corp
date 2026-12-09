@@ -67,7 +67,7 @@ def _make_live_client(
     tmp_path: Path,
     handler,
     *,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-4-hydrogen",
     fast_model: str = "gemini-3.1-flash-lite",
     daily_call_budget: int = 300,
     smart_model_daily_cap: int = 18,
@@ -92,7 +92,7 @@ def test_settings_defaults_and_new_fields(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.delenv("AVC_FAST_MODEL", raising=False)
     monkeypatch.delenv("AVC_DAILY_CALL_BUDGET", raising=False)
     settings = Settings(_env_file=None)
-    assert settings.model == "gemini-2.5-flash"
+    assert settings.model == "gemini-4-hydrogen"
     assert settings.fast_model == "gemini-3.1-flash-lite"
     assert settings.daily_call_budget == 300
     assert settings.smart_model_daily_cap == 18
@@ -155,8 +155,8 @@ def test_smart_fast_routing_and_daily_cap(tmp_path: Path) -> None:
     client.generate_grounded_text(system_instruction="sys", prompt="p4", use_search=False, fast=True)
 
     assert [c["model"] for c in fake.calls] == [
-        "gemini-2.5-flash",
-        "gemini-2.5-flash",
+        "gemini-4-hydrogen",
+        "gemini-4-hydrogen",
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite",
     ]
@@ -164,7 +164,7 @@ def test_smart_fast_routing_and_daily_cap(tmp_path: Path) -> None:
     assert company.llm_calls_today == 4
     assert company.smart_model_calls_today == 2
     assert company.fast_model_calls_today == 2
-    assert client.model_usage == {"gemini-2.5-flash": 2, "gemini-3.1-flash-lite": 2}
+    assert client.model_usage == {"gemini-4-hydrogen": 2, "gemini-3.1-flash-lite": 2}
 
 
 def test_date_rollover_and_budget_exceeded(tmp_path: Path) -> None:
@@ -206,7 +206,7 @@ def test_date_rollover_and_budget_exceeded(tmp_path: Path) -> None:
 )
 def test_automatic_smart_to_fast_fallback(tmp_path: Path, error_text: str) -> None:
     def _handler(kw):
-        if kw["model"] == "gemini-2.5-flash":
+        if kw["model"] == "gemini-4-hydrogen":
             raise RuntimeError(error_text)
         return '{"answer": "fallback-ok"}'
 
@@ -230,7 +230,7 @@ def test_automatic_smart_to_fast_fallback(tmp_path: Path, error_text: str) -> No
     )
     assert text == '{"answer": "fallback-ok"}'
     assert [c["model"] for c in fake.calls] == [
-        "gemini-2.5-flash",
+        "gemini-4-hydrogen",
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite",
     ]

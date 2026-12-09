@@ -30,6 +30,125 @@ from avc.validator import (
 from avc.ventures.base import VenturePlugin
 
 
+class StripePublisher:
+    """Stripe Products + Prices + Payment Links client with safe dry-run simulation."""
+
+    BASE_URL = "https://api.stripe.com/v1"
+
+    def __init__(self, *, secret_key: str, dry_run: bool = True, currency: str = "usd") -> None:
+        self.secret_key = secret_key.strip()
+        self.dry_run = dry_run
+        self.currency = (currency or "usd").strip().lower()
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.secret_key}",
+        }
+
+    def create_product(self, venture: VentureRecord, sales_copy: str) -> Tuple[str, str]:
+        """Create Stripe product, price, and hosted Payment Link (or simulate in dry_run)."""
+        unit_amount = max(50, int(venture.price_cents or 1200))
+        payload_audit = {
+            "product": {
+                "name": venture.title,
+                "description": sales_copy[:500],
+                "metadata[venture_id]": venture.venture_id,
+            },
+            "price": {
+                "unit_amount": unit_amount,
+                "currency": self.currency,
+            },
+            "payment_link": {
+                "line_items[0][quantity]": 1,
+                "metadata[venture_id]": venture.venture_id,
+            },
+        }
+
+        artifact_dir = Path(venture.artifact_dir)
+        if self.dry_run:
+            audit_path = artifact_dir / "stripe_dryrun.json"
+            audit_path.write_text(json.dumps(payload_audit, indent=2) + "\n", encoding="utf-8")
+            ext_id = f"stripe_dry_{venture.venture_id}"
+            url = f"https://buy.stripe.com/test_dry_{venture.venture_id}"
+            return ext_id, url
+
+        if not self.secret_key:
+            raise ValueError("STRIPE_SECRET_KEY is required when dry_run=False.")
+
+        with httpx.Client(timeout=30.0) as client:
+            prod_resp = client.post(
+                f"{self.BASE_URL}/products",
+                headers=self._headers(),
+                data={
+                    "name": venture.title,
+                    "description": sales_copy[:500],
+                    "metadata[venture_id]": venture.venture_id,
+                },
+            )
+            prod_resp.raise_for_status()
+            product_id = str(prod_resp.json()["id"])
+
+            price_resp = client.post(
+                f"{self.BASE_URL}/prices",
+                headers=self._headers(),
+                data={
+                    "product": product_id,
+                    "unit_amount": str(unit_amount),
+                    "currency": self.currency,
+                },
+            )
+            price_resp.raise_for_status()
+            price_id = str(price_resp.json()["id"])
+
+            link_resp = client.post(
+                f"{self.BASE_URL}/payment_links",
+                headers=self._headers(),
+                data={
+                    "line_items[0][price]": price_id,
+                    "line_items[0][quantity]": "1",
+                    "metadata[venture_id]": venture.venture_id,
+                },
+            )
+            link_resp.raise_for_status()
+            payment_link_url = str(link_resp.json()["url"])
+            return product_id, payment_link_url
+
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        """Poll paid Stripe Checkout Sessions for revenue syncing."""
+        if self.dry_run or not self.secret_key:
+            return []
+
+        by_id = {v.venture_id: v for v in ventures}
+        with httpx.Client(timeout=30.0) as client:
+            resp = client.get(
+                f"{self.BASE_URL}/checkout/sessions",
+                headers=self._headers(),
+                params={"limit": "50"},
+            )
+            resp.raise_for_status()
+            sessions = resp.json().get("data", [])
+
+        results: List[tuple[str, int, str, str]] = []
+        for sess in sessions:
+            if sess.get("status") != "complete" or sess.get("payment_status") != "paid":
+                continue
+            session_id = str(sess.get("id", ""))
+            amount_total = int(sess.get("amount_total") or 0)
+            metadata = sess.get("metadata") or {}
+            venture_id = str(metadata.get("venture_id", ""))
+            venture = by_id.get(venture_id)
+            if venture and amount_total > 0 and session_id:
+                results.append(
+                    (
+                        venture.venture_id,
+                        amount_total,
+                        f"Stripe checkout {session_id} for {venture.title}",
+                        f"stripe_cs_{session_id}",
+                    )
+                )
+        return results
+
+
 class LemonSqueezyPublisher:
     """Lemon Squeezy JSON:API client with safe dry-run simulation."""
 
@@ -100,6 +219,31 @@ class LemonSqueezyPublisher:
             resp.raise_for_status()
             return resp.json().get("data", [])
 
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        orders = self.fetch_paid_orders()
+        if not orders:
+            return []
+
+        by_ext = {v.external_id: v for v in ventures if v.external_id}
+        results: List[tuple[str, int, str, str]] = []
+        for order in orders:
+            order_id = str(order.get("id", ""))
+            attrs = order.get("attributes", {})
+            total_cents = int(attrs.get("total", 0))
+            first_item = attrs.get("first_order_item") or {}
+            prod_id = str(first_item.get("product_id", ""))
+            venture = by_ext.get(prod_id)
+            if venture and total_cents > 0 and order_id:
+                results.append(
+                    (
+                        venture.venture_id,
+                        total_cents,
+                        f"Lemon Squeezy order #{order_id} for {venture.title}",
+                        f"ls_order_{order_id}",
+                    )
+                )
+        return results
+
 
 def _safe_artifact_path(artifact_dir: Path, raw_name: str) -> Optional[Path]:
     """Resolve raw_name safely inside artifact_dir, rejecting path traversal."""
@@ -128,7 +272,7 @@ class DigitalProductPlugin(VenturePlugin):
         state_store: StateStore,
         builder: BuilderAgent,
         growth: GrowthAgent,
-        publisher: LemonSqueezyPublisher,
+        publisher: StripePublisher | LemonSqueezyPublisher,
         enable_playwright: bool = True,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
@@ -497,26 +641,4 @@ class DigitalProductPlugin(VenturePlugin):
         return venture
 
     def sync_metrics(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
-        orders = self.publisher.fetch_paid_orders()
-        if not orders:
-            return []
-
-        by_ext = {v.external_id: v for v in ventures if v.external_id}
-        results: List[tuple[str, int, str, str]] = []
-        for order in orders:
-            order_id = str(order.get("id", ""))
-            attrs = order.get("attributes", {})
-            total_cents = int(attrs.get("total", 0))
-            first_item = attrs.get("first_order_item") or {}
-            prod_id = str(first_item.get("product_id", ""))
-            venture = by_ext.get(prod_id)
-            if venture and total_cents > 0 and order_id:
-                results.append(
-                    (
-                        venture.venture_id,
-                        total_cents,
-                        f"Lemon Squeezy order #{order_id} for {venture.title}",
-                        f"ls_order_{order_id}",
-                    )
-                )
-        return results
+        return self.publisher.sync_revenue(ventures)

@@ -46,6 +46,7 @@ from avc.ventures import (
     DigitalProductPlugin,
     LemonSqueezyPublisher,
     ShortVideoPlugin,
+    StripePublisher,
     VenturePlugin,
     VentureRegistry,
     WildcardExperimentPlugin,
@@ -103,17 +104,30 @@ class BoardroomOrchestrator:
             DebateParticipant(AgentRole.CEO, llm),
         ]
 
+        if (
+            not settings.stripe_secret_key
+            and settings.lemonsqueezy_api_key
+            and settings.lemonsqueezy_store_id
+        ):
+            digital_publisher: StripePublisher | LemonSqueezyPublisher = LemonSqueezyPublisher(
+                api_key=settings.lemonsqueezy_api_key,
+                store_id=settings.lemonsqueezy_store_id,
+                dry_run=settings.dry_run,
+            )
+        else:
+            digital_publisher = StripePublisher(
+                secret_key=settings.stripe_secret_key,
+                dry_run=settings.dry_run,
+                currency=settings.stripe_currency,
+            )
+
         self.registry = VentureRegistry()
         self.registry.register(
             DigitalProductPlugin(
                 state_store=state_store,
                 builder=builder,
                 growth=growth,
-                publisher=LemonSqueezyPublisher(
-                    api_key=settings.lemonsqueezy_api_key,
-                    store_id=settings.lemonsqueezy_store_id,
-                    dry_run=settings.dry_run,
-                ),
+                publisher=digital_publisher,
                 enable_playwright=settings.enable_playwright_check,
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
@@ -179,10 +193,10 @@ class BoardroomOrchestrator:
     def _missing_publish_secrets(self, venture_type: VentureType) -> List[str]:
         missing: List[str] = []
         if venture_type == VentureType.DIGITAL_PRODUCT:
-            if not self.settings.lemonsqueezy_api_key:
-                missing.append("LEMONSQUEEZY_API_KEY")
-            if not self.settings.lemonsqueezy_store_id:
-                missing.append("LEMONSQUEEZY_STORE_ID")
+            has_stripe = bool(self.settings.stripe_secret_key)
+            has_ls = bool(self.settings.lemonsqueezy_api_key and self.settings.lemonsqueezy_store_id)
+            if not has_stripe and not has_ls:
+                missing.append("STRIPE_SECRET_KEY")
         elif venture_type == VentureType.SHORT_VIDEO:
             if not self.settings.youtube_client_id:
                 missing.append("YOUTUBE_CLIENT_ID")

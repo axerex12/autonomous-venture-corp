@@ -66,7 +66,7 @@ def test_live_missing_secrets_parks_venture_and_asks_owner(tmp_path: Path) -> No
     reqs = store.load_human_requests()
     assert len(reqs) == 1
     assert reqs[0].dedupe_key == "missing_secrets:digital_product"
-    assert set(reqs[0].required_secrets) == {"LEMONSQUEEZY_API_KEY", "LEMONSQUEEZY_STORE_ID"}
+    assert reqs[0].required_secrets == ["STRIPE_SECRET_KEY"]
 
     # Resuming in dry-run (or once keys are added) publishes the parked venture & auto-resolves request
     _, _, orch_resume = _make_orch(tmp_path, dry_run=True)

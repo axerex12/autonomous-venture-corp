@@ -30,7 +30,7 @@ class Settings(BaseSettings):
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
     dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")
-    model: str = Field(default="gemini-2.5-flash", validation_alias="AVC_MODEL")
+    model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
     fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")
     use_search_grounding: bool = Field(default=False, validation_alias="AVC_USE_SEARCH_GROUNDING")
     rpm_limit: int = Field(default=10, ge=1, validation_alias="AVC_RPM_LIMIT")
@@ -55,6 +55,8 @@ class Settings(BaseSettings):
 
     # External API keys (direct env var names)
     gemini_api_key: str = Field(default="", validation_alias="GEMINI_API_KEY")
+    stripe_secret_key: str = Field(default="", validation_alias="STRIPE_SECRET_KEY")
+    stripe_currency: str = Field(default="usd", validation_alias="AVC_STRIPE_CURRENCY")
     lemonsqueezy_api_key: str = Field(default="", validation_alias="LEMONSQUEEZY_API_KEY")
     lemonsqueezy_store_id: str = Field(default="", validation_alias="LEMONSQUEEZY_STORE_ID")
     youtube_client_id: str = Field(default="", validation_alias="YOUTUBE_CLIENT_ID")

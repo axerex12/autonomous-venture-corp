@@ -243,7 +243,7 @@ def test_resolve_runtime_overrides(tmp_path: Path) -> None:
     flash_ov = scaler.resolve_runtime_overrides(
         settings, CompanyConfig(model_tier=ModelTier.PAID_FLASH, max_active_ventures=5)
     )
-    assert flash_ov["model"] == "gemini-2.5-flash"
+    assert flash_ov["model"] == "gemini-4-hydrogen"
     assert flash_ov["fast_model"] == "gemini-3.1-flash-lite"
     assert flash_ov["daily_call_budget"] == 800
     assert flash_ov["smart_model_daily_cap"] == 150
@@ -253,7 +253,7 @@ def test_resolve_runtime_overrides(tmp_path: Path) -> None:
         settings, CompanyConfig(model_tier=ModelTier.PAID_PRO, max_active_ventures=7)
     )
     assert pro_ov["model"] == "gemini-2.5-pro"
-    assert pro_ov["fast_model"] == "gemini-2.5-flash"
+    assert pro_ov["fast_model"] == "gemini-4-hydrogen"
     assert pro_ov["daily_call_budget"] == 1000
     assert pro_ov["smart_model_daily_cap"] == 100
     assert pro_ov["max_active_ventures"] == 7

@@ -243,7 +243,7 @@ class CompanyScaler:
         cfg = config or self.load()
         if cfg.model_tier == ModelTier.PAID_FLASH:
             return {
-                "model": "gemini-2.5-flash",
+                "model": "gemini-4-hydrogen",
                 "fast_model": "gemini-3.1-flash-lite",
                 "daily_call_budget": max(
                     settings.daily_call_budget, cfg.daily_call_budget_override or 800
@@ -256,7 +256,7 @@ class CompanyScaler:
         if cfg.model_tier == ModelTier.PAID_PRO:
             return {
                 "model": "gemini-2.5-pro",
-                "fast_model": "gemini-2.5-flash",
+                "fast_model": "gemini-4-hydrogen",
                 "daily_call_budget": max(
                     settings.daily_call_budget, cfg.daily_call_budget_override or 1000
                 ),
