@@ -23,6 +23,8 @@ _FALLBACK_ERROR_MARKERS = (
     "404",
     "not found",
     "unsupported",
+    "disconnected",
+    "timeout",
 )
 
 
@@ -161,7 +163,23 @@ class GeminiInteractionsClient:
                 if allow_fallback and self._is_fallback_error(exc):
                     raise
                 msg = str(exc).lower()
-                transient = any(code in msg for code in ("429", "500", "502", "503", "504", "rate", "timeout"))
+                transient = any(
+                    code in msg
+                    for code in (
+                        "429",
+                        "500",
+                        "502",
+                        "503",
+                        "504",
+                        "rate",
+                        "timeout",
+                        "disconnected",
+                        "connection",
+                        "remoteprotocol",
+                        "reset",
+                        "eof",
+                    )
+                )
                 if not transient or attempt == 3:
                     raise
                 logger.warning("Transient Gemini error (attempt %d/4): %s", attempt + 1, exc)
@@ -186,6 +204,7 @@ class GeminiInteractionsClient:
                 system_instruction=system_instruction,
                 input=prompt,
                 store=False,
+                timeout=90.0,
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
@@ -233,6 +252,7 @@ class GeminiInteractionsClient:
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
+                "timeout": 90.0,
             }
             if tools:
                 kwargs["tools"] = tools

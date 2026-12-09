@@ -240,6 +240,34 @@ def test_automatic_smart_to_fast_fallback(tmp_path: Path, error_text: str) -> No
     assert client.model_usage == {"gemini-3.1-flash-lite": 2}
 
 
+def test_disconnect_triggers_retry_and_smart_fallback(tmp_path: Path) -> None:
+    attempts = {"fast": 0}
+
+    def _handler(kw):
+        if kw["model"] == "gemini-4-hydrogen":
+            raise RuntimeError("Server disconnected without sending a response.")
+        attempts["fast"] += 1
+        if attempts["fast"] == 1:
+            raise RuntimeError("Server disconnected without sending a response.")
+        return '{"answer": "recovered"}'
+
+    client, _, fake = _make_live_client(tmp_path, _handler, smart_model_daily_cap=18)
+    res = client.generate_structured(
+        system_instruction="sys",
+        prompt="p1",
+        response_model=_DummyOutput,
+        fast=False,
+    )
+    assert res.answer == "recovered"
+    assert client._smart_exhausted is True
+    assert [c["model"] for c in fake.calls] == [
+        "gemini-4-hydrogen",
+        "gemini-3.1-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    assert all(c["timeout"] == 90.0 for c in fake.calls)
+
+
 def test_mock_llm_client_rich_outputs_and_new_schemas() -> None:
     mock = MockLLMClient(
         qa_results_sequence=[
