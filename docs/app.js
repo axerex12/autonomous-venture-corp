@@ -709,6 +709,82 @@ function render(data) {
   }
 }
 
+function startNextSprintTimer() {
+  const timerEl = document.getElementById("next-sprint-timer");
+  if (!timerEl) return;
+
+  let lastPollAt = 0;
+
+  async function pollForNewSprint() {
+    try {
+      const res = await fetch("./data/dashboard.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const fresh = await res.json();
+      const prevId = dashboardData && dashboardData.company ? dashboardData.company.last_sprint_id : null;
+      const nextId = fresh && fresh.company ? fresh.company.last_sprint_id : null;
+      if (nextId && nextId !== prevId) {
+        dashboardData = fresh;
+        render(fresh);
+        initOfficeFromData(fresh);
+      }
+    } catch (err) {
+      // Ignore transient fetch errors while polling
+    }
+  }
+
+  function updateTimer() {
+    if (document.hidden) return;
+    if (dashboardData && dashboardData.company && dashboardData.company.paused) {
+      timerEl.textContent = "⏱ PAUSED";
+      timerEl.className = "badge warn";
+      return;
+    }
+
+    const now = new Date();
+    const hourStartMs = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      now.getUTCHours(),
+      0,
+      0,
+      0
+    );
+    const nextHourMs = hourStartMs + 3600 * 1000;
+    const lastSprintMs =
+      dashboardData && dashboardData.company && dashboardData.company.last_sprint_at
+        ? Date.parse(dashboardData.company.last_sprint_at)
+        : 0;
+
+    const minsIntoHour = now.getUTCMinutes();
+    const dueForCurrentHour =
+      minsIntoHour < 12 && (!lastSprintMs || lastSprintMs < hourStartMs);
+
+    if (dueForCurrentHour) {
+      timerEl.textContent = "⏱ Sprint Due / Running...";
+      timerEl.className = "badge live";
+      if (Date.now() - lastPollAt >= 30000) {
+        lastPollAt = Date.now();
+        pollForNewSprint();
+      }
+      return;
+    }
+
+    const remainingSec = Math.max(0, Math.floor((nextHourMs - now.getTime()) / 1000));
+    const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+    const ss = String(remainingSec % 60).padStart(2, "0");
+    timerEl.textContent = `⏱ Next Sprint: ${mm}:${ss}`;
+    timerEl.className = "badge";
+  }
+
+  updateTimer();
+  setInterval(updateTimer, 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateTimer();
+  });
+}
+
 setupControls();
 detectLiveServer();
 loadDashboard();
+startNextSprintTimer();
