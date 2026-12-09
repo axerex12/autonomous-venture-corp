@@ -491,6 +491,194 @@ _MULTI_INDEX_HTML = """<!DOCTYPE html>
 </html>
 """
 
+_WILDCARD_INDEX_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Pulse Circuit — Interactive Logic &amp; Rhythm Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="hud">
+      <div>
+        <h1>Neon Pulse Circuit</h1>
+        <p class="sub">Match the target frequency sequence before the buffer overflows.</p>
+      </div>
+      <div class="stats">
+        <span class="pill">Score: <strong id="scoreVal">0</strong></span>
+        <span class="pill">Streak: <strong id="streakVal">0</strong></span>
+        <span class="pill">Level: <strong id="levelVal">1</strong></span>
+      </div>
+    </header>
+    <section class="controls">
+      <label>Player Callsign
+        <input id="callsignInput" type="text" placeholder="Enter pilot callsign" />
+      </label>
+      <label>Circuit Mode
+        <select id="modeSelect"></select>
+      </label>
+      <button id="startBtn" type="button">Start Pulse</button>
+      <button id="resetBtn" type="button">Reset Board</button>
+    </section>
+    <section id="board" class="board" aria-label="Circuit Pads"></section>
+    <section class="status-panel">
+      <p id="statusText">Press Start Pulse to begin the circuit challenge.</p>
+      <ul id="logList"></ul>
+    </section>
+  </main>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+"""
+
+_WILDCARD_STYLES_CSS = """:root { --bg: #070b14; --panel: #111827; --accent: #38bdf8; --pulse: #a855f7; --text: #f8fafc; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+.shell { max-width: 900px; margin: 24px auto; padding: 20px; }
+.hud { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.sub { color: #94a3b8; margin: 4px 0 0; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.pill { background: var(--panel); border: 1px solid #263248; padding: 6px 12px; border-radius: 999px; font-size: 0.9rem; }
+.controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; background: var(--panel); padding: 14px; border-radius: 12px; border: 1px solid #263248; margin-bottom: 18px; }
+.controls label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: #cbd5e1; }
+input, select { padding: 8px 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); }
+button { padding: 9px 16px; border: 0; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--pulse)); color: #070b14; font-weight: 700; cursor: pointer; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(70px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.pad { padding: 26px 12px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: var(--text); font-weight: 700; font-size: 1rem; cursor: pointer; transition: transform 0.12s ease; }
+.pad.active { background: var(--accent); color: #070b14; transform: scale(1.03); }
+.status-panel { background: var(--panel); border: 1px solid #263248; border-radius: 12px; padding: 14px; }
+#logList { margin: 8px 0 0; padding-left: 18px; color: #94a3b8; font-size: 0.88rem; }
+"""
+
+_WILDCARD_DATA_JS = """window.CIRCUIT_MODES = [
+  { id: "chill", name: "Chill Synth (4 Nodes)", padCount: 4, basePoints: 100 },
+  { id: "arcade", name: "Arcade Overdrive (8 Nodes)", padCount: 8, basePoints: 200 },
+  { id: "quantum", name: "Quantum Grid (12 Nodes)", padCount: 12, basePoints: 350 }
+];
+window.CIRCUIT_LABELS = ["ALPHA", "BETA", "GAMMA", "DELTA", "EPSILON", "ZETA", "ETA", "THETA", "IOTA", "KAPPA", "LAMBDA", "OMEGA"];
+"""
+
+_WILDCARD_APP_JS = """(function () {
+  var state = { score: 0, streak: 0, level: 1, targetIndex: 0, running: false };
+  var scoreEl = document.getElementById("scoreVal");
+  var streakEl = document.getElementById("streakVal");
+  var levelEl = document.getElementById("levelVal");
+  var statusEl = document.getElementById("statusText");
+  var modeEl = document.getElementById("modeSelect");
+  var boardEl = document.getElementById("board");
+  var logEl = document.getElementById("logList");
+  var callsignEl = document.getElementById("callsignInput");
+
+  function getMode() {
+    var modes = window.CIRCUIT_MODES || [];
+    var idx = modeEl ? modeEl.selectedIndex : 0;
+    return modes[idx >= 0 ? idx : 0] || { id: "chill", name: "Chill Synth", padCount: 4, basePoints: 100 };
+  }
+
+  function renderHud() {
+    if (scoreEl) scoreEl.textContent = String(state.score);
+    if (streakEl) streakEl.textContent = String(state.streak);
+    if (levelEl) levelEl.textContent = String(state.level);
+  }
+
+  function appendLog(msg) {
+    if (!logEl) return;
+    var li = document.createElement("li");
+    li.textContent = msg;
+    logEl.insertBefore(li, logEl.firstChild);
+    while (logEl.children.length > 5) {
+      logEl.removeChild(logEl.lastChild);
+    }
+  }
+
+  function pickNextTarget() {
+    var mode = getMode();
+    state.targetIndex = Math.floor(Math.random() * mode.padCount);
+    var pads = boardEl ? boardEl.querySelectorAll(".pad") : [];
+    for (var i = 0; i < pads.length; i++) {
+      pads[i].classList.toggle("active", i === state.targetIndex);
+    }
+  }
+
+  function renderBoard() {
+    if (!boardEl) return;
+    var mode = getMode();
+    var labels = window.CIRCUIT_LABELS || [];
+    boardEl.innerHTML = "";
+    for (var i = 0; i < mode.padCount; i++) {
+      (function (padIdx) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pad";
+        btn.textContent = labels[padIdx] || ("NODE-" + (padIdx + 1));
+        btn.addEventListener("click", function () {
+          if (!state.running) {
+            if (statusEl) statusEl.textContent = "Click Start Pulse to activate the circuit.";
+            return;
+          }
+          if (padIdx === state.targetIndex) {
+            state.streak += 1;
+            state.score += mode.basePoints + state.streak * 15;
+            state.level = 1 + Math.floor(state.streak / 4);
+            var pilot = (callsignEl && callsignEl.value.trim()) || "Pilot";
+            if (statusEl) statusEl.textContent = pilot + " hit " + btn.textContent + "! Keep the streak alive.";
+            appendLog(pilot + " scored +" + mode.basePoints + " on " + btn.textContent);
+            pickNextTarget();
+          } else {
+            state.streak = 0;
+            if (statusEl) statusEl.textContent = "Circuit miss on " + btn.textContent + ". Streak reset.";
+            appendLog("Missed target node.");
+          }
+          renderHud();
+        });
+        boardEl.appendChild(btn);
+      })(i);
+    }
+  }
+
+  if (modeEl && window.CIRCUIT_MODES) {
+    window.CIRCUIT_MODES.forEach(function (m) {
+      var opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.name;
+      modeEl.appendChild(opt);
+    });
+    modeEl.addEventListener("change", function () {
+      renderBoard();
+      if (state.running) pickNextTarget();
+    });
+  }
+
+  var startBtn = document.getElementById("startBtn");
+  if (startBtn) {
+    startBtn.addEventListener("click", function () {
+      state.running = true;
+      pickNextTarget();
+      if (statusEl) statusEl.textContent = "Circuit live! Click the highlighted node.";
+    });
+  }
+
+  var resetBtn = document.getElementById("resetBtn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", function () {
+      state.score = 0;
+      state.streak = 0;
+      state.level = 1;
+      state.running = false;
+      renderBoard();
+      renderHud();
+      if (statusEl) statusEl.textContent = "Board reset. Press Start Pulse to begin.";
+    });
+  }
+
+  renderBoard();
+  renderHud();
+})();
+"""
+
 
 def _adapt_payload_for_model(response_model: Type[BaseModel], candidates: Dict[str, Any]) -> Dict[str, Any]:
     """Adapt candidate dict keys to match response_model.model_fields cleanly."""
@@ -582,6 +770,16 @@ class MockLLMClient:
         name = response_model.__name__
 
         if name == "ResearchBrief":
+            if self.preferred_venture_type == "wildcard_experiment":
+                return response_model.model_validate(
+                    {
+                        "summary": "High viral potential for browser-based rhythm & logic micro-games with sponsor/tip hooks.",
+                        "top_opportunity": "Neon Pulse Circuit — Interactive HTML5 Rhythm & Logic Game",
+                        "recommended_venture_type": "wildcard_experiment",
+                        "target_audience": "Indie game players, synthwave fans, and casual browser gamers",
+                        "estimated_price_cents": 0,
+                    }
+                )
             return response_model.model_validate(
                 {
                     "summary": "High demand for lightweight developer & creator ROI calculators.",
@@ -631,23 +829,55 @@ class MockLLMClient:
                         "rationale": "Cannot create payout-enabled storefront without owner verification.",
                     }
                 )
-            title = (
-                "60-Second AI Side-Hustle Breakdown"
-                if self.preferred_venture_type == "short_video"
-                else "Freelance Runway & Pricing Calculator Pro"
-            )
+            if self.preferred_venture_type == "short_video":
+                title = "60-Second AI Side-Hustle Breakdown"
+            elif self.preferred_venture_type == "wildcard_experiment":
+                title = "Neon Pulse Circuit — Interactive HTML5 Rhythm & Logic Game"
+            else:
+                title = "Freelance Runway & Pricing Calculator Pro"
             return response_model.model_validate(
                 {
                     "action": action,
                     "venture_type": self.preferred_venture_type,
                     "target_venture_id": None,
                     "title": title,
-                    "thesis": "Solve an immediate pricing/runway pain point with zero external dependencies.",
+                    "thesis": "Solve an immediate pricing/runway pain point or deliver a viral interactive experience with zero external dependencies.",
                     "price_cents": 1200 if self.preferred_venture_type == "digital_product" else 0,
                     "spend_vendor": None,
                     "spend_amount_cents": 0,
                     "spend_purpose": "",
-                    "rationale": "Zero-cost creation, strong margin, passes strict QA.",
+                    "rationale": "Zero-cost creation, strong upside, passes strict QA.",
+                }
+            )
+
+        if name == "WildcardExperimentBlueprint":
+            self._html_build_count += 1
+            index_html = (
+                "<html><body><h1>Broken</h1><script>const x = ;</script></body>"
+                if (self.initial_bad_html and self._html_build_count == 1)
+                else _WILDCARD_INDEX_HTML
+            )
+            return response_model.model_validate(
+                {
+                    "title": "Neon Pulse Circuit — Interactive HTML5 Rhythm & Logic Game",
+                    "tagline": "Fast-paced browser circuit-matching game with 3 arcade difficulty modes.",
+                    "experiment_kind": "html5_game",
+                    "monetization_hook": "Sponsorable leaderboard + optional Ko-fi / tip jar & pro level pack.",
+                    "files": {
+                        "index.html": index_html,
+                        "styles.css": _WILDCARD_STYLES_CSS,
+                        "app.js": _WILDCARD_APP_JS,
+                        "data.js": _WILDCARD_DATA_JS,
+                    },
+                    "readme_markdown": (
+                        "# Neon Pulse Circuit\n\n"
+                        "An offline-first, zero-dependency HTML5 rhythm & logic game with three circuit modes, "
+                        "live score/streak tracking, and instant browser play.\n\n"
+                        "## How to Play\n"
+                        "1. Enter your pilot callsign and select a circuit mode.\n"
+                        "2. Click **Start Pulse** and hit the highlighted node to build your streak.\n"
+                    ),
+                    "launch_notes": "Embed directly on GitHub Pages Experiments Lab and share companion Short.",
                 }
             )
 

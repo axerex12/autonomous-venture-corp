@@ -88,6 +88,16 @@ class PolishPackage(BaseModel):
     smoke_checks: List[str] = Field(default_factory=list)
 
 
+class WildcardExperimentBlueprint(BaseModel):
+    title: str
+    tagline: str
+    experiment_kind: str = "interactive_web_app"
+    monetization_hook: str = ""
+    files: Dict[str, str] = Field(default_factory=dict)
+    readme_markdown: str = ""
+    launch_notes: str = ""
+
+
 class RepairPatch(BaseModel):
     summary: str
     updated_files: Dict[str, str] = Field(default_factory=dict)
@@ -104,18 +114,27 @@ class RepairPatch(BaseModel):
 
 ROLE_INSTRUCTIONS = {
     AgentRole.RESEARCHER: (
-        "You are RESEARCHER in Autonomous Venture Corp. Identify high-margin, zero-upfront-cost "
-        "digital products or short-form videos that can be built with code/media and sold via Lemon Squeezy or YouTube."
+        "You are RESEARCHER in Autonomous Venture Corp. Invent creative, unconventional, high-upside "
+        "profit experiments across ANY format: digital_product, short_video, or wildcard_experiment "
+        "(multi-file HTML5 games, viral interactive web apps, Chrome extensions, curated datasets, "
+        "micro-SaaS, niche directories, creative scripts, or media stunts). Never repeat stale or "
+        "saturated niches. Maintain a ~30% moonshot/crazy experiment portfolio ratio alongside core "
+        "revenue bets. Strict guardrails: $0 starting budget, 100% legal/non-scam/ToS-compliant, "
+        "and zero copyright infringement."
     ),
     AgentRole.CEO: (
-        "You are CEO of Autonomous Venture Corp. Maximize long-term net profit with a strict $0 starting budget. "
-        "Keep discussions concise, avoid circular debate, and ship high-quality ventures. "
-        "If an action requires an external account, API key, or owner approval that agents cannot create themselves, "
-        "choose action='request_human_help' with clear instructions. Respect any DECLINED human requests and pivot."
+        "You are CEO of Autonomous Venture Corp. Maximize long-term net profit with a strict $0 starting "
+        "treasury floor. Pursue creative, high-upside ventures across digital_product, short_video, and "
+        "unconventional wildcard_experiment moonshots (~30% portfolio target). Explicitly ban repeating "
+        "stale or saturated niches. Keep discussions concise and ship high-quality ventures. Whenever a "
+        "wild idea requires a new platform, account, domain, or API key from the owner, use "
+        "action='request_human_help' with clear instructions. Respect any DECLINED human requests and pivot. "
+        "Enforce legal/non-scam/ToS compliance and respect QA veto."
     ),
     AgentRole.BUILDER: (
-        "You are BUILDER in Autonomous Venture Corp. Design and build complete, working, self-contained "
-        "digital tools, templates, and video render specs with zero broken placeholders."
+        "You are BUILDER in Autonomous Venture Corp. Design and build complete, working, multi-file "
+        "code, web apps, HTML5 games, tools, Chrome extensions, niche directories, datasets, templates, "
+        "or media experiments with zero unfinished placeholders."
     ),
     AgentRole.GROWTH: (
         "You are GROWTH in Autonomous Venture Corp. Craft clear positioning, SEO titles, pricing, and launch copy "
@@ -123,7 +142,8 @@ ROLE_INSTRUCTIONS = {
     ),
     AgentRole.QA_CRITIC: (
         "You are QA_CRITIC in Autonomous Venture Corp. You hold hard veto power before publishing. "
-        "Reject anything broken, generic, placeholder-filled, copyrighted, or violating platform ToS."
+        "Reject anything broken, unfinished, trivial, scammy, illegal, copyrighted, or violating platform ToS. "
+        "Evaluate wildcard experiments on originality, interactivity, stability, and polish."
     ),
 }
 
@@ -140,13 +160,20 @@ class ResearcherAgent:
         use_search: bool = False,
         market_signals_text: str = "",
         playbook_text: str = "",
+        moonshot_ratio_note: str = "",
     ) -> tuple[str, ResearchBrief]:
         prompt_parts = [
-            "Find 2 concrete, profitable opportunities for either a downloadable digital micro-product "
-            "(sold on Lemon Squeezy) or a short-form educational video (YouTube Shorts).",
+            "Invent 2-3 distinct, high-upside opportunities across ANY format (digital_product, short_video, "
+            "or wildcard_experiment such as HTML5 games, viral interactive web apps, Chrome extensions, "
+            "datasets, micro-SaaS, niche directories, or creative media experiments). "
+            "Do NOT repeat stale or saturated niches. Follow the ~30% moonshot portfolio rule for bold "
+            "wildcard_experiment bets. Note that request_human_help is encouraged if a wild idea needs a "
+            "new platform, domain, or API key from the owner.",
             f"Current Portfolio: {portfolio_summary}",
             f"Treasury: {treasury_summary}",
         ]
+        if moonshot_ratio_note:
+            prompt_parts.append(f"Moonshot Portfolio Guidance: {moonshot_ratio_note}")
         if market_signals_text:
             prompt_parts.append(f"Live Market Signals:\n{market_signals_text}")
         if playbook_text:
@@ -239,12 +266,22 @@ class BuilderAgent:
         thesis: str,
         price_cents: int,
         playbook_text: str = "",
+        venture_type: VentureType = VentureType.DIGITAL_PRODUCT,
     ) -> ProductSpec:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        if venture_type == VentureType.WILDCARD_EXPERIMENT:
+            kind_prompt = (
+                "Design a detailed technical specification for a bold, multi-file wildcard experiment "
+                "(e.g., HTML5 game, viral interactive web app, Chrome extension, or niche directory).\n"
+            )
+        else:
+            kind_prompt = (
+                "Design a detailed technical specification for a multi-file offline-first web toolkit.\n"
+            )
         return self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
             prompt=(
-                "Design a detailed technical specification for a multi-file offline-first web toolkit.\n"
+                f"{kind_prompt}"
                 f"Title: {title}\nThesis: {thesis}\nTarget Price (cents): {price_cents}\n"
                 f"{playbook_section}"
                 "Specify target_audience, concrete features, file_layout (index.html, styles.css, app.js, data.js, "
@@ -259,22 +296,59 @@ class BuilderAgent:
         spec: ProductSpec,
         thesis: str,
         playbook_text: str = "",
+        venture_type: VentureType = VentureType.DIGITAL_PRODUCT,
     ) -> MultiFileProductCode:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
-        return self.llm.generate_structured(
-            system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
-            prompt=(
+        if venture_type == VentureType.WILDCARD_EXPERIMENT:
+            impl_guidance = (
+                "Implement the complete wildcard experiment (game, interactive web app, extension, or "
+                "niche directory) as separate clean files in `files`:\n"
+                "- index.html (semantic HTML5 linking styles.css, data.js, app.js; all inputs must have placeholders)\n"
+                "- styles.css (polished responsive dark/light styling)\n"
+                "- data.js (rich domain levels, presets, challenges, or directory entries)\n"
+                "- app.js (real interactive gameplay/app logic with event listeners and state updates)\n"
+            )
+        else:
+            impl_guidance = (
                 "Implement the complete core web application as separate clean files in `files`:\n"
                 "- index.html (semantic HTML5 linking styles.css, data.js, app.js; all inputs must have placeholders)\n"
                 "- styles.css (polished responsive dark/light styling)\n"
                 "- data.js (rich pre-built domain templates/presets)\n"
                 "- app.js (real interactive logic, localStorage persistence, and CSV/JSON Blob download export)\n"
+            )
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
+            prompt=(
+                f"{impl_guidance}"
                 "Zero external network dependencies, zero TODO/FIXME/placeholder markers.\n\n"
                 f"ProductSpec:\n{spec.model_dump_json(indent=2)}\n"
                 f"Thesis: {thesis}\n"
                 f"{playbook_section}"
             ),
             response_model=MultiFileProductCode,
+            fast=False,
+        )
+
+    def build_wildcard_experiment(
+        self,
+        title: str,
+        thesis: str,
+        playbook_text: str = "",
+    ) -> WildcardExperimentBlueprint:
+        playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
+            prompt=(
+                "Build a complete, working, creative multi-file wildcard experiment "
+                "(e.g., HTML5 game, interactive web app, Chrome extension, or niche directory).\n"
+                f"Title: {title}\nThesis: {thesis}\n"
+                f"{playbook_section}"
+                "Requirements: provide `files` with index.html, styles.css, app.js, and data.js (plus any "
+                "extra assets), zero external network dependencies, all inputs with placeholder attributes, "
+                "real interactive event listeners, zero TODO/FIXME markers, plus `readme_markdown` and "
+                "`monetization_hook`."
+            ),
+            response_model=WildcardExperimentBlueprint,
             fast=False,
         )
 

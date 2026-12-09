@@ -46,6 +46,7 @@ from avc.ventures import (
     ShortVideoPlugin,
     VenturePlugin,
     VentureRegistry,
+    WildcardExperimentPlugin,
     YouTubePublisher,
 )
 
@@ -128,6 +129,17 @@ class BoardroomOrchestrator:
                 ),
             )
         )
+        self.registry.register(
+            WildcardExperimentPlugin(
+                state_store=state_store,
+                builder=builder,
+                growth=growth,
+                dry_run=settings.dry_run,
+                enable_playwright=settings.enable_playwright_check,
+                github_repo_slug=settings.github_repo_slug,
+                promo_publisher=self.promo_publisher,
+            )
+        )
 
     def _sync_all_revenue(self) -> int:
         ventures = self.state_store.load_ventures()
@@ -194,10 +206,10 @@ class BoardroomOrchestrator:
                     return v
         return None
 
-    def _find_in_progress_digital_product(self) -> Optional[VentureRecord]:
+    def _find_in_progress_venture(self) -> Optional[VentureRecord]:
         for v in self.state_store.load_ventures():
             if (
-                v.venture_type == VentureType.DIGITAL_PRODUCT
+                v.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT)
                 and v.status == VentureStatus.BUILDING
                 and v.phase
                 in (
@@ -208,6 +220,30 @@ class BoardroomOrchestrator:
             ):
                 return v
         return None
+
+    @staticmethod
+    def _compute_moonshot_ratio_note(ventures: List[VentureRecord]) -> str:
+        recent = ventures[-10:]
+        if not recent:
+            return (
+                "Recent moonshot ratio is 0% (0/0), below the ~30% wildcard_experiment target. "
+                "Consider a bold wildcard_experiment moonshot alongside core revenue bets."
+            )
+        wildcard_count = sum(
+            1 for v in recent if v.venture_type == VentureType.WILDCARD_EXPERIMENT
+        )
+        ratio = wildcard_count / len(recent)
+        pct = round(ratio * 100)
+        if ratio < 0.30:
+            return (
+                f"Recent moonshot ratio is {pct}% ({wildcard_count}/{len(recent)}), "
+                "below the ~30% wildcard_experiment target. Prioritize a bold, unconventional "
+                "wildcard_experiment moonshot this sprint."
+            )
+        return (
+            f"Recent moonshot ratio is {pct}% ({wildcard_count}/{len(recent)}), "
+            "meeting the ~30% wildcard_experiment target. Balance core revenue bets with creative experiments."
+        )
 
     def _auto_resolve_secret_request(self, venture_type: VentureType) -> None:
         dedupe_key = f"missing_secrets:{venture_type.value}"
@@ -421,7 +457,7 @@ class BoardroomOrchestrator:
             ready_gpu_venture = self._find_ready_gpu_venture()
             ready_human_venture = self._find_ready_human_venture() if not ready_gpu_venture else None
             in_progress_venture = (
-                self._find_in_progress_digital_product()
+                self._find_in_progress_venture()
                 if (self.settings.multi_sprint_mode and not ready_gpu_venture and not ready_human_venture)
                 else None
             )
@@ -472,12 +508,14 @@ class BoardroomOrchestrator:
                     except Exception:
                         market_signals_text = ""
 
+                moonshot_ratio_note = self._compute_moonshot_ratio_note(ventures)
                 raw_notes, brief = self.researcher.gather_brief(
                     portfolio_summary,
                     treasury_summary,
                     use_search=self.settings.use_search_grounding,
                     market_signals_text=market_signals_text,
                     playbook_text=playbook_text,
+                    moonshot_ratio_note=moonshot_ratio_note,
                 )
                 sprint.research_brief = raw_notes
 
@@ -495,6 +533,7 @@ class BoardroomOrchestrator:
                 debate_context = (
                     f"Research Brief: {brief.model_dump_json()}\n"
                     f"Portfolio ({len(active_ventures)}/{self.settings.max_active_ventures} active): {portfolio_summary}\n"
+                    f"Moonshot Portfolio Ratio: {moonshot_ratio_note}\n"
                     f"Treasury: {treasury_summary}\n"
                     f"Owner Requests History: {human_reqs_summary}\n"
                     f"Saturated Niches: {', '.join(saturated_niches) if saturated_niches else 'None'}\n"
@@ -600,7 +639,7 @@ class BoardroomOrchestrator:
             if not venture:
                 return f"Target venture {decision.target_venture_id} not found to advance."
             plugin = self.registry.get(venture.venture_type)
-            if not isinstance(plugin, DigitalProductPlugin):
+            if not isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
                 return f"Venture {venture.venture_id} does not support multi-sprint advancement."
 
             if venture.phase == VenturePhase.BUILD_CORE:
@@ -697,14 +736,14 @@ class BoardroomOrchestrator:
 
         if (
             self.settings.multi_sprint_mode
-            and isinstance(plugin, DigitalProductPlugin)
+            and isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin))
             and decision.action == "launch_venture"
         ):
             venture = plugin.run_spec_phase(venture, playbook_text=playbook_text)
             self.state_store.upsert_venture(venture)
             return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
 
-        if isinstance(plugin, DigitalProductPlugin):
+        if isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
             venture = plugin.build(venture, playbook_text=playbook_text)
         else:
             venture = plugin.build(venture)

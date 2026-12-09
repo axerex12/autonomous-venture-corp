@@ -25,6 +25,7 @@ class AgentRole(str, Enum):
 class VentureType(str, Enum):
     DIGITAL_PRODUCT = "digital_product"
     SHORT_VIDEO = "short_video"
+    WILDCARD_EXPERIMENT = "wildcard_experiment"
 
 
 class VentureStatus(str, Enum):
