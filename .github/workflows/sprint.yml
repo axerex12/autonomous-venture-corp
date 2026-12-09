@@ -87,8 +87,9 @@ jobs:
           git config user.email "avc-bot@users.noreply.github.com"
           git add state/ docs/data/dashboard.json
           if [ -d docs/products ]; then git add docs/products/; fi
+          if [ -d docs/experiments ]; then git add docs/experiments/; fi
           if ! git diff --cached --quiet; then
-            git commit -m "chore(sprint): update autonomous venture state [skip ci]"
+            git commit -m "chore(sprint): update autonomous venture state"
             git push
           else
             echo "No state changes to commit."
