@@ -3,15 +3,30 @@
 from __future__ import annotations
 
 import json
+import uuid
 import zipfile
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import httpx
 
-from avc.agents import BuilderAgent, GrowthAgent
-from avc.models import VentureRecord, VentureStatus, VentureType, utc_now
+from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
+from avc.funnel import PromoPublisher, deploy_product_landing_page
+from avc.models import (
+    GPUJob,
+    GPUJobStatus,
+    VenturePhase,
+    VentureRecord,
+    VentureStatus,
+    VentureType,
+    utc_now,
+)
 from avc.state import StateStore
+from avc.validator import (
+    EXCLUDED_METADATA_JSONS,
+    validate_artifact_dir,
+    validate_bundle_zip,
+)
 from avc.ventures.base import VenturePlugin
 
 
@@ -86,6 +101,22 @@ class LemonSqueezyPublisher:
             return resp.json().get("data", [])
 
 
+def _safe_artifact_path(artifact_dir: Path, raw_name: str) -> Optional[Path]:
+    """Resolve raw_name safely inside artifact_dir, rejecting path traversal."""
+    clean = raw_name.strip().lstrip("/\\")
+    if not clean:
+        return None
+    root = artifact_dir.resolve()
+    target = (root / clean).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    if target == root:
+        return None
+    return target
+
+
 class DigitalProductPlugin(VenturePlugin):
     """Builds interactive HTML/JS/Markdown toolkits and publishes to Lemon Squeezy."""
 
@@ -98,13 +129,82 @@ class DigitalProductPlugin(VenturePlugin):
         builder: BuilderAgent,
         growth: GrowthAgent,
         publisher: LemonSqueezyPublisher,
+        enable_playwright: bool = True,
+        github_repo_slug: str = "",
+        promo_publisher: Optional[PromoPublisher] = None,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
         self.growth = growth
         self.publisher = publisher
+        self.enable_playwright = enable_playwright
+        self.github_repo_slug = github_repo_slug
+        self.promo_publisher = promo_publisher or PromoPublisher(dry_run=publisher.dry_run)
 
-    def build(self, venture: VentureRecord) -> VentureRecord:
+    @staticmethod
+    def _write_files_safely(artifact_dir: Path, files: Dict[str, str]) -> None:
+        for raw_name, content in files.items():
+            target = _safe_artifact_path(artifact_dir, raw_name)
+            if target is None:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+
+    @staticmethod
+    def _load_artifact_files(artifact_dir: Path) -> Dict[str, str]:
+        files: Dict[str, str] = {}
+        if not artifact_dir.exists():
+            return files
+        for item in sorted(artifact_dir.rglob("*")):
+            if not item.is_file():
+                continue
+            rel = item.relative_to(artifact_dir).as_posix()
+            name = item.name
+            suffix = item.suffix.lower()
+            if suffix in {".html", ".css", ".js", ".md"}:
+                files[rel] = item.read_text(encoding="utf-8", errors="ignore")
+            elif suffix == ".json" and name not in EXCLUDED_METADATA_JSONS and not name.endswith("_dryrun.json"):
+                files[rel] = item.read_text(encoding="utf-8", errors="ignore")
+        return files
+
+    @staticmethod
+    def _package_bundle(artifact_dir: Path) -> Path:
+        bundle_path = artifact_dir / "bundle.zip"
+        with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for item in sorted(artifact_dir.rglob("*")):
+                if not item.is_file():
+                    continue
+                if item == bundle_path:
+                    continue
+                name = item.name
+                suffix = item.suffix.lower()
+                if suffix in {".html", ".css", ".js", ".md"} or (
+                    suffix == ".json"
+                    and name not in EXCLUDED_METADATA_JSONS
+                    and not name.endswith("_dryrun.json")
+                ):
+                    zf.write(item, arcname=item.relative_to(artifact_dir).as_posix())
+        return bundle_path
+
+    @staticmethod
+    def _load_spec(venture: VentureRecord, artifact_dir: Path) -> ProductSpec:
+        if venture.spec:
+            return ProductSpec.model_validate(venture.spec)
+        spec_path = artifact_dir / "spec.json"
+        if spec_path.exists():
+            return ProductSpec.model_validate_json(spec_path.read_text(encoding="utf-8"))
+        return ProductSpec(
+            product_name=venture.title,
+            tagline=str(venture.metadata.get("tagline") or venture.thesis or venture.title),
+            price_cents=venture.price_cents or 1200,
+            target_audience="Solo builders and creators",
+            features=list(venture.metadata.get("features") or []),
+            file_layout=["index.html", "styles.css", "app.js", "data.js", "guide.md", "README.md"],
+            acceptance_criteria=["Zero external dependencies", "localStorage persistence", "CSV/JSON export"],
+            architecture_notes="Offline-first modular HTML/CSS/JS toolkit.",
+        )
+
+    def build(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
         venture.status = VentureStatus.BUILDING
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
@@ -113,6 +213,7 @@ class DigitalProductPlugin(VenturePlugin):
             title=venture.title,
             thesis=venture.thesis,
             price_cents=venture.price_cents or 1200,
+            playbook_text=playbook_text,
         )
         growth_kit = self.growth.create_growth_kit(
             title=blueprint.product_name,
@@ -124,17 +225,13 @@ class DigitalProductPlugin(VenturePlugin):
         guide_path = artifact_dir / "guide.md"
         readme_path = artifact_dir / "README.md"
         growth_path = artifact_dir / "growth_kit.json"
-        bundle_path = artifact_dir / "bundle.zip"
 
         index_path.write_text(blueprint.html_tool, encoding="utf-8")
         guide_path.write_text(blueprint.guide_markdown, encoding="utf-8")
         readme_path.write_text(blueprint.readme_markdown, encoding="utf-8")
         growth_path.write_text(growth_kit.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
-        with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.write(index_path, arcname="index.html")
-            zf.write(guide_path, arcname="guide.md")
-            zf.write(readme_path, arcname="README.md")
+        bundle_path = self._package_bundle(artifact_dir)
 
         venture.title = blueprint.product_name
         venture.price_cents = blueprint.price_cents
@@ -144,41 +241,257 @@ class DigitalProductPlugin(VenturePlugin):
         venture.metadata["sales_copy"] = growth_kit.sales_copy
         venture.metadata["seo_title"] = growth_kit.seo_title
         venture.metadata["keywords"] = growth_kit.keywords
+        venture.metadata["social_posts"] = growth_kit.social_posts
+        venture.updated_at = utc_now()
+        return venture
+
+    def run_spec_phase(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+
+        spec = self.builder.create_product_spec(
+            title=venture.title,
+            thesis=venture.thesis,
+            price_cents=venture.price_cents or 1200,
+            playbook_text=playbook_text,
+        )
+        (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+        venture.spec = spec.model_dump(mode="json")
+        venture.title = spec.product_name
+        venture.price_cents = spec.price_cents
+        venture.metadata["tagline"] = spec.tagline
+        venture.metadata["features"] = list(spec.features)
+        venture.status = VentureStatus.BUILDING
+        venture.phase = VenturePhase.BUILD_CORE
+        venture.phase_sprint_count += 1
+        venture.updated_at = utc_now()
+        return venture
+
+    def run_build_core_phase(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+        spec = self._load_spec(venture, artifact_dir)
+
+        code = self.builder.build_core_files(
+            spec=spec,
+            thesis=venture.thesis,
+            playbook_text=playbook_text,
+        )
+        self._write_files_safely(artifact_dir, code.files)
+
+        validation = validate_artifact_dir(
+            artifact_dir,
+            require_docs=False,
+            enable_playwright=self.enable_playwright,
+        )
+        venture.metadata["validation_metrics"] = validation.metrics
+        venture.metadata["core_validation_errors"] = validation.errors
+
+        venture.status = VentureStatus.BUILDING
+        venture.phase = VenturePhase.BUILD_POLISH
+        venture.phase_sprint_count += 1
+        venture.updated_at = utc_now()
+        return venture
+
+    def run_build_polish_phase(self, venture: VentureRecord) -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+        spec = self._load_spec(venture, artifact_dir)
+        existing_files = self._load_artifact_files(artifact_dir)
+        validation_summary = json.dumps(
+            {
+                "metrics": venture.metadata.get("validation_metrics", {}),
+                "errors": venture.metadata.get("core_validation_errors", []),
+            }
+        )
+
+        polish = self.builder.polish_and_package(
+            spec=spec,
+            existing_files=existing_files,
+            validation_summary=validation_summary,
+        )
+        (artifact_dir / "guide.md").write_text(polish.guide_markdown, encoding="utf-8")
+        (artifact_dir / "README.md").write_text(polish.readme_markdown, encoding="utf-8")
+        if polish.updated_files:
+            self._write_files_safely(artifact_dir, polish.updated_files)
+
+        bundle_path = self._package_bundle(artifact_dir)
+        venture.bundle_path = str(bundle_path)
+        venture.status = VentureStatus.BUILDING
+        venture.phase = VenturePhase.LAUNCH_PAGE
+        venture.phase_sprint_count += 1
+        venture.updated_at = utc_now()
+        return venture
+
+    def run_launch_prep_phase(self, venture: VentureRecord) -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+
+        growth_kit = self.growth.create_growth_kit(
+            title=venture.title,
+            thesis=venture.thesis,
+            venture_type=self.venture_type,
+        )
+        (artifact_dir / "growth_kit.json").write_text(
+            growth_kit.model_dump_json(indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+        bundle_path = self._package_bundle(artifact_dir)
+        venture.bundle_path = str(bundle_path)
+        venture.metadata["sales_copy"] = growth_kit.sales_copy
+        venture.metadata["seo_title"] = growth_kit.seo_title
+        venture.metadata["keywords"] = growth_kit.keywords
+        venture.metadata["social_posts"] = growth_kit.social_posts
+        venture.status = VentureStatus.QA_REVIEW
+        venture.phase_sprint_count += 1
+        venture.updated_at = utc_now()
+        return venture
+
+    def repair(
+        self,
+        venture: VentureRecord,
+        *,
+        static_errors: List[str],
+        qa_feedback: str,
+        blocking_issues: List[str],
+    ) -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+        existing_files = self._load_artifact_files(artifact_dir)
+
+        patch = self.builder.repair_digital_product(
+            title=venture.title,
+            thesis=venture.thesis,
+            existing_files=existing_files,
+            static_errors=static_errors,
+            qa_feedback=qa_feedback,
+            blocking_issues=blocking_issues,
+        )
+        if patch.updated_files:
+            self._write_files_safely(artifact_dir, patch.updated_files)
+        if patch.guide_markdown:
+            (artifact_dir / "guide.md").write_text(patch.guide_markdown, encoding="utf-8")
+        if patch.readme_markdown:
+            (artifact_dir / "README.md").write_text(patch.readme_markdown, encoding="utf-8")
+
+        bundle_exists = bool(venture.bundle_path and Path(venture.bundle_path).exists())
+        if (
+            bundle_exists
+            or venture.phase in (VenturePhase.LAUNCH_PAGE, VenturePhase.POST_LAUNCH)
+            or venture.status == VentureStatus.QA_REVIEW
+        ):
+            bundle_path = self._package_bundle(artifact_dir)
+            venture.bundle_path = str(bundle_path)
+
+        history = list(venture.metadata.get("repair_history") or [])
+        history.append(
+            {
+                "summary": patch.summary,
+                "static_errors": list(static_errors),
+                "qa_feedback": qa_feedback,
+                "blocking_issues": list(blocking_issues),
+                "timestamp": utc_now().isoformat(),
+            }
+        )
+        venture.metadata["repair_history"] = history
         venture.updated_at = utc_now()
         return venture
 
     def static_validate(self, venture: VentureRecord) -> Tuple[bool, List[str]]:
-        errors: List[str] = []
-        if not venture.bundle_path:
-            return False, ["Missing bundle_path."]
+        if venture.bundle_path and Path(venture.bundle_path).exists():
+            result = validate_bundle_zip(
+                Path(venture.bundle_path),
+                enable_playwright=self.enable_playwright,
+            )
+            venture.metadata["validation_metrics"] = result.metrics
+            return result.passed, result.errors
 
-        bundle = Path(venture.bundle_path)
-        if not bundle.exists() or bundle.stat().st_size == 0:
-            return False, [f"Bundle file missing or empty: {bundle}"]
+        if venture.artifact_dir and Path(venture.artifact_dir).exists():
+            require_docs = venture.status == VentureStatus.QA_REVIEW or venture.phase in (
+                VenturePhase.LAUNCH_PAGE,
+                VenturePhase.POST_LAUNCH,
+            )
+            result = validate_artifact_dir(
+                Path(venture.artifact_dir),
+                require_docs=require_docs,
+                enable_playwright=self.enable_playwright,
+            )
+            venture.metadata["validation_metrics"] = result.metrics
+            return result.passed, result.errors
 
-        try:
-            with zipfile.ZipFile(bundle, "r") as zf:
-                names = set(zf.namelist())
-                for required in ("index.html", "guide.md", "README.md"):
-                    if required not in names:
-                        errors.append(f"Bundle missing required file: {required}")
-                if "index.html" in names:
-                    html = zf.read("index.html").decode("utf-8", errors="ignore")
-                    if "<html" not in html.lower():
-                        errors.append("index.html does not appear to be valid HTML.")
-                    if "todo" in html.lower() or "placeholder" in html.lower():
-                        errors.append("index.html contains unfinished placeholder/TODO markers.")
-        except zipfile.BadZipFile:
-            errors.append("bundle.zip is corrupted.")
-
-        return len(errors) == 0, errors
+        return False, ["Missing bundle_path and artifact_dir."]
 
     def publish(self, venture: VentureRecord) -> VentureRecord:
+        artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
+        venture.artifact_dir = str(artifact_dir)
+
         sales_copy = str(venture.metadata.get("sales_copy") or venture.thesis)
         ext_id, url = self.publisher.create_product(venture, sales_copy=sales_copy)
         venture.external_id = ext_id
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
+
+        tagline = str(venture.metadata.get("tagline") or venture.thesis or venture.title)
+        seo_title = str(venture.metadata.get("seo_title") or venture.title)
+        keywords = list(venture.metadata.get("keywords") or [])
+        features = list(
+            venture.metadata.get("features")
+            or (venture.spec.get("features") if isinstance(venture.spec, dict) else [])
+            or []
+        )
+
+        _, demo_url = deploy_product_landing_page(
+            docs_dir=self.state_store.docs_dir,
+            venture_id=venture.venture_id,
+            title=venture.title,
+            tagline=tagline,
+            sales_copy=sales_copy,
+            seo_title=seo_title,
+            keywords=keywords,
+            price_cents=venture.price_cents,
+            checkout_url=url,
+            artifact_dir=artifact_dir,
+            github_repo_slug=self.github_repo_slug,
+            features=features,
+        )
+        venture.demo_url = demo_url
+
+        promo_summary = self.promo_publisher.run_promo_campaign(
+            venture_id=venture.venture_id,
+            title=venture.title,
+            tagline=tagline,
+            sales_copy=sales_copy,
+            keywords=keywords,
+            demo_url=demo_url,
+            checkout_url=url,
+            artifact_dir=artifact_dir,
+        )
+        venture.metadata["promo_posts"] = promo_summary
+
+        promo_short_info = promo_summary.get("promo_short") or {}
+        spec_path = str(promo_short_info.get("spec_path") or "")
+        if spec_path:
+            existing_jobs = self.state_store.load_gpu_queue()
+            already_queued = any(
+                j.venture_id == venture.venture_id and j.spec_path == spec_path
+                for j in existing_jobs
+            )
+            if not already_queued:
+                job = GPUJob(
+                    job_id=f"gpu_{uuid.uuid4().hex[:8]}",
+                    venture_id=venture.venture_id,
+                    job_type="short_video_render",
+                    status=GPUJobStatus.QUEUED,
+                    spec_path=spec_path,
+                    output_path=str(promo_short_info.get("output_mp4") or ""),
+                    estimated_cu=float(promo_short_info.get("estimated_cu") or 0.25),
+                )
+                self.state_store.upsert_gpu_job(job)
+                venture.metadata["promo_short_job_id"] = job.job_id
+
+        venture.phase = VenturePhase.POST_LAUNCH
         venture.status = VentureStatus.PUBLISHED
         venture.updated_at = utc_now()
         return venture

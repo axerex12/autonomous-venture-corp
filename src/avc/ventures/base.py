@@ -21,6 +21,17 @@ class VenturePlugin(ABC):
     def static_validate(self, venture: VentureRecord) -> Tuple[bool, List[str]]:
         """Deterministic validation before LLM QA Critic review."""
 
+    def repair(
+        self,
+        venture: VentureRecord,
+        *,
+        static_errors: List[str],
+        qa_feedback: str,
+        blocking_issues: List[str],
+    ) -> VentureRecord:
+        """Optional self-healing repair hook when static validation or QA fails."""
+        return venture
+
     @abstractmethod
     def publish(self, venture: VentureRecord) -> VentureRecord:
         """Publish to the live storefront/platform (or simulate in dry_run mode)."""

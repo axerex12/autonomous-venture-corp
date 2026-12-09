@@ -12,6 +12,8 @@ from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.llm import GeminiInteractionsClient, MockLLMClient
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
+from avc.playbook import PlaybookManager
+from avc.research import MarketResearchScraper
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -47,6 +49,7 @@ def _build_runtime(
             rpm_limit=settings.rpm_limit,
             daily_call_budget=settings.daily_call_budget,
             state_store=state_store,
+            smart_model_daily_cap=settings.smart_model_daily_cap,
         )
     )
     orchestrator = BoardroomOrchestrator(
@@ -87,6 +90,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_gpu.add_argument("job_id", help="ID of the GPU job to mark completed.")
     p_gpu.add_argument("--output-path", required=True, help="Path to rendered output artifact.")
     p_gpu.add_argument("--cu-used", type=float, default=0.3, help="Estimated Colab Compute Units used.")
+
+    sub.add_parser("playbook", help="Print the current institutional company playbook.")
+    sub.add_parser("research-preview", help="Fetch and print live market research signals.")
 
     args = parser.parse_args(argv)
 
@@ -200,6 +206,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             github_repo_slug=settings.github_repo_slug,
         )
         print(f"Marked GPU job {args.job_id} COMPLETED -> {target.output_path}")
+        return 0
+
+    if args.command == "playbook":
+        pb_mgr = PlaybookManager(state_store)
+        pb = pb_mgr.load()
+        print(pb.model_dump_json(indent=2))
+        return 0
+
+    if args.command == "research-preview":
+        scraper = MarketResearchScraper()
+        digest = scraper.gather_digest()
+        print(digest.to_prompt_text())
         return 0
 
     return 1

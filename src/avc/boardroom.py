@@ -1,11 +1,12 @@
-"""Boardroom Orchestrator: coordinates the 5-agent sprint, QA veto, and auto-publish."""
+"""Boardroom Orchestrator: coordinates the 5-agent sprint, multi-sprint builds, QA repair loop, and auto-publish."""
 
 from __future__ import annotations
 
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 from avc.agents import (
     BuilderAgent,
@@ -16,7 +17,8 @@ from avc.agents import (
     ResearcherAgent,
 )
 from avc.config import Settings
-from avc.llm import BudgetExceededError, LLMProtocol
+from avc.funnel import PromoPublisher
+from avc.llm import BudgetExceededError, LLMProtocol, MockLLMClient
 from avc.models import (
     AgentRole,
     BoardroomDecision,
@@ -27,11 +29,14 @@ from avc.models import (
     QAReviewResult,
     SpendRequest,
     SprintMeeting,
+    VenturePhase,
     VentureRecord,
     VentureStatus,
     VentureType,
     utc_now,
 )
+from avc.playbook import PlaybookManager
+from avc.research import MarketResearchScraper
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -39,6 +44,7 @@ from avc.ventures import (
     DigitalProductPlugin,
     LemonSqueezyPublisher,
     ShortVideoPlugin,
+    VenturePlugin,
     VentureRegistry,
     YouTubePublisher,
 )
@@ -55,12 +61,30 @@ class BoardroomOrchestrator:
         llm: LLMProtocol,
         treasury: TreasuryManager,
         telegram: TelegramController,
+        scraper: Optional[MarketResearchScraper] = None,
+        playbook: Optional[PlaybookManager] = None,
+        promo_publisher: Optional[PromoPublisher] = None,
     ) -> None:
         self.settings = settings
         self.state_store = state_store
         self.llm = llm
         self.treasury = treasury
         self.telegram = telegram
+
+        if scraper is not None:
+            self.scraper: Optional[MarketResearchScraper] = scraper
+        elif settings.enable_live_research and not isinstance(llm, MockLLMClient):
+            self.scraper = MarketResearchScraper()
+        else:
+            self.scraper = None
+
+        self.playbook = playbook or PlaybookManager(state_store)
+        self.promo_publisher = promo_publisher or PromoPublisher(
+            dry_run=settings.dry_run,
+            devto_api_key=settings.devto_api_key,
+            bluesky_handle=settings.bluesky_handle,
+            bluesky_app_password=settings.bluesky_app_password,
+        )
 
         builder = BuilderAgent(llm)
         growth = GrowthAgent(llm)
@@ -86,6 +110,9 @@ class BoardroomOrchestrator:
                     store_id=settings.lemonsqueezy_store_id,
                     dry_run=settings.dry_run,
                 ),
+                enable_playwright=settings.enable_playwright_check,
+                github_repo_slug=settings.github_repo_slug,
+                promo_publisher=self.promo_publisher,
             )
         )
         self.registry.register(
@@ -124,6 +151,7 @@ class BoardroomOrchestrator:
                         if v.venture_id == venture_id:
                             v.revenue_cents += amount_cents
                             v.updated_at = utc_now()
+                            self.playbook.record_revenue_win(v, amount_cents)
         if newly_recorded > 0:
             self.state_store.save_ventures(ventures)
         return newly_recorded
@@ -166,6 +194,21 @@ class BoardroomOrchestrator:
                     return v
         return None
 
+    def _find_in_progress_digital_product(self) -> Optional[VentureRecord]:
+        for v in self.state_store.load_ventures():
+            if (
+                v.venture_type == VentureType.DIGITAL_PRODUCT
+                and v.status == VentureStatus.BUILDING
+                and v.phase
+                in (
+                    VenturePhase.BUILD_CORE,
+                    VenturePhase.BUILD_POLISH,
+                    VenturePhase.LAUNCH_PAGE,
+                )
+            ):
+                return v
+        return None
+
     def _auto_resolve_secret_request(self, venture_type: VentureType) -> None:
         dedupe_key = f"missing_secrets:{venture_type.value}"
         requests = self.state_store.load_human_requests()
@@ -194,6 +237,144 @@ class BoardroomOrchestrator:
             github_repo_slug=self.settings.github_repo_slug,
         )
 
+    def _build_qa_payload(self, venture: VentureRecord) -> str:
+        artifact_files: List[dict] = []
+        if venture.artifact_dir and Path(venture.artifact_dir).exists():
+            root = Path(venture.artifact_dir)
+            for item in sorted(root.rglob("*")):
+                if item.is_file() and item.name != "bundle.zip":
+                    artifact_files.append(
+                        {
+                            "path": item.relative_to(root).as_posix(),
+                            "bytes": item.stat().st_size,
+                        }
+                    )
+        return json.dumps(
+            {
+                "venture_id": venture.venture_id,
+                "title": venture.title,
+                "type": venture.venture_type.value,
+                "phase": venture.phase.value,
+                "thesis": venture.thesis,
+                "price_cents": venture.price_cents,
+                "bundle_path": venture.bundle_path,
+                "artifact_files": artifact_files,
+                "metadata": venture.metadata,
+            },
+            indent=2,
+        )
+
+    def _validate_and_qa_with_repairs(
+        self,
+        plugin: VenturePlugin,
+        venture: VentureRecord,
+        sprint: SprintMeeting,
+        *,
+        run_qa_critic: bool = True,
+    ) -> Tuple[bool, VentureRecord, Optional[QAReviewResult]]:
+        max_attempts = 1 + max(0, self.settings.max_repair_passes)
+        last_qa: Optional[QAReviewResult] = None
+
+        for attempt in range(max_attempts):
+            valid, errors = plugin.static_validate(venture)
+            if not valid:
+                if attempt < self.settings.max_repair_passes:
+                    sprint.repair_passes += 1
+                    venture = plugin.repair(
+                        venture,
+                        static_errors=errors,
+                        qa_feedback="Static validation failed.",
+                        blocking_issues=errors,
+                    )
+                    self.state_store.upsert_venture(venture)
+                    continue
+
+                venture.status = VentureStatus.QA_REJECTED
+                venture.qa_score = 0
+                venture.qa_feedback = "; ".join(errors)
+                venture.updated_at = utc_now()
+                self.state_store.upsert_venture(venture)
+                self.playbook.record_qa_rejection(venture, venture.qa_feedback)
+                return False, venture, None
+
+            if not run_qa_critic:
+                return True, venture, None
+
+            qa_result = self.qa_critic.review(self._build_qa_payload(venture))
+            last_qa = qa_result
+            sprint.qa_result = qa_result
+            venture.qa_score = qa_result.score
+            venture.qa_feedback = qa_result.feedback
+
+            if self._qa_passes(qa_result):
+                return True, venture, qa_result
+
+            if attempt < self.settings.max_repair_passes:
+                sprint.repair_passes += 1
+                venture = plugin.repair(
+                    venture,
+                    static_errors=[],
+                    qa_feedback=qa_result.feedback,
+                    blocking_issues=qa_result.blocking_issues,
+                )
+                self.state_store.upsert_venture(venture)
+                continue
+
+            venture.status = VentureStatus.QA_REJECTED
+            venture.updated_at = utc_now()
+            self.state_store.upsert_venture(venture)
+            reason = (
+                "; ".join(qa_result.blocking_issues)
+                if qa_result.blocking_issues
+                else qa_result.feedback
+            )
+            self.playbook.record_qa_rejection(venture, reason)
+            return False, venture, qa_result
+
+        return False, venture, last_qa
+
+    def _publish_or_request_secrets(
+        self,
+        plugin: VenturePlugin,
+        venture: VentureRecord,
+        qa_score: Optional[int],
+    ) -> str:
+        if not self.settings.dry_run:
+            missing = self._missing_publish_secrets(venture.venture_type)
+            if missing:
+                venture.status = VentureStatus.AWAITING_HUMAN
+                venture.updated_at = utc_now()
+                self.state_store.upsert_venture(venture)
+                req, created = self.state_store.create_or_get_open_request(
+                    dedupe_key=f"missing_secrets:{venture.venture_type.value}",
+                    category=HumanRequestCategory.API_KEY,
+                    title=f"Add {', '.join(missing)} for live {venture.venture_type.value} publishing",
+                    why_needed=(
+                        f"{venture.title} passed QA ({qa_score}/100) and is ready to publish live, "
+                        "but external platform credentials are missing (agents cannot create payout/OAuth accounts themselves)."
+                    ),
+                    instructions=(
+                        f"Add {', '.join(missing)} to GitHub Repository Secrets, then run /resolve <id> (or wait for next sprint)."
+                    ),
+                    required_secrets=missing,
+                    venture_id=venture.venture_id,
+                )
+                if created:
+                    self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+                return (
+                    f"Built & QA-approved {venture.title} ({qa_score}/100); "
+                    f"awaiting owner secrets ({', '.join(missing)}) [request {req.request_id}]."
+                )
+
+        venture = plugin.publish(venture)
+        self.state_store.upsert_venture(venture)
+        if qa_score is not None:
+            self.playbook.record_publish_success(venture, qa_score)
+        return (
+            f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'}) -> "
+            f"{venture.published_url} (QA {qa_score}/100)"
+        )
+
     def run_sprint(self) -> SprintMeeting:
         sprint_id = datetime.now(timezone.utc).strftime("sprint_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
         sprint = SprintMeeting(sprint_id=sprint_id)
@@ -213,6 +394,10 @@ class BoardroomOrchestrator:
         self._sync_all_revenue()
 
         ventures = self.state_store.load_ventures()
+        self.playbook.bootstrap_from_ventures(ventures)
+        saturated_niches = self.playbook.detect_saturated_niches(ventures)
+        playbook_text = self.playbook.format_for_prompt()
+
         active_ventures = [
             v for v in ventures if v.status not in (VentureStatus.KILLED, VentureStatus.PUBLISHED)
         ]
@@ -223,6 +408,7 @@ class BoardroomOrchestrator:
                     "title": v.title,
                     "type": v.venture_type.value,
                     "status": v.status.value,
+                    "phase": v.phase.value,
                     "revenue_cents": v.revenue_cents,
                 }
                 for v in ventures[-10:]
@@ -231,9 +417,15 @@ class BoardroomOrchestrator:
         treasury_summary = json.dumps(self.treasury.summary())
 
         try:
-            # 3. Check if a Colab GPU job or human-assisted venture is ready to advance
+            # 3. Check if a Colab GPU job, human-assisted venture, or multi-sprint build is ready to advance
             ready_gpu_venture = self._find_ready_gpu_venture()
             ready_human_venture = self._find_ready_human_venture() if not ready_gpu_venture else None
+            in_progress_venture = (
+                self._find_in_progress_digital_product()
+                if (self.settings.multi_sprint_mode and not ready_gpu_venture and not ready_human_venture)
+                else None
+            )
+
             if ready_gpu_venture:
                 decision = BoardroomDecision(
                     action="resume_gpu_venture",
@@ -256,12 +448,36 @@ class BoardroomOrchestrator:
                 else:
                     sprint.outcome_summary = f"No plugin for {ready_human_venture.venture_type.value}."
                 decision = None
+            elif in_progress_venture:
+                decision = BoardroomDecision(
+                    action="advance_venture",
+                    venture_type=in_progress_venture.venture_type,
+                    target_venture_id=in_progress_venture.venture_id,
+                    title=in_progress_venture.title,
+                    thesis=in_progress_venture.thesis,
+                    price_cents=in_progress_venture.price_cents,
+                    rationale=f"Advancing multi-sprint project from phase {in_progress_venture.phase.value}.",
+                )
+                sprint.decision = decision
             else:
-                # 4. Run bounded 5-agent boardroom discussion
+                # 4. Live Research + bounded 5-agent boardroom discussion
+                market_signals_text = ""
+                if self.scraper is not None and self.settings.enable_live_research:
+                    try:
+                        digest = self.scraper.gather_digest()
+                        market_signals_text = digest.to_prompt_text()
+                        sprint.market_signals = [
+                            item.model_dump(mode="json") for item in digest.items[:10]
+                        ]
+                    except Exception:
+                        market_signals_text = ""
+
                 raw_notes, brief = self.researcher.gather_brief(
                     portfolio_summary,
                     treasury_summary,
                     use_search=self.settings.use_search_grounding,
+                    market_signals_text=market_signals_text,
+                    playbook_text=playbook_text,
                 )
                 sprint.research_brief = raw_notes
 
@@ -280,8 +496,13 @@ class BoardroomOrchestrator:
                     f"Research Brief: {brief.model_dump_json()}\n"
                     f"Portfolio ({len(active_ventures)}/{self.settings.max_active_ventures} active): {portfolio_summary}\n"
                     f"Treasury: {treasury_summary}\n"
-                    f"Owner Requests History: {human_reqs_summary}"
+                    f"Owner Requests History: {human_reqs_summary}\n"
+                    f"Saturated Niches: {', '.join(saturated_niches) if saturated_niches else 'None'}\n"
+                    f"Company Playbook:\n{playbook_text}"
                 )
+                if market_signals_text:
+                    debate_context += f"\n\n{market_signals_text}"
+
                 messages: List[BoardroomMessage] = []
                 for rnd in range(1, self.settings.max_debate_rounds + 1):
                     for participant in self.debaters:
@@ -295,7 +516,11 @@ class BoardroomOrchestrator:
 
             # 5. Execute decision
             if decision is not None:
-                sprint.outcome_summary = self._execute_decision(decision, sprint)
+                sprint.outcome_summary = self._execute_decision(
+                    decision,
+                    sprint,
+                    playbook_text=playbook_text,
+                )
 
         except BudgetExceededError as exc:
             sprint.status = "skipped_budget"
@@ -305,6 +530,7 @@ class BoardroomOrchestrator:
             sprint.outcome_summary = f"Sprint error: {exc}"
 
         sprint.llm_calls_used = self.llm.calls_made_in_run
+        sprint.model_usage = dict(getattr(self.llm, "model_usage", {}))
         sprint.finished_at = utc_now()
 
         company = self.state_store.load_company_state()
@@ -318,7 +544,13 @@ class BoardroomOrchestrator:
         self.telegram.send_sprint_digest(sprint, dry_run=self.settings.dry_run)
         return sprint
 
-    def _execute_decision(self, decision: BoardroomDecision, sprint: SprintMeeting) -> str:
+    def _execute_decision(
+        self,
+        decision: BoardroomDecision,
+        sprint: SprintMeeting,
+        *,
+        playbook_text: str = "",
+    ) -> str:
         if decision.action == "hold_and_monitor":
             return f"Held position: {decision.rationale}"
 
@@ -329,6 +561,7 @@ class BoardroomOrchestrator:
                     v.status = VentureStatus.KILLED
                     v.updated_at = utc_now()
                     self.state_store.save_ventures(ventures)
+                    self.playbook.record_kill(v, decision.rationale or "Killed by boardroom decision.")
                     return f"Killed venture {v.venture_id} ({v.title})."
             return f"Target venture {decision.target_venture_id} not found to kill."
 
@@ -361,6 +594,84 @@ class BoardroomOrchestrator:
             )
             return spend_res.reason
 
+        if decision.action == "advance_venture" and decision.target_venture_id:
+            ventures = self.state_store.load_ventures()
+            venture = next((v for v in ventures if v.venture_id == decision.target_venture_id), None)
+            if not venture:
+                return f"Target venture {decision.target_venture_id} not found to advance."
+            plugin = self.registry.get(venture.venture_type)
+            if not isinstance(plugin, DigitalProductPlugin):
+                return f"Venture {venture.venture_id} does not support multi-sprint advancement."
+
+            if venture.phase == VenturePhase.BUILD_CORE:
+                venture = plugin.run_build_core_phase(venture, playbook_text=playbook_text)
+                self.state_store.upsert_venture(venture)
+                passed, venture, _ = self._validate_and_qa_with_repairs(
+                    plugin, venture, sprint, run_qa_critic=False
+                )
+                if not passed:
+                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+                return f"Built core files for {venture.title}; next phase: {venture.phase.value}."
+
+            if venture.phase == VenturePhase.BUILD_POLISH:
+                venture = plugin.run_build_polish_phase(venture)
+                self.state_store.upsert_venture(venture)
+                passed, venture, _ = self._validate_and_qa_with_repairs(
+                    plugin, venture, sprint, run_qa_critic=False
+                )
+                if not passed:
+                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+                return f"Polished and packaged {venture.title}; next phase: {venture.phase.value}."
+
+            if venture.phase == VenturePhase.LAUNCH_PAGE:
+                venture = plugin.run_launch_prep_phase(venture)
+                self.state_store.upsert_venture(venture)
+                passed, venture, qa_result = self._validate_and_qa_with_repairs(
+                    plugin, venture, sprint, run_qa_critic=True
+                )
+                if not passed:
+                    if qa_result is not None:
+                        return (
+                            f"QA VETOED {venture.title} (score={qa_result.score}): "
+                            f"{qa_result.blocking_issues or qa_result.feedback}"
+                        )
+                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+                return self._publish_or_request_secrets(
+                    plugin, venture, qa_result.score if qa_result else venture.qa_score
+                )
+
+            return f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
+
+        if decision.action == "iterate_venture" and decision.target_venture_id:
+            ventures = self.state_store.load_ventures()
+            venture = next((v for v in ventures if v.venture_id == decision.target_venture_id), None)
+            if not venture:
+                return f"Target venture {decision.target_venture_id} not found to iterate."
+            plugin = self.registry.get(venture.venture_type)
+            if not plugin:
+                return f"No VenturePlugin registered for {venture.venture_type.value}."
+
+            venture = plugin.repair(
+                venture,
+                static_errors=[],
+                qa_feedback=decision.rationale or "Post-launch polish and iteration.",
+                blocking_issues=[],
+            )
+            self.state_store.upsert_venture(venture)
+            passed, venture, qa_result = self._validate_and_qa_with_repairs(
+                plugin, venture, sprint, run_qa_critic=True
+            )
+            if not passed:
+                if qa_result is not None:
+                    return (
+                        f"QA VETOED {venture.title} (score={qa_result.score}): "
+                        f"{qa_result.blocking_issues or qa_result.feedback}"
+                    )
+                return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+            return self._publish_or_request_secrets(
+                plugin, venture, qa_result.score if qa_result else venture.qa_score
+            )
+
         # launch_venture or resume_gpu_venture
         if decision.action == "resume_gpu_venture" and decision.target_venture_id:
             ventures = self.state_store.load_ventures()
@@ -373,6 +684,7 @@ class BoardroomOrchestrator:
                 venture_id=f"ven_{uuid.uuid4().hex[:8]}",
                 title=decision.title or "Untitled Venture",
                 venture_type=vtype,
+                phase=VenturePhase.SPEC,
                 thesis=decision.thesis or decision.rationale,
                 price_cents=decision.price_cents,
                 dry_run=self.settings.dry_run,
@@ -383,7 +695,19 @@ class BoardroomOrchestrator:
         if not plugin:
             return f"No VenturePlugin registered for {venture.venture_type.value}."
 
-        venture = plugin.build(venture)
+        if (
+            self.settings.multi_sprint_mode
+            and isinstance(plugin, DigitalProductPlugin)
+            and decision.action == "launch_venture"
+        ):
+            venture = plugin.run_spec_phase(venture, playbook_text=playbook_text)
+            self.state_store.upsert_venture(venture)
+            return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
+
+        if isinstance(plugin, DigitalProductPlugin):
+            venture = plugin.build(venture, playbook_text=playbook_text)
+        else:
+            venture = plugin.build(venture)
         self.state_store.upsert_venture(venture)
 
         if venture.status == VentureStatus.AWAITING_GPU:
@@ -399,75 +723,17 @@ class BoardroomOrchestrator:
                 self.telegram.send_gpu_burst_alert(job, colab_url=colab_url)
             return f"Built spec for {venture.title}; queued Colab GPU job {venture.gpu_job_id}."
 
-        # Static validation gate
-        valid, errors = plugin.static_validate(venture)
-        if not valid:
-            venture.status = VentureStatus.QA_REJECTED
-            venture.qa_score = 0
-            venture.qa_feedback = "; ".join(errors)
-            venture.updated_at = utc_now()
-            self.state_store.upsert_venture(venture)
+        passed, venture, qa_result = self._validate_and_qa_with_repairs(
+            plugin, venture, sprint, run_qa_critic=True
+        )
+        if not passed:
+            if qa_result is not None:
+                return (
+                    f"QA VETOED {venture.title} (score={qa_result.score}): "
+                    f"{qa_result.blocking_issues or qa_result.feedback}"
+                )
             return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
 
-        # LLM QA Critic hard veto gate
-        qa_payload = json.dumps(
-            {
-                "venture_id": venture.venture_id,
-                "title": venture.title,
-                "type": venture.venture_type.value,
-                "thesis": venture.thesis,
-                "price_cents": venture.price_cents,
-                "bundle_path": venture.bundle_path,
-                "metadata": venture.metadata,
-            },
-            indent=2,
-        )
-        qa_result = self.qa_critic.review(qa_payload)
-        sprint.qa_result = qa_result
-        venture.qa_score = qa_result.score
-        venture.qa_feedback = qa_result.feedback
-
-        if not self._qa_passes(qa_result):
-            venture.status = VentureStatus.QA_REJECTED
-            venture.updated_at = utc_now()
-            self.state_store.upsert_venture(venture)
-            return (
-                f"QA VETOED {venture.title} (score={qa_result.score}): "
-                f"{qa_result.blocking_issues or qa_result.feedback}"
-            )
-
-        # Check required live publish secrets before publishing
-        if not self.settings.dry_run:
-            missing = self._missing_publish_secrets(venture.venture_type)
-            if missing:
-                venture.status = VentureStatus.AWAITING_HUMAN
-                venture.updated_at = utc_now()
-                self.state_store.upsert_venture(venture)
-                req, created = self.state_store.create_or_get_open_request(
-                    dedupe_key=f"missing_secrets:{venture.venture_type.value}",
-                    category=HumanRequestCategory.API_KEY,
-                    title=f"Add {', '.join(missing)} for live {venture.venture_type.value} publishing",
-                    why_needed=(
-                        f"{venture.title} passed QA ({qa_result.score}/100) and is ready to publish live, "
-                        "but external platform credentials are missing (agents cannot create payout/OAuth accounts themselves)."
-                    ),
-                    instructions=(
-                        f"Add {', '.join(missing)} to GitHub Repository Secrets, then run /resolve <id> (or wait for next sprint)."
-                    ),
-                    required_secrets=missing,
-                    venture_id=venture.venture_id,
-                )
-                if created:
-                    self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
-                return (
-                    f"Built & QA-approved {venture.title} ({qa_result.score}/100); "
-                    f"awaiting owner secrets ({', '.join(missing)}) [request {req.request_id}]."
-                )
-
-        # Full auto-publish
-        venture = plugin.publish(venture)
-        self.state_store.upsert_venture(venture)
-        return (
-            f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'}) -> "
-            f"{venture.published_url} (QA {qa_result.score}/100)"
+        return self._publish_or_request_secrets(
+            plugin, venture, qa_result.score if qa_result else venture.qa_score
         )
