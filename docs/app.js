@@ -66,6 +66,37 @@ function render(data) {
     });
   }
 
+  // Company Scaling & Specialist Roster
+  const cfg = data.company_config || {};
+  const modelTier = cfg.model_tier || "free";
+  const scalingBadge = document.getElementById("scaling-tier-badge");
+  scalingBadge.textContent = modelTier.toUpperCase();
+  scalingBadge.className = `badge ${modelTier === "free" ? "" : "ok"}`;
+  document.getElementById("scaling-model-tier").textContent = modelTier;
+  document.getElementById("scaling-max-ventures").textContent =
+    cfg.max_active_ventures !== undefined && cfg.max_active_ventures !== null
+      ? String(cfg.max_active_ventures)
+      : "3";
+  document.getElementById("scaling-gemini-prepaid").textContent = fmtMoney(cfg.gemini_prepaid_cents);
+  document.getElementById("scaling-colab-prepaid").textContent = fmtMoney(cfg.colab_prepaid_cents);
+  document.getElementById("scaling-runpod-credit").textContent = fmtMoney(cfg.runpod_credit_cents);
+
+  const rosterList = document.getElementById("specialist-roster-list");
+  rosterList.innerHTML = "";
+  const activeSpecialists = (cfg.specialists || []).filter((s) => s && s.active !== false);
+  if (activeSpecialists.length === 0) {
+    rosterList.appendChild(
+      el("div", "item", "No active specialist agents hired yet (running core 5-agent boardroom).")
+    );
+  } else {
+    activeSpecialists.forEach((s) => {
+      const box = el("div", "item");
+      box.appendChild(el("div", "item-head", s.name || "Specialist"));
+      box.appendChild(el("div", "", s.focus ? `Focus: ${s.focus}` : "Generalist specialist support"));
+      rosterList.appendChild(box);
+    });
+  }
+
   // Agent Requests (Action Needed from Owner)
   const reqList = document.getElementById("human-requests-list");
   const reqBadge = document.getElementById("requests-badge");
@@ -195,7 +226,13 @@ function render(data) {
     summaryEl.textContent = `[${sprint.sprint_id}] ${sprint.outcome_summary}`;
     (sprint.messages || []).forEach((m) => {
       const box = el("div", "item");
-      box.appendChild(el("div", "item-head", `${m.role} — Round ${m.round_number}`));
+      box.appendChild(
+        el(
+          "div",
+          "item-head",
+          `${m.specialist_name ? `${m.specialist_name} (${m.role})` : m.role} — Round ${m.round_number}`
+        )
+      );
       box.appendChild(el("div", "", m.proposal_or_critique));
       msgList.appendChild(box);
     });
