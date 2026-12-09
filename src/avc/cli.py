@@ -72,6 +72,7 @@ def _build_runtime(
             daily_call_budget=overrides["daily_call_budget"],
             state_store=state_store,
             smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            fallback_model=settings.fallback_model,
         )
     )
     orchestrator = BoardroomOrchestrator(

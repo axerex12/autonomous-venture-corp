@@ -89,6 +89,7 @@ class GeminiInteractionsClient:
         daily_call_budget: int,
         state_store: StateStore,
         smart_model_daily_cap: int = 18,
+        fallback_model: str = "",
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for live Gemini calls (or use --mock-llm).")
@@ -96,6 +97,7 @@ class GeminiInteractionsClient:
 
         self._client = genai.Client(api_key=api_key)
         self.model = model
+        self.fallback_model = (fallback_model or "").strip()
         self.fast_model = fast_model
         self.daily_call_budget = daily_call_budget
         self.smart_model_daily_cap = smart_model_daily_cap
@@ -104,19 +106,26 @@ class GeminiInteractionsClient:
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self._smart_exhausted: bool = False
+        self._fallback_exhausted: bool = False
+
+    def _has_distinct_fallback(self) -> bool:
+        return bool(
+            self.fallback_model
+            and self.fallback_model not in (self.model, self.fast_model)
+            and not self._fallback_exhausted
+        )
 
     def _select_model(self, fast: bool) -> str:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         company = self.state_store.load_company_state()
         smart_calls_today = company.smart_model_calls_today if company.llm_calls_date == today else 0
-        if (
-            fast
-            or self._smart_exhausted
-            or self.model == self.fast_model
-            or smart_calls_today >= self.smart_model_daily_cap
-        ):
+        if fast or smart_calls_today >= self.smart_model_daily_cap:
             return self.fast_model
-        return self.model
+        if not self._smart_exhausted and self.model != self.fast_model:
+            return self.model
+        if self._has_distinct_fallback():
+            return self.fallback_model
+        return self.fast_model
 
     def _consume_budget(self, chosen_model: str) -> None:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -139,18 +148,74 @@ class GeminiInteractionsClient:
         self.calls_made_in_run += 1
         self.model_usage[chosen_model] = self.model_usage.get(chosen_model, 0) + 1
 
-    def _record_smart_to_fast_fallback(self, failed_model: str) -> None:
+    def _record_fallback_swap(self, failed_model: str, target_model: str) -> None:
         company = self.state_store.load_company_state()
-        if company.smart_model_calls_today > 0:
-            company.smart_model_calls_today -= 1
-        company.fast_model_calls_today += 1
-        self.state_store.save_company_state(company)
+        if target_model == self.fast_model:
+            if company.smart_model_calls_today > 0:
+                company.smart_model_calls_today -= 1
+            company.fast_model_calls_today += 1
+            self.state_store.save_company_state(company)
 
         if self.model_usage.get(failed_model, 0) > 1:
             self.model_usage[failed_model] -= 1
         else:
             self.model_usage.pop(failed_model, None)
-        self.model_usage[self.fast_model] = self.model_usage.get(self.fast_model, 0) + 1
+        self.model_usage[target_model] = self.model_usage.get(target_model, 0) + 1
+
+    def _run_with_cascade(self, chosen_model: str, invoke_fn):
+        try:
+            return self._call_with_retry(
+                lambda: invoke_fn(chosen_model),
+                allow_fallback=chosen_model != self.fast_model,
+            )
+        except Exception as exc:
+            if chosen_model == self.fast_model or not self._is_fallback_error(exc):
+                raise
+
+            if chosen_model == self.model:
+                self._smart_exhausted = True
+                if self._has_distinct_fallback():
+                    logger.warning(
+                        "Smart model %s failed (%s); falling back to mid-tier model %s.",
+                        chosen_model,
+                        exc,
+                        self.fallback_model,
+                    )
+                    self._record_fallback_swap(chosen_model, self.fallback_model)
+                    try:
+                        return self._call_with_retry(
+                            lambda: invoke_fn(self.fallback_model),
+                            allow_fallback=True,
+                        )
+                    except Exception as fb_exc:
+                        if not self._is_fallback_error(fb_exc):
+                            raise
+                        self._fallback_exhausted = True
+                        logger.warning(
+                            "Mid-tier model %s failed (%s); falling back to fast model %s.",
+                            self.fallback_model,
+                            fb_exc,
+                            self.fast_model,
+                        )
+                        self._record_fallback_swap(self.fallback_model, self.fast_model)
+                        return self._call_with_retry(
+                            lambda: invoke_fn(self.fast_model),
+                            allow_fallback=False,
+                        )
+            elif chosen_model == self.fallback_model:
+                self._fallback_exhausted = True
+
+            logger.warning(
+                "Model %s failed (%s); falling back to fast model %s.",
+                chosen_model,
+                exc,
+                self.fast_model,
+            )
+            self._record_fallback_swap(chosen_model, self.fast_model)
+            return self._call_with_retry(
+                lambda: invoke_fn(self.fast_model),
+                allow_fallback=False,
+            )
 
     @staticmethod
     def _is_fallback_error(exc: Exception) -> bool:
@@ -220,26 +285,7 @@ class GeminiInteractionsClient:
             )
             return response_model.model_validate_json(interaction.output_text)
 
-        try:
-            return self._call_with_retry(
-                lambda: _invoke(chosen_model),
-                allow_fallback=chosen_model != self.fast_model,
-            )
-        except Exception as exc:
-            if chosen_model != self.fast_model and self._is_fallback_error(exc):
-                self._smart_exhausted = True
-                logger.warning(
-                    "Smart model %s failed (%s); falling back to fast model %s.",
-                    chosen_model,
-                    exc,
-                    self.fast_model,
-                )
-                self._record_smart_to_fast_fallback(chosen_model)
-                return self._call_with_retry(
-                    lambda: _invoke(self.fast_model),
-                    allow_fallback=False,
-                )
-            raise
+        return self._run_with_cascade(chosen_model, _invoke)
 
     def generate_grounded_text(
         self,
@@ -266,26 +312,7 @@ class GeminiInteractionsClient:
             interaction = self._client.interactions.create(**kwargs)
             return interaction.output_text or ""
 
-        try:
-            return self._call_with_retry(
-                lambda: _invoke(chosen_model),
-                allow_fallback=chosen_model != self.fast_model,
-            )
-        except Exception as exc:
-            if chosen_model != self.fast_model and self._is_fallback_error(exc):
-                self._smart_exhausted = True
-                logger.warning(
-                    "Smart model %s failed (%s); falling back to fast model %s.",
-                    chosen_model,
-                    exc,
-                    self.fast_model,
-                )
-                self._record_smart_to_fast_fallback(chosen_model)
-                return self._call_with_retry(
-                    lambda: _invoke(self.fast_model),
-                    allow_fallback=False,
-                )
-            raise
+        return self._run_with_cascade(chosen_model, _invoke)
 
 
 _RICH_HTML_APP = """<!DOCTYPE html>

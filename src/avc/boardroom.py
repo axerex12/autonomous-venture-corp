@@ -561,16 +561,33 @@ class BoardroomOrchestrator:
 
     def _build_qa_payload(self, venture: VentureRecord) -> str:
         artifact_files: List[dict] = []
+        file_previews: Dict[str, str] = {}
+        total_preview_chars = 0
+        max_total_preview = 16000
+        preview_suffixes = {".html", ".js", ".css", ".md", ".json"}
+
         if venture.artifact_dir and Path(venture.artifact_dir).exists():
             root = Path(venture.artifact_dir)
             for item in sorted(root.rglob("*")):
                 if item.is_file() and item.name != "bundle.zip":
+                    rel = item.relative_to(root).as_posix()
                     artifact_files.append(
                         {
-                            "path": item.relative_to(root).as_posix(),
+                            "path": rel,
                             "bytes": item.stat().st_size,
                         }
                     )
+                    if (
+                        item.suffix.lower() in preview_suffixes
+                        and total_preview_chars < max_total_preview
+                        and item.name not in ("spec.json", "growth_kit.json")
+                    ):
+                        content = item.read_text(encoding="utf-8", errors="ignore")
+                        budget = min(4000, max_total_preview - total_preview_chars)
+                        snippet = content[:budget]
+                        file_previews[rel] = snippet
+                        total_preview_chars += len(snippet)
+
         return json.dumps(
             {
                 "venture_id": venture.venture_id,
@@ -581,6 +598,7 @@ class BoardroomOrchestrator:
                 "price_cents": venture.price_cents,
                 "bundle_path": venture.bundle_path,
                 "artifact_files": artifact_files,
+                "file_previews": file_previews,
                 "metadata": venture.metadata,
             },
             indent=2,

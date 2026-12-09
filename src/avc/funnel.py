@@ -8,7 +8,7 @@ import re
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -530,8 +530,50 @@ def deploy_product_landing_page(
     landing_page_path.write_text(landing_html, encoding="utf-8")
 
     _rebuild_products_catalog(products_dir)
+    rebuild_seo_sitemap(docs_dir, github_repo_slug)
     demo_url = _compute_demo_url(github_repo_slug, venture_id)
     return landing_page_path, demo_url
+
+
+def rebuild_seo_sitemap(docs_dir: Path, github_repo_slug: str) -> Optional[Path]:
+    """Generate docs/sitemap.xml and docs/robots.txt for free Google/Bing indexing."""
+    slug = github_repo_slug.strip().strip("/")
+    if "/" not in slug:
+        return None
+    owner, repo = slug.split("/", 1)
+    owner = owner.strip()
+    repo = repo.strip()
+    if not owner or not repo:
+        return None
+
+    base_url = f"https://{owner}.github.io/{repo}"
+    urls: List[str] = [
+        f"{base_url}/",
+        f"{base_url}/products/",
+        f"{base_url}/experiments/",
+    ]
+    for sub, folder in (("products", docs_dir / "products"), ("experiments", docs_dir / "experiments")):
+        if folder.exists():
+            for entry in sorted(folder.iterdir()):
+                if entry.is_dir() and (entry / "index.html").is_file():
+                    urls.append(f"{base_url}/{sub}/{entry.name}/")
+
+    xml_entries = "\n".join(f"  <url><loc>{html.escape(u, quote=True)}</loc></url>" for u in urls)
+    sitemap_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{xml_entries}\n"
+        "</urlset>\n"
+    )
+    sitemap_path = docs_dir / "sitemap.xml"
+    sitemap_path.write_text(sitemap_xml, encoding="utf-8")
+
+    robots_path = docs_dir / "robots.txt"
+    robots_path.write_text(
+        f"User-agent: *\nAllow: /\nSitemap: {base_url}/sitemap.xml\n",
+        encoding="utf-8",
+    )
+    return sitemap_path
 
 
 def _compute_experiment_url(github_repo_slug: str, venture_id: str) -> str:
@@ -997,6 +1039,7 @@ def deploy_experiment_page(
     experiment_index_path.write_text(showcase_html, encoding="utf-8")
 
     _rebuild_experiments_catalog(experiments_dir)
+    rebuild_seo_sitemap(docs_dir, github_repo_slug)
     live_url = _compute_experiment_url(github_repo_slug, venture_id)
     return experiment_index_path, live_url
 

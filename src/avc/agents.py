@@ -382,19 +382,21 @@ class BuilderAgent:
         if venture_type == VentureType.WILDCARD_EXPERIMENT:
             impl_guidance = (
                 "Implement the complete wildcard experiment (game, interactive web app, extension, or "
-                "niche directory) as separate clean files in `files`:\n"
+                "niche directory) as separate clean, well-formatted multi-line files in `files` (NEVER minified 1-liners):\n"
                 "- index.html (semantic HTML5 linking styles.css, data.js, app.js; all inputs must have placeholders)\n"
                 "- styles.css (polished responsive dark/light styling)\n"
-                "- data.js (rich domain levels, presets, challenges, or directory entries)\n"
-                "- app.js (real interactive gameplay/app logic with event listeners and state updates)\n"
+                "- data.js (rich domain dataset with 12-20 realistic, detailed entries/levels/presets)\n"
+                "- app.js (real interactive gameplay/app logic using addEventListener — NEVER inline onclick with unescaped JSON — "
+                "with every input, select filter, and button wired to live UI updates; target >= 6000 bytes total)\n"
             )
         else:
             impl_guidance = (
-                "Implement the complete core web application as separate clean files in `files`:\n"
+                "Implement the complete core web application as separate clean, well-formatted multi-line files in `files` (NEVER minified 1-liners):\n"
                 "- index.html (semantic HTML5 linking styles.css, data.js, app.js; all inputs must have placeholders)\n"
                 "- styles.css (polished responsive dark/light styling)\n"
-                "- data.js (rich pre-built domain templates/presets)\n"
-                "- app.js (real interactive logic, localStorage persistence, and CSV/JSON Blob download export)\n"
+                "- data.js (rich pre-built domain templates/presets with 10-15 realistic entries)\n"
+                "- app.js (real interactive logic using addEventListener, localStorage persistence, and CSV/JSON Blob download export; "
+                "every input, select, and button must be wired; target >= 6000 bytes total)\n"
             )
         return self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
@@ -439,19 +441,20 @@ class BuilderAgent:
         validation_summary: str,
     ) -> PolishPackage:
         files_preview = json.dumps(
-            {k: v[:1500] for k, v in existing_files.items()},
+            {k: v[:8000] for k, v in existing_files.items()},
             indent=2,
         )
         return self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
             prompt=(
-                "Polish and package this digital product for release.\n"
-                "Write a comprehensive guide_markdown (>= 400 chars, actionable user playbook) and "
-                "readme_markdown. Optionally include updated_files if any UX/polish improvements are needed, "
-                "and list smoke_checks performed.\n\n"
+                "Polish and package this deliverable for release.\n"
+                "1. Write a comprehensive guide_markdown (>= 400 chars, actionable user playbook) and readme_markdown.\n"
+                "2. Carefully audit Existing Files: if data.js has fewer than 8 rich items, or any <select>/filter/button "
+                "is unwired, or any inline onclick breaks on quotes, return complete upgraded files in `updated_files`.\n"
+                "3. List smoke_checks performed.\n\n"
                 f"ProductSpec:\n{spec.model_dump_json(indent=2)}\n"
                 f"Validation Summary: {validation_summary}\n"
-                f"Existing Files Preview:\n{files_preview}"
+                f"Existing Files:\n{files_preview}"
             ),
             response_model=PolishPackage,
             fast=False,
@@ -574,10 +577,10 @@ class QACriticAgent:
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.QA_CRITIC],
             prompt=(
                 "Critically audit this deliverable before auto-publish. Score 0-100. "
-                "Evaluate real code richness, multi-file completeness (HTML/CSS/JS/data/docs), "
-                "interactivity, persistence/export, and deterministic validation metrics. "
-                "Set approved=false if there are placeholders, broken code, thin/trivial output, "
-                "copyright risks, or spam.\n\n"
+                "Inspect `file_previews` and `artifact_files` carefully: evaluate real code richness, "
+                "multi-file completeness (HTML/CSS/JS/data/docs), interactivity, persistence/export, and deterministic validation metrics. "
+                "Set approved=false with concrete blocking_issues if there are placeholders, broken inline onclick quoting, "
+                "unwired <select>/<input>/<button> controls, thin/stub datasets (<6 real items), or spam/copyright risks.\n\n"
                 f"{summary_payload}"
             ),
             response_model=QAReviewResult,

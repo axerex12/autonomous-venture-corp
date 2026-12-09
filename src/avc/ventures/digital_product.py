@@ -45,9 +45,24 @@ class StripePublisher:
             "Authorization": f"Bearer {self.secret_key}",
         }
 
-    def create_product(self, venture: VentureRecord, sales_copy: str) -> Tuple[str, str]:
+    def create_product(
+        self,
+        venture: VentureRecord,
+        sales_copy: str,
+        *,
+        redirect_url: str = "",
+    ) -> Tuple[str, str]:
         """Create Stripe product, price, and hosted Payment Link (or simulate in dry_run)."""
         unit_amount = max(50, int(venture.price_cents or 1200))
+        payment_link_payload: dict[str, Any] = {
+            "line_items[0][quantity]": 1,
+            "metadata[venture_id]": venture.venture_id,
+        }
+        clean_redirect = (redirect_url or "").strip()
+        if clean_redirect.startswith("https://"):
+            payment_link_payload["after_completion[type]"] = "redirect"
+            payment_link_payload["after_completion[redirect][url]"] = clean_redirect
+
         payload_audit = {
             "product": {
                 "name": venture.title,
@@ -58,10 +73,7 @@ class StripePublisher:
                 "unit_amount": unit_amount,
                 "currency": self.currency,
             },
-            "payment_link": {
-                "line_items[0][quantity]": 1,
-                "metadata[venture_id]": venture.venture_id,
-            },
+            "payment_link": payment_link_payload,
         }
 
         artifact_dir = Path(venture.artifact_dir)
@@ -100,14 +112,19 @@ class StripePublisher:
             price_resp.raise_for_status()
             price_id = str(price_resp.json()["id"])
 
+            link_data = {
+                "line_items[0][price]": price_id,
+                "line_items[0][quantity]": "1",
+                "metadata[venture_id]": venture.venture_id,
+            }
+            if clean_redirect.startswith("https://"):
+                link_data["after_completion[type]"] = "redirect"
+                link_data["after_completion[redirect][url]"] = clean_redirect
+
             link_resp = client.post(
                 f"{self.BASE_URL}/payment_links",
                 headers=self._headers(),
-                data={
-                    "line_items[0][price]": price_id,
-                    "line_items[0][quantity]": "1",
-                    "metadata[venture_id]": venture.venture_id,
-                },
+                data=link_data,
             )
             link_resp.raise_for_status()
             payment_link_url = str(link_resp.json()["url"])

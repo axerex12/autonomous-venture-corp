@@ -125,10 +125,11 @@ class MarketResearchScraper:
         self.user_agent = user_agent
 
     def fetch_hacker_news(self, client: httpx.Client) -> List[MarketSignalItem]:
-        """Fetch recent Ask HN and Show HN posts via the HN Algolia API."""
+        """Fetch high-traction Ask HN and Show HN posts via the HN Algolia API."""
+        since_ts = int((datetime.now(timezone.utc) - timedelta(days=14)).timestamp())
         url = (
-            "https://hn.algolia.com/api/v1/search_by_date"
-            "?tags=(ask_hn,show_hn)&hitsPerPage=10"
+            "https://hn.algolia.com/api/v1/search"
+            f"?tags=(ask_hn,show_hn)&numericFilters=points>15,created_at_i>{since_ts}&hitsPerPage=10"
         )
         resp = client.get(url)
         resp.raise_for_status()

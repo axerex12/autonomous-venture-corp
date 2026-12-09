@@ -371,6 +371,47 @@ def check_playwright_render(
                 metrics["rendered_text_chars"] = len(body_text)
                 metrics["interactive_element_count"] = interactive_count
 
+                # Interactive smoke exercise: fill inputs, change selects, click buttons to catch runtime errors
+                actions_run = 0
+                inputs = page.locator("input:visible")
+                for idx in range(min(2, inputs.count())):
+                    try:
+                        inp = inputs.nth(idx)
+                        itype = (inp.get_attribute("type") or "text").lower()
+                        if itype in ("text", "search", "email", "url", ""):
+                            inp.fill("test", timeout=1200)
+                            actions_run += 1
+                        elif itype == "number":
+                            inp.fill("42", timeout=1200)
+                            actions_run += 1
+                    except Exception:
+                        pass
+
+                selects = page.locator("select:visible")
+                if selects.count() > 0:
+                    try:
+                        sel = selects.first
+                        if sel.locator("option").count() > 1:
+                            sel.select_option(index=1, timeout=1200)
+                            actions_run += 1
+                    except Exception:
+                        pass
+
+                buttons = page.locator("button:visible")
+                for idx in range(min(3, buttons.count())):
+                    try:
+                        buttons.nth(idx).click(timeout=1200)
+                        actions_run += 1
+                    except Exception:
+                        pass
+
+                try:
+                    page.wait_for_timeout(100)
+                except Exception:
+                    pass
+                metrics["interaction_smoke_tested"] = True
+                metrics["interaction_actions_run"] = actions_run
+
                 for err in page_errors:
                     errors.append(f"Runtime pageerror: {err}")
                 for err in console_errors:

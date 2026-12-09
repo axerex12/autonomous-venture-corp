@@ -53,7 +53,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'false' }}
           AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_FALLBACK_MODEL: ${{ vars.AVC_FALLBACK_MODEL || 'gemini-3.6-flash' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_MAX_DEBATE_ROUNDS: ${{ vars.AVC_MAX_DEBATE_ROUNDS || '2' }}
           AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}
           AVC_SMART_MODEL_DAILY_CAP: ${{ vars.AVC_SMART_MODEL_DAILY_CAP || '18' }}
           AVC_MULTI_SPRINT_MODE: ${{ vars.AVC_MULTI_SPRINT_MODE || 'true' }}
@@ -93,6 +95,8 @@ jobs:
           git add state/ docs/data/dashboard.json
           if [ -d docs/products ]; then git add docs/products/; fi
           if [ -d docs/experiments ]; then git add docs/experiments/; fi
+          if [ -f docs/sitemap.xml ]; then git add docs/sitemap.xml; fi
+          if [ -f docs/robots.txt ]; then git add docs/robots.txt; fi
           if ! git diff --cached --quiet; then
             git commit -m "chore(sprint): update autonomous venture state"
             git push

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
-from avc.funnel import PromoPublisher, deploy_experiment_page
+from avc.funnel import PromoPublisher, _compute_experiment_url, deploy_experiment_page
 from avc.models import (
     GPUJob,
     GPUJobStatus,
@@ -447,9 +447,17 @@ class WildcardExperimentPlugin(VenturePlugin):
             try:
                 if venture.price_cents <= 0:
                     venture.price_cents = 900
-                checkout_ext_id, checkout_url = self.checkout_publisher.create_product(
-                    venture, sales_copy
-                )
+                expected_live_url = _compute_experiment_url(self.github_repo_slug, venture.venture_id)
+                if isinstance(self.checkout_publisher, StripePublisher):
+                    checkout_ext_id, checkout_url = self.checkout_publisher.create_product(
+                        venture,
+                        sales_copy,
+                        redirect_url=expected_live_url,
+                    )
+                else:
+                    checkout_ext_id, checkout_url = self.checkout_publisher.create_product(
+                        venture, sales_copy
+                    )
                 venture.metadata["checkout_url"] = checkout_url
                 venture.metadata["checkout_external_id"] = checkout_ext_id
             except Exception as exc:
