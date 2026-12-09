@@ -14,6 +14,7 @@ from avc.llm import GeminiInteractionsClient, MockLLMClient
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
+from avc.scaling import CompanyScaler
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -32,6 +33,9 @@ def _build_runtime(
         state_dir=settings.resolved_state_dir,
         docs_dir=settings.resolved_docs_dir,
     )
+    scaler = CompanyScaler(state_store)
+    scaler.apply_resolved_reinvestments()
+    overrides = scaler.resolve_runtime_overrides(settings)
     treasury = TreasuryManager(state_store=state_store, allowed_vendors=settings.allowed_vendors)
     telegram = TelegramController(
         bot_token=settings.telegram_bot_token,
@@ -44,12 +48,12 @@ def _build_runtime(
         if mock_llm
         else GeminiInteractionsClient(
             api_key=settings.gemini_api_key,
-            model=settings.model,
-            fast_model=settings.fast_model,
+            model=overrides["model"],
+            fast_model=overrides["fast_model"],
             rpm_limit=settings.rpm_limit,
-            daily_call_budget=settings.daily_call_budget,
+            daily_call_budget=overrides["daily_call_budget"],
             state_store=state_store,
-            smart_model_daily_cap=settings.smart_model_daily_cap,
+            smart_model_daily_cap=overrides["smart_model_daily_cap"],
         )
     )
     orchestrator = BoardroomOrchestrator(
@@ -92,6 +96,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_gpu.add_argument("--cu-used", type=float, default=0.3, help="Estimated Colab Compute Units used.")
 
     sub.add_parser("playbook", help="Print the current institutional company playbook.")
+    sub.add_parser("config", help="Print the current dynamic company scaling configuration.")
     sub.add_parser("research-preview", help="Fetch and print live market research signals.")
 
     args = parser.parse_args(argv)
@@ -177,12 +182,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         target.human_reply = args.reply
         target.resolved_at = utc_now()
         state_store.save_human_requests(reqs)
+        upgrades: List[str] = []
+        if args.command == "resolve":
+            upgrades = CompanyScaler(state_store).apply_resolved_reinvestments()
         state_store.export_dashboard(
             dry_run=settings.dry_run,
             treasury_summary=treasury.summary(),
             github_repo_slug=settings.github_repo_slug,
         )
         print(f"Marked {args.request_id} as {target.status.value.upper()}.")
+        for upgrade in upgrades:
+            print(f"Applied upgrade: {upgrade}")
         return 0
 
     if args.command == "gpu-complete":
@@ -212,6 +222,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         pb_mgr = PlaybookManager(state_store)
         pb = pb_mgr.load()
         print(pb.model_dump_json(indent=2))
+        return 0
+
+    if args.command == "config":
+        cfg = CompanyScaler(state_store).load()
+        print(cfg.model_dump_json(indent=2))
         return 0
 
     if args.command == "research-preview":

@@ -13,6 +13,7 @@ from avc.models import (
     BoardroomDecision,
     BoardroomMessage,
     QAReviewResult,
+    SpecialistAgentConfig,
     VentureType,
 )
 
@@ -129,7 +130,11 @@ ROLE_INSTRUCTIONS = {
         "stale or saturated niches. Keep discussions concise and ship high-quality ventures. Whenever a "
         "wild idea requires a new platform, account, domain, or API key from the owner, use "
         "action='request_human_help' with clear instructions. Respect any DECLINED human requests and pivot. "
-        "Enforce legal/non-scam/ToS compliance and respect QA veto."
+        "To scale the company: use action='reinvest_treasury' with spend_vendor in {'gemini_api', 'colab_compute', "
+        "'runpod_api'} when treasury funds allow upgrading compute or LLM tiers; use action='update_company_config' "
+        "to hire or retire specialist agents (hire_specialist_name, hire_specialist_instruction, hire_specialist_focus, "
+        "retire_specialist_name), adjust new_max_active_ventures (1-10), or change new_model_tier (paid tiers require "
+        "prepaid Gemini credits). Enforce legal/non-scam/ToS compliance and respect QA veto."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Design and build complete, working, multi-file "
@@ -210,6 +215,31 @@ class DebateParticipant:
         )
         return BoardroomMessage(
             role=self.role,
+            round_number=round_number,
+            summary=turn.summary,
+            proposal_or_critique=turn.proposal_or_critique,
+            recommended_action=turn.recommended_action,
+        )
+
+
+class SpecialistDebateParticipant:
+    def __init__(self, specialist: SpecialistAgentConfig, llm: LLMProtocol) -> None:
+        self.specialist = specialist
+        self.llm = llm
+
+    def speak(self, round_number: int, context: str) -> BoardroomMessage:
+        turn = self.llm.generate_structured(
+            system_instruction=self.specialist.system_instruction,
+            prompt=(
+                f"Boardroom Round {round_number}. As specialist {self.specialist.name} "
+                f"(focus: {self.specialist.focus or 'general'}), review the context and give your concise perspective:\n\n{context}"
+            ),
+            response_model=DebateTurn,
+            fast=True,
+        )
+        return BoardroomMessage(
+            role=AgentRole.BUILDER,
+            specialist_name=self.specialist.name,
             round_number=round_number,
             summary=turn.summary,
             proposal_or_critique=turn.proposal_or_critique,

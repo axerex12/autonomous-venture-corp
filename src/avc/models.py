@@ -72,12 +72,45 @@ class GPUJobStatus(str, Enum):
     FAILED = "failed"
 
 
+class ModelTier(str, Enum):
+    FREE = "free"
+    PAID_FLASH = "paid_flash"
+    PAID_PRO = "paid_pro"
+
+
+class SpecialistAgentConfig(BaseModel):
+    name: str
+    system_instruction: str
+    focus: str = ""
+    active: bool = True
+    hired_at: datetime = Field(default_factory=utc_now)
+
+
+class CompanyConfig(BaseModel):
+    model_tier: ModelTier = ModelTier.FREE
+    max_active_ventures: int = Field(default=3, ge=1, le=10)
+    max_specialists: int = Field(default=4, ge=0, le=6)
+    daily_call_budget_override: Optional[int] = Field(default=None, ge=50, le=2000)
+    smart_model_daily_cap_override: Optional[int] = Field(default=None, ge=0, le=500)
+    colab_cu_monthly_budget: float = Field(default=200.0, ge=50.0, le=2000.0)
+    gemini_prepaid_cents: int = Field(default=0, ge=0)
+    colab_prepaid_cents: int = Field(default=0, ge=0)
+    runpod_credit_cents: int = Field(default=0, ge=0)
+    specialists: List[SpecialistAgentConfig] = Field(default_factory=list)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
 class BoardroomMessage(BaseModel):
     role: AgentRole
+    specialist_name: Optional[str] = None
     round_number: int = Field(ge=0)
     summary: str
     proposal_or_critique: str
     recommended_action: str
+
+    @property
+    def speaker_label(self) -> str:
+        return self.specialist_name or self.role.value
 
 
 class BoardroomDecision(BaseModel):
@@ -87,6 +120,7 @@ class BoardroomDecision(BaseModel):
         "iterate_venture",
         "resume_gpu_venture",
         "reinvest_treasury",
+        "update_company_config",
         "kill_venture",
         "request_human_help",
         "hold_and_monitor",
@@ -104,6 +138,12 @@ class BoardroomDecision(BaseModel):
     help_why: str = ""
     help_instructions: str = ""
     help_required_secrets: List[str] = Field(default_factory=list)
+    hire_specialist_name: str = ""
+    hire_specialist_instruction: str = ""
+    hire_specialist_focus: str = ""
+    retire_specialist_name: str = ""
+    new_max_active_ventures: Optional[int] = None
+    new_model_tier: Optional[ModelTier] = None
     rationale: str = ""
 
 
@@ -222,6 +262,7 @@ class HumanRequest(BaseModel):
     venture_id: Optional[str] = None
     status: HumanRequestStatus = HumanRequestStatus.OPEN
     human_reply: str = ""
+    metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utc_now)
     resolved_at: Optional[datetime] = None
 
@@ -255,4 +296,5 @@ class DashboardSnapshot(BaseModel):
     recent_ledger: List[LedgerEntry]
     latest_sprint: Optional[SprintMeeting] = None
     playbook: Optional[CompanyPlaybook] = None
+    company_config: Optional[CompanyConfig] = None
     colab_notebook_url: str = ""
