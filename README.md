@@ -4,12 +4,16 @@ A self-funded, 5-agent autonomous venture company designed to run on **GitHub Ac
 
 ## Architecture
 - **5-Role Boardroom**: `RESEARCHER`, `CEO`, `BUILDER`, `GROWTH`, and `QA_CRITIC` (hard veto power before any auto-publish).
-- **Pluggable Venture Engine**:
-  - `digital_product`: Builds self-contained HTML/JS tools + Markdown playbooks (`bundle.zip`) and publishes via **Lemon Squeezy JSON:API**.
+- **Smart/Fast Model Routing & Multi-Sprint Loop (v2)**: Hourly GitHub Actions sprints route strategic reasoning to `AVC_MODEL` (`gemini-2.5-flash`, capped by `AVC_SMART_MODEL_DAILY_CAP`) and high-volume steps to `AVC_FAST_MODEL` (`gemini-3.1-flash-lite`) within `AVC_DAILY_CALL_BUDGET`, with `AVC_MULTI_SPRINT_MODE` and `AVC_MAX_REPAIR_PASSES` auto-repair loops.
+- **Live Research & Headless Render QA (v2)**: Optional live market research (`AVC_ENABLE_LIVE_RESEARCH`) and Playwright Chromium render checks (`AVC_ENABLE_PLAYWRIGHT_CHECK`) validate interactive products before publishing.
+- **Pluggable Venture Engine & Live Demos**:
+  - `digital_product`: Builds self-contained HTML/JS tools + Markdown playbooks (`bundle.zip`), publishes live interactive demos to `docs/products/`, and lists products via **Lemon Squeezy JSON:API**.
   - `short_video`: Generates script/SRT/render specs, queues a Colab GPU render job in `state/gpu_queue.json`, and uploads completed MP4s via **YouTube Data API v3**.
+  - **Growth Distribution (v2)**: Optional automated publishing to **Dev.to** (`DEVTO_API_KEY`) and **Bluesky** (`BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`).
+- **Company Playbook & Lessons Learned (v2)**: Tracks winning patterns, saturated niches, rejected patterns, and sprint lessons across runs.
 - **Strict Self-Funded Treasury**: Starts at `$0.00`. Agents can only spend verified earned profit (`available = earned - spent >= 0`) and only with allowlisted API vendors (`gemini_api`, `colab_compute`, `cloudflare_registrar`, `namecheap_api`, `runpod_api`).
 - **Telegram Control & Kill Switch**: Stateless `getUpdates` polling for `/pause`, `/resume`, `/status`, `/budget`, `/queue` plus sprint digests and GPU burst alerts.
-- **GitHub Pages Command Center**: Static dashboard in `docs/` reading `docs/data/dashboard.json`.
+- **GitHub Pages Command Center**: Static dashboard in `docs/` reading `docs/data/dashboard.json`, including LLM call counters, venture phases, live product demo links, and the company playbook.
 
 ## Quick Start (Local Dry-Run)
 ```powershell
@@ -32,5 +36,6 @@ pytest -v
    - `LEMONSQUEEZY_API_KEY`, `LEMONSQUEEZY_STORE_ID`
    - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+   - `DEVTO_API_KEY`, `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` (optional growth distribution)
 3. **Dry-Run First**: Leave `AVC_DRY_RUN=true` until you verify generated artifacts in `state/artifacts/` and `docs/data/dashboard.json`. Set repository variable `AVC_DRY_RUN=false` when ready for full auto-publish.
 4. **Colab GPU Bursts**: When Telegram alerts you of a queued video render, open `colab/gpu_burst_worker.ipynb` in Google Colab, run all cells, and it will render the MP4, push state back to GitHub, and call `runtime.unassign()` automatically.

@@ -36,6 +36,11 @@ function render(data) {
   document.getElementById("kpi-spent").textContent = fmtMoney(t.total_expense_cents);
   document.getElementById("kpi-cu").textContent =
     `${(data.company.colab_cu_estimated_used || 0).toFixed(1)} / ${data.company.colab_cu_monthly_budget || 200}`;
+  const smartCalls = data.company.smart_model_calls_today || 0;
+  const fastCalls = data.company.fast_model_calls_today || 0;
+  const totalCalls = data.company.llm_calls_today || 0;
+  document.getElementById("kpi-llm-calls").textContent =
+    `${smartCalls} / ${fastCalls} / ${totalCalls}`;
 
   document.getElementById("meta-line").textContent =
     `Sprints: ${data.company.sprint_count} | Last Sprint: ${data.company.last_sprint_id || "none"} | Updated: ${data.generated_at}`;
@@ -100,23 +105,84 @@ function render(data) {
     const tr = document.createElement("tr");
     tr.appendChild(el("td", "", v.title));
     tr.appendChild(el("td", "", v.venture_type));
+    tr.appendChild(el("td", "", v.phase || "-"));
     tr.appendChild(el("td", "", v.status));
     tr.appendChild(el("td", "", v.qa_score !== null && v.qa_score !== undefined ? `${v.qa_score}/100` : "-"));
     tr.appendChild(el("td", "", fmtMoney(v.price_cents)));
     tr.appendChild(el("td", "", fmtMoney(v.revenue_cents)));
     const linkTd = document.createElement("td");
+    const links = [];
+    if (v.demo_url) {
+      const demoA = el("a", "", "Live Demo");
+      demoA.href = v.demo_url;
+      demoA.target = "_blank";
+      demoA.rel = "noopener noreferrer";
+      links.push(demoA);
+    }
     if (v.published_url) {
-      const a = el("a", "", v.dry_run ? "Dry-Run URL" : "Live URL");
-      a.href = v.published_url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      linkTd.appendChild(a);
-    } else {
+      const storeA = el("a", "", v.dry_run ? "Dry-Run Storefront" : "Storefront");
+      storeA.href = v.published_url;
+      storeA.target = "_blank";
+      storeA.rel = "noopener noreferrer";
+      links.push(storeA);
+    }
+    if (links.length === 0) {
       linkTd.textContent = "-";
+    } else {
+      links.forEach((a, idx) => {
+        if (idx > 0) linkTd.appendChild(document.createTextNode(" · "));
+        linkTd.appendChild(a);
+      });
     }
     tr.appendChild(linkTd);
     vBody.appendChild(tr);
   });
+
+  // Playbook & Lessons Learned
+  const playbook = data.playbook || {};
+  const patternsEl = document.getElementById("playbook-patterns");
+  const lessonsEl = document.getElementById("playbook-lessons");
+  patternsEl.innerHTML = "";
+  lessonsEl.innerHTML = "";
+
+  const playbookSections = [
+    { title: "Winning Patterns", items: playbook.winning_patterns || [] },
+    { title: "Saturated Niches", items: playbook.saturated_niches || [] },
+    { title: "Rejected Patterns", items: playbook.rejected_patterns || [] },
+  ];
+  playbookSections.forEach((sec) => {
+    const box = el("div", "item");
+    box.appendChild(el("div", "item-head", sec.title));
+    if (sec.items.length === 0) {
+      box.appendChild(el("div", "meta", "None recorded yet."));
+    } else {
+      const ul = document.createElement("ul");
+      ul.className = "playbook-list";
+      sec.items.forEach((val) => {
+        const text = typeof val === "string" ? val : JSON.stringify(val);
+        ul.appendChild(el("li", "", text));
+      });
+      box.appendChild(ul);
+    }
+    patternsEl.appendChild(box);
+  });
+
+  const lessons = playbook.lessons || [];
+  if (lessons.length === 0) {
+    lessonsEl.appendChild(el("div", "item", "No lessons learned recorded yet."));
+  } else {
+    lessons.slice().reverse().slice(0, 10).forEach((lesson) => {
+      const box = el("div", "item");
+      if (typeof lesson === "string") {
+        box.appendChild(el("div", "", lesson));
+      } else {
+        const headParts = [lesson.category || lesson.role || "LESSON", lesson.created_at || lesson.sprint_id || ""].filter(Boolean);
+        box.appendChild(el("div", "item-head", headParts.join(" | ")));
+        box.appendChild(el("div", "", lesson.summary || lesson.lesson || lesson.text || JSON.stringify(lesson)));
+      }
+      lessonsEl.appendChild(box);
+    });
+  }
 
   // Boardroom
   const summaryEl = document.getElementById("boardroom-summary");
