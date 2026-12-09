@@ -21,6 +21,7 @@ from avc.models import (
     HumanRequestCategory,
     HumanRequestStatus,
     LedgerEntry,
+    SelfImprovementRecord,
     SprintMeeting,
     VentureRecord,
 )
@@ -112,6 +113,27 @@ class StateStore:
 
     def save_playbook(self, playbook: CompanyPlaybook) -> None:
         self._write_model(self.playbook_path, playbook)
+
+    # --- Self Improvements ---
+    @property
+    def self_improvements_path(self) -> Path:
+        return self.state_dir / "self_improvements.json"
+
+    def load_self_improvements(self) -> List[SelfImprovementRecord]:
+        return self._read_list(self.self_improvements_path, SelfImprovementRecord)
+
+    def save_self_improvements(self, records: List[SelfImprovementRecord]) -> None:
+        self._write_list(self.self_improvements_path, records)
+
+    def upsert_self_improvement(self, record: SelfImprovementRecord) -> None:
+        records = self.load_self_improvements()
+        for idx, existing in enumerate(records):
+            if existing.improvement_id == record.improvement_id:
+                records[idx] = record
+                self.save_self_improvements(records)
+                return
+        records.append(record)
+        self.save_self_improvements(records)
 
     # --- Ledger ---
     @property

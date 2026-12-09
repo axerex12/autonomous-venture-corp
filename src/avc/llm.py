@@ -23,7 +23,11 @@ _FALLBACK_ERROR_MARKERS = (
     "404",
     "not found",
     "unsupported",
+    "server disconnected",
     "disconnected",
+    "remoteprotocol",
+    "remoteprotocolerror",
+    "readtimeout",
     "timeout",
 )
 
@@ -172,9 +176,12 @@ class GeminiInteractionsClient:
                         "503",
                         "504",
                         "rate",
+                        "readtimeout",
                         "timeout",
+                        "server disconnected",
                         "disconnected",
                         "connection",
+                        "remoteprotocolerror",
                         "remoteprotocol",
                         "reset",
                         "eof",
@@ -204,7 +211,7 @@ class GeminiInteractionsClient:
                 system_instruction=system_instruction,
                 input=prompt,
                 store=False,
-                timeout=90.0,
+                timeout=60.0,
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
@@ -252,7 +259,7 @@ class GeminiInteractionsClient:
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
-                "timeout": 90.0,
+                "timeout": 60.0,
             }
             if tools:
                 kwargs["tools"] = tools
@@ -746,6 +753,8 @@ class MockLLMClient:
         qa_results_sequence: list[dict] | None = None,
         initial_bad_html: bool = False,
         decision_overrides: dict | None = None,
+        self_improve_files: dict[str, str] | None = None,
+        self_improve_sequence: list[dict[str, str]] | None = None,
     ) -> None:
         self.qa_approve = qa_approve
         self.qa_score = qa_score
@@ -754,10 +763,13 @@ class MockLLMClient:
         self.qa_results_sequence = list(qa_results_sequence) if qa_results_sequence else None
         self.initial_bad_html = initial_bad_html
         self.decision_overrides = dict(decision_overrides) if decision_overrides else None
+        self.self_improve_files = dict(self_improve_files) if self_improve_files else None
+        self.self_improve_sequence = list(self_improve_sequence) if self_improve_sequence else None
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self._qa_index = 0
         self._html_build_count = 0
+        self._self_improve_index = 0
 
     def _record_usage(self, fast: bool) -> None:
         self.calls_made_in_run += 1
@@ -853,6 +865,35 @@ class MockLLMClient:
                 }
                 base_payload.update(self.decision_overrides)
                 return response_model.model_validate(base_payload)
+            if action == "self_improve":
+                return response_model.model_validate(
+                    {
+                        "action": "self_improve",
+                        "venture_type": None,
+                        "target_venture_id": None,
+                        "title": "",
+                        "thesis": "",
+                        "price_cents": 0,
+                        "improve_title": "Add Keyword Opportunity Scorer Tool",
+                        "improve_goal": "Create a reusable keyword opportunity scoring utility with unit tests.",
+                        "improve_target_files": ["src/avc/tools/keyword_scorer.py", "tests/test_keyword_scorer.py"],
+                        "rationale": "Team needs deterministic keyword scoring without extra LLM calls.",
+                    }
+                )
+            if action == "request_deep_think":
+                return response_model.model_validate(
+                    {
+                        "action": "request_deep_think",
+                        "venture_type": None,
+                        "target_venture_id": None,
+                        "title": "",
+                        "thesis": "",
+                        "price_cents": 0,
+                        "deep_think_prompt": "Analyze why recent micro-products stalled and design a high-conversion funnel.",
+                        "deep_think_context": "Portfolio has $0 revenue; need deeper architectural and pricing synthesis.",
+                        "rationale": "Complex strategy synthesis benefits from Colab local 32B deep-think burst.",
+                    }
+                )
             if action == "request_human_help":
                 return response_model.model_validate(
                     {
@@ -1060,6 +1101,40 @@ class MockLLMClient:
                     ],
                     "tags": ["freelance", "pricing", "solopreneur", "shorts"],
                     "description": "Quick pricing formula for solo builders and freelancers. #shorts",
+                }
+            )
+
+        if name == "SelfImprovementProposal":
+            if self.self_improve_sequence:
+                idx = min(self._self_improve_index, len(self.self_improve_sequence) - 1)
+                self._self_improve_index += 1
+                files = dict(self.self_improve_sequence[idx])
+            elif self.self_improve_files is not None:
+                files = dict(self.self_improve_files)
+            else:
+                files = {
+                    "src/avc/tools/__init__.py": '"""Autonomous self-built tools."""\n',
+                    "src/avc/tools/keyword_scorer.py": (
+                        '"""Score niche keywords deterministically."""\n\n'
+                        "def score_keyword(term: str) -> int:\n"
+                        "    cleaned = term.strip()\n"
+                        "    if not cleaned:\n"
+                        "        return 0\n"
+                        "    return min(100, 30 + len(cleaned.split()) * 15)\n"
+                    ),
+                    "tests/test_keyword_scorer.py": (
+                        "from avc.tools.keyword_scorer import score_keyword\n\n"
+                        "def test_score_keyword() -> None:\n"
+                        '    assert score_keyword("") == 0\n'
+                        '    assert score_keyword("mcp server index") == 75\n'
+                    ),
+                }
+            return response_model.model_validate(
+                {
+                    "summary": "Added deterministic keyword opportunity scorer tool and unit tests.",
+                    "files": files,
+                    "pr_title": "feat(self-improve): add keyword opportunity scorer tool",
+                    "pr_body": "Autonomous self-improvement PR verified by pytest.",
                 }
             )
 

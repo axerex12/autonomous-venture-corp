@@ -121,6 +121,8 @@ class BoardroomDecision(BaseModel):
         "resume_gpu_venture",
         "reinvest_treasury",
         "update_company_config",
+        "self_improve",
+        "request_deep_think",
         "kill_venture",
         "request_human_help",
         "hold_and_monitor",
@@ -144,6 +146,11 @@ class BoardroomDecision(BaseModel):
     retire_specialist_name: str = ""
     new_max_active_ventures: Optional[int] = None
     new_model_tier: Optional[ModelTier] = None
+    improve_title: str = ""
+    improve_goal: str = ""
+    improve_target_files: List[str] = Field(default_factory=list)
+    deep_think_prompt: str = ""
+    deep_think_context: str = ""
     rationale: str = ""
 
 
@@ -199,15 +206,29 @@ class VentureRecord(BaseModel):
 class GPUJob(BaseModel):
     job_id: str
     venture_id: str
-    job_type: Literal["short_video_render", "image_pack"] = "short_video_render"
+    job_type: Literal["short_video_render", "image_pack", "deep_think_llm"] = "short_video_render"
     status: GPUJobStatus = GPUJobStatus.QUEUED
     spec_path: str
     output_path: str = ""
     estimated_cu: float = Field(default=0.3, ge=0.0)
     actual_cu: float = Field(default=0.0, ge=0.0)
     error_message: str = ""
+    consumed: bool = False
     created_at: datetime = Field(default_factory=utc_now)
     completed_at: Optional[datetime] = None
+
+
+class SelfImprovementRecord(BaseModel):
+    improvement_id: str
+    title: str
+    goal: str
+    branch_name: str = ""
+    status: Literal["pr_opened", "dry_run_passed", "rejected_safety", "failed_tests"]
+    files_changed: List[str] = Field(default_factory=list)
+    pr_url: str = ""
+    repair_passes: int = 0
+    error_summary: str = ""
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class LedgerEntry(BaseModel):
@@ -269,7 +290,16 @@ class HumanRequest(BaseModel):
 
 class PlaybookLesson(BaseModel):
     lesson_id: str
-    category: Literal["qa_rejection", "saturated_niche", "win", "pricing", "distribution", "kill"]
+    category: Literal[
+        "qa_rejection",
+        "saturated_niche",
+        "win",
+        "pricing",
+        "distribution",
+        "kill",
+        "self_improve",
+        "deep_think",
+    ]
     venture_id: Optional[str] = None
     title: str = ""
     lesson: str

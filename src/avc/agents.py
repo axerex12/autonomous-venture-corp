@@ -99,6 +99,16 @@ class WildcardExperimentBlueprint(BaseModel):
     launch_notes: str = ""
 
 
+class SelfImprovementProposal(BaseModel):
+    summary: str
+    files: Dict[str, str] = Field(
+        default_factory=dict,
+        description="Map of repo-relative paths (restricted to src/avc/ and tests/) to full file contents.",
+    )
+    pr_title: str = ""
+    pr_body: str = ""
+
+
 class RepairPatch(BaseModel):
     summary: str
     updated_files: Dict[str, str] = Field(default_factory=dict)
@@ -120,16 +130,21 @@ ROLE_INSTRUCTIONS = {
         "(multi-file HTML5 games, viral interactive web apps, Chrome extensions, curated datasets, "
         "micro-SaaS, niche directories, creative scripts, or media stunts). Never repeat stale or "
         "saturated niches. Maintain a ~30% moonshot/crazy experiment portfolio ratio alongside core "
-        "revenue bets. Strict guardrails: $0 starting budget, 100% legal/non-scam/ToS-compliant, "
+        "revenue bets. Solve obstacles yourself first (new code, scrapers, or wildcard experiments) "
+        "before asking the owner. Strict guardrails: $0 starting budget, 100% legal/non-scam/ToS-compliant, "
         "and zero copyright infringement."
     ),
     AgentRole.CEO: (
         "You are CEO of Autonomous Venture Corp. Maximize long-term net profit with a strict $0 starting "
         "treasury floor. Pursue creative, high-upside ventures across digital_product, short_video, and "
         "unconventional wildcard_experiment moonshots (~30% portfolio target). Explicitly ban repeating "
-        "stale or saturated niches. Keep discussions concise and ship high-quality ventures. Whenever a "
-        "wild idea requires a new platform, account, domain, or API key from the owner, use "
-        "action='request_human_help' with clear instructions. Respect any DECLINED human requests and pivot. "
+        "stale or saturated niches. Keep discussions concise and ship high-quality ventures. "
+        "SOLVE FIRST, ASK ONLY WHEN TRULY IMPOSSIBLE: always attempt to solve obstacles autonomously first "
+        "(via code repair, wildcard_experiment, action='self_improve' to write new Python tools/plugins in "
+        "src/avc/ and tests/ via test-gated PRs, or action='request_deep_think' to queue a Colab local-LLM "
+        "deep-think burst for hard strategy/architecture/QA problems). ONLY use action='request_human_help' "
+        "when a task is genuinely impossible for AI (human KYC/account creation, API keys, clicking Run in "
+        "Colab, merging a PR, or funding transfers). Respect any DECLINED human requests and pivot. "
         "To scale the company: use action='reinvest_treasury' with spend_vendor in {'gemini_api', 'colab_compute', "
         "'runpod_api'} when treasury funds allow upgrading compute or LLM tiers; use action='update_company_config' "
         "to hire or retire specialist agents (hire_specialist_name, hire_specialist_instruction, hire_specialist_focus, "
@@ -137,9 +152,11 @@ ROLE_INSTRUCTIONS = {
         "prepaid Gemini credits). Enforce legal/non-scam/ToS compliance and respect QA veto."
     ),
     AgentRole.BUILDER: (
-        "You are BUILDER in Autonomous Venture Corp. Design and build complete, working, multi-file "
-        "code, web apps, HTML5 games, tools, Chrome extensions, niche directories, datasets, templates, "
-        "or media experiments with zero unfinished placeholders."
+        "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "
+        "and build complete, working, multi-file code, web apps, HTML5 games, tools, Chrome extensions, "
+        "niche directories, datasets, templates, or media experiments with zero unfinished placeholders. "
+        "When the company lacks a reusable Python tool or connector, build it cleanly in src/avc/ with "
+        "full pytest unit tests (never touching immutable safety/treasury/telegram/workflow files)."
     ),
     AgentRole.GROWTH: (
         "You are GROWTH in Autonomous Venture Corp. Craft clear positioning, SEO titles, pricing, and launch copy "
@@ -449,6 +466,52 @@ class BuilderAgent:
                 "Provide tight, engaging script_segments with narration and visual_prompt for GPU rendering."
             ),
             response_model=ShortVideoBlueprint,
+            fast=False,
+        )
+
+    def design_self_improvement(
+        self,
+        *,
+        title: str,
+        goal: str,
+        target_files: List[str],
+        playbook_text: str = "",
+    ) -> SelfImprovementProposal:
+        playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
+            prompt=(
+                "Design a clean, self-contained Python tool/plugin and accompanying pytest unit tests.\n"
+                f"Title: {title}\nGoal: {goal}\n"
+                f"Suggested Target Files: {json.dumps(target_files)}\n"
+                f"{playbook_section}"
+                "HARD RULES: You may ONLY write files under src/avc/ and tests/. "
+                "NEVER touch src/avc/treasury.py, src/avc/telegram_bot.py, src/avc/self_improve.py, "
+                "src/avc/config.py, .github/workflows/, .env, or any auth/secret/token paths. "
+                "Return complete file contents in `files`."
+            ),
+            response_model=SelfImprovementProposal,
+            fast=False,
+        )
+
+    def repair_self_improvement(
+        self,
+        *,
+        title: str,
+        goal: str,
+        current_files: Dict[str, str],
+        test_output: str,
+    ) -> SelfImprovementProposal:
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
+            prompt=(
+                "Fix the failing pytest errors in this self-improvement PR.\n"
+                f"Title: {title}\nGoal: {goal}\n"
+                f"Pytest Output:\n{test_output}\n\n"
+                f"Current Files:\n{json.dumps(current_files, indent=2)}\n"
+                "HARD RULES: Only write under src/avc/ and tests/, never touching immutable safety files."
+            ),
+            response_model=SelfImprovementProposal,
             fast=False,
         )
 

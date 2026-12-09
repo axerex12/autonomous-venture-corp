@@ -265,7 +265,33 @@ def test_disconnect_triggers_retry_and_smart_fallback(tmp_path: Path) -> None:
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite",
     ]
-    assert all(c["timeout"] == 90.0 for c in fake.calls)
+    assert all(c["timeout"] == 60.0 for c in fake.calls)
+
+
+@pytest.mark.parametrize(
+    "err_msg",
+    [
+        "ReadTimeout: timed out reading response",
+        "RemoteProtocolError: Server disconnected without sending a response.",
+    ],
+)
+def test_read_timeout_and_remote_protocol_fallback(tmp_path: Path, err_msg: str) -> None:
+    def _handler(kw):
+        if kw["model"] == "gemini-4-hydrogen":
+            raise RuntimeError(err_msg)
+        return "recovered text"
+
+    client, _, fake = _make_live_client(tmp_path, _handler, smart_model_daily_cap=18)
+    out = client.generate_grounded_text(
+        system_instruction="sys",
+        prompt="hello",
+        use_search=False,
+        fast=False,
+    )
+    assert out == "recovered text"
+    assert client._smart_exhausted is True
+    assert [c["model"] for c in fake.calls] == ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+    assert all(c["timeout"] == 60.0 for c in fake.calls)
 
 
 def test_mock_llm_client_rich_outputs_and_new_schemas() -> None:

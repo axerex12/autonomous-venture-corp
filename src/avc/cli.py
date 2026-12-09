@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -18,6 +19,23 @@ from avc.scaling import CompanyScaler
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
+
+
+def _configure_logging() -> None:
+    """Enable unbuffered INFO logging so GitHub Actions streams live sprint progress."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(line_buffering=True)
+            except Exception:
+                pass
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        stream=sys.stdout,
+        force=True,
+    )
 
 
 def _build_runtime(
@@ -102,6 +120,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "sprint":
+        _configure_logging()
         override = True if args.dry_run else (False if args.live else None)
         _, _, _, _, orchestrator = _build_runtime(dry_run_override=override, mock_llm=args.mock_llm)
         sprint = orchestrator.run_sprint()

@@ -12,6 +12,7 @@ from avc.models import (
     GPUJobStatus,
     HumanRequest,
     HumanRequestStatus,
+    SelfImprovementRecord,
     SprintMeeting,
     utc_now,
 )
@@ -206,5 +207,17 @@ class TelegramController:
             f"{secrets_line}"
             f"{url_line}\n\n"
             f"Reply with:\n/resolve {req.request_id} [note]\nor\n/decline {req.request_id} [reason]"
+        )
+        return self.send_message(text)
+
+    def send_self_improve_pr_alert(self, record: SelfImprovementRecord) -> bool:
+        files_txt = ", ".join(record.files_changed[:6])
+        pr_line = f"\nPR: {record.pr_url}" if record.pr_url else "\nMode: DRY-RUN (tests passed on branch)"
+        text = (
+            f"[AVC Self-Improvement Ready | {record.improvement_id}]\n"
+            f"Title: {record.title}\n"
+            f"Branch: {record.branch_name}\n"
+            f"Files: {files_txt}"
+            f"{pr_line}"
         )
         return self.send_message(text)

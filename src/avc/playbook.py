@@ -262,6 +262,44 @@ class PlaybookManager:
         pb.winning_patterns.append(f"Revenue: {venture.title} (${dollars:.2f})")
         return self._trim_and_save(pb)
 
+    def record_self_improve_lesson(
+        self, title: str, lesson: str, *, success: bool = False
+    ) -> CompanyPlaybook:
+        pb = self.load()
+        pb.lessons.append(
+            PlaybookLesson(
+                lesson_id=f"les_{uuid.uuid4().hex[:8]}",
+                category="self_improve",
+                venture_id=None,
+                title=title,
+                lesson=lesson.strip(),
+                tags=["self_improve", "win" if success else "failed"],
+            )
+        )
+        if success:
+            pb.winning_patterns.append(f"Self-Improve: {title}")
+        else:
+            pb.rejected_patterns.append(f"Self-Improve Failed ({title}): {lesson.strip()[:140]}")
+        return self._trim_and_save(pb)
+
+    def record_deep_think_insight(
+        self, job_id: str, summary: str, lesson: str
+    ) -> CompanyPlaybook:
+        pb = self.load()
+        pb.lessons.append(
+            PlaybookLesson(
+                lesson_id=f"les_{uuid.uuid4().hex[:8]}",
+                category="deep_think",
+                venture_id=None,
+                title=f"Deep-Think {job_id}",
+                lesson=(lesson or summary).strip(),
+                tags=["deep_think", "colab"],
+            )
+        )
+        if summary.strip():
+            pb.winning_patterns.append(f"Deep-Think ({job_id}): {summary.strip()[:140]}")
+        return self._trim_and_save(pb)
+
     def format_for_prompt(self, max_lessons: int = 12) -> str:
         pb = self.load()
         if (

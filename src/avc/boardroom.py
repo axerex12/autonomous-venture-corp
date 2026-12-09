@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,7 @@ from avc.models import (
     AgentRole,
     BoardroomDecision,
     BoardroomMessage,
+    GPUJob,
     GPUJobStatus,
     HumanRequestCategory,
     HumanRequestStatus,
@@ -39,6 +41,7 @@ from avc.models import (
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
 from avc.scaling import SCALING_VENDORS, CompanyScaler
+from avc.self_improve import SelfImprovementEngine
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -52,6 +55,9 @@ from avc.ventures import (
     WildcardExperimentPlugin,
     YouTubePublisher,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class BoardroomOrchestrator:
@@ -68,6 +74,7 @@ class BoardroomOrchestrator:
         scraper: Optional[MarketResearchScraper] = None,
         playbook: Optional[PlaybookManager] = None,
         promo_publisher: Optional[PromoPublisher] = None,
+        self_improve_engine: Optional[SelfImprovementEngine] = None,
     ) -> None:
         self.settings = settings
         self.state_store = state_store
@@ -93,6 +100,18 @@ class BoardroomOrchestrator:
 
         builder = BuilderAgent(llm)
         growth = GrowthAgent(llm)
+        self.builder = builder
+        self.self_improve_engine = self_improve_engine or SelfImprovementEngine(
+            repo_root=settings.root_dir,
+            state_store=state_store,
+            builder=builder,
+            playbook=self.playbook,
+            telegram=telegram,
+            github_repo_slug=settings.github_repo_slug,
+            github_token=settings.github_token,
+            dry_run=settings.dry_run,
+            max_repair_passes=settings.max_repair_passes,
+        )
 
         self.researcher = ResearcherAgent(llm)
         self.ceo = CEOAgent(llm)
@@ -205,6 +224,89 @@ class BoardroomOrchestrator:
             if not self.settings.youtube_refresh_token:
                 missing.append("YOUTUBE_REFRESH_TOKEN")
         return missing
+
+    def _colab_notebook_url(self) -> str:
+        if not self.settings.github_repo_slug:
+            return ""
+        return (
+            f"https://colab.research.google.com/github/{self.settings.github_repo_slug}"
+            "/blob/main/colab/gpu_burst_worker.ipynb"
+        )
+
+    def _consume_completed_deep_think_jobs(self) -> str:
+        jobs = self.state_store.load_gpu_queue()
+        insights: List[str] = []
+        changed = False
+        for job in jobs:
+            if (
+                job.job_type == "deep_think_llm"
+                and job.status == GPUJobStatus.COMPLETED
+                and not job.consumed
+            ):
+                out_path = Path(job.output_path) if job.output_path else None
+                summary_text = ""
+                lesson_text = ""
+                if out_path and out_path.exists():
+                    try:
+                        payload = json.loads(out_path.read_text(encoding="utf-8"))
+                        summary_text = str(
+                            payload.get("summary")
+                            or payload.get("strategy_recommendation")
+                            or json.dumps(payload)[:500]
+                        )
+                        lesson_text = str(
+                            payload.get("playbook_lesson")
+                            or payload.get("architecture_plan")
+                            or summary_text
+                        )
+                    except Exception:
+                        summary_text = out_path.read_text(encoding="utf-8", errors="ignore")[:500]
+                        lesson_text = summary_text
+                else:
+                    summary_text = f"Deep-think job {job.job_id} completed."
+                    lesson_text = summary_text
+
+                self.playbook.record_deep_think_insight(job.job_id, summary_text, lesson_text)
+                job.consumed = True
+                changed = True
+                insights.append(f"[{job.job_id}] {summary_text}")
+                logger.info("Consumed completed deep_think_llm job %s", job.job_id)
+        if changed:
+            self.state_store.save_gpu_queue(jobs)
+        return "\n".join(insights)
+
+    def enqueue_deep_think_job(
+        self,
+        *,
+        prompt: str,
+        context: str = "",
+        venture_id: Optional[str] = None,
+    ) -> GPUJob:
+        job_id = f"gpu_{uuid.uuid4().hex[:8]}"
+        spec_dir = self.state_store.artifacts_dir / "deep_think" / job_id
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        spec_path = spec_dir / "spec.json"
+        output_path = spec_dir / "result.json"
+        spec_payload = {
+            "job_id": job_id,
+            "venture_id": venture_id or "company_strategy",
+            "prompt": prompt,
+            "context": context,
+            "output_json": str(output_path),
+        }
+        spec_path.write_text(json.dumps(spec_payload, indent=2) + "\n", encoding="utf-8")
+        job = GPUJob(
+            job_id=job_id,
+            venture_id=venture_id or "company_strategy",
+            job_type="deep_think_llm",
+            status=GPUJobStatus.QUEUED,
+            spec_path=str(spec_path),
+            output_path=str(output_path),
+            estimated_cu=0.8,
+        )
+        self.state_store.upsert_gpu_job(job)
+        self.telegram.send_gpu_burst_alert(job, colab_url=self._colab_notebook_url())
+        return job
 
     def _find_ready_gpu_venture(self) -> Optional[VentureRecord]:
         ventures = self.state_store.load_ventures()
@@ -431,6 +533,7 @@ class BoardroomOrchestrator:
     def run_sprint(self) -> SprintMeeting:
         sprint_id = datetime.now(timezone.utc).strftime("sprint_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
         sprint = SprintMeeting(sprint_id=sprint_id)
+        logger.info("Starting sprint %s (dry_run=%s)", sprint_id, self.settings.dry_run)
 
         # 1. Poll Telegram commands (including /pause kill switch) & apply resolved reinvestments
         self.telegram.process_updates()
@@ -438,6 +541,7 @@ class BoardroomOrchestrator:
         company_config = self.scaler.load()
         company = self.state_store.load_company_state()
         if company.paused:
+            logger.info("Sprint %s skipped: company is paused.", sprint_id)
             sprint.status = "paused"
             sprint.outcome_summary = f"Sprint skipped: {company.pause_reason or 'Company paused.'}"
             sprint.finished_at = utc_now()
@@ -445,8 +549,9 @@ class BoardroomOrchestrator:
             self._export_dashboard()
             return sprint
 
-        # 2. Sync revenue from live publishers
+        # 2. Sync revenue from live publishers & consume any completed Colab deep-think bursts
         self._sync_all_revenue()
+        deep_think_notes = self._consume_completed_deep_think_jobs()
 
         ventures = self.state_store.load_ventures()
         self.playbook.bootstrap_from_ventures(ventures)
@@ -516,6 +621,7 @@ class BoardroomOrchestrator:
                 sprint.decision = decision
             else:
                 # 4. Live Research + bounded 5-agent boardroom discussion
+                logger.info("Gathering live market research signals...")
                 market_signals_text = ""
                 if self.scraper is not None and self.settings.enable_live_research:
                     try:
@@ -524,10 +630,12 @@ class BoardroomOrchestrator:
                         sprint.market_signals = [
                             item.model_dump(mode="json") for item in digest.items[:10]
                         ]
-                    except Exception:
+                    except Exception as exc:
+                        logger.warning("Live market scraper failed (continuing): %s", exc)
                         market_signals_text = ""
 
                 moonshot_ratio_note = self._compute_moonshot_ratio_note(ventures)
+                logger.info("Running RESEARCHER brief...")
                 raw_notes, brief = self.researcher.gather_brief(
                     portfolio_summary,
                     treasury_summary,
@@ -559,6 +667,8 @@ class BoardroomOrchestrator:
                     f"Saturated Niches: {', '.join(saturated_niches) if saturated_niches else 'None'}\n"
                     f"Company Playbook:\n{playbook_text}"
                 )
+                if deep_think_notes:
+                    debate_context += f"\n\nColab Deep-Think Burst Insights:\n{deep_think_notes}"
                 if market_signals_text:
                     debate_context += f"\n\n{market_signals_text}"
 
@@ -572,11 +682,14 @@ class BoardroomOrchestrator:
                     for participant in participants:
                         msg = participant.speak(round_number=rnd, context=debate_context)
                         messages.append(msg)
+                        logger.info("Boardroom R%d [%s]: %s", rnd, msg.speaker_label, msg.summary)
                         debate_context += f"\n[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
                 sprint.messages = messages
 
+                logger.info("CEO making final sprint decision...")
                 decision = self.ceo.decide(debate_context)
                 sprint.decision = decision
+                logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)
 
             # 5. Execute decision
             if decision is not None:
@@ -589,9 +702,11 @@ class BoardroomOrchestrator:
         except BudgetExceededError as exc:
             sprint.status = "skipped_budget"
             sprint.outcome_summary = str(exc)
+            logger.warning("Sprint %s skipped due to budget: %s", sprint_id, exc)
         except Exception as exc:
             sprint.status = "error"
             sprint.outcome_summary = f"Sprint error: {exc}"
+            logger.exception("Sprint %s failed: %s", sprint_id, exc)
 
         sprint.llm_calls_used = self.llm.calls_made_in_run
         sprint.model_usage = dict(getattr(self.llm, "model_usage", {}))
@@ -606,6 +721,7 @@ class BoardroomOrchestrator:
         self.state_store.save_sprint(sprint)
         self._export_dashboard()
         self.telegram.send_sprint_digest(sprint, dry_run=self.settings.dry_run)
+        logger.info("Finished sprint %s: %s", sprint_id, sprint.outcome_summary)
         return sprint
 
     def _execute_decision(
@@ -648,6 +764,26 @@ class BoardroomOrchestrator:
         if decision.action == "update_company_config":
             _, summary = self.scaler.apply_ceo_config_update(decision)
             return f"Updated company config: {summary}"
+
+        if decision.action == "self_improve":
+            rec = self.self_improve_engine.run_improvement(
+                title=decision.improve_title or decision.title or "Autonomous Tool Upgrade",
+                goal=decision.improve_goal or decision.rationale or "Add missing capability with tests.",
+                target_files=decision.improve_target_files,
+                playbook_text=playbook_text,
+            )
+            if rec.status in ("pr_opened", "dry_run_passed"):
+                pr_info = f" -> {rec.pr_url}" if rec.pr_url else f" (branch {rec.branch_name})"
+                return f"Self-improvement {rec.status}: {rec.title}{pr_info}"
+            return f"Self-improvement {rec.status}: {rec.title} ({rec.error_summary[:180]})"
+
+        if decision.action == "request_deep_think":
+            job = self.enqueue_deep_think_job(
+                prompt=decision.deep_think_prompt or decision.rationale or "Deep strategic & architectural analysis.",
+                context=decision.deep_think_context or playbook_text,
+                venture_id=decision.target_venture_id,
+            )
+            return f"Queued Colab deep_think_llm burst job {job.job_id} ({job.estimated_cu:.2f} CU)."
 
         if decision.action == "reinvest_treasury":
             if not decision.spend_vendor or decision.spend_amount_cents <= 0:

@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
     telegram_chat_id: str = Field(default="", validation_alias="TELEGRAM_CHAT_ID")
     github_repo_slug: str = Field(default="", validation_alias="GITHUB_REPO_SLUG")
+    github_token: str = Field(default="", validation_alias="GITHUB_TOKEN")
     devto_api_key: str = Field(default="", validation_alias="DEVTO_API_KEY")
     bluesky_handle: str = Field(default="", validation_alias="BLUESKY_HANDLE")
     bluesky_app_password: str = Field(default="", validation_alias="BLUESKY_APP_PASSWORD")
