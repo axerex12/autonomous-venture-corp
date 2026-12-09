@@ -2,7 +2,7 @@ name: Autonomous Venture Corp Sprint
 
 on:
   schedule:
-    - cron: "0 */4 * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -43,12 +43,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
+      - name: Optional Playwright Setup (Headless Render QA)
+        run: |
+          pip install playwright && playwright install chromium || true
+
       - name: Run Boardroom Sprint
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'true' }}
-          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-2.5-flash' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}
+          AVC_SMART_MODEL_DAILY_CAP: ${{ vars.AVC_SMART_MODEL_DAILY_CAP || '18' }}
+          AVC_MULTI_SPRINT_MODE: ${{ vars.AVC_MULTI_SPRINT_MODE || 'true' }}
+          AVC_MAX_REPAIR_PASSES: ${{ vars.AVC_MAX_REPAIR_PASSES || '2' }}
+          AVC_ENABLE_LIVE_RESEARCH: ${{ vars.AVC_ENABLE_LIVE_RESEARCH || 'true' }}
+          AVC_ENABLE_PLAYWRIGHT_CHECK: ${{ vars.AVC_ENABLE_PLAYWRIGHT_CHECK || 'true' }}
           AVC_USE_SEARCH_GROUNDING: ${{ vars.AVC_USE_SEARCH_GROUNDING || 'false' }}
           LEMONSQUEEZY_API_KEY: ${{ secrets.LEMONSQUEEZY_API_KEY }}
           LEMONSQUEEZY_STORE_ID: ${{ secrets.LEMONSQUEEZY_STORE_ID }}
@@ -57,6 +67,9 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           GITHUB_REPO_SLUG: ${{ github.repository }}
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then
@@ -73,6 +86,7 @@ jobs:
           git config user.name "avc-bot"
           git config user.email "avc-bot@users.noreply.github.com"
           git add state/ docs/data/dashboard.json
+          if [ -d docs/products ]; then git add docs/products/; fi
           if ! git diff --cached --quiet; then
             git commit -m "chore(sprint): update autonomous venture state [skip ci]"
             git push
