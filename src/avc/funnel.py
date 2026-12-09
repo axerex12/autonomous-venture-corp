@@ -534,6 +534,473 @@ def deploy_product_landing_page(
     return landing_page_path, demo_url
 
 
+def _compute_experiment_url(github_repo_slug: str, venture_id: str) -> str:
+    slug = github_repo_slug.strip().strip("/")
+    if "/" in slug:
+        owner, repo = slug.split("/", 1)
+        owner = owner.strip()
+        repo = repo.strip()
+        if owner and repo:
+            return f"https://{owner}.github.io/{repo}/experiments/{venture_id}/"
+    return f"./experiments/{venture_id}/"
+
+
+def _copy_experiment_assets(artifact_dir: Path, app_dir: Path) -> List[str]:
+    app_dir.mkdir(parents=True, exist_ok=True)
+    copied: List[str] = []
+    if not artifact_dir.exists():
+        return copied
+
+    for item in sorted(artifact_dir.rglob("*")):
+        if not item.is_file():
+            continue
+        name = item.name
+        suffix = item.suffix.lower()
+        include = False
+        if name == "index.html" or suffix in {".css", ".js", ".svg", ".txt", ".md"}:
+            include = True
+        elif suffix == ".json":
+            if name not in _EXCLUDED_ARTIFACT_JSON and not name.endswith("_dryrun.json"):
+                include = True
+        if not include:
+            continue
+        rel = item.relative_to(artifact_dir)
+        dest = app_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(item, dest)
+        copied.append(rel.as_posix())
+    return copied
+
+
+def _render_experiment_showcase_html(
+    *,
+    venture_id: str,
+    title: str,
+    tagline: str,
+    experiment_kind: str,
+    sales_copy: str,
+    seo_title: str,
+    keywords: List[str],
+    monetization_hook: str,
+    checkout_url: str,
+    features: List[str],
+) -> str:
+    esc_title = html.escape(title, quote=True)
+    esc_seo = html.escape(seo_title or title, quote=True)
+    esc_tagline = html.escape(tagline, quote=True)
+    esc_kind = html.escape(experiment_kind or "interactive_web_app", quote=True)
+    esc_copy = html.escape(sales_copy, quote=True)
+    esc_hook = html.escape(monetization_hook, quote=True)
+    esc_keywords = html.escape(", ".join(keywords), quote=True)
+    esc_vid = html.escape(venture_id, quote=True)
+    esc_checkout = html.escape(checkout_url, quote=True) if checkout_url else ""
+
+    features_html = ""
+    if features:
+        items = "\n".join(f"          <li>{html.escape(str(f), quote=True)}</li>" for f in features)
+        features_html = f"""      <section class="panel">
+        <h2>Highlights &amp; Mechanics</h2>
+        <ul class="features">
+{items}
+        </ul>
+      </section>"""
+
+    cta_html = ""
+    if esc_checkout:
+        cta_html = (
+            f'<a class="btn btn-secondary" href="{esc_checkout}" '
+            f'target="_blank" rel="noopener noreferrer">Support / Unlock Pro</a>'
+        )
+
+    hook_html = ""
+    if esc_hook:
+        hook_html = f'<p class="hook"><strong>Monetization &amp; Growth Hook:</strong> {esc_hook}</p>'
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{esc_seo}</title>
+  <meta name="description" content="{esc_tagline}" />
+  <meta name="keywords" content="{esc_keywords}" />
+  <meta property="og:title" content="{esc_seo}" />
+  <meta property="og:description" content="{esc_tagline}" />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {{
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --success: #34d399;
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }}
+    .container {{
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }}
+    .nav {{
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      font-size: 0.92rem;
+    }}
+    .nav a {{
+      color: var(--muted);
+      text-decoration: none;
+    }}
+    .nav a:hover {{ color: var(--accent); }}
+    .hero {{
+      background: linear-gradient(145deg, var(--surface), var(--surface-2));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }}
+    .badges {{
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }}
+    .badge {{
+      background: rgba(168, 85, 247, 0.16);
+      color: #e9d5ff;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }}
+    .vid {{ color: var(--muted); font-size: 0.82rem; }}
+    h1 {{ margin: 0 0 10px; font-size: 2.1rem; line-height: 1.2; }}
+    .tagline {{ margin: 0 0 14px; font-size: 1.1rem; color: var(--muted); }}
+    .copy {{ margin: 0 0 18px; color: var(--text); }}
+    .hook {{
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      color: #d1fae5;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin: 0 0 18px;
+      font-size: 0.94rem;
+    }}
+    .actions {{ display: flex; gap: 12px; flex-wrap: wrap; }}
+    .btn {{
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }}
+    .btn-primary {{
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b0f19;
+    }}
+    .btn-secondary {{
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }}
+    .stage {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }}
+    .stage-bar {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }}
+    iframe {{
+      display: block;
+      width: 100%;
+      height: 620px;
+      border: 0;
+      background: #090d16;
+    }}
+    .panel {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }}
+    .panel h2 {{ margin: 0 0 12px; font-size: 1.2rem; }}
+    .features {{ margin: 0; padding-left: 20px; color: var(--muted); }}
+    .features li {{ margin-bottom: 6px; }}
+    @media (max-width: 720px) {{
+      h1 {{ font-size: 1.6rem; }}
+      iframe {{ height: 480px; }}
+    }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a href="../index.html">&larr; Experiments Lab</a>
+      <a href="../../index.html">AVC Command Center</a>
+    </nav>
+    <header class="hero">
+      <div class="badges">
+        <span class="badge">{esc_kind}</span>
+        <span class="vid">{esc_vid}</span>
+      </div>
+      <h1>{esc_title}</h1>
+      <p class="tagline">{esc_tagline}</p>
+      <p class="copy">{esc_copy}</p>
+      {hook_html}
+      <div class="actions">
+        <a class="btn btn-primary" href="./app/index.html" target="_blank" rel="noopener noreferrer">Launch Full-Screen Experiment</a>
+        {cta_html}
+      </div>
+    </header>
+    <section class="stage">
+      <div class="stage-bar">
+        <span>Live Interactive Sandbox</span>
+        <a href="./app/index.html" style="color: var(--accent); text-decoration: none;">Open ./app/index.html &nearr;</a>
+      </div>
+      <iframe src="./app/index.html" title="{esc_title}" loading="lazy"></iframe>
+    </section>
+{features_html}
+  </div>
+</body>
+</html>
+"""
+
+
+def _rebuild_experiments_catalog(experiments_dir: Path) -> Path:
+    experiments: List[Dict[str, Any]] = []
+    if experiments_dir.exists():
+        for entry in sorted(experiments_dir.iterdir()):
+            meta_file = entry / "meta.json"
+            if entry.is_dir() and meta_file.is_file():
+                try:
+                    data = json.loads(meta_file.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        experiments.append(data)
+                except (OSError, json.JSONDecodeError):
+                    continue
+
+    experiments.sort(key=lambda e: str(e.get("updated_at", "")), reverse=True)
+
+    cards_html = []
+    for exp in experiments:
+        vid = html.escape(str(exp.get("venture_id", "")), quote=True)
+        title = html.escape(str(exp.get("title", vid)), quote=True)
+        tagline = html.escape(str(exp.get("tagline", "")), quote=True)
+        kind = html.escape(str(exp.get("experiment_kind", "interactive_web_app")), quote=True)
+        hook = html.escape(str(exp.get("monetization_hook", "")), quote=True)
+        hook_line = f'<p class="hook">{hook}</p>' if hook else ""
+        cards_html.append(
+            f"""      <article class="card">
+        <div class="card-top">
+          <span class="kind-pill">{kind}</span>
+          <span class="vid">{vid}</span>
+        </div>
+        <h2>{title}</h2>
+        <p>{tagline}</p>
+        {hook_line}
+        <div class="actions">
+          <a class="btn btn-primary" href="./{vid}/index.html">Open Showcase</a>
+          <a class="btn btn-secondary" href="./{vid}/app/index.html" target="_blank" rel="noopener noreferrer">Full-Screen App</a>
+        </div>
+      </article>"""
+        )
+
+    grid_content = (
+        "\n".join(cards_html) if cards_html else '      <p class="empty">No experiments deployed yet.</p>'
+    )
+    catalog_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Experiments Lab — Autonomous Venture Corp</title>
+  <style>
+    :root {{
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }}
+    .container {{
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }}
+    .back-link {{
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }}
+    .back-link:hover {{ color: var(--accent); }}
+    h1 {{ margin: 16px 0 8px; font-size: 2rem; }}
+    .subtitle {{ color: var(--muted); margin: 0 0 28px; }}
+    .grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }}
+    .card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }}
+    .card-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }}
+    .kind-pill {{
+      background: rgba(168, 85, 247, 0.16);
+      color: #e9d5ff;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }}
+    .vid {{ color: var(--muted); font-size: 0.8rem; }}
+    .card h2 {{ margin: 0; font-size: 1.25rem; }}
+    .card p {{ margin: 0; color: var(--muted); flex: 1; }}
+    .hook {{ font-size: 0.86rem; color: #cbd5e1; }}
+    .actions {{ display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }}
+    .btn {{
+      display: inline-block;
+      padding: 10px 16px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }}
+    .btn-primary {{
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b0f19;
+    }}
+    .btn-secondary {{
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back-link" href="../index.html">&larr; AVC Command Center</a>
+    <h1>Experiments Lab</h1>
+    <p class="subtitle">Moonshot games, interactive web apps, and creative experiments by Autonomous Venture Corp.</p>
+    <div class="grid">
+{grid_content}
+    </div>
+  </div>
+</body>
+</html>
+"""
+    catalog_path = experiments_dir / "index.html"
+    catalog_path.write_text(catalog_html, encoding="utf-8")
+    return catalog_path
+
+
+def deploy_experiment_page(
+    *,
+    docs_dir: Path,
+    venture_id: str,
+    title: str,
+    tagline: str,
+    experiment_kind: str,
+    sales_copy: str,
+    seo_title: str,
+    keywords: List[str],
+    monetization_hook: str,
+    artifact_dir: Path,
+    github_repo_slug: str = "",
+    features: List[str] | None = None,
+    checkout_url: str = "",
+) -> tuple[Path, str]:
+    """Deploy a wildcard experiment's interactive app + showcase page under docs/experiments/<venture_id>/."""
+    docs_root = Path(docs_dir)
+    artifact_root = Path(artifact_dir)
+    experiments_dir = docs_root / "experiments"
+    exp_dir = experiments_dir / venture_id
+    app_dir = exp_dir / "app"
+
+    _copy_experiment_assets(artifact_root, app_dir)
+
+    meta = {
+        "venture_id": venture_id,
+        "title": title,
+        "tagline": tagline,
+        "experiment_kind": experiment_kind,
+        "monetization_hook": monetization_hook,
+        "checkout_url": checkout_url,
+        "app_path": "./app/index.html",
+        "updated_at": _utc_iso(),
+    }
+    meta_path = exp_dir / "meta.json"
+    meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+    showcase_html = _render_experiment_showcase_html(
+        venture_id=venture_id,
+        title=title,
+        tagline=tagline,
+        experiment_kind=experiment_kind,
+        sales_copy=sales_copy,
+        seo_title=seo_title,
+        keywords=keywords,
+        monetization_hook=monetization_hook,
+        checkout_url=checkout_url,
+        features=features or [],
+    )
+    experiment_index_path = exp_dir / "index.html"
+    experiment_index_path.write_text(showcase_html, encoding="utf-8")
+
+    _rebuild_experiments_catalog(experiments_dir)
+    live_url = _compute_experiment_url(github_repo_slug, venture_id)
+    return experiment_index_path, live_url
+
+
 class PromoPublisher:
     """Multi-platform promotional publisher (Dev.to, Bluesky, and Colab Shorts specs)."""
 
