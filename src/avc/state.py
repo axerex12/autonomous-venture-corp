@@ -12,6 +12,7 @@ from typing import List, Optional, Tuple, Type, TypeVar
 from pydantic import BaseModel
 
 from avc.models import (
+    CompanyPlaybook,
     CompanyState,
     DashboardSnapshot,
     GPUJob,
@@ -88,6 +89,17 @@ class StateStore:
 
     def save_company_state(self, state: CompanyState) -> None:
         self._write_model(self.company_state_path, state)
+
+    # --- Playbook ---
+    @property
+    def playbook_path(self) -> Path:
+        return self.state_dir / "playbook.json"
+
+    def load_playbook(self) -> CompanyPlaybook:
+        return self._read_model(self.playbook_path, CompanyPlaybook, CompanyPlaybook())
+
+    def save_playbook(self, playbook: CompanyPlaybook) -> None:
+        self._write_model(self.playbook_path, playbook)
 
     # --- Ledger ---
     @property
@@ -227,6 +239,7 @@ class StateStore:
         human_requests = self.load_human_requests()
         ledger = self.load_ledger()
         latest_sprint = self.load_latest_sprint()
+        playbook = self.load_playbook()
 
         colab_url = ""
         if github_repo_slug:
@@ -244,6 +257,7 @@ class StateStore:
             human_requests=human_requests,
             recent_ledger=ledger[-25:],
             latest_sprint=latest_sprint,
+            playbook=playbook,
             colab_notebook_url=colab_url,
         )
         out_path = self.docs_dir / "data" / "dashboard.json"

@@ -1,11 +1,11 @@
-"""Gemini Interactions API client with rate limiting, retries, and deterministic mock."""
+"""Gemini Interactions API client with smart model routing, fallback, and deterministic mock."""
 
 from __future__ import annotations
 
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Protocol, Type, TypeVar
+from typing import Any, Dict, Protocol, Type, TypeVar
 
 from pydantic import BaseModel
 
@@ -14,6 +14,15 @@ from avc.state import StateStore
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
+
+_FALLBACK_ERROR_MARKERS = (
+    "429",
+    "quota",
+    "resource_exhausted",
+    "404",
+    "not found",
+    "unsupported",
+)
 
 
 class BudgetExceededError(RuntimeError):
@@ -24,6 +33,7 @@ class LLMProtocol(Protocol):
     """Protocol shared by live GeminiInteractionsClient and MockLLMClient."""
 
     calls_made_in_run: int
+    model_usage: dict[str, int]
 
     def generate_structured(
         self,
@@ -40,6 +50,7 @@ class LLMProtocol(Protocol):
         system_instruction: str,
         prompt: str,
         use_search: bool = True,
+        fast: bool = False,
     ) -> str: ...
 
 
@@ -59,7 +70,7 @@ class RateLimiter:
 
 
 class GeminiInteractionsClient:
-    """Wrapper around google-genai >= 3.5.0 Interactions API."""
+    """Wrapper around google-genai >= 3.5.0 Interactions API with smart/fast routing."""
 
     def __init__(
         self,
@@ -70,6 +81,7 @@ class GeminiInteractionsClient:
         rpm_limit: int,
         daily_call_budget: int,
         state_store: StateStore,
+        smart_model_daily_cap: int = 18,
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for live Gemini calls (or use --mock-llm).")
@@ -79,31 +91,74 @@ class GeminiInteractionsClient:
         self.model = model
         self.fast_model = fast_model
         self.daily_call_budget = daily_call_budget
+        self.smart_model_daily_cap = smart_model_daily_cap
         self.state_store = state_store
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
+        self.model_usage: dict[str, int] = {}
+        self._smart_exhausted: bool = False
 
-    def _consume_budget(self) -> None:
+    def _select_model(self, fast: bool) -> str:
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        company = self.state_store.load_company_state()
+        smart_calls_today = company.smart_model_calls_today if company.llm_calls_date == today else 0
+        if (
+            fast
+            or self._smart_exhausted
+            or self.model == self.fast_model
+            or smart_calls_today >= self.smart_model_daily_cap
+        ):
+            return self.fast_model
+        return self.model
+
+    def _consume_budget(self, chosen_model: str) -> None:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         company = self.state_store.load_company_state()
         if company.llm_calls_date != today:
             company.llm_calls_date = today
             company.llm_calls_today = 0
+            company.smart_model_calls_today = 0
+            company.fast_model_calls_today = 0
         if company.llm_calls_today >= self.daily_call_budget:
             raise BudgetExceededError(
                 f"Daily LLM call budget ({self.daily_call_budget}) reached for {today}."
             )
         company.llm_calls_today += 1
+        if chosen_model == self.model and self.model != self.fast_model:
+            company.smart_model_calls_today += 1
+        else:
+            company.fast_model_calls_today += 1
         self.state_store.save_company_state(company)
         self.calls_made_in_run += 1
+        self.model_usage[chosen_model] = self.model_usage.get(chosen_model, 0) + 1
 
-    def _call_with_retry(self, fn):
+    def _record_smart_to_fast_fallback(self, failed_model: str) -> None:
+        company = self.state_store.load_company_state()
+        if company.smart_model_calls_today > 0:
+            company.smart_model_calls_today -= 1
+        company.fast_model_calls_today += 1
+        self.state_store.save_company_state(company)
+
+        if self.model_usage.get(failed_model, 0) > 1:
+            self.model_usage[failed_model] -= 1
+        else:
+            self.model_usage.pop(failed_model, None)
+        self.model_usage[self.fast_model] = self.model_usage.get(self.fast_model, 0) + 1
+
+    @staticmethod
+    def _is_fallback_error(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(marker in msg for marker in _FALLBACK_ERROR_MARKERS)
+
+    def _call_with_retry(self, fn, *, allow_fallback: bool = False):
         backoff = 2.0
         for attempt in range(4):
             self.rate_limiter.wait()
             try:
                 return fn()
             except Exception as exc:
+                if allow_fallback and self._is_fallback_error(exc):
+                    raise
                 msg = str(exc).lower()
                 transient = any(code in msg for code in ("429", "500", "502", "503", "504", "rate", "timeout"))
                 if not transient or attempt == 3:
@@ -121,12 +176,12 @@ class GeminiInteractionsClient:
         response_model: Type[T],
         fast: bool = False,
     ) -> T:
-        self._consume_budget()
-        chosen_model = self.fast_model if fast else self.model
+        chosen_model = self._select_model(fast=fast)
+        self._consume_budget(chosen_model)
 
-        def _invoke():
+        def _invoke(target_model: str) -> T:
             interaction = self._client.interactions.create(
-                model=chosen_model,
+                model=target_model,
                 system_instruction=system_instruction,
                 input=prompt,
                 store=False,
@@ -138,7 +193,26 @@ class GeminiInteractionsClient:
             )
             return response_model.model_validate_json(interaction.output_text)
 
-        return self._call_with_retry(_invoke)
+        try:
+            return self._call_with_retry(
+                lambda: _invoke(chosen_model),
+                allow_fallback=chosen_model != self.fast_model,
+            )
+        except Exception as exc:
+            if chosen_model != self.fast_model and self._is_fallback_error(exc):
+                self._smart_exhausted = True
+                logger.warning(
+                    "Smart model %s failed (%s); falling back to fast model %s.",
+                    chosen_model,
+                    exc,
+                    self.fast_model,
+                )
+                self._record_smart_to_fast_fallback(chosen_model)
+                return self._call_with_retry(
+                    lambda: _invoke(self.fast_model),
+                    allow_fallback=False,
+                )
+            raise
 
     def generate_grounded_text(
         self,
@@ -146,13 +220,15 @@ class GeminiInteractionsClient:
         system_instruction: str,
         prompt: str,
         use_search: bool = True,
+        fast: bool = False,
     ) -> str:
-        self._consume_budget()
+        chosen_model = self._select_model(fast=fast)
+        self._consume_budget(chosen_model)
         tools = [{"type": "google_search"}] if use_search else None
 
-        def _invoke():
-            kwargs = {
-                "model": self.model,
+        def _invoke(target_model: str) -> str:
+            kwargs: Dict[str, Any] = {
+                "model": target_model,
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
@@ -162,7 +238,290 @@ class GeminiInteractionsClient:
             interaction = self._client.interactions.create(**kwargs)
             return interaction.output_text or ""
 
-        return self._call_with_retry(_invoke)
+        try:
+            return self._call_with_retry(
+                lambda: _invoke(chosen_model),
+                allow_fallback=chosen_model != self.fast_model,
+            )
+        except Exception as exc:
+            if chosen_model != self.fast_model and self._is_fallback_error(exc):
+                self._smart_exhausted = True
+                logger.warning(
+                    "Smart model %s failed (%s); falling back to fast model %s.",
+                    chosen_model,
+                    exc,
+                    self.fast_model,
+                )
+                self._record_smart_to_fast_fallback(chosen_model)
+                return self._call_with_retry(
+                    lambda: _invoke(self.fast_model),
+                    allow_fallback=False,
+                )
+            raise
+
+
+_RICH_HTML_APP = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freelance Runway &amp; Pricing Calculator Pro</title>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8; --text: #f8fafc; --muted: #94a3b8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 2rem 1rem; }
+    .container { max-width: 820px; margin: 0 auto; background: var(--panel); padding: 2rem; border-radius: 14px; border: 1px solid #334155; }
+    h1 { margin-top: 0; font-size: 1.75rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select { width: 100%; padding: 0.65rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+    button { padding: 0.65rem 1.1rem; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; background: var(--accent); color: #0f172a; }
+    button.secondary { background: #334155; color: var(--text); }
+    .results { margin-top: 1.5rem; padding: 1.25rem; border-radius: 10px; background: #0f172a; border: 1px solid #334155; }
+    .metric { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Freelance Runway &amp; Pricing Calculator Pro</h1>
+    <p class="subtitle">Offline-first rate, tax-buffer, and runway planner with local persistence and CSV/JSON export.</p>
+    <div class="grid">
+      <div>
+        <label for="exp">Monthly Living &amp; Business Expenses ($)</label>
+        <input id="exp" type="number" min="0" value="4000" placeholder="e.g. 5000" />
+      </div>
+      <div>
+        <label for="hrs">Billable Hours per Month</label>
+        <input id="hrs" type="number" min="1" value="100" placeholder="e.g. 100" />
+      </div>
+      <div>
+        <label for="tax">Tax &amp; Safety Buffer (%)</label>
+        <input id="tax" type="number" min="0" max="75" value="30" placeholder="e.g. 30" />
+      </div>
+      <div>
+        <label for="savings">Current Cash Runway ($)</label>
+        <input id="savings" type="number" min="0" value="18000" placeholder="e.g. 18000" />
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="calcBtn">Calculate &amp; Save Scenario</button>
+      <button type="button" class="secondary" id="csvBtn">Export CSV</button>
+      <button type="button" class="secondary" id="jsonBtn">Export JSON</button>
+    </div>
+    <section class="results" aria-live="polite">
+      <div class="metric" id="rateOut">Minimum Hourly Rate: $57.14</div>
+      <p id="runwayOut">Estimated Cash Runway: 4.5 months</p>
+      <table>
+        <thead><tr><th>Scenario</th><th>Hourly Rate</th><th>Monthly Gross</th><th>Runway</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const STORAGE_KEY = "avc_freelance_runway_scenarios_v1";
+    const expEl = document.getElementById("exp");
+    const hrsEl = document.getElementById("hrs");
+    const taxEl = document.getElementById("tax");
+    const savEl = document.getElementById("savings");
+    const rateOut = document.getElementById("rateOut");
+    const runwayOut = document.getElementById("runwayOut");
+    const historyBody = document.getElementById("historyBody");
+
+    function loadScenarios() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveScenarios(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(-10)));
+    }
+
+    function computeMetrics() {
+      const expenses = Math.max(0, Number(expEl.value) || 0);
+      const hours = Math.max(1, Number(hrsEl.value) || 1);
+      const taxPct = Math.min(75, Math.max(0, Number(taxEl.value) || 0)) / 100;
+      const savings = Math.max(0, Number(savEl.value) || 0);
+      const grossNeeded = expenses / Math.max(0.1, 1 - taxPct);
+      const hourlyRate = grossNeeded / hours;
+      const runwayMonths = expenses > 0 ? savings / expenses : 0;
+      return { expenses, hours, taxPct, savings, grossNeeded, hourlyRate, runwayMonths };
+    }
+
+    function renderHistory() {
+      const items = loadScenarios();
+      historyBody.innerHTML = items.map((item, idx) =>
+        `<tr><td>#${idx + 1}</td><td>$${item.hourlyRate.toFixed(2)}/hr</td><td>$${item.grossNeeded.toFixed(0)}</td><td>${item.runwayMonths.toFixed(1)} mo</td></tr>`
+      ).join("");
+    }
+
+    function calculate(persist) {
+      const m = computeMetrics();
+      rateOut.textContent = `Minimum Hourly Rate: $${m.hourlyRate.toFixed(2)}`;
+      runwayOut.textContent = `Estimated Cash Runway: ${m.runwayMonths.toFixed(1)} months (Target Gross: $${m.grossNeeded.toFixed(0)}/mo)`;
+      if (persist) {
+        const items = loadScenarios();
+        items.push({ ...m, savedAt: new Date().toISOString() });
+        saveScenarios(items);
+        renderHistory();
+      }
+    }
+
+    function triggerDownload(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", () => calculate(true));
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      const m = computeMetrics();
+      const csv = "expenses,hours,tax_pct,gross_needed,hourly_rate,runway_months\\n" +
+        `${m.expenses},${m.hours},${(m.taxPct * 100).toFixed(0)},${m.grossNeeded.toFixed(2)},${m.hourlyRate.toFixed(2)},${m.runwayMonths.toFixed(2)}\\n`;
+      triggerDownload("freelance-rate-plan.csv", csv, "text/csv;charset=utf-8");
+    });
+    document.getElementById("jsonBtn").addEventListener("click", () => {
+      const payload = { current: computeMetrics(), savedScenarios: loadScenarios() };
+      triggerDownload("freelance-rate-plan.json", JSON.stringify(payload, null, 2), "application/json");
+    });
+
+    calculate(false);
+    renderHistory();
+  </script>
+</body>
+</html>"""
+
+_RICH_GUIDE_MD = """# Freelance Runway & Pricing Playbook
+
+## 1. Never Price From Gross Salary
+Most independent builders divide their target take-home pay by 160 hours and wonder why margins vanish. Realistically, only 55% to 65% of your work week is billable once you account for proposals, bookkeeping, client comms, and maintenance.
+
+## 2. Build a 30% Tax & Buffer Floor
+Always reserve 25% to 35% of gross revenue for income taxes, self-employment contributions, software subscriptions, and equipment replacement before calculating net runway.
+
+## 3. How to Use the Calculator (`index.html`)
+1. Open `index.html` in any modern browser—everything runs 100% offline with zero external dependencies.
+2. Enter your monthly expenses, realistic billable hours, tax buffer percentage, and current cash savings.
+3. Click **Calculate & Save Scenario** to store comparisons in `localStorage`.
+4. Use **Export CSV** or **Export JSON** to archive snapshots for quarterly reviews or client proposals.
+
+## 4. Retainer & Value-Pricing Tiers
+- **Starter Retainer**: 1.2x your minimum sustainable hourly rate for predictable 20+ hr/mo commitments.
+- **Priority Sprint**: 1.5x rate for fixed-scope 1-week turnarounds.
+- **Emergency / Rush**: 2.0x rate for weekend or 48-hour delivery.
+"""
+
+_DATA_JS_TEMPLATES = """window.AVC_TEMPLATES = [
+  { id: "tpl-01", name: "Solo SaaS Founder", expenses: 4500, hours: 90, tax: 30, savings: 27000 },
+  { id: "tpl-02", name: "Fractional CTO", expenses: 8000, hours: 80, tax: 35, savings: 48000 },
+  { id: "tpl-03", name: "Frontend Contractor", expenses: 3800, hours: 110, tax: 28, savings: 15200 },
+  { id: "tpl-04", name: "Product Designer", expenses: 4200, hours: 100, tax: 30, savings: 21000 },
+  { id: "tpl-05", name: "AI Automation Consultant", expenses: 5200, hours: 85, tax: 32, savings: 31200 },
+  { id: "tpl-06", name: "Technical Writer", expenses: 3200, hours: 105, tax: 25, savings: 12800 },
+  { id: "tpl-07", name: "DevOps Retainer", expenses: 6000, hours: 95, tax: 32, savings: 36000 },
+  { id: "tpl-08", name: "No-Code Agency", expenses: 5500, hours: 100, tax: 30, savings: 22000 },
+  { id: "tpl-09", name: "Indie Mobile Dev", expenses: 4000, hours: 95, tax: 28, savings: 20000 },
+  { id: "tpl-10", name: "Growth & SEO Advisor", expenses: 4600, hours: 90, tax: 30, savings: 18400 }
+];
+"""
+
+_STYLES_CSS = """:root { --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8; --text: #f8fafc; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 2rem; }
+.card { max-width: 820px; margin: 0 auto; background: var(--panel); padding: 1.75rem; border-radius: 12px; }
+input, select, button { padding: 0.65rem; border-radius: 8px; border: 1px solid #334155; }
+button { background: var(--accent); color: #0f172a; font-weight: 700; cursor: pointer; }
+"""
+
+_APP_JS = """(function () {
+  const KEY = "avc_multi_file_state_v1";
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function saveState(state) {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  }
+  function downloadFile(name, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  window.AVCApp = { loadState, saveState, downloadFile };
+})();
+"""
+
+_MULTI_INDEX_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freelance Runway &amp; Pricing Suite</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="card">
+    <h1>Freelance Runway &amp; Pricing Suite</h1>
+    <label for="exp">Monthly Expenses ($)</label>
+    <input id="exp" type="number" value="4000" placeholder="e.g. 5000" />
+    <label for="hrs">Billable Hours</label>
+    <input id="hrs" type="number" value="100" placeholder="e.g. 100" />
+    <button id="exportCsv" type="button">Export CSV</button>
+    <button id="exportJson" type="button">Export JSON</button>
+  </main>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+"""
+
+
+def _adapt_payload_for_model(response_model: Type[BaseModel], candidates: Dict[str, Any]) -> Dict[str, Any]:
+    """Adapt candidate dict keys to match response_model.model_fields cleanly."""
+    fields = getattr(response_model, "model_fields", {})
+    if not fields:
+        return candidates
+    adapted: Dict[str, Any] = {}
+    for field_name, field_info in fields.items():
+        if field_name in candidates:
+            value = candidates[field_name]
+            # Handle files field if schema expects list instead of dict
+            if field_name == "files" and isinstance(value, dict):
+                ann_str = str(field_info.annotation).lower()
+                if "list" in ann_str:
+                    value = [{"path": k, "filename": k, "content": v} for k, v in value.items()]
+            adapted[field_name] = value
+        elif field_info.is_required():
+            ann_str = str(field_info.annotation).lower()
+            if "int" in ann_str:
+                adapted[field_name] = 0
+            elif "float" in ann_str:
+                adapted[field_name] = 0.0
+            elif "bool" in ann_str:
+                adapted[field_name] = True
+            elif "list" in ann_str:
+                adapted[field_name] = []
+            elif "dict" in ann_str:
+                adapted[field_name] = {}
+            else:
+                adapted[field_name] = f"Mock {field_name}"
+    return adapted
 
 
 class MockLLMClient:
@@ -175,12 +534,24 @@ class MockLLMClient:
         qa_score: int = 88,
         preferred_venture_type: str = "digital_product",
         force_action: str | None = None,
+        qa_results_sequence: list[dict] | None = None,
+        initial_bad_html: bool = False,
     ) -> None:
         self.qa_approve = qa_approve
         self.qa_score = qa_score
         self.preferred_venture_type = preferred_venture_type
         self.force_action = force_action
+        self.qa_results_sequence = list(qa_results_sequence) if qa_results_sequence else None
+        self.initial_bad_html = initial_bad_html
         self.calls_made_in_run = 0
+        self.model_usage: dict[str, int] = {}
+        self._qa_index = 0
+        self._html_build_count = 0
+
+    def _record_usage(self, fast: bool) -> None:
+        self.calls_made_in_run += 1
+        model_name = "mock-fast" if fast else "mock-smart"
+        self.model_usage[model_name] = self.model_usage.get(model_name, 0) + 1
 
     def generate_grounded_text(
         self,
@@ -188,8 +559,9 @@ class MockLLMClient:
         system_instruction: str,
         prompt: str,
         use_search: bool = True,
+        fast: bool = False,
     ) -> str:
-        self.calls_made_in_run += 1
+        self._record_usage(fast=fast)
         return (
             "Market Signal Brief:\n"
             "1. Solo founders & indie creators actively buy lightweight, offline-first HTML/JS "
@@ -206,7 +578,7 @@ class MockLLMClient:
         response_model: Type[T],
         fast: bool = False,
     ) -> T:
-        self.calls_made_in_run += 1
+        self._record_usage(fast=fast)
         name = response_model.__name__
 
         if name == "ResearchBrief":
@@ -280,23 +652,11 @@ class MockLLMClient:
             )
 
         if name == "DigitalProductBlueprint":
+            self._html_build_count += 1
             html_app = (
-                "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
-                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                "<title>Freelance Runway & Pricing Calculator</title>"
-                "<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;padding:2rem;}"
-                ".card{max-width:640px;margin:auto;background:#1e293b;padding:1.5rem;border-radius:12px;}"
-                "input,button{padding:.6rem;margin:.4rem 0;width:100%;border-radius:8px;border:1px solid #334155;}"
-                "button{background:#38bdf8;color:#0f172a;font-weight:700;cursor:pointer;}</style></head>"
-                "<body><div class='card'><h1>Freelance Runway & Pricing Calculator</h1>"
-                "<p>Calculate your sustainable hourly rate, tax buffer, and monthly runway.</p>"
-                "<label>Monthly Expenses ($)</label><input id='exp' type='number' value='3500'>"
-                "<label>Billable Hours / Month</label><input id='hrs' type='number' value='100'>"
-                "<label>Tax & Buffer (%)</label><input id='tax' type='number' value='30'>"
-                "<button onclick='calc()'>Calculate Rate</button><h2 id='out'></h2></div>"
-                "<script>function calc(){const e=+exp.value,h=Math.max(1,+hrs.value),t=+tax.value/100;"
-                "const r=(e/(1-t))/h;out.textContent='Minimum Hourly Rate: $'+r.toFixed(2);}"
-                "calc();</script></body></html>"
+                "<html><body><h1>Broken</h1><script>function broken( {</script></body>"
+                if (self.initial_bad_html and self._html_build_count == 1)
+                else _RICH_HTML_APP
             )
             return response_model.model_validate(
                 {
@@ -308,19 +668,96 @@ class MockLLMClient:
                     ),
                     "price_cents": 1200,
                     "html_tool": html_app,
-                    "guide_markdown": (
-                        "# Freelance Pricing Playbook\n\n"
-                        "## 1. Never Price From Gross Salary\n"
-                        "Account for 25-35% taxes, unbillable admin time, and equipment.\n\n"
-                        "## 2. How to Use `index.html`\n"
-                        "Open `index.html` in any browser—works 100% offline.\n"
-                    ),
+                    "guide_markdown": _RICH_GUIDE_MD,
                     "readme_markdown": (
                         "# Freelance Runway & Pricing Calculator Pro\n\n"
                         "Includes `index.html` (interactive calculator) and `guide.md` (pricing playbook).\n"
                     ),
                 }
             )
+
+        if name == "ProductSpec":
+            candidates = {
+                "product_name": "Freelance Runway & Pricing Calculator Pro",
+                "tagline": "Offline-first rate, tax-buffer, and runway planner for solo builders.",
+                "target_audience": "Freelance developers, designers, and solo founders",
+                "description": "Self-contained HTML/JS toolkit with localStorage persistence and CSV/JSON export.",
+                "price_cents": 1200,
+                "core_features": [
+                    "Sustainable hourly rate & tax buffer calculator",
+                    "Cash runway projection with scenario history in localStorage",
+                    "10+ pre-built freelancer & consultant templates",
+                    "One-click CSV and JSON export via Blob download",
+                ],
+                "file_plan": ["index.html", "styles.css", "app.js", "data.js", "guide.md", "README.md"],
+                "success_criteria": [
+                    "Zero external network dependencies",
+                    "All inputs have clear placeholder attributes",
+                    "Valid JS with no syntax errors",
+                ],
+            }
+            return response_model.model_validate(_adapt_payload_for_model(response_model, candidates))
+
+        if name == "MultiFileProductCode":
+            self._html_build_count += 1
+            index_html = (
+                "<html><body><h1>Broken</h1><script>const x = ;</script></body>"
+                if (self.initial_bad_html and self._html_build_count == 1)
+                else _MULTI_INDEX_HTML
+            )
+            files = {
+                "index.html": index_html,
+                "styles.css": _STYLES_CSS,
+                "app.js": _APP_JS,
+                "data.js": _DATA_JS_TEMPLATES,
+            }
+            candidates = {
+                "product_name": "Freelance Runway & Pricing Calculator Pro",
+                "files": files,
+                "html_tool": index_html,
+                "entry_point": "index.html",
+                "summary": "Multi-file interactive calculator suite with 10 templates, localStorage, and CSV/JSON export.",
+            }
+            return response_model.model_validate(_adapt_payload_for_model(response_model, candidates))
+
+        if name == "PolishPackage":
+            candidates = {
+                "guide_markdown": _RICH_GUIDE_MD,
+                "readme_markdown": (
+                    "# Freelance Runway & Pricing Calculator Pro\n\n"
+                    "Includes `index.html`, `styles.css`, `app.js`, `data.js`, and `guide.md`.\n"
+                ),
+                "seo_title": "Freelance Runway & Pricing Calculator Pro | Offline Indie Toolkit",
+                "sales_copy": (
+                    "Stop guessing your hourly rate. Calculate sustainable rates, tax buffers, "
+                    "and cash runway offline with CSV/JSON export."
+                ),
+                "social_posts": [
+                    "Built an offline-first freelance pricing & runway calculator with 10 templates.",
+                    "Stop forgetting tax & unbillable hours—new $12 micro-toolkit is live.",
+                ],
+                "keywords": ["freelance pricing", "runway calculator", "indie hacker", "offline tool"],
+                "changelog": "Polished copy, 10 scenario templates, and export documentation.",
+            }
+            return response_model.model_validate(_adapt_payload_for_model(response_model, candidates))
+
+        if name == "RepairPatch":
+            files = {
+                "index.html": _MULTI_INDEX_HTML,
+                "styles.css": _STYLES_CSS,
+                "app.js": _APP_JS,
+                "data.js": _DATA_JS_TEMPLATES,
+            }
+            candidates = {
+                "html_tool": _RICH_HTML_APP,
+                "files": files,
+                "fixes_applied": [
+                    "Replaced broken markup/script with valid HTML5 and ES6 JavaScript",
+                    "Added placeholder attributes, localStorage persistence, and CSV/JSON Blob export",
+                ],
+                "summary": "Repaired HTML/JS syntax and restored full interactive export functionality.",
+            }
+            return response_model.model_validate(_adapt_payload_for_model(response_model, candidates))
 
         if name == "ShortVideoBlueprint":
             return response_model.model_validate(
@@ -369,6 +806,10 @@ class MockLLMClient:
             )
 
         if name == "QAReviewResult":
+            if self.qa_results_sequence:
+                idx = min(self._qa_index, len(self.qa_results_sequence) - 1)
+                self._qa_index += 1
+                return response_model.model_validate(self.qa_results_sequence[idx])
             if self.qa_approve:
                 return response_model.model_validate(
                     {

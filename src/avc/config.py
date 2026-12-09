@@ -30,14 +30,19 @@ class Settings(BaseSettings):
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
     dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")
-    model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_MODEL")
+    model: str = Field(default="gemini-2.5-flash", validation_alias="AVC_MODEL")
     fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")
     use_search_grounding: bool = Field(default=False, validation_alias="AVC_USE_SEARCH_GROUNDING")
     rpm_limit: int = Field(default=10, ge=1, validation_alias="AVC_RPM_LIMIT")
-    daily_call_budget: int = Field(default=80, ge=1, validation_alias="AVC_DAILY_CALL_BUDGET")
+    daily_call_budget: int = Field(default=300, ge=1, validation_alias="AVC_DAILY_CALL_BUDGET")
+    smart_model_daily_cap: int = Field(default=18, ge=0, validation_alias="AVC_SMART_MODEL_DAILY_CAP")
     max_debate_rounds: int = Field(default=1, ge=1, le=5, validation_alias="AVC_MAX_DEBATE_ROUNDS")
     max_active_ventures: int = Field(default=3, ge=1, validation_alias="AVC_MAX_ACTIVE_VENTURES")
     qa_min_score: int = Field(default=75, ge=0, le=100, validation_alias="AVC_QA_MIN_SCORE")
+    max_repair_passes: int = Field(default=2, ge=0, le=5, validation_alias="AVC_MAX_REPAIR_PASSES")
+    multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
+    enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")
+    enable_playwright_check: bool = Field(default=True, validation_alias="AVC_ENABLE_PLAYWRIGHT_CHECK")
     allowed_vendors: List[str] = Field(
         default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),
         validation_alias="AVC_ALLOWED_VENDORS",
@@ -58,6 +63,9 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
     telegram_chat_id: str = Field(default="", validation_alias="TELEGRAM_CHAT_ID")
     github_repo_slug: str = Field(default="", validation_alias="GITHUB_REPO_SLUG")
+    devto_api_key: str = Field(default="", validation_alias="DEVTO_API_KEY")
+    bluesky_handle: str = Field(default="", validation_alias="BLUESKY_HANDLE")
+    bluesky_app_password: str = Field(default="", validation_alias="BLUESKY_APP_PASSWORD")
 
     @field_validator("allowed_vendors", mode="before")
     @classmethod
