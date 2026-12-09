@@ -732,8 +732,8 @@ function startNextSprintTimer() {
     }
   }
 
-  function updateTimer() {
-    if (document.hidden) return;
+  function updateTimer(force) {
+    if (document.hidden && !force) return;
     if (dashboardData && dashboardData.company && dashboardData.company.paused) {
       timerEl.textContent = "⏱ PAUSED";
       timerEl.className = "badge warn";
@@ -777,10 +777,10 @@ function startNextSprintTimer() {
     timerEl.className = "badge";
   }
 
-  updateTimer();
-  setInterval(updateTimer, 1000);
+  updateTimer(true);
+  setInterval(() => updateTimer(false), 1000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) updateTimer();
+    if (!document.hidden) updateTimer(true);
   });
 }
 
