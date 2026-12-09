@@ -637,27 +637,29 @@ function startNextSprintTimer() {
       return;
     }
 
+    const SCHEDULE_MINUTE = 17;
     const now = new Date();
-    const hourStartMs = Date.UTC(
+    const hourSlotMs = Date.UTC(
       now.getUTCFullYear(),
       now.getUTCMonth(),
       now.getUTCDate(),
       now.getUTCHours(),
-      0,
+      SCHEDULE_MINUTE,
       0,
       0
     );
-    const nextHourMs = hourStartMs + 3600 * 1000;
+    const lastSlotMs = now.getTime() >= hourSlotMs ? hourSlotMs : hourSlotMs - 3600 * 1000;
+    const nextSlotMs = lastSlotMs + 3600 * 1000;
     const lastSprintMs =
       dashboardData && dashboardData.company && dashboardData.company.last_sprint_at
         ? Date.parse(dashboardData.company.last_sprint_at)
         : 0;
 
-    const minsIntoHour = now.getUTCMinutes();
-    const dueForCurrentHour =
-      minsIntoHour < 12 && (!lastSprintMs || lastSprintMs < hourStartMs);
+    const minsSinceSlot = (now.getTime() - lastSlotMs) / 60000;
+    const dueForCurrentSlot =
+      minsSinceSlot >= 0 && minsSinceSlot < 12 && (!lastSprintMs || lastSprintMs < lastSlotMs);
 
-    if (dueForCurrentHour) {
+    if (dueForCurrentSlot) {
       timerEl.textContent = "⏱ Sprint Due / Running...";
       timerEl.className = "badge live";
       if (Date.now() - lastPollAt >= 30000) {
@@ -667,7 +669,7 @@ function startNextSprintTimer() {
       return;
     }
 
-    const remainingSec = Math.max(0, Math.floor((nextHourMs - now.getTime()) / 1000));
+    const remainingSec = Math.max(0, Math.floor((nextSlotMs - now.getTime()) / 1000));
     const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
     const ss = String(remainingSec % 60).padStart(2, "0");
     timerEl.textContent = `⏱ Next Sprint: ${mm}:${ss}`;
