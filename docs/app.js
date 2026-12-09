@@ -91,8 +91,16 @@ function render(data) {
   } else {
     activeSpecialists.forEach((s) => {
       const box = el("div", "item");
-      box.appendChild(el("div", "item-head", s.name || "Specialist"));
+      const stage = (s.specialty_stage || "general").toUpperCase();
+      box.appendChild(el("div", "item-head", `${s.name || "Specialist"} [${stage}]`));
       box.appendChild(el("div", "", s.focus ? `Focus: ${s.focus}` : "Generalist specialist support"));
+      box.appendChild(
+        el(
+          "div",
+          "meta",
+          `Sprints: ${s.sprints_participated || 0} · Shipped: ${s.ventures_shipped || 0} · QA Rejected: ${s.ventures_qa_rejected || 0} · Revenue: ${fmtMoney(s.revenue_cents || 0)}`
+        )
+      );
       rosterList.appendChild(box);
     });
   }

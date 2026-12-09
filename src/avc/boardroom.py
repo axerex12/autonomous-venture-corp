@@ -17,6 +17,7 @@ from avc.agents import (
     QACriticAgent,
     ResearcherAgent,
     SpecialistDebateParticipant,
+    SpecialistExecutor,
 )
 from avc.config import Settings
 from avc.funnel import PromoPublisher
@@ -25,11 +26,14 @@ from avc.models import (
     AgentRole,
     BoardroomDecision,
     BoardroomMessage,
+    CompanyConfig,
     GPUJob,
     GPUJobStatus,
     HumanRequestCategory,
     HumanRequestStatus,
     QAReviewResult,
+    SpecialistAgentConfig,
+    SpecialtyStage,
     SpendRequest,
     SprintMeeting,
     VenturePhase,
@@ -200,6 +204,9 @@ class BoardroomOrchestrator:
                             v.revenue_cents += amount_cents
                             v.updated_at = utc_now()
                             self.playbook.record_revenue_win(v, amount_cents)
+                            self.scaler.record_venture_outcome(
+                                v.contributing_specialists, revenue_cents=amount_cents
+                            )
         if newly_recorded > 0:
             self.state_store.save_ventures(ventures)
         return newly_recorded
@@ -224,6 +231,41 @@ class BoardroomOrchestrator:
             if not self.settings.youtube_refresh_token:
                 missing.append("YOUTUBE_REFRESH_TOKEN")
         return missing
+
+    @staticmethod
+    def _record_venture_contributors(venture: VentureRecord, names: List[str]) -> None:
+        existing = {n.lower(): n for n in venture.contributing_specialists}
+        for name in names:
+            if name and name.lower() not in existing:
+                venture.contributing_specialists.append(name)
+                existing[name.lower()] = name
+
+    def _run_stage_specialists(
+        self,
+        stage: SpecialtyStage,
+        task_context: str,
+        company_config: Optional[CompanyConfig] = None,
+    ) -> Tuple[str, List[str]]:
+        cfg = company_config or self.scaler.load()
+        matching: List[SpecialistAgentConfig] = [
+            s for s in cfg.specialists if s.active and s.specialty_stage == stage
+        ][:2]
+        if not matching:
+            return "", []
+
+        notes: List[str] = []
+        names: List[str] = []
+        for spec in matching:
+            res = SpecialistExecutor(spec, self.llm).execute_stage(stage, task_context)
+            names.append(spec.name)
+            checklist_txt = "; ".join(res.checklist[:4]) if res.checklist else ""
+            entry = f"[{spec.name} | {stage.value}]: {res.contribution}"
+            if checklist_txt:
+                entry += f" Checklist: {checklist_txt}"
+            notes.append(entry)
+            logger.info("Stage [%s] executed by %s", stage.value, spec.name)
+
+        return "\n".join(notes), names
 
     def _colab_notebook_url(self) -> str:
         if not self.settings.github_repo_slug:
@@ -450,12 +492,23 @@ class BoardroomOrchestrator:
                 venture.updated_at = utc_now()
                 self.state_store.upsert_venture(venture)
                 self.playbook.record_qa_rejection(venture, venture.qa_feedback)
+                self.scaler.record_venture_outcome(venture.contributing_specialists, qa_rejected=True)
                 return False, venture, None
 
             if not run_qa_critic:
                 return True, venture, None
 
-            qa_result = self.qa_critic.review(self._build_qa_payload(venture))
+            qa_payload = self._build_qa_payload(venture)
+            qa_spec_notes, qa_spec_names = self._run_stage_specialists(
+                SpecialtyStage.QA,
+                qa_payload[:2500],
+            )
+            if qa_spec_names:
+                self._record_venture_contributors(venture, qa_spec_names)
+                self.state_store.upsert_venture(venture)
+                qa_payload = f"{qa_payload}\n\nSpecialist QA Notes:\n{qa_spec_notes}"
+
+            qa_result = self.qa_critic.review(qa_payload)
             last_qa = qa_result
             sprint.qa_result = qa_result
             venture.qa_score = qa_result.score
@@ -484,6 +537,7 @@ class BoardroomOrchestrator:
                 else qa_result.feedback
             )
             self.playbook.record_qa_rejection(venture, reason)
+            self.scaler.record_venture_outcome(venture.contributing_specialists, qa_rejected=True)
             return False, venture, qa_result
 
         return False, venture, last_qa
@@ -523,6 +577,7 @@ class BoardroomOrchestrator:
 
         venture = plugin.publish(venture)
         self.state_store.upsert_venture(venture)
+        self.scaler.record_venture_outcome(venture.contributing_specialists, shipped=True)
         if qa_score is not None:
             self.playbook.record_publish_success(venture, qa_score)
         return (
@@ -635,12 +690,22 @@ class BoardroomOrchestrator:
                         market_signals_text = ""
 
                 moonshot_ratio_note = self._compute_moonshot_ratio_note(ventures)
+                research_spec_notes, _ = self._run_stage_specialists(
+                    SpecialtyStage.RESEARCH,
+                    f"Portfolio: {portfolio_summary}\nSignals:\n{market_signals_text[:1500]}",
+                    company_config=company_config,
+                )
+                combined_signals = market_signals_text
+                if research_spec_notes:
+                    combined_signals = (
+                        f"{market_signals_text}\n\nSpecialist Research Notes:\n{research_spec_notes}".strip()
+                    )
                 logger.info("Running RESEARCHER brief...")
                 raw_notes, brief = self.researcher.gather_brief(
                     portfolio_summary,
                     treasury_summary,
                     use_search=self.settings.use_search_grounding,
-                    market_signals_text=market_signals_text,
+                    market_signals_text=combined_signals,
                     playbook_text=playbook_text,
                     moonshot_ratio_note=moonshot_ratio_note,
                 )
@@ -691,13 +756,24 @@ class BoardroomOrchestrator:
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)
 
-            # 5. Execute decision
+            # 5. Apply inline roster changes alongside any normal sprint decision, then execute
+            roster_notes: List[str] = []
+            if decision is not None and decision.action != "update_company_config":
+                _, roster_notes = self.scaler.apply_inline_roster_changes(decision)
+                if roster_notes:
+                    logger.info("Inline roster updates: %s", "; ".join(roster_notes))
+
             if decision is not None:
                 sprint.outcome_summary = self._execute_decision(
                     decision,
                     sprint,
                     playbook_text=playbook_text,
                 )
+                if roster_notes:
+                    sprint.outcome_summary += f" | Roster: {'; '.join(roster_notes)}"
+
+            active_names = [s.name for s in self.scaler.load().specialists if s.active]
+            self.scaler.record_sprint_participation(active_names, sprint_id)
 
         except BudgetExceededError as exc:
             sprint.status = "skipped_budget"
@@ -766,11 +842,16 @@ class BoardroomOrchestrator:
             return f"Updated company config: {summary}"
 
         if decision.action == "self_improve":
+            si_notes, _ = self._run_stage_specialists(
+                SpecialtyStage.SELF_IMPROVE,
+                f"Title: {decision.improve_title or decision.title}\nGoal: {decision.improve_goal or decision.rationale}",
+            )
+            si_playbook = f"{playbook_text}\n\n{si_notes}".strip() if si_notes else playbook_text
             rec = self.self_improve_engine.run_improvement(
                 title=decision.improve_title or decision.title or "Autonomous Tool Upgrade",
                 goal=decision.improve_goal or decision.rationale or "Add missing capability with tests.",
                 target_files=decision.improve_target_files,
-                playbook_text=playbook_text,
+                playbook_text=si_playbook,
             )
             if rec.status in ("pr_opened", "dry_run_passed"):
                 pr_info = f" -> {rec.pr_url}" if rec.pr_url else f" (branch {rec.branch_name})"
@@ -840,7 +921,13 @@ class BoardroomOrchestrator:
                 return f"Venture {venture.venture_id} does not support multi-sprint advancement."
 
             if venture.phase == VenturePhase.BUILD_CORE:
-                venture = plugin.run_build_core_phase(venture, playbook_text=playbook_text)
+                build_notes, build_names = self._run_stage_specialists(
+                    SpecialtyStage.BUILD,
+                    f"Building core files for {venture.title}: {venture.thesis}",
+                )
+                self._record_venture_contributors(venture, build_names)
+                eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
+                venture = plugin.run_build_core_phase(venture, playbook_text=eff_pb)
                 self.state_store.upsert_venture(venture)
                 passed, venture, _ = self._validate_and_qa_with_repairs(
                     plugin, venture, sprint, run_qa_critic=False
@@ -850,6 +937,13 @@ class BoardroomOrchestrator:
                 return f"Built core files for {venture.title}; next phase: {venture.phase.value}."
 
             if venture.phase == VenturePhase.BUILD_POLISH:
+                build_notes, build_names = self._run_stage_specialists(
+                    SpecialtyStage.BUILD,
+                    f"Polishing {venture.title}: {venture.thesis}",
+                )
+                if build_names:
+                    self._record_venture_contributors(venture, build_names)
+                    venture.metadata["specialist_build_notes"] = build_notes
                 venture = plugin.run_build_polish_phase(venture)
                 self.state_store.upsert_venture(venture)
                 passed, venture, _ = self._validate_and_qa_with_repairs(
@@ -860,6 +954,13 @@ class BoardroomOrchestrator:
                 return f"Polished and packaged {venture.title}; next phase: {venture.phase.value}."
 
             if venture.phase == VenturePhase.LAUNCH_PAGE:
+                growth_notes, growth_names = self._run_stage_specialists(
+                    SpecialtyStage.GROWTH,
+                    f"Preparing launch & conversion copy for {venture.title}: {venture.thesis}",
+                )
+                if growth_names:
+                    self._record_venture_contributors(venture, growth_names)
+                    venture.metadata["specialist_growth_notes"] = growth_notes
                 venture = plugin.run_launch_prep_phase(venture)
                 self.state_store.upsert_venture(venture)
                 passed, venture, qa_result = self._validate_and_qa_with_repairs(
@@ -936,12 +1037,32 @@ class BoardroomOrchestrator:
             and isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin))
             and decision.action == "launch_venture"
         ):
-            venture = plugin.run_spec_phase(venture, playbook_text=playbook_text)
+            build_notes, build_names = self._run_stage_specialists(
+                SpecialtyStage.BUILD,
+                f"Spec & architecture for {venture.title}: {venture.thesis}",
+            )
+            self._record_venture_contributors(venture, build_names)
+            eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
+            venture = plugin.run_spec_phase(venture, playbook_text=eff_pb)
             self.state_store.upsert_venture(venture)
             return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
 
+        build_notes, build_names = self._run_stage_specialists(
+            SpecialtyStage.BUILD,
+            f"Building {venture.title}: {venture.thesis}",
+        )
+        self._record_venture_contributors(venture, build_names)
+        growth_notes, growth_names = self._run_stage_specialists(
+            SpecialtyStage.GROWTH,
+            f"Launch copy & positioning for {venture.title}: {venture.thesis}",
+        )
+        if growth_names:
+            self._record_venture_contributors(venture, growth_names)
+            venture.metadata["specialist_growth_notes"] = growth_notes
+
+        eff_pb = f"{playbook_text}\n\n{build_notes}".strip() if build_notes else playbook_text
         if isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
-            venture = plugin.build(venture, playbook_text=playbook_text)
+            venture = plugin.build(venture, playbook_text=eff_pb)
         else:
             venture = plugin.build(venture)
         self.state_store.upsert_venture(venture)

@@ -14,6 +14,7 @@ from avc.models import (
     BoardroomMessage,
     QAReviewResult,
     SpecialistAgentConfig,
+    SpecialtyStage,
     VentureType,
 )
 
@@ -109,6 +110,13 @@ class SelfImprovementProposal(BaseModel):
     pr_body: str = ""
 
 
+class SpecialistExecutionContribution(BaseModel):
+    specialist_name: str
+    stage: str
+    contribution: str
+    checklist: List[str] = Field(default_factory=list)
+
+
 class RepairPatch(BaseModel):
     summary: str
     updated_files: Dict[str, str] = Field(default_factory=dict)
@@ -147,9 +155,12 @@ ROLE_INSTRUCTIONS = {
         "Colab, merging a PR, or funding transfers). Respect any DECLINED human requests and pivot. "
         "To scale the company: use action='reinvest_treasury' with spend_vendor in {'gemini_api', 'colab_compute', "
         "'runpod_api'} when treasury funds allow upgrading compute or LLM tiers; use action='update_company_config' "
-        "to hire or retire specialist agents (hire_specialist_name, hire_specialist_instruction, hire_specialist_focus, "
-        "retire_specialist_name), adjust new_max_active_ventures (1-10), or change new_model_tier (paid tiers require "
-        "prepaid Gemini credits). Enforce legal/non-scam/ToS compliance and respect QA veto."
+        "or set hire_specialist_name / hire_specialist_stage (research, build, growth, qa, self_improve) / "
+        "hire_specialist_instruction / hire_specialist_focus / fire_specialist_name alongside ANY normal sprint "
+        "decision to hire new custom execution specialists or permanently fire dead-weight agents based on their "
+        "objective scorecard (sprints, shipped, qa_rejected, revenue). Note: CEO and QA_CRITIC are protected from "
+        "deletion. Adjust new_max_active_ventures (1-10) or new_model_tier (paid tiers require prepaid credits). "
+        "Enforce legal/non-scam/ToS compliance and respect QA veto."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "
@@ -261,6 +272,28 @@ class SpecialistDebateParticipant:
             summary=turn.summary,
             proposal_or_critique=turn.proposal_or_critique,
             recommended_action=turn.recommended_action,
+        )
+
+
+class SpecialistExecutor:
+    """Executes real stage work (research, build, growth, qa, self_improve) for hired specialists."""
+
+    def __init__(self, specialist: SpecialistAgentConfig, llm: LLMProtocol) -> None:
+        self.specialist = specialist
+        self.llm = llm
+
+    def execute_stage(self, stage: SpecialtyStage, task_context: str) -> SpecialistExecutionContribution:
+        return self.llm.generate_structured(
+            system_instruction=self.specialist.system_instruction,
+            prompt=(
+                f"You are executing real '{stage.value}' stage work as specialist '{self.specialist.name}' "
+                f"(focus: {self.specialist.focus or 'general'}).\n"
+                "Provide concrete, domain-specific deliverables, code/copy guidance, or audit checks "
+                "for the team to incorporate right now:\n\n"
+                f"{task_context}"
+            ),
+            response_model=SpecialistExecutionContribution,
+            fast=True,
         )
 
 

@@ -78,11 +78,26 @@ class ModelTier(str, Enum):
     PAID_PRO = "paid_pro"
 
 
+class SpecialtyStage(str, Enum):
+    RESEARCH = "research"
+    BUILD = "build"
+    GROWTH = "growth"
+    QA = "qa"
+    SELF_IMPROVE = "self_improve"
+    GENERAL = "general"
+
+
 class SpecialistAgentConfig(BaseModel):
     name: str
     system_instruction: str
     focus: str = ""
+    specialty_stage: SpecialtyStage = SpecialtyStage.GENERAL
     active: bool = True
+    sprints_participated: int = Field(default=0, ge=0)
+    ventures_shipped: int = Field(default=0, ge=0)
+    ventures_qa_rejected: int = Field(default=0, ge=0)
+    revenue_cents: int = Field(default=0, ge=0)
+    last_active_sprint: str = ""
     hired_at: datetime = Field(default_factory=utc_now)
 
 
@@ -143,7 +158,9 @@ class BoardroomDecision(BaseModel):
     hire_specialist_name: str = ""
     hire_specialist_instruction: str = ""
     hire_specialist_focus: str = ""
+    hire_specialist_stage: Optional[SpecialtyStage] = None
     retire_specialist_name: str = ""
+    fire_specialist_name: str = ""
     new_max_active_ventures: Optional[int] = None
     new_model_tier: Optional[ModelTier] = None
     improve_title: str = ""
@@ -198,6 +215,7 @@ class VentureRecord(BaseModel):
     qa_feedback: str = ""
     gpu_job_id: Optional[str] = None
     revenue_cents: int = Field(default=0, ge=0)
+    contributing_specialists: List[str] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)

@@ -1104,6 +1104,28 @@ class MockLLMClient:
                 }
             )
 
+        if name == "SpecialistExecutionContribution":
+            spec_name = "Specialist"
+            match = re.search(r"specialist '([^']+)'", prompt)
+            if match:
+                spec_name = match.group(1)
+            stage_match = re.search(r"real '([^']+)' stage", prompt)
+            stage_name = stage_match.group(1) if stage_match else "build"
+            return response_model.model_validate(
+                {
+                    "specialist_name": spec_name,
+                    "stage": stage_name,
+                    "contribution": (
+                        f"{spec_name} ({stage_name}) provided concrete domain execution guidance: "
+                        "tighten UX polish, interactive responsiveness, and conversion clarity."
+                    ),
+                    "checklist": [
+                        f"[{spec_name}] Verify interactive state persistence",
+                        f"[{spec_name}] Verify clear call-to-action and zero placeholders",
+                    ],
+                }
+            )
+
         if name == "SelfImprovementProposal":
             if self.self_improve_sequence:
                 idx = min(self._self_improve_index, len(self.self_improve_sequence) - 1)
