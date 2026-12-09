@@ -11,7 +11,7 @@ from typing import List, Optional
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.llm import GeminiInteractionsClient, MockLLMClient
-from avc.models import GPUJobStatus, utc_now
+from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -73,6 +73,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("pause", help="Activate emergency kill switch (pause future sprints).")
     sub.add_parser("resume", help="Resume autonomous sprints.")
     sub.add_parser("export-dashboard", help="Export docs/data/dashboard.json from current state.")
+    sub.add_parser("requests", help="List agent requests waiting on owner input.")
+
+    p_resolve = sub.add_parser("resolve", help="Mark an owner request as resolved.")
+    p_resolve.add_argument("request_id", help="Request ID (e.g., req_1234abcd).")
+    p_resolve.add_argument("--reply", default="Resolved by owner", help="Optional note for agents.")
+
+    p_decline = sub.add_parser("decline", help="Decline an owner request.")
+    p_decline.add_argument("request_id", help="Request ID (e.g., req_1234abcd).")
+    p_decline.add_argument("--reply", default="Declined by owner", help="Optional reason for agents.")
 
     p_gpu = sub.add_parser("gpu-complete", help="Mark a Colab GPU job as completed.")
     p_gpu.add_argument("job_id", help="ID of the GPU job to mark completed.")
@@ -143,6 +152,31 @@ def main(argv: Optional[List[str]] = None) -> int:
             github_repo_slug=settings.github_repo_slug,
         )
         print(f"Exported dashboard snapshot to {out}")
+        return 0
+
+    if args.command == "requests":
+        reqs = state_store.load_human_requests()
+        print(json.dumps([r.model_dump(mode="json") for r in reqs], indent=2))
+        return 0
+
+    if args.command in ("resolve", "decline"):
+        reqs = state_store.load_human_requests()
+        target = next((r for r in reqs if r.request_id == args.request_id), None)
+        if not target:
+            print(f"Request not found: {args.request_id}", file=sys.stderr)
+            return 1
+        target.status = (
+            HumanRequestStatus.RESOLVED if args.command == "resolve" else HumanRequestStatus.DECLINED
+        )
+        target.human_reply = args.reply
+        target.resolved_at = utc_now()
+        state_store.save_human_requests(reqs)
+        state_store.export_dashboard(
+            dry_run=settings.dry_run,
+            treasury_summary=treasury.summary(),
+            github_repo_slug=settings.github_repo_slug,
+        )
+        print(f"Marked {args.request_id} as {target.status.value.upper()}.")
         return 0
 
     if args.command == "gpu-complete":

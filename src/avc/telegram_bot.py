@@ -7,7 +7,14 @@ from typing import List, Optional
 
 import httpx
 
-from avc.models import GPUJob, GPUJobStatus, SprintMeeting
+from avc.models import (
+    GPUJob,
+    GPUJobStatus,
+    HumanRequest,
+    HumanRequestStatus,
+    SprintMeeting,
+    utc_now,
+)
 from avc.state import StateStore
 from avc.treasury import TreasuryManager
 
@@ -119,6 +126,38 @@ class TelegramController:
                 ]
                 self.send_message(f"Colab GPU Queue: {len(queued)} job(s) waiting.")
                 handled.append("/queue")
+            elif cmd == "/requests":
+                open_reqs = [
+                    r for r in self.state_store.load_human_requests() if r.status == HumanRequestStatus.OPEN
+                ]
+                if not open_reqs:
+                    self.send_message("No open agent requests.")
+                else:
+                    lines = ["Open Agent Requests:"]
+                    for r in open_reqs[:10]:
+                        lines.append(f"- {r.request_id}: {r.title}")
+                    self.send_message("\n".join(lines))
+                handled.append("/requests")
+            elif cmd in ("/resolve", "/decline"):
+                parts = text.split(maxsplit=2)
+                if len(parts) < 2:
+                    self.send_message(f"Usage: {cmd} <request_id> [optional note]")
+                    continue
+                req_id = parts[1].strip()
+                note = parts[2].strip() if len(parts) > 2 else ""
+                requests = self.state_store.load_human_requests()
+                target = next((r for r in requests if r.request_id == req_id), None)
+                if not target:
+                    self.send_message(f"Request not found: {req_id}")
+                else:
+                    target.status = (
+                        HumanRequestStatus.RESOLVED if cmd == "/resolve" else HumanRequestStatus.DECLINED
+                    )
+                    target.human_reply = note or ("Resolved by owner" if cmd == "/resolve" else "Declined by owner")
+                    target.resolved_at = utc_now()
+                    self.state_store.save_human_requests(requests)
+                    self.send_message(f"Marked {req_id} as {target.status.value.upper()}.")
+                handled.append(cmd)
 
         if max_offset != company.telegram_update_offset:
             company = self.state_store.load_company_state()
@@ -145,5 +184,21 @@ class TelegramController:
             f"[AVC GPU Burst Queued]\n"
             f"Job: {job.job_id} ({job.job_type}) for venture {job.venture_id}\n"
             f"Est. Compute Units: {job.estimated_cu:.2f} CU{link}"
+        )
+        return self.send_message(text)
+
+    def send_human_request_alert(self, req: HumanRequest, secrets_url: str = "") -> bool:
+        secrets_line = (
+            f"\nRequired Secrets: {', '.join(req.required_secrets)}" if req.required_secrets else ""
+        )
+        url_line = f"\nGitHub Secrets: {secrets_url}" if secrets_url else ""
+        text = (
+            f"[AVC Needs Owner Help | {req.request_id}]\n"
+            f"Title: {req.title}\n"
+            f"Why: {req.why_needed}\n"
+            f"Steps: {req.instructions}"
+            f"{secrets_line}"
+            f"{url_line}\n\n"
+            f"Reply with:\n/resolve {req.request_id} [note]\nor\n/decline {req.request_id} [reason]"
         )
         return self.send_message(text)

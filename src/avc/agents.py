@@ -69,7 +69,9 @@ ROLE_INSTRUCTIONS = {
     ),
     AgentRole.CEO: (
         "You are CEO of Autonomous Venture Corp. Maximize long-term net profit with a strict $0 starting budget. "
-        "Keep discussions concise, avoid circular debate, and ship high-quality ventures."
+        "Keep discussions concise, avoid circular debate, and ship high-quality ventures. "
+        "If an action requires an external account, API key, or owner approval that agents cannot create themselves, "
+        "choose action='request_human_help' with clear instructions. Respect any DECLINED human requests and pivot."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Design and build complete, working, self-contained "

@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import uuid
 from pathlib import Path
-from typing import List, Optional, Type, TypeVar
+from typing import List, Optional, Tuple, Type, TypeVar
 
 from pydantic import BaseModel
 
@@ -14,6 +15,9 @@ from avc.models import (
     CompanyState,
     DashboardSnapshot,
     GPUJob,
+    HumanRequest,
+    HumanRequestCategory,
+    HumanRequestStatus,
     LedgerEntry,
     SprintMeeting,
     VentureRecord,
@@ -138,6 +142,59 @@ class StateStore:
         jobs.append(job)
         self.save_gpu_queue(jobs)
 
+    # --- Human Requests ---
+    @property
+    def human_requests_path(self) -> Path:
+        return self.state_dir / "human_requests.json"
+
+    def load_human_requests(self) -> List[HumanRequest]:
+        return self._read_list(self.human_requests_path, HumanRequest)
+
+    def save_human_requests(self, requests: List[HumanRequest]) -> None:
+        self._write_list(self.human_requests_path, requests)
+
+    def upsert_human_request(self, req: HumanRequest) -> None:
+        requests = self.load_human_requests()
+        for idx, existing in enumerate(requests):
+            if existing.request_id == req.request_id:
+                requests[idx] = req
+                self.save_human_requests(requests)
+                return
+        requests.append(req)
+        self.save_human_requests(requests)
+
+    def create_or_get_open_request(
+        self,
+        *,
+        dedupe_key: str,
+        category: HumanRequestCategory,
+        title: str,
+        why_needed: str,
+        instructions: str,
+        required_secrets: Optional[List[str]] = None,
+        venture_id: Optional[str] = None,
+    ) -> Tuple[HumanRequest, bool]:
+        """Return existing OPEN request if dedupe_key matches; otherwise create and save a new one."""
+        requests = self.load_human_requests()
+        if dedupe_key:
+            for existing in requests:
+                if existing.dedupe_key == dedupe_key and existing.status == HumanRequestStatus.OPEN:
+                    return existing, False
+
+        req = HumanRequest(
+            request_id=f"req_{uuid.uuid4().hex[:8]}",
+            dedupe_key=dedupe_key,
+            category=category,
+            title=title,
+            why_needed=why_needed,
+            instructions=instructions,
+            required_secrets=list(required_secrets or []),
+            venture_id=venture_id,
+        )
+        requests.append(req)
+        self.save_human_requests(requests)
+        return req, True
+
     # --- Sprints ---
     def save_sprint(self, sprint: SprintMeeting) -> Path:
         path = self.sprints_dir / f"{sprint.sprint_id}.json"
@@ -167,6 +224,7 @@ class StateStore:
         company = self.load_company_state()
         ventures = self.load_ventures()
         gpu_queue = self.load_gpu_queue()
+        human_requests = self.load_human_requests()
         ledger = self.load_ledger()
         latest_sprint = self.load_latest_sprint()
 
@@ -183,6 +241,7 @@ class StateStore:
             treasury=treasury_summary,
             ventures=ventures,
             gpu_queue=gpu_queue,
+            human_requests=human_requests,
             recent_ledger=ledger[-25:],
             latest_sprint=latest_sprint,
             colab_notebook_url=colab_url,

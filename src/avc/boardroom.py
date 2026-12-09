@@ -22,6 +22,8 @@ from avc.models import (
     BoardroomDecision,
     BoardroomMessage,
     GPUJobStatus,
+    HumanRequestCategory,
+    HumanRequestStatus,
     QAReviewResult,
     SpendRequest,
     SprintMeeting,
@@ -126,6 +128,27 @@ class BoardroomOrchestrator:
             self.state_store.save_ventures(ventures)
         return newly_recorded
 
+    def _secrets_url(self) -> str:
+        if not self.settings.github_repo_slug:
+            return ""
+        return f"https://github.com/{self.settings.github_repo_slug}/settings/secrets/actions"
+
+    def _missing_publish_secrets(self, venture_type: VentureType) -> List[str]:
+        missing: List[str] = []
+        if venture_type == VentureType.DIGITAL_PRODUCT:
+            if not self.settings.lemonsqueezy_api_key:
+                missing.append("LEMONSQUEEZY_API_KEY")
+            if not self.settings.lemonsqueezy_store_id:
+                missing.append("LEMONSQUEEZY_STORE_ID")
+        elif venture_type == VentureType.SHORT_VIDEO:
+            if not self.settings.youtube_client_id:
+                missing.append("YOUTUBE_CLIENT_ID")
+            if not self.settings.youtube_client_secret:
+                missing.append("YOUTUBE_CLIENT_SECRET")
+            if not self.settings.youtube_refresh_token:
+                missing.append("YOUTUBE_REFRESH_TOKEN")
+        return missing
+
     def _find_ready_gpu_venture(self) -> Optional[VentureRecord]:
         ventures = self.state_store.load_ventures()
         jobs = {j.job_id: j for j in self.state_store.load_gpu_queue()}
@@ -135,6 +158,26 @@ class BoardroomOrchestrator:
                 if job and job.status == GPUJobStatus.COMPLETED:
                     return v
         return None
+
+    def _find_ready_human_venture(self) -> Optional[VentureRecord]:
+        for v in self.state_store.load_ventures():
+            if v.status == VentureStatus.AWAITING_HUMAN:
+                if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
+                    return v
+        return None
+
+    def _auto_resolve_secret_request(self, venture_type: VentureType) -> None:
+        dedupe_key = f"missing_secrets:{venture_type.value}"
+        requests = self.state_store.load_human_requests()
+        changed = False
+        for req in requests:
+            if req.dedupe_key == dedupe_key and req.status == HumanRequestStatus.OPEN:
+                req.status = HumanRequestStatus.RESOLVED
+                req.human_reply = "Secrets detected in environment."
+                req.resolved_at = utc_now()
+                changed = True
+        if changed:
+            self.state_store.save_human_requests(requests)
 
     def _qa_passes(self, qa: QAReviewResult) -> bool:
         return (
@@ -188,8 +231,9 @@ class BoardroomOrchestrator:
         treasury_summary = json.dumps(self.treasury.summary())
 
         try:
-            # 3. Check if a Colab GPU job finished and needs immediate QA + Publish
+            # 3. Check if a Colab GPU job or human-assisted venture is ready to advance
             ready_gpu_venture = self._find_ready_gpu_venture()
+            ready_human_venture = self._find_ready_human_venture() if not ready_gpu_venture else None
             if ready_gpu_venture:
                 decision = BoardroomDecision(
                     action="resume_gpu_venture",
@@ -200,15 +244,39 @@ class BoardroomOrchestrator:
                     rationale="Colab GPU render completed; advancing to QA and auto-publish.",
                 )
                 sprint.decision = decision
+            elif ready_human_venture:
+                self._auto_resolve_secret_request(ready_human_venture.venture_type)
+                plugin = self.registry.get(ready_human_venture.venture_type)
+                if plugin:
+                    published = plugin.publish(ready_human_venture)
+                    self.state_store.upsert_venture(published)
+                    sprint.outcome_summary = (
+                        f"Resumed {published.title} after owner input -> {published.published_url}"
+                    )
+                else:
+                    sprint.outcome_summary = f"No plugin for {ready_human_venture.venture_type.value}."
+                decision = None
             else:
                 # 4. Run bounded 5-agent boardroom discussion
                 raw_notes, brief = self.researcher.gather_brief(portfolio_summary, treasury_summary)
                 sprint.research_brief = raw_notes
 
+                human_reqs_summary = json.dumps(
+                    [
+                        {
+                            "id": r.request_id,
+                            "title": r.title,
+                            "status": r.status.value,
+                            "reply": r.human_reply,
+                        }
+                        for r in self.state_store.load_human_requests()[-10:]
+                    ]
+                )
                 debate_context = (
                     f"Research Brief: {brief.model_dump_json()}\n"
                     f"Portfolio ({len(active_ventures)}/{self.settings.max_active_ventures} active): {portfolio_summary}\n"
-                    f"Treasury: {treasury_summary}"
+                    f"Treasury: {treasury_summary}\n"
+                    f"Owner Requests History: {human_reqs_summary}"
                 )
                 messages: List[BoardroomMessage] = []
                 for rnd in range(1, self.settings.max_debate_rounds + 1):
@@ -222,7 +290,8 @@ class BoardroomOrchestrator:
                 sprint.decision = decision
 
             # 5. Execute decision
-            sprint.outcome_summary = self._execute_decision(decision, sprint)
+            if decision is not None:
+                sprint.outcome_summary = self._execute_decision(decision, sprint)
 
         except BudgetExceededError as exc:
             sprint.status = "skipped_budget"
@@ -258,6 +327,22 @@ class BoardroomOrchestrator:
                     self.state_store.save_ventures(ventures)
                     return f"Killed venture {v.venture_id} ({v.title})."
             return f"Target venture {decision.target_venture_id} not found to kill."
+
+        if decision.action == "request_human_help":
+            title = decision.help_title or "Owner Input Needed"
+            dedupe_key = f"ceo_help:{title.lower().strip()}"
+            req, created = self.state_store.create_or_get_open_request(
+                dedupe_key=dedupe_key,
+                category=decision.help_category or HumanRequestCategory.OTHER,
+                title=title,
+                why_needed=decision.help_why or decision.rationale or "Agent team requires owner setup.",
+                instructions=decision.help_instructions or "Check dashboard and reply with /resolve or /decline.",
+                required_secrets=decision.help_required_secrets,
+                venture_id=decision.target_venture_id,
+            )
+            if created:
+                self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+            return f"Requested owner help ({req.request_id}): {req.title}"
 
         if decision.action == "reinvest_treasury":
             if not decision.spend_vendor or decision.spend_amount_cents <= 0:
@@ -346,6 +431,34 @@ class BoardroomOrchestrator:
                 f"QA VETOED {venture.title} (score={qa_result.score}): "
                 f"{qa_result.blocking_issues or qa_result.feedback}"
             )
+
+        # Check required live publish secrets before publishing
+        if not self.settings.dry_run:
+            missing = self._missing_publish_secrets(venture.venture_type)
+            if missing:
+                venture.status = VentureStatus.AWAITING_HUMAN
+                venture.updated_at = utc_now()
+                self.state_store.upsert_venture(venture)
+                req, created = self.state_store.create_or_get_open_request(
+                    dedupe_key=f"missing_secrets:{venture.venture_type.value}",
+                    category=HumanRequestCategory.API_KEY,
+                    title=f"Add {', '.join(missing)} for live {venture.venture_type.value} publishing",
+                    why_needed=(
+                        f"{venture.title} passed QA ({qa_result.score}/100) and is ready to publish live, "
+                        "but external platform credentials are missing (agents cannot create payout/OAuth accounts themselves)."
+                    ),
+                    instructions=(
+                        f"Add {', '.join(missing)} to GitHub Repository Secrets, then run /resolve <id> (or wait for next sprint)."
+                    ),
+                    required_secrets=missing,
+                    venture_id=venture.venture_id,
+                )
+                if created:
+                    self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+                return (
+                    f"Built & QA-approved {venture.title} ({qa_result.score}/100); "
+                    f"awaiting owner secrets ({', '.join(missing)}) [request {req.request_id}]."
+                )
 
         # Full auto-publish
         venture = plugin.publish(venture)

@@ -61,6 +61,38 @@ function render(data) {
     });
   }
 
+  // Agent Requests (Action Needed from Owner)
+  const reqList = document.getElementById("human-requests-list");
+  const reqBadge = document.getElementById("requests-badge");
+  reqList.innerHTML = "";
+  const reqs = data.human_requests || [];
+  const openCount = reqs.filter((r) => r.status === "open").length;
+  reqBadge.textContent = `${openCount} OPEN`;
+  reqBadge.className = `badge ${openCount > 0 ? "warn" : "ok"}`;
+  if (reqs.length === 0) {
+    reqList.appendChild(el("div", "item", "No owner requests right now — agents are operating autonomously."));
+  } else {
+    reqs.slice().reverse().slice(0, 10).forEach((r) => {
+      const box = el("div", "item");
+      box.appendChild(
+        el("div", "item-head", `${r.request_id} [${r.category.toUpperCase()}] — ${r.status.toUpperCase()}`)
+      );
+      box.appendChild(el("div", "", `${r.title}: ${r.why_needed}`));
+      box.appendChild(el("div", "meta", `Steps: ${r.instructions}`));
+      if (r.required_secrets && r.required_secrets.length > 0) {
+        box.appendChild(el("div", "meta", `Secrets: ${r.required_secrets.join(", ")}`));
+      }
+      if (r.status === "open") {
+        box.appendChild(
+          el("div", "meta", `Telegram: /resolve ${r.request_id} [note]  |  /decline ${r.request_id} [reason]`)
+        );
+      } else if (r.human_reply) {
+        box.appendChild(el("div", "meta", `Owner reply: ${r.human_reply}`));
+      }
+      reqList.appendChild(box);
+    });
+  }
+
   // Ventures
   const vBody = document.getElementById("ventures-body");
   vBody.innerHTML = "";

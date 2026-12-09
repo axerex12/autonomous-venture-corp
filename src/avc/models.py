@@ -31,10 +31,24 @@ class VentureStatus(str, Enum):
     PROPOSED = "proposed"
     BUILDING = "building"
     AWAITING_GPU = "awaiting_gpu"
+    AWAITING_HUMAN = "awaiting_human"
     QA_REVIEW = "qa_review"
     QA_REJECTED = "qa_rejected"
     PUBLISHED = "published"
     KILLED = "killed"
+
+
+class HumanRequestStatus(str, Enum):
+    OPEN = "open"
+    RESOLVED = "resolved"
+    DECLINED = "declined"
+
+
+class HumanRequestCategory(str, Enum):
+    API_KEY = "api_key"
+    ACCOUNT_SETUP = "account_setup"
+    APPROVAL = "approval"
+    OTHER = "other"
 
 
 class LedgerEntryType(str, Enum):
@@ -63,6 +77,7 @@ class BoardroomDecision(BaseModel):
         "resume_gpu_venture",
         "reinvest_treasury",
         "kill_venture",
+        "request_human_help",
         "hold_and_monitor",
     ]
     venture_type: Optional[VentureType] = None
@@ -73,6 +88,11 @@ class BoardroomDecision(BaseModel):
     spend_vendor: Optional[str] = None
     spend_amount_cents: int = Field(default=0, ge=0)
     spend_purpose: str = ""
+    help_category: Optional[HumanRequestCategory] = None
+    help_title: str = ""
+    help_why: str = ""
+    help_instructions: str = ""
+    help_required_secrets: List[str] = Field(default_factory=list)
     rationale: str = ""
 
 
@@ -171,6 +191,21 @@ class CompanyState(BaseModel):
     colab_cu_estimated_used: float = 0.0
 
 
+class HumanRequest(BaseModel):
+    request_id: str
+    dedupe_key: str = ""
+    category: HumanRequestCategory = HumanRequestCategory.OTHER
+    title: str
+    why_needed: str
+    instructions: str
+    required_secrets: List[str] = Field(default_factory=list)
+    venture_id: Optional[str] = None
+    status: HumanRequestStatus = HumanRequestStatus.OPEN
+    human_reply: str = ""
+    created_at: datetime = Field(default_factory=utc_now)
+    resolved_at: Optional[datetime] = None
+
+
 class DashboardSnapshot(BaseModel):
     generated_at: datetime = Field(default_factory=utc_now)
     dry_run: bool = True
@@ -178,6 +213,7 @@ class DashboardSnapshot(BaseModel):
     treasury: Dict[str, int]
     ventures: List[VentureRecord]
     gpu_queue: List[GPUJob]
+    human_requests: List[HumanRequest] = Field(default_factory=list)
     recent_ledger: List[LedgerEntry]
     latest_sprint: Optional[SprintMeeting] = None
     colab_notebook_url: str = ""

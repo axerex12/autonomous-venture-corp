@@ -239,6 +239,26 @@ class MockLLMClient:
 
         if name == "BoardroomDecision":
             action = self.force_action or "launch_venture"
+            if action == "request_human_help":
+                return response_model.model_validate(
+                    {
+                        "action": "request_human_help",
+                        "venture_type": None,
+                        "target_venture_id": None,
+                        "title": "",
+                        "thesis": "",
+                        "price_cents": 0,
+                        "spend_vendor": None,
+                        "spend_amount_cents": 0,
+                        "spend_purpose": "",
+                        "help_category": "api_key",
+                        "help_title": "Connect Lemon Squeezy Storefront Keys",
+                        "help_why": "Storefront payouts require human identity/tax verification.",
+                        "help_instructions": "Add LEMONSQUEEZY_API_KEY and LEMONSQUEEZY_STORE_ID to GitHub Secrets, then reply /resolve.",
+                        "help_required_secrets": ["LEMONSQUEEZY_API_KEY", "LEMONSQUEEZY_STORE_ID"],
+                        "rationale": "Cannot create payout-enabled storefront without owner verification.",
+                    }
+                )
             title = (
                 "60-Second AI Side-Hustle Breakdown"
                 if self.preferred_venture_type == "short_video"
