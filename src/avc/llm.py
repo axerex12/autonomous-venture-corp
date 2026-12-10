@@ -1552,7 +1552,7 @@ def build_free_llm_pool(
                 endpoint_url="https://openrouter.ai/api/v1/chat/completions",
                 api_key=settings.openrouter_api_key,
                 smart_model="openrouter/free",
-                fast_model="meta-llama/llama-3.3-70b-instruct:free",
+                fast_model="openrouter/free",
                 rpm_limit=15,
                 extra_headers={
                     "HTTP-Referer": "https://github.com/axerex12/autonomous-venture-corp",
@@ -1585,6 +1585,21 @@ def build_free_llm_pool(
             )
         )
 
+    if settings.cloudflare_api_token and settings.cloudflare_account_id:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="cloudflare",
+                endpoint_url=(
+                    "https://api.cloudflare.com/client/v4/accounts/"
+                    f"{settings.cloudflare_account_id.strip()}/ai/v1/chat/completions"
+                ),
+                api_key=settings.cloudflare_api_token,
+                smart_model="@cf/openai/gpt-oss-120b",
+                fast_model="@cf/openai/gpt-oss-20b",
+                rpm_limit=15,
+            )
+        )
+
     if settings.mistral_api_key:
         extra_providers.append(
             OpenAICompatibleProvider(
@@ -1601,7 +1616,7 @@ def build_free_llm_pool(
         if not extra_providers:
             raise ValueError(
                 "No LLM provider credentials configured (set GEMINI_API_KEY, GROQ_API_KEY, "
-                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
             )
         if len(extra_providers) == 1:
             return extra_providers[0]

@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     cerebras_api_key: str = Field(default="", validation_alias="CEREBRAS_API_KEY")
     mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")
     hf_api_token: str = Field(default="", validation_alias="HF_API_TOKEN")
+    cloudflare_api_token: str = Field(default="", validation_alias="CLOUDFLARE_API_TOKEN")
+    cloudflare_account_id: str = Field(default="", validation_alias="CLOUDFLARE_ACCOUNT_ID")
     stripe_secret_key: str = Field(default="", validation_alias="STRIPE_SECRET_KEY")
     stripe_currency: str = Field(default="usd", validation_alias="AVC_STRIPE_CURRENCY")
     lemonsqueezy_api_key: str = Field(default="", validation_alias="LEMONSQUEEZY_API_KEY")

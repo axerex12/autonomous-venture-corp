@@ -53,7 +53,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPEN_ROUTER }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           HF_API_TOKEN: ${{ secrets.HF_API_TOKEN }}
@@ -87,7 +89,7 @@ jobs:
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then
             avc sprint --mock-llm
-          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ]; then
+          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ] && [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "No LLM provider key configured yet. Add GEMINI_API_KEY (or another free provider key) in Settings -> Secrets."
             exit 0
           else

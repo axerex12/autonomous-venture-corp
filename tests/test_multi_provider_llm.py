@@ -90,7 +90,7 @@ def test_multi_provider_pool_rolls_over_on_429() -> None:
         endpoint_url="https://openrouter.ai/api/v1/chat/completions",
         api_key="or-token",
         smart_model="openrouter/free",
-        fast_model="meta-llama/llama-3.3-70b-instruct:free",
+        fast_model="openrouter/free",
         rpm_limit=1000,
         transport=httpx.MockTransport(succeed),
     )
@@ -118,6 +118,8 @@ def test_build_free_llm_pool_stacks_all_configured_providers(tmp_path: Path) -> 
         CEREBRAS_API_KEY="cer-key",
         MISTRAL_API_KEY="mis-key",
         HF_API_TOKEN="hf-key",
+        CLOUDFLARE_API_TOKEN="cf-key",
+        CLOUDFLARE_ACCOUNT_ID="cf-acct",
         AVC_FALLBACK_MODEL="gemini-3.6-flash",
     )
     store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
@@ -130,7 +132,7 @@ def test_build_free_llm_pool_stacks_all_configured_providers(tmp_path: Path) -> 
 
     pool = build_free_llm_pool(settings, overrides, store)
     assert isinstance(pool, MultiProviderLLMClient)
-    assert len(pool.providers) == 7
+    assert len(pool.providers) == 8
     assert isinstance(pool.providers[0], GeminiInteractionsClient)
     names = [getattr(p, "name", "gemini") for p in pool.providers]
     assert names == [
@@ -139,9 +141,11 @@ def test_build_free_llm_pool_stacks_all_configured_providers(tmp_path: Path) -> 
         "openrouter",
         "huggingface",
         "groq",
+        "cloudflare",
         "mistral",
         "gemini_fast",
     ]
+    assert "/accounts/cf-acct/ai/v1/" in pool.providers[5].endpoint_url
     fast_names = [getattr(p, "name", "") for p in pool.fast_providers]
     assert fast_names[:2] == ["gemini_fast", "gemini_backup"]
 
