@@ -637,7 +637,7 @@ function startNextSprintTimer() {
       return;
     }
 
-    const SCHEDULE_MINUTE = 17;
+    const SCHEDULE_MINUTE = 22;
     const now = new Date();
     const hourSlotMs = Date.UTC(
       now.getUTCFullYear(),
