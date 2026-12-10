@@ -25,7 +25,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  models: read
 
 jobs:
   run-sprint:
@@ -58,7 +57,6 @@ jobs:
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           HF_API_TOKEN: ${{ secrets.HF_API_TOKEN }}
-          AVC_ENABLE_GITHUB_MODELS: ${{ vars.AVC_ENABLE_GITHUB_MODELS || 'true' }}
           AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'false' }}
           AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_FALLBACK_MODEL: ${{ vars.AVC_FALLBACK_MODEL || 'gemini-3.6-flash' }}
@@ -89,7 +87,7 @@ jobs:
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then
             avc sprint --mock-llm
-          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GITHUB_TOKEN" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ]; then
+          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ]; then
             echo "No LLM provider key configured yet. Add GEMINI_API_KEY (or another free provider key) in Settings -> Secrets."
             exit 0
           else

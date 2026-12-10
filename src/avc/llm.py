@@ -1540,20 +1540,8 @@ def build_free_llm_pool(
                 endpoint_url="https://api.cerebras.ai/v1/chat/completions",
                 api_key=settings.cerebras_api_key,
                 smart_model="gpt-oss-120b",
-                fast_model="llama-3.3-70b",
+                fast_model="gpt-oss-120b",
                 rpm_limit=20,
-            )
-        )
-
-    if settings.enable_github_models and settings.github_token:
-        extra_providers.append(
-            OpenAICompatibleProvider(
-                name="github_models",
-                endpoint_url="https://models.github.ai/inference/chat/completions",
-                api_key=settings.github_token,
-                smart_model="openai/gpt-4o",
-                fast_model="openai/gpt-4o-mini",
-                rpm_limit=10,
             )
         )
 
@@ -1591,8 +1579,8 @@ def build_free_llm_pool(
                 name="groq",
                 endpoint_url="https://api.groq.com/openai/v1/chat/completions",
                 api_key=settings.groq_api_key,
-                smart_model="llama-3.3-70b-versatile",
-                fast_model="llama-3.1-8b-instant",
+                smart_model="openai/gpt-oss-120b",
+                fast_model="openai/gpt-oss-20b",
                 rpm_limit=20,
             )
         )
@@ -1612,26 +1600,12 @@ def build_free_llm_pool(
     if not settings.gemini_api_key:
         if not extra_providers:
             raise ValueError(
-                "No LLM provider credentials configured (set GEMINI_API_KEY, GITHUB_TOKEN, GROQ_API_KEY, "
+                "No LLM provider credentials configured (set GEMINI_API_KEY, GROQ_API_KEY, "
                 "OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
             )
         if len(extra_providers) == 1:
             return extra_providers[0]
         return MultiProviderLLMClient(extra_providers)
-
-    if not extra_providers:
-        return GeminiInteractionsClient(
-            api_key=settings.gemini_api_key,
-            model=overrides["model"],
-            fast_model=overrides["fast_model"],
-            rpm_limit=settings.rpm_limit,
-            daily_call_budget=overrides["daily_call_budget"],
-            state_store=state_store,
-            smart_model_daily_cap=overrides["smart_model_daily_cap"],
-            fallback_model=settings.fallback_model,
-            allow_fast_fallback=True,
-            name="gemini",
-        )
 
     gemini_smart = GeminiInteractionsClient(
         api_key=settings.gemini_api_key,
@@ -1658,5 +1632,19 @@ def build_free_llm_pool(
     )
 
     smart_providers: List[LLMProtocol] = [gemini_smart] + extra_providers + [gemini_fast]
-    fast_providers: List[LLMProtocol] = [gemini_fast] + extra_providers
+    fast_providers: List[LLMProtocol] = [gemini_fast]
+    backup = (settings.fallback_model or "").strip()
+    if backup and backup != overrides["fast_model"]:
+        fast_providers.append(
+            GeminiInteractionsClient(
+                api_key=settings.gemini_api_key,
+                model=backup,
+                fast_model=backup,
+                rpm_limit=settings.rpm_limit,
+                daily_call_budget=overrides["daily_call_budget"],
+                state_store=state_store,
+                name="gemini_backup",
+            )
+        )
+    fast_providers += extra_providers
     return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers)
