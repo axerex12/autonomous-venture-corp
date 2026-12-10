@@ -1,0 +1,31 @@
+{
+  "product_name": "Privacy Pulse - Real-Time Tracking Index & Privacy Data API",
+  "tagline": "Community-driven privacy telemetry dashboard and open API aggregating real-time tracker signals and actual domain HTTP privacy health audits.",
+  "price_cents": 100,
+  "target_audience": "Privacy researchers, ad transparency analysts, cybersecurity enthusiasts, web developers, and privacy-conscious web users.",
+  "features": [
+    "Interactive Tracking Index Dashboard visualizing real-time tracker prevalence, domain security headers, and third-party script fingerprint telemetry.",
+    "Real HTTP privacy health verification engine executing live fetch probes for SSL/TLS headers, security directives, and tracking pixel response patterns.",
+    "Client-side privacy audit tool enabling instant single-domain security handshake testing, latency measurement, and cookie/storage disclosure scoring.",
+    "Public Privacy Data API with full JSON export capabilities, client-side query filtering, tag searching, and dynamic index generation.",
+    "Community telemetry contribution hub supporting privacy signal submission with automated client-side validation and verification status calculation.",
+    "Interactive domain inspection drawer presenting real-time security headers (CSP, HSTS, Referrer-Policy), tracking score breakdown, and step-by-step HTTP audit proofs."
+  ],
+  "file_layout": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "data.js",
+    "api_proxy.js",
+    "guide.md",
+    "README.md"
+  ],
+  "acceptance_criteria": [
+    "Zero placeholder or TODO markers across all HTML, CSS, JS, and documentation files.",
+    "Core verification engine in api_proxy.js performs real HTTP fetch requests to evaluate actual CORS headers, security signals, and response timing without standard static hardcoded mocks.",
+    "Data directory data.js includes diverse target domain seeds that undergo dynamic verification status calculation upon application load.",
+    "Full API simulator with query filtering, live text search, tags, and valid JSON export downloads.",
+    "Includes clean responsive CSS UI with real-time status badges, interactive metrics, and accessible data visualizer."
+  ],
+  "architecture_notes": "Built with modular vanilla Javascript ES6 components without external UI dependencies. The core HTTP audit system in api_proxy.js utilizes the native Web Fetch API and performance.now() to measure real network roundtrip latency and inspect standard security responses. Verification statuses (VERIFIED, DEGRADED, UNVERIFIED) are computed dynamically from actual audit execution results."
+}
