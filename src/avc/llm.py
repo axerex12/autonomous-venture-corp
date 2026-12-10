@@ -1320,6 +1320,7 @@ class OpenAICompatibleProvider:
         rpm_limit: int = 15,
         extra_headers: Optional[Dict[str, str]] = None,
         transport: Optional[httpx.BaseTransport] = None,
+        max_tokens: Optional[int] = None,
     ) -> None:
         if not api_key:
             raise ValueError(f"API key is required for {name}.")
@@ -1330,6 +1331,7 @@ class OpenAICompatibleProvider:
         self.fast_model = fast_model
         self.extra_headers = dict(extra_headers or {})
         self.transport = transport
+        self.max_tokens = max_tokens
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
@@ -1358,6 +1360,8 @@ class OpenAICompatibleProvider:
                 {"role": "user", "content": prompt},
             ],
         }
+        if self.max_tokens:
+            payload["max_tokens"] = self.max_tokens
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
@@ -1374,6 +1378,8 @@ class OpenAICompatibleProvider:
         if not choices:
             raise RuntimeError(f"{self.name} returned empty choices")
         content = (choices[0].get("message") or {}).get("content") or ""
+        if choices[0].get("finish_reason") == "length":
+            logger.warning("%s:%s reply was cut off at its output limit.", self.name, model)
         self.calls_made_in_run += 1
         usage_key = f"{self.name}:{model}"
         self.model_usage[usage_key] = self.model_usage.get(usage_key, 0) + 1
@@ -1554,6 +1560,7 @@ def build_free_llm_pool(
                 smart_model="openrouter/free",
                 fast_model="openrouter/free",
                 rpm_limit=15,
+                max_tokens=16000,
                 extra_headers={
                     "HTTP-Referer": "https://github.com/axerex12/autonomous-venture-corp",
                     "X-Title": "Autonomous Venture Corp",
@@ -1597,6 +1604,7 @@ def build_free_llm_pool(
                 smart_model="@cf/openai/gpt-oss-120b",
                 fast_model="@cf/openai/gpt-oss-20b",
                 rpm_limit=15,
+                max_tokens=16000,
             )
         )
 

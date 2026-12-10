@@ -194,6 +194,20 @@ def test_self_healing_qa_repair_loop(tmp_path: Path) -> None:
     assert len(v.metadata.get("repair_history", [])) == 1
 
 
+def test_failed_repair_rejects_instead_of_crashing(tmp_path: Path, monkeypatch) -> None:
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("503 service_unavailable")
+
+    monkeypatch.setattr("avc.agents.BuilderAgent.repair_digital_product", boom)
+    llm = MockLLMClient(qa_approve=False, qa_score=40)
+    store, orch, _ = _make_orchestrator(tmp_path, llm=llm, multi_sprint_mode=False)
+    sprint = orch.run_sprint()
+
+    assert sprint.status == "completed"
+    assert "VETOED" in sprint.outcome_summary
+    assert store.load_ventures()[0].status == VentureStatus.QA_REJECTED
+
+
 def test_self_healing_static_validation_repair_loop(tmp_path: Path) -> None:
     llm = MockLLMClient(initial_bad_html=True, qa_approve=True, qa_score=90)
     store, orch, _ = _make_orchestrator(tmp_path, llm=llm, multi_sprint_mode=False)

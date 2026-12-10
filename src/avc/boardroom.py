@@ -604,6 +604,16 @@ class BoardroomOrchestrator:
             indent=2,
         )
 
+    def _try_repair(self, plugin: VenturePlugin, venture: VentureRecord, **feedback) -> Optional[VentureRecord]:
+        """A failed repair must not crash the sprint; None means the venture is unchanged."""
+        try:
+            return plugin.repair(venture, **feedback)
+        except BudgetExceededError:
+            raise
+        except Exception as exc:
+            logger.warning("Repair failed for %s: %s", venture.venture_id, exc)
+            return None
+
     def _validate_and_qa_with_repairs(
         self,
         plugin: VenturePlugin,
@@ -646,26 +656,29 @@ class BoardroomOrchestrator:
                         venture_id=venture.venture_id,
                     )
                     t_rep = time.perf_counter()
-                    venture = plugin.repair(
+                    repaired = self._try_repair(
+                        plugin,
                         venture,
                         static_errors=errors,
                         qa_feedback="Static validation failed.",
                         blocking_issues=errors,
                     )
-                    self._emit_event(
-                        sprint,
-                        actor_role="BUILDER",
-                        kind="build_step",
-                        bubble_type="action",
-                        room="builder_desk",
-                        mood="neutral",
-                        title=f"Applied Repair #{sprint.repair_passes}",
-                        text=f"Updated files for {venture.title}, re-submitting to QA.",
-                        duration_ms=int((time.perf_counter() - t_rep) * 1000),
-                        venture_id=venture.venture_id,
-                    )
-                    self.state_store.upsert_venture(venture)
-                    continue
+                    if repaired is not None:
+                        venture = repaired
+                        self._emit_event(
+                            sprint,
+                            actor_role="BUILDER",
+                            kind="build_step",
+                            bubble_type="action",
+                            room="builder_desk",
+                            mood="neutral",
+                            title=f"Applied Repair #{sprint.repair_passes}",
+                            text=f"Updated files for {venture.title}, re-submitting to QA.",
+                            duration_ms=int((time.perf_counter() - t_rep) * 1000),
+                            venture_id=venture.venture_id,
+                        )
+                        self.state_store.upsert_venture(venture)
+                        continue
 
                 venture.status = VentureStatus.QA_REJECTED
                 venture.qa_score = 0
@@ -756,26 +769,29 @@ class BoardroomOrchestrator:
                     venture_id=venture.venture_id,
                 )
                 t_rep = time.perf_counter()
-                venture = plugin.repair(
+                repaired = self._try_repair(
+                    plugin,
                     venture,
                     static_errors=[],
                     qa_feedback=qa_result.feedback,
                     blocking_issues=qa_result.blocking_issues,
                 )
-                self._emit_event(
-                    sprint,
-                    actor_role="BUILDER",
-                    kind="build_step",
-                    bubble_type="action",
-                    room="builder_desk",
-                    mood="neutral",
-                    title=f"Applied Repair #{sprint.repair_passes}",
-                    text=f"Repaired {venture.title} and re-queued for QA audit.",
-                    duration_ms=int((time.perf_counter() - t_rep) * 1000),
-                    venture_id=venture.venture_id,
-                )
-                self.state_store.upsert_venture(venture)
-                continue
+                if repaired is not None:
+                    venture = repaired
+                    self._emit_event(
+                        sprint,
+                        actor_role="BUILDER",
+                        kind="build_step",
+                        bubble_type="action",
+                        room="builder_desk",
+                        mood="neutral",
+                        title=f"Applied Repair #{sprint.repair_passes}",
+                        text=f"Repaired {venture.title} and re-queued for QA audit.",
+                        duration_ms=int((time.perf_counter() - t_rep) * 1000),
+                        venture_id=venture.venture_id,
+                    )
+                    self.state_store.upsert_venture(venture)
+                    continue
 
             venture.status = VentureStatus.QA_REJECTED
             venture.updated_at = utc_now()
@@ -1476,12 +1492,16 @@ class BoardroomOrchestrator:
             if not plugin:
                 return f"No VenturePlugin registered for {venture.venture_type.value}."
 
-            venture = plugin.repair(
+            repaired = self._try_repair(
+                plugin,
                 venture,
                 static_errors=[],
                 qa_feedback=decision.rationale or "Post-launch polish and iteration.",
                 blocking_issues=[],
             )
+            if repaired is None:
+                return f"Iteration skipped for {venture.title}: no AI provider returned a usable repair."
+            venture = repaired
             self.state_store.upsert_venture(venture)
             passed, venture, qa_result = self._validate_and_qa_with_repairs(
                 plugin, venture, sprint, run_qa_critic=True
