@@ -1,0 +1,20 @@
+name: Sprint Schedule Probe
+
+on:
+  schedule:
+    - cron: "53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report-trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report workflow trigger
+        run: |
+          echo "Sprint schedule probe triggered."
+          echo "Event: ${{ github.event_name }}"
+          echo "Scheduled time (UTC): $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+          echo "Run ID: ${{ github.run_id }}"
