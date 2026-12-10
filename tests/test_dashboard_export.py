@@ -36,8 +36,8 @@ def test_colab_notebook_and_workflow_valid() -> None:
     wf_text = wf_path.read_text(encoding="utf-8")
     assert "[skip ci]" not in wf_text
     assert "docs/experiments" in wf_text
+    assert 'cron: "37 * * * *"' in wf_text
     assert "workflow_dispatch:" in wf_text
-    assert "schedule:" not in wf_text
 
     wf = yaml.safe_load(wf_text)
     assert "jobs" in wf and "run-sprint" in wf["jobs"]
