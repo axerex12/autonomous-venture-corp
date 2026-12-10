@@ -138,9 +138,9 @@ def test_build_free_llm_pool_stacks_all_configured_providers(tmp_path: Path) -> 
     assert names == [
         "gemini",
         "cerebras",
+        "groq",
         "openrouter",
         "huggingface",
-        "groq",
         "cloudflare",
         "mistral",
         "gemini_fast",

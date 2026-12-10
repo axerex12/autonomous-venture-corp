@@ -1551,6 +1551,18 @@ def build_free_llm_pool(
             )
         )
 
+    if settings.groq_api_key:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="groq",
+                endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+                api_key=settings.groq_api_key,
+                smart_model="openai/gpt-oss-120b",
+                fast_model="openai/gpt-oss-20b",
+                rpm_limit=20,
+            )
+        )
+
     if settings.openrouter_api_key:
         extra_providers.append(
             OpenAICompatibleProvider(
@@ -1577,18 +1589,6 @@ def build_free_llm_pool(
                 smart_model="Qwen/Qwen2.5-72B-Instruct",
                 fast_model="meta-llama/Llama-3.3-70B-Instruct",
                 rpm_limit=10,
-            )
-        )
-
-    if settings.groq_api_key:
-        extra_providers.append(
-            OpenAICompatibleProvider(
-                name="groq",
-                endpoint_url="https://api.groq.com/openai/v1/chat/completions",
-                api_key=settings.groq_api_key,
-                smart_model="openai/gpt-oss-120b",
-                fast_model="openai/gpt-oss-20b",
-                rpm_limit=20,
             )
         )
 
