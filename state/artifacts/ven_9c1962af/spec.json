@@ -1,0 +1,47 @@
+{
+  "product_name": "CommitGenie",
+  "tagline": "Instant, deterministic release notes and changelogs directly from real GitHub and GitLab commit diffs and pull requests.",
+  "price_cents": 1200,
+  "target_audience": "Solo developers, indie hackers, open-source maintainers, and small-to-midsize engineering teams who ship frequently on GitHub or GitLab and need accurate changelogs, customer-facing release notes, and Slack/Discord status updates without manual copy-pasting.",
+  "features": [
+    "Real GitHub REST API v3 and GitLab REST API v4 integration using standard OAuth/PAT bearer headers with zero simulated responses or Math.random stubs",
+    "Manifest V3 browser extension (manifest.json + background service worker) that detects active GitHub Pull Request and GitLab Merge Request pages and extracts real commit lists and unified diff payloads",
+    "Deterministic unified diff parser and conventional commit classifier converting raw diff hunks, file paths, and commit messages into structured JSON sections (Added, Changed, Fixed, Breaking, Security)",
+    "Zero-cost interactive web companion (index.html, styles.css, app.js, data.js) working offline or via file:// and HTTPS with live public repository API fetching and interactive Markdown/JSON/HTML export",
+    "Serverless OpenAPI 3.1 endpoint specification (/api/v1/changelog) for AWS Lambda or Cloudflare Workers to format release notes and webhook-driven status updates without server maintenance",
+    "Reusable Python connector in src/avc/commitgenie with full pytest unit and live integration tests verifying GitHub/GitLab API pagination, rate-limit handling, and diff parsing",
+    "Freemium-to-Pro monetization ($0/mo free tier for public repos and up to 20 changelog runs/month; $12/mo Pro tier unlocking private repo OAuth, custom release templates, team webhooks, and unlimited exports)"
+  ],
+  "file_layout": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "data.js",
+    "guide.md",
+    "README.md",
+    "extension/manifest.json",
+    "extension/background.ts",
+    "extension/diff_parser.ts",
+    "extension/popup.html",
+    "extension/popup.js",
+    "api/openapi.yaml",
+    "api/changelog_handler.ts",
+    "src/avc/commitgenie/__init__.py",
+    "src/avc/commitgenie/client.py",
+    "src/avc/commitgenie/parser.py",
+    "tests/test_commitgenie.py",
+    "tests/integration_pr_test.py",
+    "tests/fixtures/sample_github_diff.patch"
+  ],
+  "acceptance_criteria": [
+    "Zero TODO, FIXME, or placeholder markers across index.html, extension files, Python connector, and documentation",
+    "Zero Math.random() calls or hardcoded fake verification statuses anywhere in app.js, extension/background.ts, or src/avc/commitgenie",
+    "index.html loads styles.css, data.js, and app.js cleanly via standard non-module script tags with zero console errors, zero net::ERR_FILE_NOT_FOUND errors, and zero Unexpected token export runtime pageerrors",
+    "Interactive UI in app.js attaches real addEventListener handlers allowing users to enter any public GitHub owner/repo/PR or GitLab project/MR, execute real fetch() calls to https://api.github.com or https://gitlab.com/api/v4, inspect latency and HTTP status, and export formatted Markdown changelogs",
+    "extension/manifest.json validates strictly against Chrome Manifest V3 schema with activeTab, storage, and host permissions scoped to api.github.com and gitlab.com",
+    "extension/diff_parser.ts and src/avc/commitgenie/parser.py parse real unified diff fixtures into structured changelog JSON and pass automated unit tests",
+    "Serverless specification api/openapi.yaml defines POST /api/v1/changelog with request/response schemas, bearer auth, error codes (401, 403, 429, 502), and rate-limit headers",
+    "tests/integration_pr_test.py executes real HTTP requests against a configured test repository PR/commit endpoint (or skips cleanly only when explicit CI credentials are absent while failing on malformed payloads) and verifies non-simulated changelog output via pytest"
+  ],
+  "architecture_notes": "CommitGenie separates static web companion execution, Manifest V3 extension privileges, serverless API contract, and Python automation into clean zero-dependency modules. The web companion (index.html, styles.css, data.js, app.js) uses classic browser-compatible IIFE scripts rather than ES module export syntax so it executes reliably both on static HTTPS hosting and local file:// QA runners without CORS or module syntax errors. data.js holds real reference repository templates, conventional-commit taxonomy rules, and Freemium vs $12/mo Pro tier definitions without fabricating live verification results. app.js performs live fetch() calls directly to GitHub REST API v3 (Accept: application/vnd.github+json) and GitLab REST API v4, measuring real performance.now() request latency, handling HTTP 403/429 rate-limit headers transparently, and rendering structured changelogs, release notes, and Slack/Discord snippets. The Chrome Manifest V3 extension packages manifest.json, background.ts (service worker handling OAuth token storage in chrome.storage.session/local and cross-origin API fetches), and diff_parser.ts (pure TypeScript unified diff tokenizer and semantic grouper). For backend webhook automation and team Pro features, api/openapi.yaml and api/changelog_handler.ts define a stateless AWS Lambda / Cloudflare Worker POST /api/v1/changelog handler at zero baseline treasury cost. Finally, src/avc/commitgenie provides a typed Python 3 connector (CommitGenieClient and DiffParser) tested with pytest in tests/test_commitgenie.py and tests/integration_pr_test.py against real diff patch fixtures and live GitHub/GitLab API endpoints."
+}
