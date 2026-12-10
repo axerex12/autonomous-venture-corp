@@ -4,7 +4,7 @@ A self-funded, 5-agent autonomous venture company designed to run on **GitHub Ac
 
 ## Architecture
 - **5-Role Boardroom**: `RESEARCHER`, `CEO`, `BUILDER`, `GROWTH`, and `QA_CRITIC` (hard veto power before any auto-publish).
-- **Smart/Fast Model Routing & Multi-Sprint Loop (v2)**: Hourly GitHub Actions sprints route strategic reasoning to `AVC_MODEL` (`gemini-2.5-flash`, capped by `AVC_SMART_MODEL_DAILY_CAP`) and high-volume steps to `AVC_FAST_MODEL` (`gemini-3.1-flash-lite`) within `AVC_DAILY_CALL_BUDGET`, with `AVC_MULTI_SPRINT_MODE` and `AVC_MAX_REPAIR_PASSES` auto-repair loops.
+- **Smart/Fast Model Routing & Multi-Sprint Loop (v2)**: Hourly externally triggered GitHub Actions sprints route strategic reasoning to `AVC_MODEL` (`gemini-2.5-flash`, capped by `AVC_SMART_MODEL_DAILY_CAP`) and high-volume steps to `AVC_FAST_MODEL` (`gemini-3.1-flash-lite`) within `AVC_DAILY_CALL_BUDGET`, with `AVC_MULTI_SPRINT_MODE` and `AVC_MAX_REPAIR_PASSES` auto-repair loops.
 - **Live Research & Headless Render QA (v2)**: Optional live market research (`AVC_ENABLE_LIVE_RESEARCH`) and Playwright Chromium render checks (`AVC_ENABLE_PLAYWRIGHT_CHECK`) validate interactive products before publishing.
 - **Pluggable Venture Engine & Live Demos**:
   - `digital_product`: Builds self-contained HTML/JS tools + Markdown playbooks (`bundle.zip`), publishes live interactive demos to `docs/products/`, and lists products via **Lemon Squeezy JSON:API**.
@@ -41,3 +41,11 @@ pytest -v
    - `DEVTO_API_KEY`, `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` (optional growth distribution)
 3. **Dry-Run First**: Leave `AVC_DRY_RUN=true` until you verify generated artifacts in `state/artifacts/` and `docs/data/dashboard.json`. Set repository variable `AVC_DRY_RUN=false` when ready for full auto-publish.
 4. **Colab GPU Bursts**: When Telegram alerts you of a queued video render, open `colab/gpu_burst_worker.ipynb` in Google Colab, run all cells, and it will render the MP4, push state back to GitHub, and call `runtime.unassign()` automatically.
+5. **Hourly Sprints**: The repository's native GitHub Actions schedule is disabled because GitHub has not been delivering schedule events. Configure an external scheduler (for example, cron-job.org) to send an hourly `POST` request at minute `22` UTC:
+   - URL: `https://api.github.com/repos/axerex12/autonomous-venture-corp/actions/workflows/sprint.yml/dispatches`
+   - Header `Accept`: `application/vnd.github+json`
+   - Header `Authorization`: `Bearer <FINE_GRAINED_GITHUB_TOKEN>`
+   - Header `X-GitHub-Api-Version`: `2022-11-28`
+   - Header `Content-Type`: `application/json`
+   - JSON body: `{"ref":"main"}`
+   - Create a fine-grained token scoped only to this repository with **Actions: Read and write** permission. Store it only in the scheduler's protected request headers, never in the repository or a commit, and rotate it if exposed. The scheduler provider will hold this token.
