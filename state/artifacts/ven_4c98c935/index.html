@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Pulse Dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="header">
+        <h1>Privacy Pulse</h1>
+        <p class="tagline">Real‑time tracking index & privacy data API</p>
+    </header>
+    <main class="main">
+        <section class="controls">
+            <input type="text" id="searchInput" placeholder="Search domains..." aria-label="Search domains" />
+            <select id="tagFilter" aria-label="Filter by tag">
+                <option value="all">All Tags</option>
+                <option value="analytics">Analytics</option>
+                <option value="ads">Ads</option>
+                <option value="social">Social</option>
+                <option value="cdn">CDN</option>
+            </select>
+            <button id="exportBtn">Export JSON</button>
+        </section>
+        <section id="domainList" class="domain-list"></section>
+    </main>
+    <footer class="footer">
+        <small>© 2026 Privacy Pulse – Open API</small>
+    </footer>
+    <script src="data.js"></script>
+    <script src="api_proxy.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

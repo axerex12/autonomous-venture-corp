@@ -1,0 +1,114 @@
+/* Base layout */
+:root {
+    --bg-light: #f5f5f5;
+    --bg-dark: #121212;
+    --text-light: #212121;
+    --text-dark: #e0e0e0;
+    --primary: #0066ff;
+    --accent: #ff9800;
+    --border-radius: 8px;
+    --transition: 0.2s ease-in-out;
+}
+
+@media (prefers-color-scheme: dark) {
+    body { background: var(--bg-dark); color: var(--text-dark); }
+    .card { background: #1e1e1e; }
+    .badge { background: var(--primary); color: #fff; }
+}
+
+@media (prefers-color-scheme: light) {
+    body { background: var(--bg-light); color: var(--text-light); }
+    .card { background: #fff; }
+    .badge { background: var(--primary); color: #fff; }
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.header, .footer {
+    text-align: center;
+    padding: 1rem;
+    background: var(--primary);
+    color: #fff;
+}
+
+.main {
+    flex: 1;
+    padding: 1rem;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.controls input, .controls select, .controls button {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: var(--border-radius);
+    font-size: 1rem;
+    transition: var(--transition);
+}
+
+.controls input:focus, .controls select:focus, .controls button:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.controls button {
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+}
+
+.controls button:hover {
+    background: darken(var(--accent), 10%);
+}
+
+.domain-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.card {
+    padding: 1rem;
+    border-radius: var(--border-radius);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.card h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.2rem;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    margin-top: 0.5rem;
+}
+
+.badge.verified { background: #4caf50; color: #fff; }
+.badge.degraded { background: #ff9800; color: #fff; }
+.badge.unverified { background: #f44336; color: #fff; }
+
+@media (max-width: 600px) {
+    .controls { flex-direction: column; }
+    .controls input, .controls select, .controls button { width: 100%; }
+}
