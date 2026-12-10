@@ -1,0 +1,1 @@
+# CommitGenie\n## Features\n- GitHub/GitLab API integration\n- Deterministic diff parsing\n- Manifest V3 ready

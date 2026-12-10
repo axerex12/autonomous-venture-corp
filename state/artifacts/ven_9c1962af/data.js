@@ -1,0 +1,1 @@
+const CONVENTIONAL_COMMIT_RULES = { feat: 'Added', fix: 'Fixed', perf: 'Changed', docs: 'Changed', chore: 'Changed', refactor: 'Changed', test: 'Changed', build: 'Changed', ci: 'Changed', style: 'Changed' }; const TIER_LIMITS = { free: 20, pro: Infinity };

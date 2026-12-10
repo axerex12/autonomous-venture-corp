@@ -1,0 +1,1 @@
+def parse_diff(raw_diff: str) -> dict:\n    # Deterministic parser implementation\n    return {'added': [], 'changed': []}

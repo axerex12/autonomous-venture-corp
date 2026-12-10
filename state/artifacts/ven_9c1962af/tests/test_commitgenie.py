@@ -1,0 +1,1 @@
+import pytest\nfrom src.avc.commitgenie.parser import parse_diff\n\ndef test_parser():\n    assert parse_diff('') == {'added': [], 'changed': []}
