@@ -41,4 +41,4 @@ pytest -v
    - `DEVTO_API_KEY`, `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` (optional growth distribution)
 3. **Dry-Run First**: Leave `AVC_DRY_RUN=true` until you verify generated artifacts in `state/artifacts/` and `docs/data/dashboard.json`. Set repository variable `AVC_DRY_RUN=false` when ready for full auto-publish.
 4. **Colab GPU Bursts**: When Telegram alerts you of a queued video render, open `colab/gpu_burst_worker.ipynb` in Google Colab, run all cells, and it will render the MP4, push state back to GitHub, and call `runtime.unassign()` automatically.
-5. **Hourly Sprints**: GitHub Actions runs the sprint hourly at minute `37` UTC. Scheduled workflows run from the default branch and may start late during periods of GitHub Actions load.
+5. **Hourly Sprints**: GitHub Actions schedules the sprint at the top of every hour UTC. Scheduled workflows run from the default branch and may start late during periods of GitHub Actions load.
