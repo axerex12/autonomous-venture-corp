@@ -1,0 +1,1 @@
+const QUEST_TEMPLATES = [{id: 1, title: 'Retrieve Datacore', desc: 'Secure the lost datacore from District 7'}, {id: 2, title: 'Repair Relay', desc: 'Fix the atmospheric transmitter'}]; const NPC_DATA = [{name: 'Kael', mood: 'Melancholy'}, {name: 'Cipher', mood: 'Alert'}, {name: 'Unit-7', mood: 'Logical'}];
