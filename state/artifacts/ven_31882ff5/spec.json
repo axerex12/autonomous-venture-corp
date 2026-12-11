@@ -1,0 +1,35 @@
+{
+  "product_name": "EchoQuest",
+  "tagline": "AI-Powered Procedural City Exploration & Interactive NPC Quest Engine",
+  "price_cents": 100,
+  "target_audience": "Web gamers, AI narrative enthusiasts, indie game developers, and tech-savvy explorers looking for interactive procedural worlds driven by live AI dialogue.",
+  "features": [
+    "Interactive 2D HTML5 Canvas procedural city engine with seedable generation, interactive roads, district zoning, dynamic building structures, and clickable resident NPCs.",
+    "Dual AI dialogue engine supporting real live OpenAI API fetch calls with user-provided API key as well as a rich offline sample fallback mode.",
+    "Real-time API performance telemetry displaying exact performance.now() roundtrip latency, HTTP status, and X-RateLimit-Remaining / Retry-After header counters.",
+    "Quest Creation Engine with full localStorage persistence, history log drawer, search/filter UI, and quest status management (Active, Completed, Failed).",
+    "Deep-Link Quest Exporter generating sharable encoded URL hash parameters for instant seed and quest state reconstruction without backend requirements.",
+    "Blob file export system enabling single-click JSON downloading for complete quest logs and character dialogue histories without standard browser alert dialogs.",
+    "Daily Usage Rate-Limiter tracking and enforcing a 20-request/day free tier limit with visual quota progress bar, reset countdown, and clear error recovery.",
+    "Comprehensive UI polish featuring loading spinners, empty state illustrations, error banners, dark cyber-neon styling, and responsive control panels."
+  ],
+  "file_layout": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "data.js",
+    "guide.md",
+    "README.md"
+  ],
+  "acceptance_criteria": [
+    "Zero placeholder strings, TODO comments, or unhandled file reference errors across all codebase files.",
+    "Procedural Canvas renders deterministically given a seed string, placing districts, structures, and clickable NPC sprites that trigger dialogue panels.",
+    "Live API mode uses real fetch() requests to https://api.openai.com/v1/chat/completions (or compatible endpoints) and accurately parses response streams or JSON.",
+    "Offline sample mode is clearly labeled and provides rich contextual responses derived from data.js without making network calls or simulating fake network delay.",
+    "API telemetry panel displays real measured latency via performance.now() and parses rate-limit response headers when real API keys are utilized.",
+    "User-created quests persist in localStorage, update dynamically in the quest log UI, support status toggles, and allow full standard JSON Blob download.",
+    "Deep-link sharing functionality updates window.location.hash with encoded quest parameters and correctly restores state when loaded in a clean browser session.",
+    "Free-tier quota system strictly increments and enforces a 20 request daily ceiling in localStorage, displaying visual indicators and blocking calls when exhausted."
+  ],
+  "architecture_notes": "EchoQuest is structured as a modular single-page application. 'data.js' provides initial seed templates, offline NPC personality matrices, sample quests, and district visual color maps. 'app.js' manages four core modules: (1) Procedural Engine - a deterministic HTML5 2D Canvas renderer using linear congruential generation (LCG) for map layout and sprite positioning; (2) AI Dialogue Controller - handles real fetch requests to OpenAI-compatible endpoints with Bearer authentication, performance timing via performance.now(), dynamic rate-limit header parsing, and instant fallback to offline prompt matrices; (3) Quest & Persistence Store - manages localStorage schema for 'eq_quests' and 'eq_quota', handles base64 JSON deep-link encoding/decoding, and generates Blob URLs for downloadable logs; (4) UI State Manager - coordinates tabs, modal dialogs, quota progress indicators, and status notifications. Styling in 'styles.css' implements dark modern cyber-neon themes with high contrast accessibility."
+}
