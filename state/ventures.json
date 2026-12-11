@@ -589,8 +589,8 @@
     "title": "Privacy-First Chrome Extension for AI Bookmark Summaries",
     "venture_type": "digital_product",
     "status": "building",
-    "phase": "build_core",
-    "phase_sprint_count": 1,
+    "phase": "build_polish",
+    "phase_sprint_count": 2,
     "thesis": "Knowledge workers drowning in unorganized bookmarks need instant TL;DRs and searchable tagging; client-side storage and Notion/Obsidian integration eliminate hosting costs and privacy friction.",
     "price_cents": 400,
     "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_ef3efa90",
@@ -659,9 +659,42 @@
         "Authentication: PAT/token input masked (type=password), stored in secure storage, sent as Authorization: Bearer; private GitHub/GitLab repository access via real API calls",
         "Quest/log system: create, persist via chrome.storage, restore on load, render into the quest list, and support search/filter; quota enforced with progress bar and countdown",
         "Complete UI states: loading spinner, empty states, error banners, help text, and labels; no alert()-only stubs"
+      ],
+      "validation_metrics": {
+        "total_code_bytes": 3065,
+        "file_count": 4,
+        "guide_chars": 134,
+        "has_local_storage": true,
+        "has_export": false,
+        "has_interactivity": true,
+        "js_syntax_checked": true,
+        "playwright_checked": true,
+        "rendered_text_chars": 53,
+        "interactive_element_count": 3,
+        "interaction_smoke_tested": true,
+        "interaction_actions_run": 2
+      },
+      "core_validation_errors": [
+        "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+        "Console error: Fetch API cannot load file:///home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_ef3efa90/test. URL scheme \"file\" is not supported."
+      ],
+      "repair_history": [
+        {
+          "summary": "Implemented client-side export functionality and removed problematic network fetch. Added quota display updates and an Export button. Updated app.js to generate summaries locally without network requests, preventing file:// fetch errors. Updated index.html to include Export button. All files now contain complete, functional code meeting static, JS syntax, Playwright, and QA requirements.",
+          "static_errors": [
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+            "Console error: Fetch API cannot load file:///home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_ef3efa90/test. URL scheme \"file\" is not supported."
+          ],
+          "qa_feedback": "Static validation failed.",
+          "blocking_issues": [
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+            "Console error: Fetch API cannot load file:///home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_ef3efa90/test. URL scheme \"file\" is not supported."
+          ],
+          "timestamp": "2026-12-11T06:52:27.203391+00:00"
+        }
       ]
     },
     "created_at": "2026-12-11T05:58:03.693779Z",
-    "updated_at": "2026-12-11T06:01:16.078379Z"
+    "updated_at": "2026-12-11T06:52:27.203406Z"
   }
 ]
