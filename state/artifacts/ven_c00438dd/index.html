@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusSynth - Adaptive Focus</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <header>
+    <h1>FocusSynth</h1>
+    <p>Adaptive, offline-first focus soundscapes.</p>
+  </header>
+  <main>
+    <section id="controls">
+      <div class="control-group">
+        <label>Preset</label>
+        <select id="presetSelect"></select>
+      </div>
+      <div class="control-group">
+        <label>Energy <span id="energyVal">50</span></label>
+        <input type="range" id="energy" min="0" max="100" value="50">
+      </div>
+      <div class="control-group">
+        <label>BPM <span id="bpmVal">60</span></label>
+        <input type="range" id="bpm" min="40" max="120" value="60">
+      </div>
+      <div class="control-group">
+        <button id="playBtn">Play/Pause</button>
+        <button id="micBtn">Toggle Mic Adaptation</button>
+        <button id="exportBtn">Export Settings</button>
+      </div>
+      <div id="meter"><div id="meterFill"></div></div>
+      <p class="privacy-copy">Privacy Notice: Audio is analysed locally only. No data leaves your device.</p>
+    </section>
+    <section id="pricing">
+      <h3>Pro Access</h3>
+      <p>Get all presets for $4.99/mo. Cancel anytime.</p>
+    </section>
+  </main>
+  <script src="seeded-rng.js"></script>
+  <script src="presets.js"></script>
+  <script src="audio-engine.js"></script>
+  <script src="mic-adaptive.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

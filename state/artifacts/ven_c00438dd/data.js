@@ -1,0 +1,1 @@
+window.FS_DATA = { PRESETS: [ { id: 'deep', name: 'Deep Focus', free: true }, { id: 'calm', name: 'Calm Morning', free: true }, { id: 'rain', name: 'Rainy Night', free: true }, { id: 'pro1', name: 'Focus Pro A', free: false }, { id: 'pro2', name: 'Focus Pro B', free: false } ], PRICING: 499 };

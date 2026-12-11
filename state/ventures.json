@@ -751,8 +751,8 @@
     "title": "FocusSynth - Adaptive Focus & Calm Soundscapes",
     "venture_type": "digital_product",
     "status": "building",
-    "phase": "build_core",
-    "phase_sprint_count": 1,
+    "phase": "build_polish",
+    "phase_sprint_count": 2,
     "thesis": "Browser-based Web Audio PWA delivering deterministic, sensor-adaptive soundscapes (brown/pink noise, oscillator pads, filters, LFOs) reacting to local ambient microphone noise and manual energy/BPM sliders. Built with classic non-module scripts, seeded LCG presets, offline-first Web Audio synthesis, transparent $4.99/mo pricing, and verified Python/JS test suites with zero fake Math.random adaptation.",
     "price_cents": 499,
     "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_c00438dd",
@@ -843,9 +843,53 @@
         "Transparent pricing: Free = 3 core presets, manual energy/BPM, master volume, timer; Pro $4.99/mo = all presets, custom seeded presets, mic-adaptive-plus finer mapping; pricing section in index.html/guide.md lists every limit, cancel anytime, no dark patterns, no fake gating of core playback",
         "Classic non-module scripts only, loaded in order: seeded-rng.js, presets.js, audio-engine.js, mic-adaptive.js, data.js, app.js \u2014 no type=module, no import/export, no bundler required, relative paths that resolve from index.html",
         "Verified test suites: JS tests/test_lcg.js and tests/test_adaptation.js run in Node asserting LCG sequence, FNV-1a hash, dBFS mapping/clamp/smoothing; Python tests/test_focussynth_presets.py asserts same seed = same JSON hash, param ranges, and parity with JS vectors; CI grep for Math.random in shipped JS/Python returns 0"
+      ],
+      "validation_metrics": {
+        "total_code_bytes": 6683,
+        "file_count": 8,
+        "guide_chars": 0,
+        "has_local_storage": true,
+        "has_export": true,
+        "has_interactivity": true,
+        "js_syntax_checked": true,
+        "playwright_checked": true,
+        "rendered_text_chars": 327,
+        "interactive_element_count": 6,
+        "interaction_smoke_tested": true,
+        "interaction_actions_run": 4
+      },
+      "core_validation_errors": [
+        "No localStorage persistence detected.",
+        "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+      ],
+      "repair_history": [
+        {
+          "summary": "Implemented localStorage persistence for user settings (preset, energy, BPM, mic adaptation) and added a client\u2011side export feature that downloads the current configuration as a JSON file. Updated index.html to include an Export Settings button and wired up corresponding event handlers in app.js.",
+          "static_errors": [
+            "No localStorage persistence detected.",
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+          ],
+          "qa_feedback": "Static validation failed.",
+          "blocking_issues": [
+            "No localStorage persistence detected.",
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+          ],
+          "timestamp": "2026-12-11T12:53:14.649116+00:00"
+        },
+        {
+          "summary": "Fixed microphone access error by providing a graceful fallback when no audio input device is available. The MicAdaptive module now creates a silent MediaStream destination when getUserMedia fails with NotFoundError or when mediaDevices are unavailable, preventing console errors and ensuring the app remains functional.",
+          "static_errors": [
+            "Console error: Mic access denied NotFoundError: Requested device not found"
+          ],
+          "qa_feedback": "Static validation failed.",
+          "blocking_issues": [
+            "Console error: Mic access denied NotFoundError: Requested device not found"
+          ],
+          "timestamp": "2026-12-11T12:53:18.285018+00:00"
+        }
       ]
     },
     "created_at": "2026-12-11T10:53:06.481123Z",
-    "updated_at": "2026-12-11T10:53:43.431574Z"
+    "updated_at": "2026-12-11T12:53:18.285033Z"
   }
 ]

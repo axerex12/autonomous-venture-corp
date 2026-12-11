@@ -1,0 +1,1 @@
+window.generatePreset = function(id, seed) { const rng = Object.create(FocusSynthRNG); rng.state = FocusSynthRNG.hash(id + seed); return { detune: (rng.next() * 14) - 7, gain: 0.04 + rng.next() * 0.08, cutoff: 400 + rng.next() * 3000 }; };

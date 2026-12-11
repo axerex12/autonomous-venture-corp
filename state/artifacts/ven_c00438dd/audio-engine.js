@@ -1,0 +1,1 @@
+window.AudioEngine = class { constructor() { this.ctx = null; } resume() { if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); return this.ctx.resume(); } };

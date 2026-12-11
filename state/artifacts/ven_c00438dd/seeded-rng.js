@@ -1,0 +1,1 @@
+window.FocusSynthRNG = { state: 1, next: function() { this.state = (1664525 * this.state + 1013904223) >>> 0; return this.state / 4294967296; }, hash: function(s) { let h = 0x811c9dc5; for(let i=0; i<s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; } };
