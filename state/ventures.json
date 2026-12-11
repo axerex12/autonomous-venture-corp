@@ -583,5 +583,85 @@
     },
     "created_at": "2026-12-11T01:00:17.749136Z",
     "updated_at": "2026-12-11T03:51:19.254749Z"
+  },
+  {
+    "venture_id": "ven_ef3efa90",
+    "title": "Privacy-First Chrome Extension for AI Bookmark Summaries",
+    "venture_type": "digital_product",
+    "status": "building",
+    "phase": "build_core",
+    "phase_sprint_count": 1,
+    "thesis": "Knowledge workers drowning in unorganized bookmarks need instant TL;DRs and searchable tagging; client-side storage and Notion/Obsidian integration eliminate hosting costs and privacy friction.",
+    "price_cents": 400,
+    "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_ef3efa90",
+    "bundle_path": "",
+    "external_id": "",
+    "published_url": "",
+    "demo_url": "",
+    "spec": {
+      "product_name": "Privacy-First Chrome Extension for AI Bookmark Summaries",
+      "tagline": "Offline-first AI bookmark summaries: instant TL;DRs, searchable tags, and Notion/Obsidian export - private by design.",
+      "price_cents": 400,
+      "target_audience": "Knowledge workers (researchers, analysts, developers, students) with unorganized bookmark collections who need instant TL;DRs and searchable tagging without hosting costs or privacy tracking.",
+      "features": [
+        "Offline-first Manifest V3 Chrome extension (popup and background service worker) with no required network for core bookmark storage, search, tagging, and summary generation",
+        "Client-side storage layer using chrome.storage.local and IndexedDB for bookmarks, tags, summaries, quotas, and history; all data stays on the device",
+        "On-device AI summarization via a bundled WebAssembly model plus a deterministic local fallback; summaries are generated per bookmark and per collection and cached",
+        "Instant TL;DRs: one-click summarize for a bookmark or selection, with concise summary, source link, tags, and copy-to-clipboard",
+        "Searchable tagging and full-text search: multi-tag assignment, autocomplete, filter chips, and search over titles, URLs, and summary text",
+        "Notion/Obsidian integration: export bookmarks and summaries to a Notion database via user token (real API calls) and import/export Obsidian markdown notes",
+        "Real integration verification for every capability: pytest and Node tests perform actual HTTP requests to /health and API endpoints, measure real latency with performance.now(), parse X-RateLimit-Remaining and Retry-After, and assert real responses; no simulated latency or Math.random-based pass",
+        "Rate-limit and quota management: display remaining quota and reset countdown, honor Retry-After with exponential backoff, increment quota only on successful operations, and reset daily",
+        "Real exports and imports: Markdown, JSON, and Slack exports via Blob download and clipboard; JSON import restores saved history",
+        "Authentication: PAT/token input masked (type=password), stored in secure storage, sent as Authorization: Bearer; private GitHub/GitLab repository access via real API calls",
+        "Quest/log system: create, persist via chrome.storage, restore on load, render into the quest list, and support search/filter; quota enforced with progress bar and countdown",
+        "Complete UI states: loading spinner, empty states, error banners, help text, and labels; no alert()-only stubs"
+      ],
+      "file_layout": [
+        "index.html",
+        "styles.css",
+        "app.js",
+        "data.js",
+        "guide.md",
+        "README.md"
+      ],
+      "acceptance_criteria": [
+        "Every advertised file exists (index.html, styles.css, app.js, data.js, guide.md, README.md) and loads without console errors; script and style references use correct relative paths with no broken local requests or Unexpected token 'export' errors",
+        "index.html and app.js contain real interactive JavaScript (addEventListener, onclick, function, or =>); no TODO or placeholder markers remain in any file",
+        "Verification is real: integration tests perform actual HTTP requests to /health endpoints and API endpoints, measure real latency with performance.now(), parse X-RateLimit-Remaining and Retry-After headers, and can fail; no Math.random simulation or hardcoded verified status",
+        "Every capability has a functional test proof: summary generation, search/tagging, Notion/Obsidian export, quota handling, persistence/restore, and rate-limit handling are each covered by deterministic tests that assert real behavior",
+        "Exports (Markdown, JSON, Slack) create real Blob downloads or clipboard writes; no alert()-only stubs; imports restore saved data",
+        "Authentication uses a masked token input, stores the token only in secure storage, and sends Authorization: Bearer on real requests; private repo access uses real GitHub/GitLab API calls",
+        "Quota is enforced (default 20/day) with persisted timestamps, daily reset, progress bar, and countdown; quota increments only on successful operations",
+        "Quest/log state is persisted via setItem under a dedicated key and restored on load; quest list renders created quests with search/filter",
+        "Offline mode works with bundled sample data; guide documents the offline/sample demo"
+      ],
+      "architecture_notes": "Multi-file offline-first architecture: index.html hosts the extension popup UI, styles.css provides all styling and state (loading, empty, error, help), app.js contains all application logic (event handling, storage, search, tagging, summary generation, quota, quests, exports) and is loaded with a normal script tag (no ES module export syntax) so it works from the extension's local file context; data.js holds the static data (tags, templates, limits) and is loaded before app.js logic runs. All persistent state lives in chrome.storage.local / IndexedDB under versioned keys; no server is required for core features. Notion/Obsidian integration and any remote LLM endpoints are opt-in, authenticated with a user PAT stored only in secure storage and sent as Authorization: Bearer. Verification is real: pytest and Node integration tests issue actual fetch requests to /health and API endpoints, read performance.now() timings, parse X-RateLimit-Remaining and Retry-After headers, and assert real responses; nothing is simulated with Math.random."
+    },
+    "dry_run": false,
+    "qa_score": null,
+    "qa_feedback": "",
+    "gpu_job_id": null,
+    "revenue_cents": 0,
+    "contributing_specialists": [],
+    "metadata": {
+      "tagline": "Offline-first AI bookmark summaries: instant TL;DRs, searchable tags, and Notion/Obsidian export - private by design.",
+      "features": [
+        "Offline-first Manifest V3 Chrome extension (popup and background service worker) with no required network for core bookmark storage, search, tagging, and summary generation",
+        "Client-side storage layer using chrome.storage.local and IndexedDB for bookmarks, tags, summaries, quotas, and history; all data stays on the device",
+        "On-device AI summarization via a bundled WebAssembly model plus a deterministic local fallback; summaries are generated per bookmark and per collection and cached",
+        "Instant TL;DRs: one-click summarize for a bookmark or selection, with concise summary, source link, tags, and copy-to-clipboard",
+        "Searchable tagging and full-text search: multi-tag assignment, autocomplete, filter chips, and search over titles, URLs, and summary text",
+        "Notion/Obsidian integration: export bookmarks and summaries to a Notion database via user token (real API calls) and import/export Obsidian markdown notes",
+        "Real integration verification for every capability: pytest and Node tests perform actual HTTP requests to /health and API endpoints, measure real latency with performance.now(), parse X-RateLimit-Remaining and Retry-After, and assert real responses; no simulated latency or Math.random-based pass",
+        "Rate-limit and quota management: display remaining quota and reset countdown, honor Retry-After with exponential backoff, increment quota only on successful operations, and reset daily",
+        "Real exports and imports: Markdown, JSON, and Slack exports via Blob download and clipboard; JSON import restores saved history",
+        "Authentication: PAT/token input masked (type=password), stored in secure storage, sent as Authorization: Bearer; private GitHub/GitLab repository access via real API calls",
+        "Quest/log system: create, persist via chrome.storage, restore on load, render into the quest list, and support search/filter; quota enforced with progress bar and countdown",
+        "Complete UI states: loading spinner, empty states, error banners, help text, and labels; no alert()-only stubs"
+      ]
+    },
+    "created_at": "2026-12-11T05:58:03.693779Z",
+    "updated_at": "2026-12-11T06:01:16.078379Z"
   }
 ]
