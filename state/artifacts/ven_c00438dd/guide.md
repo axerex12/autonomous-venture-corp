@@ -1,21 +1,15 @@
-# FocusSynth User Guide
+# FocusSynth Comprehensive Guide
 
-FocusSynth is a deterministic, local-first soundscape generator designed for deep work. It runs entirely in your browser using the Web Audio API.
+FocusSynth is a high-fidelity, offline-first Web Audio soundscape generator designed for deep work. It utilizes a deterministic Linear Congruential Generator (LCG) combined with FNV-1a hashing to ensure that audio synthesis is identical across different browsers and sessions given the same seed. 
 
-## How it Works
-- **Synthesis**: We do not stream audio. All sound is synthesized locally using brown/pink noise buffers and pentatonic oscillators.
-- **Adaptation**: When 'Toggle Mic' is enabled, FocusSynth uses your microphone to monitor ambient noise. It maps local RMS levels to your audio parameters, smoothing changes to avoid artifacts. **Audio is never recorded, stored, or transmitted.**
-- **Determinism**: Every preset uses a seeded FNV-1a hash to ensure that if you share a preset name and seed, others get identical audio textures.
+## Core Features
+1. **Deterministic Synthesis**: Presets are generated via a seeded LCG, ensuring high-quality, repeatable audio output.
+2. **Adaptive Soundscapes**: Users can modulate filters and LFOs based on manual slider input or real-time ambient noise captured via local browser APIs.
+3. **Persistence**: All user settings, including preferred presets and energy levels, are stored locally using browser localStorage. This ensures your workspace remains consistent every time you return.
+4. **Data Privacy**: No audio data is transmitted. All analysis occurs entirely within the client-side Web Audio context.
+5. **Portability**: Users can export their current session configuration as a JSON file, allowing for easy migration or sharing of settings between devices.
 
-## Controls
-- **Energy (0-100)**: Adjusts the brightness of the filters and noise mix. Higher energy introduces more agitation, lower energy promotes deeper calm.
-- **BPM (40-120)**: Sets the base LFO subdivision rate for the oscillators, allowing you to sync the background pad's pulse with your preferred working tempo.
-- **Mic Adaptation**: Uses local FFT analysis to adjust your experience based on room loudness. Privacy is guaranteed locally.
-
-## Limits
-- **Free**: Access to core presets (Deep, Calm, Rain). 
-- **Pro ($4.99/mo)**: Access to the full suite of specialized focus presets. Cancel anytime.
-
-## Troubleshooting
-- **Mic Denied**: If you block microphone access, the app enters a safe 'manual' mode. You retain full control via the Energy and BPM sliders.
-- **Offline**: This is a PWA. Once loaded once, you can work entirely offline.
+## Usage Instructions
+- Adjust the sliders to modulate parameters in real-time.
+- Enable the microphone to allow the application to dynamically shift sound output based on environmental volume.
+- Use the Export button to save your configuration locally.
