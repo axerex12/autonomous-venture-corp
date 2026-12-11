@@ -1,0 +1,1 @@
+window.LP_DATA = {quizBank: {default: [{id:1,prompt:"What is the primary goal?",choices:["Mastery","Planning","Testing","Nothing"],correct:1,explanation:"Planning is the core function."}]},sampleGoals:["Python for Data Science","Rust Programming","Web Accessibility"]};
