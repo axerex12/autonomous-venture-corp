@@ -1,0 +1,1 @@
+console.log('Privacy-First AI Bookmark Summarizer background script loaded');
