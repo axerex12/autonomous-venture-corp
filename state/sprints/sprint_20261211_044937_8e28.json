@@ -1,0 +1,544 @@
+{
+  "sprint_id": "sprint_20261211_044937_8e28",
+  "started_at": "2026-12-11T04:49:37.238905Z",
+  "finished_at": "2026-12-11T04:51:50.857119Z",
+  "status": "completed",
+  "research_brief": "**Three fresh, high‑upside venture ideas – two core revenue bets and one bold moonshot**\n\n| # | Title | Format | What it solves | Why it’s non‑saturated | Key upside | First concrete step |\n|---|-------|--------|----------------|------------------------|------------|---------------------|\n| 1 | **TaxMate – Micro‑SaaS for “Micro‑E‑commerce” tax compliance** | Digital product (micro‑SaaS) | 1‑3‑employee online sellers (Shopify, Etsy, WooCommerce, etc.) often get blindsided by local sales‑tax rules, quarterly filings and cross‑border duties. TaxMate auto‑calculates the exact amount owed, generates filing PDFs, and pushes reminders to the seller’s email or Slack. | The tax‑automation market is dominated by large players (Avalara, TaxJar). No single lightweight, “zero‑config” SaaS exists for the micro‑seller niche. | <$100k ARR within the first year if we acquire 2000 sellers (avg $50/m). 90‑day “no‑tax‑issue” guarantee → viral word‑of‑mouth. | **MVP** – Build a Python FastAPI app that pulls product listings and sales data via the Shopify API, uses the **Open API** `sales_tax` spec from the U.S. Treasury (public), and returns a CSV. Deploy on Render or Fly.io for free tier. |\n| 2 | **Open‑License Audit Tool** | Digital product (micro‑SaaS + CLI)** | Open‑source projects often forget to list all licenses, or they accidentally mix incompatible ones (MIT + GPL). Our tool crawls a repo, runs a deterministic license detector (e.g. `licensee` logic",
+  "messages": [
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "Current portfolio is overloaded with qa_rejected and dead prototypes, consuming all 3 active slots. To pursue the high‑upside TaxMate micro‑SaaS, we must free an active venture slot by terminating EchoQuest and any other non‑viable projects, then allocate resources to TaxMate MVP development with proper integration testing and compliance.",
+      "proposal_or_critique": "The existing CommitGenie, EchoQuest, and other wildcard experiments fail to meet QA standards—missing manifests, no real API calls, simulated verification, and no authentication. These projects block capacity and dilute focus. TaxMate, a lightweight tax‑calculation SaaS for micro‑e‑commerce sellers, aligns with the top opportunity and can be built with a minimal viable product that satisfies the venture thesis (real HTTP integration tests, proper UI, and compliance).",
+      "recommended_action": "Terminate EchoQuest (and any other qa_rejected ventures) to drop active count to 2/3, then launch TaxMate MVP development in src/avc/taxmate with full pytest‑verified HTTP integration tests, proper manifest, and a clean UI, while keeping CommitGenie rebuild on the side once a slot is freed."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "GROWTH read: TaxMate is the only core bet worth launching this round. The portfolio is locked at 3/3 active with QA-rejected prototypes occupying slots, so capacity--not ideas--is the constraint. Position TaxMate as 'sales tax on autopilot' for 1-3 employee Shopify, Etsy, and WooCommerce founders who risk penalties and spend weekends on compliance. Price at $12/mo. Copy must be benefit-led and trust-first (penalty avoidance, hours saved, real filing automation), with zero clickbait, fake urgency, or income claims.",
+      "proposal_or_critique": "SEO titles: 'Sales Tax Automation for Micro E-Commerce Sellers | TaxMate', 'Shopify and Etsy Sales Tax Calculator and Filing for 1-3 Person Teams', 'WooCommerce Sales Tax Compliance: Auto-Calculate and File in Minutes'. Positioning headline: 'Sales tax on autopilot for micro e-commerce shops.' Subhead: 'Auto-calculate, collect, and file sales tax for Shopify, Etsy, and WooCommerce sellers with 1-3 employees. No accounting degree required.' Pricing: $12/mo, annual option at $120 (two months free). Launch copy framework: Problem (nexus confusion, penalty risk, weekend bookkeeping) -> Agitation (one missed filing can cost more than a year of TaxMate) -> Solution (real-time calculation, automated filing, dashboard across channels) -> Proof (integration-tested tax calculations, no simulated data) -> CTA (start free trial). Avoid saturated freelance, runway, pricing, and index positioning entirely.",
+      "recommended_action": "Kill one QA-rejected venture to free an active slot, moving capacity to 2/3. Then approve TaxMate as a digital_product MVP at $12/mo. Assign a builder to ship a checklist-complete MVP with real tax API integration tests, a working UI, and no placeholder or TODO markers before QA review. Deliver growth assets in the same sprint: SEO titles, meta tags, landing page copy, pricing table, and launch email."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "TaxMate is the top opportunity at $12/mo for micro-e-commerce sellers, but the portfolio is clogged with QA-rejected prototypes, treasury is $0, and tax automation carries high legal/liability risk if it simulates calculations or promises filing without verified jurisdiction data.",
+      "proposal_or_critique": "Do not approve an automated-filing MVP yet. Tax compliance software is regulated-adjacent; any error exposes sellers to penalties and the company to liability. Reject anything that uses simulated Math.random tax rates, hardcoded 'verified' jurisdictions, or fake API integration. Proceed only to spec/discovery with a real tax-rate data source, clear 'not tax advice / consult a CPA' disclaimers, real integration tests, and no filing automation until legal review confirms compliance. Free an active slot by killing qa_rejected zombies first. Avoid saturated freelance/runway/pricing/index positioning.",
+      "recommended_action": "Conditional spec-phase approval: clear qa_rejected capacity, build TaxMate discovery brief with real tax data integration and liability disclaimers, veto any filing automation or simulated calculation engine until compliance-verified."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "Treasury is $0 with max_active_ventures=3; qa_rejected zombies (EchoQuest, CommitGenie, Privacy Pulse) occupy capacity. QA_CRITIC vetoes TaxMate automated-filing MVP until legal review, real tax data, disclaimers, and real integration tests exist. Saturated freelance/runway/pricing/index niches are banned. TaxMate remains the top digital_product opportunity but only in spec/discovery.",
+      "proposal_or_critique": "Pursue TaxMate strictly as spec/discovery: real tax-rate data source, real HTTP integration tests, clear \"not tax advice / consult a CPA\" disclaimers, zero filing automation until legal compliance review. Kill one qa_rejected zombie to free an active slot to 2/3. Keep model_tier=free and no reinvest_treasury at $0 balance. Do not repeat saturated niches or ship simulated/Math.random compliance features.",
+      "recommended_action": "Kill qa_rejected ven_31882ff5 (EchoQuest) to free capacity; launch TaxMate as digital_product in spec/discovery phase with compliance guardrails and real integration tests; no automated filing MVP and no treasury spend until revenue is generated."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "BUILDER R2: TaxMate is buildable at $12/mo as a calculator-first digital_product, not as automated filing. Prior wildcard failures were due to simulated data, fake exports, missing files, and unrestored persistence - all avoidable with a deterministic engine, real rate provenance, and real HTTP/pytest proof at $0 treasury.",
+      "proposal_or_critique": "Critique R1 Builder optimism on filing: filing, nexus determination, and jurisdictional collection rules are regulated-adjacent and cannot ship on free tier without legal review or a paid provider. Proposal: Phase 1 only - Python src/avc/taxmate/ engine + JS parity calculator with a versioned, sourced US rates dataset (source URL, effective date, jurisdiction, rate, provenance file), user override for ZIP/state, CPA disclaimer on every screen/export, deterministic tests with known taxed-cart fixtures, and one live HTTP integration test against a public rate endpoint that parses status/body and fails loudly - no Math.random, no hardcoded verified badges, no filing endpoint. Web UI must pass prior QA checklist: all referenced files exist, real fetch with error/empty states, Blob download for CSV/JSON export, localStorage write AND restore on load, enforced limits, labels/help, and README where every referenced path exists. This avoids saturated freelance/runway/pricing/index niches and balances the 57% moonshot ratio with a core revenue bet.",
+      "recommended_action": "Approve TaxMate for spec/discovery + calculator MVP only, filing deferred pending legal review. First kill one qa_rejected zombie, e.g. ven_4c98c935 Privacy Pulse (broken app.js/export token), to free capacity to 2/3 at $0 spend. Then build the checklist-complete calculator above with pytest + live-integration proof, ship no filing automation, and re-gate on QA before any paid TaxJar/Stripe/filing integration."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "Growth supports TaxMate as Phase 1 calculator only, not filing automation. Original R1 copy overpromises auto-file, which conflicts with QA/CEO legal constraints and risks trust, refunds, and penalties if shipped on free tier at $0 treasury.",
+      "proposal_or_critique": "Revise positioning to match Builder R2 scope: Headline: Sales tax calculated clearly for micro e-commerce shops. Subhead: Sourced, dated US tax-rate calculations for Shopify, Etsy, and WooCommerce sellers with 1-3 employees, with CPA disclaimer and ZIP-level override. SEO titles: Sales Tax Calculator for Micro E-Commerce Sellers | TaxMate; Shopify and Etsy Sales Tax Calculator for Small Teams; WooCommerce Sales Tax Calculator: Rates, Sources, and Exports. Remove auto-file, autopilot, and verified-compliance claims until legal review and a real filing provider exist. Pricing stays $12/mo for calculator, multi-channel dashboard, and CSV/JSON export; do not sell annual $120 as including filing, reserve filing as a future add-on. Launch copy: nexus confusion and weekend spreadsheet risk, then sourced rates with effective dates and provenance, deterministic examples, transparent not-tax-advice disclaimer, then beta CTA.",
+      "recommended_action": "Approve spec/discovery with revised copy above, kill one qa_rejected zombie to free capacity to 2/3, spend $0, and validate demand via calculator beta/waitlist signup conversion before any filing feature or paid acquisition."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "Builder R2 and Growth R2 correctly pivot TaxMate to a Phase 1 calculator-only scope with sourced rates, deterministic tests, and a single live HTTP integration test—eliminating the filing automation and simulated-verification patterns that caused prior QA rejections. The positioning now matches the reduced scope and avoids saturated niches.",
+      "proposal_or_critique": "Approve spec/discovery ONLY if the spec document explicitly defines: (1) the exact tax-rate data source URL, update cadence, and provenance file format; (2) a minimum of 5 deterministic cart fixtures (ZIP + line items) with expected tax outputs for regression testing; (3) CPA disclaimer text and mandatory placement on every screen, export, and API response; (4) the live integration test endpoint, expected schema, and failure modes (timeout, 4xx, 5xx, schema mismatch) that must fail loudly; (5) localStorage schema for rate-cache and user overrides with read-on-load restoration; (6) CSV/JSON export column definitions and Blob-download implementation; (7) rate-limit handling (retry-after, exponential backoff) for the integration test. No code generation until this spec checklist is complete and committed. Kill one qa_rejected zombie (e.g., ven_9c1962af CommitGenie) immediately to free an active slot to 2/3.",
+      "recommended_action": "Conditional spec approval with the seven explicit definition gates above; immediate kill of one qa_rejected venture to open capacity; zero treasury spend; model_tier remains free."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "CEO Round 2: clear qa_rejected capacity, greenlight TaxMate spec/discovery only under QA_CRITIC R2 guardrails—no filing automation, no Math.random, real sourced tax data, CPA disclaimers, real integration tests; keep free tier and $0 treasury.",
+      "proposal_or_critique": "Kill ven_9c1962af CommitGenie (qa_rejected zombie) immediately to drop active ventures to 2/3 and free a slot. Approve TaxMate as digital_product spec/discovery: Python src/avc/taxmate engine plus JS parity calculator with a versioned, sourced US rate dataset (source URL, effective date, jurisdiction, rate, provenance), ZIP/state override, CPA disclaimer on every screen/export, deterministic tests with 5+ cart fixtures, and one live HTTP integration test against a public rate endpoint that parses status/body and fails loudly on timeout/4xx/5xx/schema mismatch—no Math.random, no hardcoded verified badges, no filing endpoint. Web UI must pass prior QA checklist: all referenced files exist, real fetch with error/empty states, Blob CSV/JSON download, localStorage write AND restore, enforced limits, labels/help, README paths all real. Hire TaxMate_Spec researcher to draft and commit the QA_CRITIC checklist before any codegen. model_tier=free, no reinvest_treasury at $0 balance. Do not repeat saturated freelance/runway/pricing/index niches.",
+      "recommended_action": "Kill ven_9c1962af CommitGenie to free active slot to 2/3; hire TaxMate_Spec (research stage) to write and commit the QA_CRITIC spec checklist; approve TaxMate spec/discovery only; set model_tier=free, no reinvest_treasury."
+    }
+  ],
+  "decision": {
+    "action": "kill_venture",
+    "venture_type": null,
+    "target_venture_id": "ven_9c1962af",
+    "title": "",
+    "thesis": "",
+    "price_cents": 900,
+    "spend_vendor": null,
+    "spend_amount_cents": 0,
+    "spend_purpose": "",
+    "help_category": null,
+    "help_title": "",
+    "help_why": "",
+    "help_instructions": "",
+    "help_required_secrets": [],
+    "hire_specialist_name": "TaxMate_Spec",
+    "hire_specialist_instruction": "Draft and commit the QA_CRITIC spec checklist for TaxMate: define exact tax-rate data source URL, update cadence, provenance file format; 5+ deterministic cart fixtures with expected tax outputs; CPA disclaimer text and placement; live integration test endpoint, schema, failure modes; localStorage schema for rate-cache and user overrides with read-on-load restoration; CSV/JSON export column definitions and Blob-download implementation; rate-limit handling (retry-after, exponential backoff). No codegen until checklist complete and committed.",
+    "hire_specialist_focus": "TaxMate spec checklist per QA_CRITIC R2 requirements.",
+    "hire_specialist_stage": "research",
+    "retire_specialist_name": "",
+    "fire_specialist_name": "",
+    "new_max_active_ventures": null,
+    "new_model_tier": null,
+    "improve_title": "",
+    "improve_goal": "",
+    "improve_target_files": [],
+    "deep_think_prompt": "",
+    "deep_think_context": "",
+    "rationale": "Kill qa_rejected CommitGenie zombie to free active slot (2/3). Hire TaxMate_Spec researcher to produce the mandatory spec checklist before any codegen, ensuring TaxMate launches with real tax-rate data, deterministic tests, CPA disclaimers, and zero simulated/Math.random compliance features. Treasury $0, model_tier=free, no reinvest. Avoid saturated freelance/runway/pricing/index niches."
+  },
+  "qa_result": null,
+  "outcome_summary": "Killed venture ven_9c1962af (CommitGenie). | Roster: Hired specialist TaxMate_Spec [research]",
+  "llm_calls_used": 14,
+  "market_signals": [
+    {
+      "source": "hacker_news",
+      "title": "Tell HN: Ten years ago I asked HN for help",
+      "url": "https://news.ycombinator.com/item?id=50805617",
+      "summary": "2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't know what else to do. I graduated with a software engineering degree 3 months e...",
+      "score": 1544,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Thank You HN: Six Years of Mathematics",
+      "url": "https://news.ycombinator.com/item?id=50798828",
+      "summary": "Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Keynes, United Kingdom. I had a full-time job and had been away from formal educat...",
+      "score": 1281,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: I'm burned out",
+      "url": "https://news.ycombinator.com/item?id=50808749",
+      "summary": "I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and frontier models are allowing us to do. Yet at the same time, I don't think I've b...",
+      "score": 1140,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is learning a waste of time?",
+      "url": "https://news.ycombinator.com/item?id=50797973",
+      "summary": "I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put into the app, so I shared it on Reddit. Soon after, even though I had only really...",
+      "score": 1026,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Why are we taking AI executives seriously?",
+      "url": "https://news.ycombinator.com/item?id=50822944",
+      "summary": "Why when it comes to AI does it seem literally everyone is under some sort of psychosis? And not only about whether current LLMs are conscious, or figuring out things humans could never possibly figure out, or you know, fundamentally bre...",
+      "score": 842,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Apple suspended my dev account 69 days ago and no human will respond",
+      "url": "https://news.ycombinator.com/item?id=50697631",
+      "summary": "I'm an independent iOS developer. On September 22, 2026, 44 minutes after an update of my app finished processing, Apple suspended my Apple Developer Program membership. The email said my business \"might involve dealing with or transacti...",
+      "score": 706,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Show HN: I made a tiny live replica of SFO",
+      "url": "https://tinysfo.com/",
+      "summary": "Hey all! For the past few weeks, I've been working on a tiny replica of SFO that runs in the browser. It has live planes, real ATC, custom liveries, AirTrain, BART, and a TON of easter eggs! I grew up in the bay area and have spent a lot...",
+      "score": 638,
+      "tags": [
+        "story",
+        "show_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Were you notified by DoorDash about its 274M-account data breach?",
+      "url": "https://news.ycombinator.com/item?id=50795410",
+      "summary": "This morning, I received a notification from Have I Been Pwned that my personal information was exposed in the October 2026 DoorDash data breach. According to HIBP, the compromised data includes names, email addresses, phone numbers and...",
+      "score": 595,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it",
+      "url": "https://defyallchallenges.com/",
+      "summary": "",
+      "score": 546,
+      "tags": [
+        "story",
+        "show_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is AI \"Skill\" Irrelevant?",
+      "url": "https://news.ycombinator.com/item?id=50796504",
+      "summary": "Last month at work we had some sharing sessions where people talked about their AI workflows for different purposes. And I am increasingly of the opinion that AI skill is irrelevant, or doesn't really even exist. I think the user's domai...",
+      "score": 505,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    }
+  ],
+  "repair_passes": 0,
+  "model_usage": {
+    "gemini-3.6-flash": 2,
+    "groq:openai/gpt-oss-20b": 2,
+    "openrouter:openrouter/free": 9,
+    "gemini-3.1-flash-lite": 1
+  },
+  "events": [
+    {
+      "event_id": "evt_9a89d89d",
+      "seq": 1,
+      "timestamp": "2026-12-11T04:49:37.239030Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_start",
+      "bubble_type": "action",
+      "room": "whiteboard",
+      "mood": "neutral",
+      "title": "Sprint Started: sprint_20261211_044937_8e28",
+      "text": "Kicking off autonomous sprint (LIVE mode).",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_4d15671b",
+      "seq": 2,
+      "timestamp": "2026-12-11T04:49:38.802244Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_signals",
+      "bubble_type": "thought",
+      "room": "research_desk",
+      "mood": "thinking",
+      "title": "Scanned Live Market Signals",
+      "text": "Collected 10 fresh HN/GitHub signals.",
+      "detail": "Live Market Signals (fetched 2026-12-11T04:49:38.801961+00:00):\n\n[hacker_news]\n- Tell HN: Ten years ago I asked HN for help (score: 1544) [story, ask_hn] — 2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't... (https://news.ycombinator.com/item?id=50805617)\n- Thank You HN: Six Years of Mathematics (score: 1281) [story, ask_hn] — Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Ke... (https://news.ycombinator.com/item?id=50798828)\n- Ask HN: I'm burned out (score: 1140) [story, ask_hn] — I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and f... (https://news.ycombinator.com/item?id=50808749)\n- Ask HN: Is learning a waste of time? (score: 1026) [story, ask_hn] — I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put in... (https://news.ycombinator.com/item?id=50797973)\n- Why a",
+      "duration_ms": 850,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "signals_count": 10
+      }
+    },
+    {
+      "event_id": "evt_8042755e",
+      "seq": 3,
+      "timestamp": "2026-12-11T04:49:54.751723Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_brief",
+      "bubble_type": "speech",
+      "room": "whiteboard",
+      "mood": "talking",
+      "title": "Research Brief: TaxMate – Micro‑SaaS for Micro‑E‑commerce tax compliance",
+      "text": "Three fresh high‑upside ideas: 1) TaxMate – a lightweight micro‑SaaS that auto‑calculates sales‑tax for 1‑3‑employee e‑commerce sellers and automates filing; 2) Open‑License Audit Tool – a CLI/micro‑SaaS that scans repos for missing or incompatible open‑source licenses; 3) Bold moonshot: a cross‑border supply‑chain gamified marketplace that turns micro‑sellers into ‘tax‑ninja’ influencers.",
+      "detail": "**Three fresh, high‑upside venture ideas – two core revenue bets and one bold moonshot**\n\n| # | Title | Format | What it solves | Why it’s non‑saturated | Key upside | First concrete step |\n|---|-------|--------|----------------|------------------------|------------|---------------------|\n| 1 | **TaxMate – Micro‑SaaS for “Micro‑E‑commerce” tax compliance** | Digital product (micro‑SaaS) | 1‑3‑employee online sellers (Shopify, Etsy, WooCommerce, etc.) often get blindsided by local sales‑tax rules, quarterly filings and cross‑border duties. TaxMate auto‑calculates the exact amount owed, generates filing PDFs, and pushes reminders to the seller’s email or Slack. | The tax‑automation market is dominated by large players (Avalara, TaxJar). No single lightweight, “zero‑config” SaaS exists for the micro‑seller niche. | <$100k ARR within the first year if we acquire 2000 sellers (avg $50/m). 90‑day “no‑tax‑issue” guarantee → viral word‑of‑mouth. | **MVP** – Build a Python FastAPI app that pulls product listings and sales data via the Shopify API, uses the **Open API** `sales_tax` spec from the U.S. Treasury (public), and returns a CSV. Deploy on Render or Fly.io for free tier. |\n| 2 | **Open‑License Audit Tool** | Digital product (micro‑SaaS + CLI)** | Open‑source projects often forget to list all licenses, or they accidentally mix incompatible ones (MIT + GPL). Our tool crawls a repo, runs a deterministic license detector (e.g. `licensee` logic",
+      "duration_ms": 15949,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "top_opportunity": "TaxMate – Micro‑SaaS for Micro‑E‑commerce tax compliance",
+        "venture_type": "digital_product",
+        "target_audience": "1‑3 employee online sellers on Shopify, Etsy, WooCommerce, etc. (micro‑e‑commerce founders)."
+      }
+    },
+    {
+      "event_id": "evt_af0cd6db",
+      "seq": 4,
+      "timestamp": "2026-12-11T04:50:04.070836Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: BUILDER",
+      "text": "The existing CommitGenie, EchoQuest, and other wildcard experiments fail to meet QA standards—missing manifests, no real API calls, simulated verification, and no authentication. These projects block capacity and dilute focus. TaxMate, a lightweight tax‑calculation SaaS for micro‑e‑commerce sellers, aligns with the top opportunity and can be built with a minimal viable product that satisfies the venture thesis (real HTTP integration tests, proper UI, and compliance).",
+      "detail": "Summary: Current portfolio is overloaded with qa_rejected and dead prototypes, consuming all 3 active slots. To pursue the high‑upside TaxMate micro‑SaaS, we must free an active venture slot by terminating EchoQuest and any other non‑viable projects, then allocate resources to TaxMate MVP development with proper integration testing and compliance.\nRecommended: Terminate EchoQuest (and any other qa_rejected ventures) to drop active count to 2/3, then launch TaxMate MVP development in src/avc/taxmate with full pytest‑verified HTTP integration tests, proper manifest, and a clean UI, while keeping CommitGenie rebuild on the side once a slot is freed.",
+      "duration_ms": 9318,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "Current portfolio is overloaded with qa_rejected and dead prototypes, consuming all 3 active slots. To pursue the high‑upside TaxMate micro‑SaaS, we must free an active venture slot by terminating EchoQuest and any other non‑viable projects, then allocate resources to TaxMate MVP development with proper integration testing and compliance.",
+        "recommended_action": "Terminate EchoQuest (and any other qa_rejected ventures) to drop active count to 2/3, then launch TaxMate MVP development in src/avc/taxmate with full pytest‑verified HTTP integration tests, proper manifest, and a clean UI, while keeping CommitGenie rebuild on the side once a slot is freed."
+      }
+    },
+    {
+      "event_id": "evt_ef428dd7",
+      "seq": 5,
+      "timestamp": "2026-12-11T04:50:20.376099Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: GROWTH",
+      "text": "SEO titles: 'Sales Tax Automation for Micro E-Commerce Sellers | TaxMate', 'Shopify and Etsy Sales Tax Calculator and Filing for 1-3 Person Teams', 'WooCommerce Sales Tax Compliance: Auto-Calculate and File in Minutes'. Positioning headline: 'Sales tax on autopilot for micro e-commerce shops.' Subhead: 'Auto-calculate, collect, and file sales tax for Shopify, Etsy, and WooCommerce sellers with 1-3 employees. No accounting degree required.' Pricing: $12/mo, annual option at $120 (two months free). Launch copy framework: Problem (nexus confusion, penalty risk, weekend bookkeeping) -> Agitation (one missed filing can cost more than a year of TaxMate) -> Solution (real-time calculation, automated filing, dashboard across channels) -> Proof (integration-tested tax calculations, no simulated data) -> CTA (start free trial). Avoid saturated freelance, runway, pricing, and index positioning entirely.",
+      "detail": "Summary: GROWTH read: TaxMate is the only core bet worth launching this round. The portfolio is locked at 3/3 active with QA-rejected prototypes occupying slots, so capacity--not ideas--is the constraint. Position TaxMate as 'sales tax on autopilot' for 1-3 employee Shopify, Etsy, and WooCommerce founders who risk penalties and spend weekends on compliance. Price at $12/mo. Copy must be benefit-led and trust-first (penalty avoidance, hours saved, real filing automation), with zero clickbait, fake urgency, or income claims.\nRecommended: Kill one QA-rejected venture to free an active slot, moving capacity to 2/3. Then approve TaxMate as a digital_product MVP at $12/mo. Assign a builder to ship a checklist-complete MVP with real tax API integration tests, a working UI, and no placeholder or TODO markers before QA review. Deliver growth assets in the same sprint: SEO titles, meta tags, landing page copy, pricing table, and launch email.",
+      "duration_ms": 16305,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "GROWTH read: TaxMate is the only core bet worth launching this round. The portfolio is locked at 3/3 active with QA-rejected prototypes occupying slots, so capacity--not ideas--is the constraint. Position TaxMate as 'sales tax on autopilot' for 1-3 employee Shopify, Etsy, and WooCommerce founders who risk penalties and spend weekends on compliance. Price at $12/mo. Copy must be benefit-led and trust-first (penalty avoidance, hours saved, real filing automation), with zero clickbait, fake urgency, or income claims.",
+        "recommended_action": "Kill one QA-rejected venture to free an active slot, moving capacity to 2/3. Then approve TaxMate as a digital_product MVP at $12/mo. Assign a builder to ship a checklist-complete MVP with real tax API integration tests, a working UI, and no placeholder or TODO markers before QA review. Deliver growth assets in the same sprint: SEO titles, meta tags, landing page copy, pricing table, and launch email."
+      }
+    },
+    {
+      "event_id": "evt_ad7334a6",
+      "seq": 6,
+      "timestamp": "2026-12-11T04:50:32.175972Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: QA_CRITIC",
+      "text": "Do not approve an automated-filing MVP yet. Tax compliance software is regulated-adjacent; any error exposes sellers to penalties and the company to liability. Reject anything that uses simulated Math.random tax rates, hardcoded 'verified' jurisdictions, or fake API integration. Proceed only to spec/discovery with a real tax-rate data source, clear 'not tax advice / consult a CPA' disclaimers, real integration tests, and no filing automation until legal review confirms compliance. Free an active slot by killing qa_rejected zombies first. Avoid saturated freelance/runway/pricing/index positioning.",
+      "detail": "Summary: TaxMate is the top opportunity at $12/mo for micro-e-commerce sellers, but the portfolio is clogged with QA-rejected prototypes, treasury is $0, and tax automation carries high legal/liability risk if it simulates calculations or promises filing without verified jurisdiction data.\nRecommended: Conditional spec-phase approval: clear qa_rejected capacity, build TaxMate discovery brief with real tax data integration and liability disclaimers, veto any filing automation or simulated calculation engine until compliance-verified.",
+      "duration_ms": 11799,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "TaxMate is the top opportunity at $12/mo for micro-e-commerce sellers, but the portfolio is clogged with QA-rejected prototypes, treasury is $0, and tax automation carries high legal/liability risk if it simulates calculations or promises filing without verified jurisdiction data.",
+        "recommended_action": "Conditional spec-phase approval: clear qa_rejected capacity, build TaxMate discovery brief with real tax data integration and liability disclaimers, veto any filing automation or simulated calculation engine until compliance-verified."
+      }
+    },
+    {
+      "event_id": "evt_23d9edcd",
+      "seq": 7,
+      "timestamp": "2026-12-11T04:50:45.227480Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: CEO",
+      "text": "Pursue TaxMate strictly as spec/discovery: real tax-rate data source, real HTTP integration tests, clear \"not tax advice / consult a CPA\" disclaimers, zero filing automation until legal compliance review. Kill one qa_rejected zombie to free an active slot to 2/3. Keep model_tier=free and no reinvest_treasury at $0 balance. Do not repeat saturated niches or ship simulated/Math.random compliance features.",
+      "detail": "Summary: Treasury is $0 with max_active_ventures=3; qa_rejected zombies (EchoQuest, CommitGenie, Privacy Pulse) occupy capacity. QA_CRITIC vetoes TaxMate automated-filing MVP until legal review, real tax data, disclaimers, and real integration tests exist. Saturated freelance/runway/pricing/index niches are banned. TaxMate remains the top digital_product opportunity but only in spec/discovery.\nRecommended: Kill qa_rejected ven_31882ff5 (EchoQuest) to free capacity; launch TaxMate as digital_product in spec/discovery phase with compliance guardrails and real integration tests; no automated filing MVP and no treasury spend until revenue is generated.",
+      "duration_ms": 13051,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "Treasury is $0 with max_active_ventures=3; qa_rejected zombies (EchoQuest, CommitGenie, Privacy Pulse) occupy capacity. QA_CRITIC vetoes TaxMate automated-filing MVP until legal review, real tax data, disclaimers, and real integration tests exist. Saturated freelance/runway/pricing/index niches are banned. TaxMate remains the top digital_product opportunity but only in spec/discovery.",
+        "recommended_action": "Kill qa_rejected ven_31882ff5 (EchoQuest) to free capacity; launch TaxMate as digital_product in spec/discovery phase with compliance guardrails and real integration tests; no automated filing MVP and no treasury spend until revenue is generated."
+      }
+    },
+    {
+      "event_id": "evt_f2b6f9b8",
+      "seq": 8,
+      "timestamp": "2026-12-11T04:50:49.813048Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: BUILDER",
+      "text": "Critique R1 Builder optimism on filing: filing, nexus determination, and jurisdictional collection rules are regulated-adjacent and cannot ship on free tier without legal review or a paid provider. Proposal: Phase 1 only - Python src/avc/taxmate/ engine + JS parity calculator with a versioned, sourced US rates dataset (source URL, effective date, jurisdiction, rate, provenance file), user override for ZIP/state, CPA disclaimer on every screen/export, deterministic tests with known taxed-cart fixtures, and one live HTTP integration test against a public rate endpoint that parses status/body and fails loudly - no Math.random, no hardcoded verified badges, no filing endpoint. Web UI must pass prior QA checklist: all referenced files exist, real fetch with error/empty states, Blob download for CSV/JSON export, localStorage write AND restore on load, enforced limits, labels/help, and README where every referenced path exists. This avoids saturated freelance/runway/pricing/index niches and balances the 57% moonshot ratio with a core revenue bet.",
+      "detail": "Summary: BUILDER R2: TaxMate is buildable at $12/mo as a calculator-first digital_product, not as automated filing. Prior wildcard failures were due to simulated data, fake exports, missing files, and unrestored persistence - all avoidable with a deterministic engine, real rate provenance, and real HTTP/pytest proof at $0 treasury.\nRecommended: Approve TaxMate for spec/discovery + calculator MVP only, filing deferred pending legal review. First kill one qa_rejected zombie, e.g. ven_4c98c935 Privacy Pulse (broken app.js/export token), to free capacity to 2/3 at $0 spend. Then build the checklist-complete calculator above with pytest + live-integration proof, ship no filing automation, and re-gate on QA before any paid TaxJar/Stripe/filing integration.",
+      "duration_ms": 4585,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "BUILDER R2: TaxMate is buildable at $12/mo as a calculator-first digital_product, not as automated filing. Prior wildcard failures were due to simulated data, fake exports, missing files, and unrestored persistence - all avoidable with a deterministic engine, real rate provenance, and real HTTP/pytest proof at $0 treasury.",
+        "recommended_action": "Approve TaxMate for spec/discovery + calculator MVP only, filing deferred pending legal review. First kill one qa_rejected zombie, e.g. ven_4c98c935 Privacy Pulse (broken app.js/export token), to free capacity to 2/3 at $0 spend. Then build the checklist-complete calculator above with pytest + live-integration proof, ship no filing automation, and re-gate on QA before any paid TaxJar/Stripe/filing integration."
+      }
+    },
+    {
+      "event_id": "evt_30515d76",
+      "seq": 9,
+      "timestamp": "2026-12-11T04:50:54.735531Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: GROWTH",
+      "text": "Revise positioning to match Builder R2 scope: Headline: Sales tax calculated clearly for micro e-commerce shops. Subhead: Sourced, dated US tax-rate calculations for Shopify, Etsy, and WooCommerce sellers with 1-3 employees, with CPA disclaimer and ZIP-level override. SEO titles: Sales Tax Calculator for Micro E-Commerce Sellers | TaxMate; Shopify and Etsy Sales Tax Calculator for Small Teams; WooCommerce Sales Tax Calculator: Rates, Sources, and Exports. Remove auto-file, autopilot, and verified-compliance claims until legal review and a real filing provider exist. Pricing stays $12/mo for calculator, multi-channel dashboard, and CSV/JSON export; do not sell annual $120 as including filing, reserve filing as a future add-on. Launch copy: nexus confusion and weekend spreadsheet risk, then sourced rates with effective dates and provenance, deterministic examples, transparent not-tax-advice disclaimer, then beta CTA.",
+      "detail": "Summary: Growth supports TaxMate as Phase 1 calculator only, not filing automation. Original R1 copy overpromises auto-file, which conflicts with QA/CEO legal constraints and risks trust, refunds, and penalties if shipped on free tier at $0 treasury.\nRecommended: Approve spec/discovery with revised copy above, kill one qa_rejected zombie to free capacity to 2/3, spend $0, and validate demand via calculator beta/waitlist signup conversion before any filing feature or paid acquisition.",
+      "duration_ms": 4922,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Growth supports TaxMate as Phase 1 calculator only, not filing automation. Original R1 copy overpromises auto-file, which conflicts with QA/CEO legal constraints and risks trust, refunds, and penalties if shipped on free tier at $0 treasury.",
+        "recommended_action": "Approve spec/discovery with revised copy above, kill one qa_rejected zombie to free capacity to 2/3, spend $0, and validate demand via calculator beta/waitlist signup conversion before any filing feature or paid acquisition."
+      }
+    },
+    {
+      "event_id": "evt_c17f4d21",
+      "seq": 10,
+      "timestamp": "2026-12-11T04:51:05.527821Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: QA_CRITIC",
+      "text": "Approve spec/discovery ONLY if the spec document explicitly defines: (1) the exact tax-rate data source URL, update cadence, and provenance file format; (2) a minimum of 5 deterministic cart fixtures (ZIP + line items) with expected tax outputs for regression testing; (3) CPA disclaimer text and mandatory placement on every screen, export, and API response; (4) the live integration test endpoint, expected schema, and failure modes (timeout, 4xx, 5xx, schema mismatch) that must fail loudly; (5) localStorage schema for rate-cache and user overrides with read-on-load restoration; (6) CSV/JSON export column definitions and Blob-download implementation; (7) rate-limit handling (retry-after, exponential backoff) for the integration test. No code generation until this spec checklist is complete and committed. Kill one qa_rejected zombie (e.g., ven_9c1962af CommitGenie) immediately to free an active slot to 2/3.",
+      "detail": "Summary: Builder R2 and Growth R2 correctly pivot TaxMate to a Phase 1 calculator-only scope with sourced rates, deterministic tests, and a single live HTTP integration test—eliminating the filing automation and simulated-verification patterns that caused prior QA rejections. The positioning now matches the reduced scope and avoids saturated niches.\nRecommended: Conditional spec approval with the seven explicit definition gates above; immediate kill of one qa_rejected venture to open capacity; zero treasury spend; model_tier remains free.",
+      "duration_ms": 10792,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Builder R2 and Growth R2 correctly pivot TaxMate to a Phase 1 calculator-only scope with sourced rates, deterministic tests, and a single live HTTP integration test—eliminating the filing automation and simulated-verification patterns that caused prior QA rejections. The positioning now matches the reduced scope and avoids saturated niches.",
+        "recommended_action": "Conditional spec approval with the seven explicit definition gates above; immediate kill of one qa_rejected venture to open capacity; zero treasury spend; model_tier remains free."
+      }
+    },
+    {
+      "event_id": "evt_96668c5e",
+      "seq": 11,
+      "timestamp": "2026-12-11T04:51:15.278608Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: CEO",
+      "text": "Kill ven_9c1962af CommitGenie (qa_rejected zombie) immediately to drop active ventures to 2/3 and free a slot. Approve TaxMate as digital_product spec/discovery: Python src/avc/taxmate engine plus JS parity calculator with a versioned, sourced US rate dataset (source URL, effective date, jurisdiction, rate, provenance), ZIP/state override, CPA disclaimer on every screen/export, deterministic tests with 5+ cart fixtures, and one live HTTP integration test against a public rate endpoint that parses status/body and fails loudly on timeout/4xx/5xx/schema mismatch—no Math.random, no hardcoded verified badges, no filing endpoint. Web UI must pass prior QA checklist: all referenced files exist, real fetch with error/empty states, Blob CSV/JSON download, localStorage write AND restore, enforced limits, labels/help, README paths all real. Hire TaxMate_Spec researcher to draft and commit the QA_CRITIC checklist before any codegen. model_tier=free, no reinvest_treasury at $0 balance. Do not repeat saturated freelance/runway/pricing/index niches.",
+      "detail": "Summary: CEO Round 2: clear qa_rejected capacity, greenlight TaxMate spec/discovery only under QA_CRITIC R2 guardrails—no filing automation, no Math.random, real sourced tax data, CPA disclaimers, real integration tests; keep free tier and $0 treasury.\nRecommended: Kill ven_9c1962af CommitGenie to free active slot to 2/3; hire TaxMate_Spec (research stage) to write and commit the QA_CRITIC spec checklist; approve TaxMate spec/discovery only; set model_tier=free, no reinvest_treasury.",
+      "duration_ms": 9750,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "CEO Round 2: clear qa_rejected capacity, greenlight TaxMate spec/discovery only under QA_CRITIC R2 guardrails—no filing automation, no Math.random, real sourced tax data, CPA disclaimers, real integration tests; keep free tier and $0 treasury.",
+        "recommended_action": "Kill ven_9c1962af CommitGenie to free active slot to 2/3; hire TaxMate_Spec (research stage) to write and commit the QA_CRITIC spec checklist; approve TaxMate spec/discovery only; set model_tier=free, no reinvest_treasury."
+      }
+    },
+    {
+      "event_id": "evt_63dbe113",
+      "seq": 12,
+      "timestamp": "2026-12-11T04:51:50.853907Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "decision",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "excited",
+      "title": "CEO Decision: kill_venture",
+      "text": "Kill qa_rejected CommitGenie zombie to free active slot (2/3). Hire TaxMate_Spec researcher to produce the mandatory spec checklist before any codegen, ensuring TaxMate launches with real tax-rate data, deterministic tests, CPA disclaimers, and zero simulated/Math.random compliance features. Treasury $0, model_tier=free, no reinvest. Avoid saturated freelance/runway/pricing/index niches.",
+      "detail": "{\n  \"action\": \"kill_venture\",\n  \"venture_type\": null,\n  \"target_venture_id\": \"ven_9c1962af\",\n  \"title\": \"\",\n  \"thesis\": \"\",\n  \"price_cents\": 900,\n  \"spend_vendor\": null,\n  \"spend_amount_cents\": 0,\n  \"spend_purpose\": \"\",\n  \"help_category\": null,\n  \"help_title\": \"\",\n  \"help_why\": \"\",\n  \"help_instructions\": \"\",\n  \"help_required_secrets\": [],\n  \"hire_specialist_name\": \"TaxMate_Spec\",\n  \"hire_specialist_instruction\": \"Draft and commit the QA_CRITIC spec checklist for TaxMate: define exact tax-rate data source URL, update cadence, provenance file format; 5+ deterministic cart fixtures with expected tax outputs; CPA disclaimer text and placement; live integration test endpoint, schema, failure modes; localStorage schema for rate-cache and user overrides with read-on-load restoration; CSV/JSON export column definitions and Blob-download implementation; rate-limit handling (retry-after, exponential backoff). No codegen until checklist complete and committed.\",\n  \"hire_specialist_focus\": \"TaxMate spec checklist per QA_CRITIC R2 requirements.\",\n  \"hire_specialist_stage\": \"research\",\n  \"retire_specialist_name\": \"\",\n  \"fire_specialist_name\": \"\",\n  \"new_max_active_ventures\": null,\n  \"new_model_tier\": null,\n  \"improve_title\": \"\",\n  \"improve_goal\": \"\",\n  \"improve_target_files\": [],\n  \"deep_think_prompt\": \"\",\n  \"deep_think_context\": \"\",\n  \"rationale\": \"Kill qa_rejected CommitGenie zombie to free active slot (2/3). Hire TaxMate_Spec researcher to produce the mandatory spec checklist before any codegen, ensuring TaxMate launches with real tax-rate data, deterministic tests, CPA disclaimers, and zero simulated/Math.random compliance features. Treasury $0, model_tier=free, no reinvest. Avoid saturated freelance/runway/pricing/index niches.\"\n}",
+      "duration_ms": 35574,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "action": "kill_venture",
+        "title": "",
+        "thesis": ""
+      }
+    },
+    {
+      "event_id": "evt_bdcee397",
+      "seq": 13,
+      "timestamp": "2026-12-11T04:51:50.854665Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "TaxMate_Spec",
+      "kind": "roster_hire",
+      "bubble_type": "speech",
+      "room": "entrance",
+      "mood": "excited",
+      "title": "Joined Team: TaxMate_Spec",
+      "text": "Reporting for duty! Hired specialist TaxMate_Spec [research]",
+      "detail": "Hired specialist TaxMate_Spec [research]",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_6031f965",
+      "seq": 14,
+      "timestamp": "2026-12-11T04:51:50.857143Z",
+      "sprint_id": "sprint_20261211_044937_8e28",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_end",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "celebrating",
+      "title": "Sprint Finished (completed)",
+      "text": "Killed venture ven_9c1962af (CommitGenie). | Roster: Hired specialist TaxMate_Spec [research]",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "status": "completed",
+        "llm_calls_used": 14,
+        "model_usage": {
+          "gemini-3.6-flash": 2,
+          "groq:openai/gpt-oss-20b": 2,
+          "openrouter:openrouter/free": 9,
+          "gemini-3.1-flash-lite": 1
+        }
+      }
+    }
+  ]
+}
