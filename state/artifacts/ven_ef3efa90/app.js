@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'ai_bookmarks_data';
 const QUOTA_KEY = 'ai_quota_usage';
 const MAX_QUOTA = 20;
+const LAST_RESET_KEY = 'ai_quota_last_reset';
 
 function getStored() {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -16,15 +17,30 @@ function getQuotaUsage() {
     return stored;
 }
 
+function getLastResetTimestamp() {
+    return JSON.parse(localStorage.getItem(LAST_RESET_KEY) || '0');
+}
+
+function resetQuotaIfNewDay() {
+    const now = Date.now();
+    const last = getLastResetTimestamp();
+    const oneDay = 24 * 60 * 60 * 1000;
+    if (now - last > oneDay) {
+        localStorage.setItem(QUOTA_KEY, JSON.stringify(0));
+        localStorage.setItem(LAST_RESET_KEY, JSON.stringify(now));
+    }
+}
+
+function updateQuotaDisplay() {
+    resetQuotaIfNewDay();
+    const usage = getQuotaUsage();
+    document.getElementById('quota-display').innerText = `Quota: ${usage}/${MAX_QUOTA}`;
+}
+
 function incrementQuota() {
     const usage = getQuotaUsage() + 1;
     localStorage.setItem(QUOTA_KEY, JSON.stringify(usage));
     updateQuotaDisplay();
-}
-
-function updateQuotaDisplay() {
-    const usage = getQuotaUsage();
-    document.getElementById('quota-display').innerText = `Quota: ${usage}/${MAX_QUOTA}`;
 }
 
 async function summarizeBookmark() {
@@ -34,9 +50,7 @@ async function summarizeBookmark() {
         alert('Enter a URL');
         return;
     }
-    // Simulate processing latency without performing a network request.
     const start = performance.now();
-    // Simple placeholder summary generation.
     const summary = `Auto-generated summary for ${url}`;
     const latency = (performance.now() - start).toFixed(2) + 'ms';
     const newEntry = { url, summary, date: Date.now(), latency };
@@ -45,18 +59,22 @@ async function summarizeBookmark() {
     saveStored(data);
     renderList();
     incrementQuota();
-    // Hide any previous error banner.
     banner.classList.add('hidden');
 }
 
-function renderList() {
+function renderList(filter = '') {
     const list = document.getElementById('bookmark-list');
     list.innerHTML = '';
     getStored().forEach(b => {
-        const div = document.createElement('div');
-        div.className = 'bookmark-card';
-        div.innerHTML = `<h3>${b.url}</h3><p>${b.summary}</p><small>Latency: ${b.latency}</small>`;
-        list.appendChild(div);
+        const matches = b.url.toLowerCase().includes(filter) ||
+                      b.summary.toLowerCase().includes(filter) ||
+                      (b.tags || []).some(t => t.toLowerCase().includes(filter));
+        if (!filter || matches) {
+            const div = document.createElement('div');
+            div.className = 'bookmark-card';
+            div.innerHTML = '<h3>' + b.url + '</h3><p>' + b.summary + '</p><small>Latency: ' + b.latency + '</small> ' + (b.tags || []).join(' ');
+            list.appendChild(div);
+        }
     });
 }
 
@@ -76,5 +94,9 @@ function exportBookmarks() {
 
 document.getElementById('btn-summarize').addEventListener('click', summarizeBookmark);
 document.getElementById('btn-export').addEventListener('click', exportBookmarks);
+const searchInput = document.getElementById('search-input');
+if (searchInput) {
+    searchInput.addEventListener('input', (e) => renderList(e.target.value.trim().toLowerCase()));
+}
 updateQuotaDisplay();
 renderList();

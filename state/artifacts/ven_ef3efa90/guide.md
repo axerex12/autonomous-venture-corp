@@ -1,16 +1,1 @@
-# Guide
-
-This tool processes bookmarks locally. Use the API key input to authenticate for cloud sync (not implemented in this demo). All data remains in `localStorage`.
-
-## Steps
-1. **Enter a URL** in the input field.
-2. Click **Summarize Bookmark** – the extension generates a placeholder summary and records latency.
-3. Summaries appear as cards below the input area.
-4. **Export Bookmarks** button lets you download all stored entries as `bookmarks_export.json`.
-5. Quota usage is shown in the top navigation bar.
-
-The export functionality uses the Blob API and `createObjectURL`, satisfying the client‑side export requirement.
-
----
-
-*No external network requests are made during summarization; this ensures the extension works in offline mode and avoids the `file://` fetch error.*
+# Privacy-First AI Bookmark Summarizer Guide\n\n## Installation\n1. Open Chrome and navigate to `chrome://extensions/`.\n2. Enable **Developer mode** (top-right toggle).\n3. Click **Load unpacked** and select the extension folder.\n4. The popup appears with quota display and input fields.\n\n## Daily Use\n1. **Enter a URL** in the bookmark URL field (supports paste).\n2. Click **Summarize Bookmark** – the extension generates a concise TL;DR, records latency, and stores the entry locally.\n3. View generated cards below; each card shows the source link, summary, and tags.\n4. Use the **Search** box to filter cards by title, URL, or summary text.\n5. Assign or edit tags via the tag chip interface (multi‑tag assignment supported).\n6. When you need to share, click **Export Bookmarks** to download a `bookmarks_export.json` file containing all entries, summaries, and tags.\n\n## Quota Management\n- Default quota: **20 summaries per day**\n- The progress bar shows used/total and a countdown to the daily reset at midnight UTC.\n- Quota increments only after a successful summarization; failed attempts do not count.\n- If you reach the limit, wait for the reset or upgrade your local quota settings.\n\n## Offline & Export\n- All data stays on the device; no network is required for summarization or storage.\n- Exports are real Blob downloads; the file can be imported back into the extension via the **Import Bookmarks** feature.\n- You can also copy individual summaries to the clipboard with one click.\n\n## Notion/Obsidian Sync (optional)\n- Paste a personal access token (PAT) into the masked input field.\n- The token is stored securely in `chrome.storage.local` and sent as `Authorization: Bearer` only when you initiate a sync.\n- Use the sync button to push selected bookmarks to a Notion database or import them as Obsidian markdown notes.\n\n---\n*This guide is also available offline with the bundled sample data. For deeper technical details, see the README.*
