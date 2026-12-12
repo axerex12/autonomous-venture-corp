@@ -139,3 +139,8 @@ def test_the_watch_runner_stays_a_dry_run_and_pushes_only_the_dashboard() -> Non
     assert "reset -q --hard origin/main" in in_publish
     # the hard reset only ever runs in the publish worktree, checked first
     assert text.index("rev-parse --show-toplevel") < text.index("reset -q --hard")
+
+def test_the_watch_runner_never_waits_for_a_github_login() -> None:
+    text = WATCH.read_text(encoding="utf-8")  # 2026-12-13: an expired login opened a window at 00:06
+    no_prompt = text.index('$env:GCM_INTERACTIVE = "never"; $env:GIT_TERMINAL_PROMPT = "0"')
+    assert no_prompt < text.index("git -C $repo fetch") and no_prompt < text.index("Invoke-Git push")

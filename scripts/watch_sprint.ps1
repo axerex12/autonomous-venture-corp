@@ -4,6 +4,8 @@
 #   2. docs/data/ (the dashboard), pushed to main so GitHub Pages shows the sprint
 param([switch]$NoPush)
 $ErrorActionPreference = "Continue"  # PS 5.1 turns native stderr into errors under Stop; exit codes are checked instead
+# runs unattended: an expired GitHub login must fail the push, not open a login window that hangs the run all night
+$env:GCM_INTERACTIVE = "never"; $env:GIT_TERMINAL_PROMPT = "0"
 $repo = Split-Path -Parent $PSScriptRoot
 $lms = Join-Path $env:USERPROFILE ".lmstudio\bin\lms.exe"
 $model = "qwen/qwen3.6-27b"
@@ -87,7 +89,10 @@ try {
   & git -C $pub diff --cached --quiet
   if ($LASTEXITCODE -eq 0) { "Dashboard unchanged; nothing to push."; return }
   Invoke-Git -c user.name=avc-watch -c user.email=avc-watch@users.noreply.github.com commit -q -m "chore(watch): local sprint dashboard"
-  Invoke-Git push -q origin HEAD:main
+  try {
+    Invoke-Git push -q origin HEAD:main
+  }
+  catch { "Push failed: the GitHub login may have expired. Run git push once in the AVC folder to sign in again."; throw }
   "Pushed the dashboard to main."
 } finally {
   if ($loadedHere) { & $lms unload $model 2>&1 | Out-Null }
