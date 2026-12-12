@@ -1,1 +1,1 @@
-window.AutoDocWriterData = { SAMPLE: { title: 'MathUtil Module', code: '"""\nModule for basic math operations.\n"""\n\nclass Calculator:\n    """Performs basic calculations."""\n    def add(self, a, b):\n        return a + b', lang: 'python' } };
+window.AutoDocWriterData = { SAMPLE: { title: 'MathUtil Module', code: '"""\nModule for basic math operations.\n"""\n\nclass Calculator:\n    """Performs basic calculations."""\n    def add(self, a, b):\n        return a + b # Implementation to sum two numbers', lang: 'python' } };
