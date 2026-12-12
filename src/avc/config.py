@@ -102,6 +102,9 @@ class Settings(BaseSettings):
     local_sprint_deadline_seconds: int = Field(
         default=3600, ge=60, validation_alias="AVC_LOCAL_SPRINT_DEADLINE_SECONDS"
     )
+    # Local backend only. Watch mode is still a dry-run (nothing published, sent to customers or spent), but it
+    # keeps one persistent sandbox so sprints build on each other, and Telegram really messages the owner.
+    local_watch_mode: bool = Field(default=False, validation_alias="AVC_LOCAL_WATCH_MODE")
 
     # Paths
     root_dir: Path = Field(default_factory=lambda: Path.cwd(), validation_alias="AVC_ROOT_DIR")
@@ -193,6 +196,10 @@ class Settings(BaseSettings):
             if local:
                 raise
             return cls.model_fields[info.field_name].default
+
+    @property
+    def watch_mode(self) -> bool:
+        return self.llm_backend == "local" and self.local_watch_mode
 
     def apply_local_backend_limits(self) -> None:
         """Local backend: always a dry-run, never execute generated code, use the local time budget.

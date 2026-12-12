@@ -1012,9 +1012,10 @@ class BoardroomOrchestrator:
         self.treasury = treasury
         self.telegram = telegram
         self.event_sink = event_sink
-        # Dry-run guard: nothing leaves the machine; skipped actions are reported per sprint.
+        # Dry-run guard: nothing leaves the machine; skipped actions are reported per sprint. Watch mode (local
+        # backend only) lets the owner's Telegram messages and commands through; everything else stays a dry-run.
         self._dry_run_actions: List[str] = []
-        if settings.dry_run:
+        if settings.dry_run and not settings.watch_mode:
             telegram.dry_run = True
 
         if scraper is not None:
@@ -1467,7 +1468,8 @@ class BoardroomOrchestrator:
             title=f"Confirm the same-problem match for '{title}'",
             why_needed=why_needed,
             instructions=("Read each cited sentence at its URL. If every author is trying to do the same task and "
-                          "wants the same result, reply /resolve <request_id> (or `avc resolve <request_id>`); "
+                          "wants the same result, reply /resolve <request_id>"
+                          + ("" if self.settings.watch_mode else " (or `avc resolve <request_id>`)") + "; "
                           "otherwise /decline <request_id>. The model readings in metadata are unverified."),
             metadata=metadata,
         )
@@ -2420,7 +2422,7 @@ class BoardroomOrchestrator:
             sprint.dry_run_actions = (
                 self._dry_run_actions
                 + [f"Telegram: send {m.splitlines()[0][:100]!r}" for m in self.telegram.suppressed]
-                + ["Telegram: send the sprint digest to the owner"]
+                + ([] if self.settings.watch_mode else ["Telegram: send the sprint digest to the owner"])  # sent
             )
         self._emit_event(
             sprint,

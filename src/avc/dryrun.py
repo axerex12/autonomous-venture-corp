@@ -68,14 +68,22 @@ def isolate_dry_run_storage(settings: Settings) -> Path:
     for name, root in production.items():
         if _inside(base, root):
             raise ValueError(f"dry-run directory {base} is inside production {name}/ ({root}); refusing")
-    sandbox = base / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    # watch mode: one sandbox kept between sprints, copied from production only the first time
+    sandbox = base / ("watch" if settings.watch_mode else datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
+    complete = sandbox / ".copied"  # watch mode: a first copy that stopped halfway is made again, never built on
     for name, source in production.items():
         target = sandbox / name
+        if settings.watch_mode and complete.exists():
+            continue
+        if target.exists():
+            shutil.rmtree(target)
         if source.exists():
             shutil.copytree(source, target)
         else:
             target.mkdir(parents=True)
     _rebase_stored_paths(production, sandbox)
+    if settings.watch_mode:
+        complete.touch()
     settings.state_dir = sandbox / "state"
     settings.docs_dir = sandbox / "docs"
     settings.dry_run_sandbox = sandbox

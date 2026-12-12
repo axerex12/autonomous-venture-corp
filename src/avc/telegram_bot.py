@@ -36,8 +36,10 @@ class TelegramController:
         state_store: StateStore,
         treasury: TreasuryManager,
         dry_run: bool = False,
+        label: str = "",
     ) -> None:
         self.dry_run = dry_run
+        self.label = label  # put before every message, e.g. "[WATCH / DRY-RUN] " so nothing reads as live
         # messages a dry-run would have sent; reported instead of sent
         self.suppressed: List[str] = []
         self.bot_token = bot_token.strip()
@@ -52,6 +54,19 @@ class TelegramController:
     def _api_url(self, method: str) -> str:
         return f"{self.BASE_URL}/bot{self.bot_token}/{method}"
 
+    def _call(self, http_method: str, method: str, **kwargs) -> Optional[dict]:
+        """One Bot API call, or None when it fails. A Telegram problem never stops a sprint, and the error is
+        logged by type and status only: httpx error text contains the URL, and the URL contains the bot token."""
+        try:
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.request(http_method, self._api_url(method), **kwargs)
+                resp.raise_for_status()
+                return resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else ""
+            logger.warning("Telegram %s failed: %s %s", method, type(exc).__name__, status)
+            return None
+
     def send_message(self, text: str) -> bool:
         if self.dry_run:
             self.suppressed.append(text)
@@ -60,13 +75,8 @@ class TelegramController:
         if not self.enabled:
             logger.info("Telegram disabled; skipping message: %s", text[:80])
             return False
-        with httpx.Client(timeout=20.0) as client:
-            resp = client.post(
-                self._api_url("sendMessage"),
-                json={"chat_id": self.chat_id, "text": text, "disable_web_page_preview": True},
-            )
-            resp.raise_for_status()
-            return True
+        body = {"chat_id": self.chat_id, "text": f"{self.label}{text}"[:4096], "disable_web_page_preview": True}
+        return self._call("POST", "sendMessage", json=body) is not None
 
     def process_updates(self, updates: Optional[List[dict]] = None) -> List[str]:
         """Process incoming Telegram commands; fetches from API if updates is None."""
@@ -75,13 +85,8 @@ class TelegramController:
             # dry-run must not consume the owner's queued commands (getUpdates offsets are acknowledgements)
             if not self.enabled or self.dry_run:
                 return []
-            with httpx.Client(timeout=20.0) as client:
-                resp = client.get(
-                    self._api_url("getUpdates"),
-                    params={"offset": company.telegram_update_offset, "timeout": 0},
-                )
-                resp.raise_for_status()
-                updates = resp.json().get("result", [])
+            reply = self._call("GET", "getUpdates", params={"offset": company.telegram_update_offset, "timeout": 0})
+            updates = (reply or {}).get("result", []) if isinstance(reply, dict) else []
 
         handled: List[str] = []
         max_offset = company.telegram_update_offset

@@ -317,6 +317,11 @@ class StateStore:
                 "/blob/main/colab/gpu_burst_worker.ipynb"
             )
 
+        # the dashboard is public: no paths from this machine (they name the user), and no link to a dry-run page
+        # that was never published
+        ventures = [v.model_copy(update={"artifact_dir": "", "bundle_path": "",
+                                         "published_url": "" if v.dry_run else v.published_url}) for v in ventures]
+        gpu_queue = [j.model_copy(update={"spec_path": "", "output_path": ""}) for j in gpu_queue]
         snapshot = DashboardSnapshot(
             dry_run=dry_run,
             company=company,

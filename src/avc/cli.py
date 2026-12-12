@@ -75,6 +75,7 @@ def _build_runtime(
         settings.dry_run = dry_run_override
     if mock_llm:
         settings.dry_run = True  # a mock LLM never publishes
+        settings.local_watch_mode = False  # nor messages the owner or feeds the watch sandbox the dashboard shows
     if settings.llm_backend == "local":
         settings.apply_local_backend_limits()  # after every override: --live cannot turn it off
     if settings.dry_run:
@@ -94,7 +95,8 @@ def _build_runtime(
         chat_id=settings.telegram_chat_id,
         state_store=state_store,
         treasury=treasury,
-        dry_run=settings.dry_run,
+        dry_run=settings.dry_run and not settings.watch_mode,  # watch mode: the owner gets the real messages
+        label="[WATCH / DRY-RUN] " if settings.watch_mode else "",
     )
     started = time.monotonic()
     try:

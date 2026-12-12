@@ -121,3 +121,20 @@ def test_workflow_never_selects_the_local_llm_backend() -> None:
     # the local backend is for experiments on the owner's PC only; Actions runners cannot reach it anyway
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "AVC_LLM_BACKEND" not in text and "AVC_LOCAL_" not in text
+
+
+# --- the local watch runner (scripts/watch_sprint.ps1): the only other path that pushes --------------------------
+
+WATCH = Path(__file__).resolve().parents[1] / "scripts" / "watch_sprint.ps1"
+
+
+def test_the_watch_runner_stays_a_dry_run_and_pushes_only_the_dashboard() -> None:
+    text = WATCH.read_text(encoding="utf-8")
+    assert '$env:AVC_DRY_RUN = "true"' in text and '$env:AVC_LOCAL_WATCH_MODE = "true"' in text
+    assert '$env:AVC_LLM_BACKEND = "local"' in text  # watch mode exists only for the local backend
+    in_publish = re.findall(r"Invoke-Git ([^\r\n]*)", text)  # git -C <the publish worktree>
+    assert [c for c in in_publish if c.startswith(("add", "push"))] == ["add docs/data", "push -q origin HEAD:main"]
+    assert set(re.findall(r"git -C \$repo (\w+)", text)) == {"fetch", "worktree"}  # the owner's checkout: read only
+    assert "reset -q --hard origin/main" in in_publish
+    # the hard reset only ever runs in the publish worktree, checked first
+    assert text.index("rev-parse --show-toplevel") < text.index("reset -q --hard")

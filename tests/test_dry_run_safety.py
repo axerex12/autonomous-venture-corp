@@ -170,3 +170,90 @@ def test_dry_run_publish_is_reported_not_performed(tmp_path: Path, no_network: l
     assert store.load_human_requests() == []  # no launch-post task for a dry-run product
     assert any(a.startswith("Publish ") for a in sprint.dry_run_actions)
     assert sprint.dry_run_actions[-1] == "Telegram: send the sprint digest to the owner"
+
+
+# --- watch mode: local backend, persistent sandbox, real Telegram, still a dry-run ---------------------------------
+
+def _watch_env(monkeypatch: pytest.MonkeyPatch, root: Path, *, backend: str = "local", watch: str = "true") -> None:
+    monkeypatch.chdir(root)
+    for var in ("AVC_STATE_DIR", "AVC_DOCS_DIR", "AVC_DRY_RUN_DIR", "AVC_DRY_RUN_SANDBOX"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AVC_ROOT_DIR", str(root))
+    monkeypatch.setenv("AVC_LLM_BACKEND", backend)
+    monkeypatch.setenv("AVC_LOCAL_WATCH_MODE", watch)
+    monkeypatch.setenv("AVC_DRY_RUN", "false")  # watch mode must stay a dry-run anyway
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+
+
+def test_watch_mode_stays_a_dry_run_keeps_one_sandbox_and_lets_only_telegram_through(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _production(tmp_path)
+    before = _tree_hash(root)
+    _watch_env(monkeypatch, root)
+    monkeypatch.setattr(cli, "build_free_llm_pool", lambda *a, **k: MockLLMClient())  # stands in for the local model
+    settings, store, _, telegram, orch = cli._build_runtime(dry_run_override=False)
+    assert settings.dry_run is True and settings.enable_playwright_check is False
+    assert settings.dry_run_sandbox == root / ".avc-dryrun" / "watch"
+    assert telegram.dry_run is False and orch.telegram.dry_run is False
+    assert telegram.label == "[WATCH / DRY-RUN] "  # no message can read as a live one
+    (settings.resolved_state_dir / "last_sprint.txt").write_text("kept", encoding="utf-8")
+    again, *_ = cli._build_runtime()
+    assert again.dry_run_sandbox == settings.dry_run_sandbox  # the next sprint builds on the last one
+    assert (again.resolved_state_dir / "last_sprint.txt").read_text(encoding="utf-8") == "kept"
+    after = {k: v for k, v in _tree_hash(root).items() if not k.startswith(".avc-dryrun")}
+    assert after == before
+
+
+@pytest.mark.parametrize("backend, watch", [("cloud", "true"), ("local", "false"), ("local", "true")],
+                         ids=["cloud", "local_without_watch", "mock_run_with_watch_set"])
+def test_without_local_watch_mode_telegram_stays_silent_and_each_dry_run_is_fresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str, watch: str
+) -> None:
+    root = _production(tmp_path)
+    _watch_env(monkeypatch, root, backend=backend, watch=watch)  # every case is a --mock-llm run
+    settings, _, _, telegram, orch = cli._build_runtime(dry_run_override=True, mock_llm=True)
+    assert settings.watch_mode is False and settings.dry_run is True
+    assert telegram.dry_run is True and orch.telegram.dry_run is True
+    assert settings.dry_run_sandbox.name != "watch"
+
+
+def test_a_watch_sandbox_whose_first_copy_stopped_halfway_is_copied_again(tmp_path: Path) -> None:
+    root = _production(tmp_path)
+    half = root / ".avc-dryrun" / "watch" / "state"
+    half.mkdir(parents=True)  # copytree stopped before ventures.json; no completion marker
+    settings = Settings(AVC_ROOT_DIR=root, AVC_DRY_RUN=True, AVC_LLM_BACKEND="local", AVC_LOCAL_WATCH_MODE=True)
+    sandbox = isolate_dry_run_storage(settings)
+    assert (sandbox / "state" / "ventures.json").read_text(encoding="utf-8") == "[]\n"
+    assert (sandbox / ".copied").exists()
+
+
+def test_a_telegram_failure_never_stops_a_sprint_or_shows_the_token(tmp_path: Path, monkeypatch, caplog) -> None:
+    token = "123456:SECRET-token"
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    tg = TelegramController(bot_token=token, chat_id="42", state_store=store,
+                            treasury=TreasuryManager(store, []), label="[WATCH / DRY-RUN] ")
+    sent: list = []
+
+    def reply(self, request, *args, **kwargs):
+        sent.append(request)
+        return httpx.Response(400 if request.method == "POST" else 401, request=request, text="bad")
+    monkeypatch.setattr(httpx.Client, "send", reply)
+    assert tg.send_message("x" * 5000) is False  # no exception
+    assert tg.process_updates() == []
+    assert json.loads(sent[0].content)["text"].startswith("[WATCH / DRY-RUN] ")
+    assert len(json.loads(sent[0].content)["text"]) == 4096  # Telegram's limit
+    assert token not in caplog.text and "400" in caplog.text
+
+
+def test_the_public_dashboard_has_no_local_paths_and_no_dry_run_page_links(tmp_path: Path) -> None:
+    from avc.models import VentureRecord, VentureType
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    store.save_ventures([VentureRecord(venture_id="ven_1", title="t", venture_type=VentureType.DIGITAL_PRODUCT,
+                                       artifact_dir=r"C:\Users\someone\x", bundle_path=r"C:\Users\someone\b.zip",
+                                       published_url="https://example.github.io/p/", dry_run=True)])
+    out = store.export_dashboard(dry_run=True, treasury_summary=TreasuryManager(store, []).summary())
+    text = out.read_text(encoding="utf-8")
+    assert "someone" not in text and "example.github.io" not in text
+    assert store.load_ventures()[0].artifact_dir == r"C:\Users\someone\x"  # only the public copy is stripped
