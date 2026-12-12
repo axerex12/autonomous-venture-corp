@@ -1,0 +1,83 @@
+/* CSS Variables for Light/Dark themes */
+:root {
+  --bg-color: #ffffff;
+  --text-color: #222222;
+  --accent-color: #0066ff;
+  --header-bg: #f5f5f5;
+  --button-bg: #0066ff;
+  --button-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-color: #1e1e1e;
+    --text-color: #e0e0e0;
+    --accent-color: #4da6ff;
+    --header-bg: #2b2b2b;
+    --button-bg: #4da6ff;
+    --button-text: #1e1e1e;
+  }
+}
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg-color);
+  color: var(--text-color);
+  line-height: 1.5;
+}
+header {
+  background: var(--header-bg);
+  padding: 1rem;
+  text-align: center;
+}
+header h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+header .tagline {
+  margin: 0.5rem 0 0;
+  font-weight: normal;
+  color: var(--accent-color);
+}
+main {
+  max-width: 800px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+section {
+  margin-bottom: 1.5rem;
+}
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: bold;
+}
+textarea, select, input[type="text"] {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  box-sizing: border-box;
+}
+button {
+  margin-right: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  cursor: pointer;
+}
+button:hover {
+  opacity: 0.9;
+}
+pre {
+  background: #f0f0f0;
+  padding: 1rem;
+  overflow-x: auto;
+  border-radius: 4px;
+}
+@media (max-width: 600px) {
+  header h1 {font-size: 1.5rem;}
+}

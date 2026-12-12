@@ -1,0 +1,1 @@
+const defaultTemplates = { 'Basic': 'Act as an expert assistant. Context: {{source}}. Task: {{task}}.', 'Summary': 'Summarize the following text in 3 bullet points: {{source}}' }; export default defaultTemplates;
