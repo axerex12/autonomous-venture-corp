@@ -1,0 +1,1 @@
+DebateDuel is a local-only browser app for debating. No data leaves your machine. Use the offline bot for practice. Export results as JSON/CSV.

@@ -1,0 +1,1 @@
+DebateDuel: Competitive Analytics. Install: run locally in browser. Test: python3 -m pytest tests/.
