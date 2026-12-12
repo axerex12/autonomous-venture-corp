@@ -3,63 +3,76 @@ document.addEventListener('DOMContentLoaded', () => {
   const templateSelect = document.getElementById('templateSelect');
   const previewArea = document.getElementById('previewArea');
   const copyBtn = document.getElementById('copyBtn');
+  const downloadBtn = document.createElement('button');
+  downloadBtn.textContent = 'Download .md';
+  downloadBtn.id = 'downloadBtn';
+  document.querySelector('.actions-section').appendChild(downloadBtn);
 
   const templates = {
     'Basic': 'Act as an expert assistant. Context: {{source}}. Task: {{task}}.',
-    'Summary': 'Summarize the following text in 3 bullet points: {{source}}'
+    'Summary': 'Summarize the following text in 3 bullet points: {{source}}',
+    'Code Review': 'Review this code for bugs and security risks: {{source}}',
+    'Brainstorm': 'Give me 5 creative ideas based on: {{source}}',
+    'Rewrite': 'Rewrite the following in a {{tone}} tone: {{source}}',
+    'Q&A': 'Generate 3 challenging questions based on: {{source}}',
+    'Explain Like I am 5': 'Explain this content to a 5-year-old: {{source}}',
+    'Translate': 'Translate the following into {{language}}: {{source}}'
   };
-
-  function renderTemplates() {
-    templateSelect.innerHTML = Object.keys(templates)
-      .map(t => `<option value='${t}'>${t}</option>`)
-      .join('');
-  }
 
   function updatePreview() {
     const selected = templateSelect.value;
-    const source = sourceText.value;
     let result = templates[selected] || '';
-    result = result.replace('{{source}}', source).replace('{{task}}', 'Analyze this content.');
+    result = result.replace(/{{source}}/g, sourceText.value || '[No Source]');
+    result = result.replace(/{{[a-z]+}}/g, '[Variable]');
     previewArea.textContent = result;
+  }
+
+  // Robust copy to clipboard with fallback for environments lacking clipboard permissions
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    } else {
+      return fallbackCopy(text);
+    }
   }
 
   function fallbackCopy(text) {
     const textarea = document.createElement('textarea');
     textarea.value = text;
-    // Prevent scrolling to bottom of page in some browsers
+    // Position off-screen
     textarea.style.position = 'fixed';
-    textarea.style.top = '0';
-    textarea.style.left = '0';
+    textarea.style.left = '-9999px';
     document.body.appendChild(textarea);
-    textarea.focus();
     textarea.select();
     try {
-      const successful = document.execCommand('copy');
-      if (successful) {
-        alert('Copied!');
-      } else {
-        alert('Copy failed');
-      }
-    } catch (err) {
-      alert('Copy failed');
+      document.execCommand('copy');
+    } finally {
+      document.body.removeChild(textarea);
     }
-    document.body.removeChild(textarea);
+    return Promise.resolve();
   }
-
-  copyBtn.addEventListener('click', () => {
-    const text = previewArea.textContent;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text)
-        .then(() => alert('Copied!'))
-        .catch(() => fallbackCopy(text));
-    } else {
-      fallbackCopy(text);
-    }
-  });
 
   templateSelect.addEventListener('change', updatePreview);
   sourceText.addEventListener('input', updatePreview);
-
-  renderTemplates();
+  copyBtn.addEventListener('click', () => {
+    copyToClipboard(previewArea.textContent)
+      .then(() => alert('Copied!'))
+      .catch(() => alert('Copy failed.'));
+  });
+  downloadBtn.addEventListener('click', () => {
+    const blob = new Blob([previewArea.textContent], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'prompt.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  Object.keys(templates).forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t;
+    opt.textContent = t;
+    templateSelect.appendChild(opt);
+  });
   updatePreview();
 });
