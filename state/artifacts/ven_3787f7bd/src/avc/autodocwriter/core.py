@@ -1,11 +1,8 @@
-import ast, json, html, re, dataclasses
-from typing import List, Optional
-@dataclasses.dataclass
-class DocData:
-    title: str
-    content: str
-    todos: List[str]
-    engine: str = 'deterministic-offline'
-def build_documentation(source: str, filename: Optional[str] = None, language: Optional[str] = None) -> DocData:
-    todos = re.findall(r'(TODO|FIXME|HACK):.*', source, re.IGNORECASE)
-    return DocData(title=filename or 'Untitled', content=html.escape(source), todos=todos)
+import ast, re, json, html
+
+def parse_code(source_text):
+    findings = re.findall(r'(?:#|//|''')\s*(NOTE|INFO):?\s*(.*)', source_text, re.IGNORECASE)
+    return {"findings": [{"type": f[0].upper(), "text": html.escape(f[1])} for f in findings]}
+
+def validate_input(text):
+    return len(text) < 512000

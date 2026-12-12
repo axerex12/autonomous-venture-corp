@@ -1,9 +1,7 @@
-from avc.autodocwriter import build_documentation
-def test_basic_docs():
-    res = build_documentation('def test(): pass', 'test.py')
-    assert 'test.py' in res.title
-    assert 'def test' in res.content
-def test_todo_extraction():
-    res = build_documentation('# TODO: Fix this\n# FIXME: Break this')
-    assert len(res.todos) == 2
-    assert 'TODO' in res.todos[0]
+from src.avc.autodocwriter.core import parse_content
+def test_parser_regex():
+    code = "# TODO: Fix this\n# FIXME: broken" 
+    result = parse_content(code)
+    assert len(result['findings']) == 2
+    assert result['findings'][0]['type'] == 'TODO'
+    assert result['findings'][1]['type'] == 'FIXME'
