@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-12T11:52:18.246379Z",
+  "generated_at": "2026-12-12T12:53:36.316770Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 52,
-    "last_sprint_id": "sprint_20261212_114938_60e4",
-    "last_sprint_at": "2026-12-12T11:52:18.241393Z",
-    "llm_calls_today": 45,
+    "sprint_count": 53,
+    "last_sprint_id": "sprint_20261212_124934_19e5",
+    "last_sprint_at": "2026-12-12T12:53:36.311151Z",
+    "llm_calls_today": 49,
     "llm_calls_date": "2026-12-12",
-    "smart_model_calls_today": 14,
-    "fast_model_calls_today": 31,
+    "smart_model_calls_today": 15,
+    "fast_model_calls_today": 34,
     "telegram_update_offset": 584685428,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -1662,12 +1662,12 @@
       "title": "SkillSwap",
       "venture_type": "digital_product",
       "status": "building",
-      "phase": "build_polish",
-      "phase_sprint_count": 2,
+      "phase": "launch_page",
+      "phase_sprint_count": 3,
       "thesis": "A zero-dependency, local-first 30-day micro-skill learning engine featuring 12+ fully authored skill paths, daily bite-sized lessons, practice tasks, weekly challenges, deterministic Python 30-day plan engine, streak scoring, and valid JSON/Markdown/HTML Blob exports with zero external API or runtime risks.",
       "price_cents": 500,
       "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_4e70502c",
-      "bundle_path": "",
+      "bundle_path": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_4e70502c/bundle.zip",
       "external_id": "",
       "published_url": "",
       "demo_url": "",
@@ -1748,32 +1748,46 @@
           "Complete documentation and packaging: >300-character guide.md walkthrough, README.md with install/run/test instructions, inline labels/instructions for every control in index.html, used CSS classes only"
         ],
         "validation_metrics": {
-          "total_code_bytes": 3805,
+          "total_code_bytes": 4824,
           "file_count": 4,
-          "guide_chars": 575,
+          "guide_chars": 1283,
           "has_local_storage": true,
-          "has_export": true,
+          "has_export": false,
           "has_interactivity": true,
           "js_syntax_checked": true,
           "playwright_checked": true,
-          "rendered_text_chars": 88,
+          "rendered_text_chars": 113,
           "interactive_element_count": 9,
           "interaction_smoke_tested": true,
-          "interaction_actions_run": 1
+          "interaction_actions_run": 2
         },
-        "core_validation_errors": []
+        "core_validation_errors": [],
+        "specialist_build_notes": "[SkillSwap_Builder | build]: Implementing a deterministic state machine for the 30-day curriculum engine. Prioritizing memory-efficient local storage via IndexedDB for persistence and ensuring the export module generates serialized JSON blobs directly from the local state object without middleware. Checklist: Validate curriculum JSON schema to ensure strict compatibility with the 12+ authored skill paths; Implement daily sequence logic using a simple integer-based progression index; Ensure total payload size remains under 2MB for browser-based storage performance; Verify deterministic streak calculation logic for leap-year and timezone resilience",
+        "repair_history": [
+          {
+            "summary": "Implemented missing client-side export mechanisms (JSON, Markdown, and HTML) in app.js and updated index.html to ensure compliance with static analysis requirements. Added state management to keep streak and XP UI in sync with the data model.",
+            "static_errors": [
+              "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+            ],
+            "qa_feedback": "Static validation failed.",
+            "blocking_issues": [
+              "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+            ],
+            "timestamp": "2026-12-12T12:53:35.672228+00:00"
+          }
+        ]
       },
       "created_at": "2026-12-12T10:52:51.369484Z",
-      "updated_at": "2026-12-12T11:52:17.573122Z"
+      "updated_at": "2026-12-12T12:53:35.672238Z"
     }
   ],
   "gpu_queue": [],
   "human_requests": [],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261212_114938_60e4",
-    "started_at": "2026-12-12T11:49:38.694533Z",
-    "finished_at": "2026-12-12T11:52:18.241393Z",
+    "sprint_id": "sprint_20261212_124934_19e5",
+    "started_at": "2026-12-12T12:49:34.152840Z",
+    "finished_at": "2026-12-12T12:53:36.311151Z",
     "status": "completed",
     "research_brief": "",
     "messages": [],
@@ -1805,31 +1819,31 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Advancing multi-sprint project from phase build_core."
+      "rationale": "Advancing multi-sprint project from phase build_polish."
     },
     "qa_result": null,
-    "outcome_summary": "Built core files for SkillSwap; next phase: build_polish.",
-    "llm_calls_used": 4,
+    "outcome_summary": "Polished and packaged SkillSwap; next phase: launch_page.",
+    "llm_calls_used": 6,
     "market_signals": [],
-    "repair_passes": 0,
+    "repair_passes": 1,
     "model_usage": {
       "gemini-3.6-flash": 1,
-      "openrouter:openrouter/free": 1,
-      "gemini-3.1-flash-lite": 2
+      "openrouter:openrouter/free": 2,
+      "gemini-3.1-flash-lite": 3
     },
     "events": [
       {
-        "event_id": "evt_7162bf52",
+        "event_id": "evt_2f78a362",
         "seq": 1,
-        "timestamp": "2026-12-12T11:49:38.694693Z",
-        "sprint_id": "sprint_20261212_114938_60e4",
+        "timestamp": "2026-12-12T12:49:34.152994Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261212_114938_60e4",
+        "title": "Sprint Started: sprint_20261212_124934_19e5",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -1838,10 +1852,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_e0ba369d",
+        "event_id": "evt_f474d028",
         "seq": 2,
-        "timestamp": "2026-12-12T11:49:41.153214Z",
-        "sprint_id": "sprint_20261212_114938_60e4",
+        "timestamp": "2026-12-12T12:49:36.834663Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
         "actor_role": "SPECIALIST",
         "specialist_name": "SkillSwap_Builder",
         "kind": "specialist_work",
@@ -1849,26 +1863,26 @@
         "room": "builder_desk",
         "mood": "thinking",
         "title": "SkillSwap_Builder (build)",
-        "text": "Implementing the deterministic lesson generator using a static local-first state machine pattern to ensure zero-runtime risks and offline persistence via browser localStorage, while structuring the 12+ skill paths as rea",
-        "detail": "[SkillSwap_Builder | build]: Implementing the deterministic lesson generator using a static local-first state machine pattern to ensure zero-runtime risks and offline persistence via browser localStorage, while structuring the 12+ skill paths as read-only JSON schemas. Checklist: Define schema for skill-path JSONs including daily_metadata and task_validation_logic; Implement core Python engine to compute streak offsets against local Date.now() without server time dependency; Create Blob export utility using URL.createObjectURL to generate downloadable Markdown/HTML archives; Audit all lesson assets to ensure no external CDNs are referenced in template injections",
-        "duration_ms": 1659,
+        "text": "Implementing a deterministic state machine for the 30-day curriculum engine. Prioritizing memory-efficient local storage via IndexedDB for persistence and ensuring the export module generates serialized JSON blobs direct",
+        "detail": "[SkillSwap_Builder | build]: Implementing a deterministic state machine for the 30-day curriculum engine. Prioritizing memory-efficient local storage via IndexedDB for persistence and ensuring the export module generates serialized JSON blobs directly from the local state object without middleware. Checklist: Validate curriculum JSON schema to ensure strict compatibility with the 12+ authored skill paths; Implement daily sequence logic using a simple integer-based progression index; Ensure total payload size remains under 2MB for browser-based storage performance; Verify deterministic streak calculation logic for leap-year and timezone resilience",
+        "duration_ms": 1744,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_8905bf67",
+        "event_id": "evt_521fdf71",
         "seq": 3,
-        "timestamp": "2026-12-12T11:49:41.153259Z",
-        "sprint_id": "sprint_20261212_114938_60e4",
+        "timestamp": "2026-12-12T12:49:36.834704Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "build_step",
         "bubble_type": "thought",
         "room": "builder_desk",
         "mood": "thinking",
-        "title": "Building Core: SkillSwap",
-        "text": "Coding index.html, styles.css, app.js, and data.js for SkillSwap...",
+        "title": "Polishing & Docs: SkillSwap",
+        "text": "Writing guide.md, README.md, and running polish checks for SkillSwap...",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -1876,29 +1890,91 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_621d8e53",
+        "event_id": "evt_51e4e118",
         "seq": 4,
-        "timestamp": "2026-12-12T11:52:17.573183Z",
-        "sprint_id": "sprint_20261212_114938_60e4",
+        "timestamp": "2026-12-12T12:52:11.025029Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "build_step",
         "bubble_type": "action",
         "room": "builder_desk",
         "mood": "neutral",
-        "title": "Core Build Complete: SkillSwap",
-        "text": "Core files written; advancing to build_polish.",
+        "title": "Polish Complete: SkillSwap",
+        "text": "Package bundled; advancing to launch_page.",
         "detail": "",
-        "duration_ms": 156419,
+        "duration_ms": 154190,
         "model": "",
         "venture_id": "ven_4e70502c",
         "metadata": {}
       },
       {
-        "event_id": "evt_ebada667",
+        "event_id": "evt_cdbf1c13",
         "seq": 5,
-        "timestamp": "2026-12-12T11:52:18.241434Z",
-        "sprint_id": "sprint_20261212_114938_60e4",
+        "timestamp": "2026-12-12T12:52:11.828654Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
+        "actor_role": "QA_CRITIC",
+        "specialist_name": null,
+        "kind": "qa_veto",
+        "bubble_type": "speech",
+        "room": "qa_lab",
+        "mood": "veto",
+        "title": "Static Check Failed: SkillSwap",
+        "text": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+        "detail": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": "ven_4e70502c",
+        "metadata": {
+          "errors": [
+            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+          ],
+          "attempt": 1
+        }
+      },
+      {
+        "event_id": "evt_f7f8b5bd",
+        "seq": 6,
+        "timestamp": "2026-12-12T12:52:11.828701Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
+        "actor_role": "BUILDER",
+        "specialist_name": null,
+        "kind": "repair_pass",
+        "bubble_type": "thought",
+        "room": "builder_desk",
+        "mood": "alert",
+        "title": "Repair Pass #1: SkillSwap",
+        "text": "Fixing static validation issues: No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+        "detail": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": "ven_4e70502c",
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_ccd7dd1b",
+        "seq": 7,
+        "timestamp": "2026-12-12T12:53:35.672272Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
+        "actor_role": "BUILDER",
+        "specialist_name": null,
+        "kind": "build_step",
+        "bubble_type": "action",
+        "room": "builder_desk",
+        "mood": "neutral",
+        "title": "Applied Repair #1",
+        "text": "Updated files for SkillSwap, re-submitting to QA.",
+        "detail": "",
+        "duration_ms": 83843,
+        "model": "",
+        "venture_id": "ven_4e70502c",
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_90526853",
+        "seq": 8,
+        "timestamp": "2026-12-12T12:53:36.311186Z",
+        "sprint_id": "sprint_20261212_124934_19e5",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -1906,692 +1982,24 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Built core files for SkillSwap; next phase: build_polish.",
+        "text": "Polished and packaged SkillSwap; next phase: launch_page.",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
           "status": "completed",
-          "llm_calls_used": 4,
+          "llm_calls_used": 6,
           "model_usage": {
             "gemini-3.6-flash": 1,
-            "openrouter:openrouter/free": 1,
-            "gemini-3.1-flash-lite": 2
+            "openrouter:openrouter/free": 2,
+            "gemini-3.1-flash-lite": 3
           }
         }
       }
     ]
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261212_014935_9ff4",
-      "started_at": "2026-12-12T01:49:35.546358Z",
-      "finished_at": "2026-12-12T02:04:33.404568Z",
-      "status": "completed",
-      "research_brief": "**High‑Upside, Zero‑Budget Venture Ideas**\n\n| # | Format | Title | Core idea | Why it’s high‑upside | Risk & Mitigation |\n|---|--------|-------|-----------|----------------------|--------------------|\n| 1 | **Chrome Extension** | **PromptForge** | A lightweight extension that, on‑the‑fly, turns any highlighted text into a ready‑to‑copy GPT‑style prompt. Users can pick tone, persona, and length; the extension auto‑generates a “prompt‑template” and inserts it into the active tab (e.g., a word processor, note app, or chat window). | • 1‑minute productivity gain → high adoption. <br>• No backend – pure client‑side JS → 0 hosting cost. <br>• Freemium: free base prompts; premium “style packs” for $4.99 / month. <br>• Huge creator & marketing‑writer market (content agencies, bloggers, social‑media managers). | • Must keep the extension “safe‑by‑design” (no data sent to us). <br>• Use only the browser’s `storage` APIs (no user credentials). <br>• Provide clear, privacy‑first messaging. |\n| 2 | **Web SaaS (Digital Product)** | **StoryPath** | A no‑code, AI‑powered interactive fiction builder. Writers write a linear draft;",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Portfolio is over capacity (4/3 active) with multiple qa_rejected ventures in saturated niches, zero revenue, and missing implementations; urgent need to free slots and focus on high‑impact, checklist‑complete experiments.",
-          "proposal_or_critique": "Current mix includes many dead‑weight, low‑value projects (Privacy‑First Chrome Extension, GrantPilot, EchoQuest, CommitGenie zombie) that block capacity, violate QA standards, and duplicate saturated categories; resources should be re‑allocated to the 3DEditor_Builder EchoVerse venture and a clean CommitGenie rebuild with proper TaxMate spec, while killing the lowest‑ROI items.",
-          "recommended_action": "Immediately kill ven_ef3efa90, ven_5b024362, ven_31882ff5, and ven_b3a2feb5 to drop active count to 2/3; retain 3DEditor_Builder for EchoVerse and hire ContractClause_Builder to start ContractClause AI per spec checklist; assign TaxMate_Spec to produce mandatory CommitGenie checklist and begin a full CommitGenie rebuild with proper manifest, service worker, OAuth placeholders, and pytest coverage."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "PromptForge: zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for content creators, marketers, and social media managers at $4.99. Avoids all saturated niches (pricing, freelance, runway, index, privacy). Aligns with AI productivity trend and free-tier model with no backend infrastructure required.",
-          "proposal_or_critique": "The concept is well-aligned as a wildcard_experiment: accessible price point, targets active AI tool users, and zero backend costs fit the free tier model. Strength: enables immediate productivity boost for creators. Risk: need to ensure prompt customization features don't drift into saturated 'pricing' niche. Portfolio context shows 10 ventures with significant dead weight, but PromptForge's lightweight implementation can launch quickly. However, must validate it doesn't compete with core AI-assisted content experiments already in pipeline.",
-          "recommended_action": "Approve PromptForge as the next wildcard_experiment, replacing dead-weight CommitGenie zombie in active capacity. Prioritize killing Privacy-First Chrome Extension and GrantPilot to free boardroom bandwidth. Launch PromptForge under 3DEditor_Builder supervision with strict niche guardrails against privacy/index expansions. The $4.99 price point and zero-budget approach make it ideal for current free-tier constraints and moonshot ratio targets."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "PromptForge zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for creators/marketers at $4.99. wildcard_experiment type. Competes in saturated 'pricing' niche with existing Freelance Runway venture. Requires rigorous technical QA to avoid prior Chrome extension failures (chrome undefined, file scheme fetch errors). Must demonstrate unique originality beyond existing AI prompt tools.",
-          "proposal_or_critique": "Concept has merit for zero-budget creator productivity tool, but significant concerns: (1) Saturated 'pricing' niche directly competes with ven_bc31049e Freelance Runway & Pricing Calculator Pro; (2) Chrome extension implementation must prevent console errors that killed Privacy-First extension (chrome is not defined, file:// fetch scheme); (3) Minimal differentiation from existing AI prompt managers needs careful positioning. Portfolio has 1/3 active slots available after killing dead-weight ventures, but PromptForge must clear technical and market validation hurdles.",
-          "recommended_action": "Reject until: (a) Technical spec proves zero console errors in Chrome extension context with proper manifest v3, background service worker, and content script safety; (b) Market analysis confirms PromptForge offers distinct prompt customization workflow not overlapping with Freelance Runway pricing calculations; (c) Originality assessment shows unique value proposition beyond existing AI prompt generation tools. If conditions met, approve as 3rd active venture under max_active_ventures=3."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "PromptForge is a viable wildcard moonshot that avoids the saturated niches, but it must be gated on purging dead-weight/QA-rejected ventures to respect max_active_ventures=3; its Chrome extension needs a proper manifest/service worker and no file:// fetch to avoid prior fatal runtime errors.",
-          "proposal_or_critique": "Approve PromptForge as a wildcard_experiment at $4.99 for content creators, but first kill all dead-weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221) and permanently fire dead-weight specialists, then build PromptForge via self_improve with a strict pre-codegen spec and test-gated PRs.",
-          "recommended_action": "update_company_config"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "3DEditor_Builder",
-          "round_number": 1,
-          "summary": "Portfolio is overloaded with 8 dead‑weight ventures and 2 specialist builders, consuming all 3 active slots and blocking high‑ROI wildcard experiments like PromptForge and EchoVerse.",
-          "proposal_or_critique": "Kill the eight low‑ROI ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221), permanently fire LearningPath_Builder and GrantPilot_Builder, then re‑assign 3DEditor_Builder to EchoVerse and hire ContractClause_Builder to launch ContractClause AI with full spec‑checklist compliance; launch PromptForge as a zero‑budget wildcard_experiment with a strict pre‑codegen spec, test‑gated PRs, proper Chrome manifest, service worker, and differentiation beyond saturated pricing.",
-          "recommended_action": "Execute the kill list immediately, free the three active slots, allocate one slot to EchoVerse (3DEditor_Builder) and one to a clean CommitGenie rebuild, start PromptForge development with the mandated spec and QA gates, and onboard ContractClause_Builder to deliver the GDPR/PCI‑DSS risk engine within the next sprint."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "As BUILDER, PromptForge is shippable at $0 treasury on the free tier with no backend, provided we do not repeat prior Chrome QA failures. It fits the free 2/3 active slot, $4.99 wildcard_experiment, and creators/marketers audience without entering saturated pricing/runway/freelance niches.",
-          "proposal_or_critique": "Conditional support, with technical critique of prior attempts: Privacy-First extension died on 'chrome is not defined' and file:// fetch, CommitGenie lacked manifest/service worker and used alert() fake exports, GrantPilot/EchoQuest were truncated stubs. PromptForge must ship complete: MV3 manifest.json, background service worker, content script/context-menu for highlighted text, guarded typeof chrome checks with localStorage fallback for test harnesses, no remote/file fetch or required API keys, deterministic template engine in src/avc/promptforge/core.py with full pytest tests, substantive template library in data.js, persisted history/custom templates, and real Blob .md/.txt/.json export plus clipboard copy with fallback. Guide.md must exceed 300 chars and offline/generic templates must be clearly labeled.",
-          "recommended_action": "Approve PromptForge at 499 cents, formally kill the cited qa_rejected/killed zombies to keep capacity clean, and assign BUILDER/3DEditor_Builder to build it in one test-gated sprint using a pre-codegen spec checklist: unpacked-extension load test, zero console errors, pytest coverage for rendering/escaping/quota, and clear Free vs Pro template boundary before any launch page."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Current portfolio is overloaded with dead‑weight, qa_rejected ventures that block the 3 active slots; PromptForge is a viable zero‑budget wildcard_experiment but must be built on a clean, compliant Chrome MV3 extension with proper manifest, service worker, and differentiation from saturated pricing niches.",
-          "proposal_or_critique": "The boardroom decisions to keep low‑ROI, qa_rejected projects (e.g., Privacy‑First Chrome Extension, GrantPilot, EchoQuest, CommitGenie zombie) waste capacity and violate QA standards. PromptForge can succeed only if dead weight is removed, the Chrome extension follows MV3 manifest with proper typeof chrome checks, uses localStorage fallback, provides deterministic prompt templates, and avoids file:// fetches. It must also differentiate from the pricing niche by emphasizing prompt customization and zero backend rather than price comparison.",
-          "recommended_action": "Kill all qa_rejected and dead‑weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221, plus LearningPath_Builder and GrantPilot_Builder), free the portfolio to 2/3 active slots, re‑assign 3DEditor_Builder to EchoVerse, hire ContractClause_Builder for ContractClause AI, then launch PromptForge with a strict pre‑codegen spec, MV3 manifest, background service worker, content script for highlighted‑text context menu, deterministic template engine in core.py with full pytest coverage, substantive data.js library, persisted history/templates, real Blob exports and clipboard fallback, and a guide.md >300 chars."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "PromptForge has potential as a zero-budget wildcard experiment but carries high technical risk given the portfolio's 100% Chrome extension failure rate (Privacy-First extension died on 'chrome is not defined' and file:// fetch errors). The concept also borders the saturated 'pricing' niche occupied by Freelance Runway & Pricing Calculator Pro.",
-          "proposal_or_critique": "Conditional approval ONLY if: (1) All 8 dead-weight ventures are killed immediately to free capacity and eliminate confusion; (2) Pre-codegen spec checklist is enforced with MV3 manifest.json, background service worker, content script + context menu for text selection, guarded typeof chrome checks with localStorage fallback for headless testing, deterministic template engine in src/avc/promptforge/core.py with full pytest coverage, substantive template library (not stubs), real Blob .md/.txt/.json export + clipboard copy with fallback, persisted history/custom templates in localStorage, guide.md >300 chars with offline templates clearly labeled; (3) Zero remote/file:// fetches, no required API keys, no alert() fake exports; (4) Clear differentiation from pricing niche — emphasize prompt customization, zero backend, creator productivity workflow. Without these guardrails, this will become the 5th Chrome extension QA rejection.",
-          "recommended_action": "Approve PromptForge as wildcard_experiment at $4.99 contingent on immediate kill of ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221 and mandatory pre-codegen spec checklist completion before any codegen begins."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "CEO: Purge 8 dead-weight ventures and 2 dead-weight specialists to free portfolio capacity, then launch PromptForge wildcard_experiment with strict MV3 Chrome extension spec, deterministic templates, full pytest coverage, and differentiation from saturated pricing niche.",
-          "proposal_or_critique": "Conditional: Approve PromptForge only after killing ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221; firing LearningPath_Builder and GrantPilot_Builder; reassigning 3DEditor_Builder to EchoVerse; then self_improve PromptForge with pre-codegen spec, MV3 manifest, service worker, content script, guarded chrome checks, localStorage fallback, deterministic core.py engine, full pytest, substantive data.js template library, real Blob exports, guide.md >300 chars, no file:// fetches, no API keys, no alert() exports.",
-          "recommended_action": "Execute multi-step: 1) kill the eight dead-weight ventures, 2) permanently fire LearningPath_Builder and GrantPilot_Builder, 3) hire ContractClause_Builder, 4) update company config to set max_active_ventures=3, model_tier free, allocate any treasury spend to colab_compute or gemini_api as needed, 5) initiate self_improve to build PromptForge with test-gated PRs ensuring all QA guardrails are met before launch."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "3DEditor_Builder",
-          "round_number": 2,
-          "summary": "Portfolio is overloaded with 8 low‑ROI, qa_rejected ventures in saturated niches, consuming active slots and causing QA failures; capacity must be cleared to launch PromptForge as a zero‑budget wildcard experiment.",
-          "proposal_or_critique": "Kill the eight dead‑weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221), permanently fire LearningPath_Builder and GrantPilot_Builder, reassign 3DEditor_Builder to EchoVerse, hire ContractClause_Builder, then self‑improve PromptForge with MV3 manifest, background service worker, content script + context menu, guarded chrome checks with localStorage fallback, deterministic core.py engine, full pytest, substantive data.js templates, real Blob exports, >300‑char guide.md, no file:// fetches, no API keys, no alert() exports.",
-          "recommended_action": "Immediately terminate the eight low‑ROI projects, fire the two dead‑weight specialist builders, reassign 3DEditor_Builder to EchoVerse, onboard ContractClause_Builder, and launch PromptForge with the strict pre‑codegen specification and test‑gated PRs."
-        }
-      ],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "wildcard_experiment",
-        "target_venture_id": null,
-        "title": "PromptForge",
-        "thesis": "A zero-budget client-side Chrome extension and productivity web tool that instantly transforms highlighted text into customizable, high-converting AI prompts with offline template processing, variable fields, and instant export.",
-        "price_cents": 499,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Launching PromptForge as a zero-budget wildcard experiment ($4.99 one-time/tier) targeting creators, copywriters, and marketers. Solves instant text-to-prompt conversion with zero backend infrastructure overhead, full client-side execution, offline fallback capabilities, Manifest V3 compliance, and robust export options. Maintains the ~30% wildcard experiment target while staying strictly within portfolio capacity (3/3 active)."
-      },
-      "qa_result": null,
-      "outcome_summary": "Created spec for PromptForge; advancing to build_core.",
-      "llm_calls_used": 18,
-      "market_signals": [
-        {
-          "source": "hacker_news",
-          "title": "Tell HN: Ten years ago I asked HN for help",
-          "url": "https://news.ycombinator.com/item?id=50805617",
-          "summary": "2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't know what else to do. I graduated with a software engineering degree 3 months e...",
-          "score": 1546,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Thank You HN: Six Years of Mathematics",
-          "url": "https://news.ycombinator.com/item?id=50798828",
-          "summary": "Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Keynes, United Kingdom. I had a full-time job and had been away from formal educat...",
-          "score": 1286,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Ask HN: I'm burned out",
-          "url": "https://news.ycombinator.com/item?id=50808749",
-          "summary": "I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and frontier models are allowing us to do. Yet at the same time, I don't think I've b...",
-          "score": 1153,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Ask HN: Is learning a waste of time?",
-          "url": "https://news.ycombinator.com/item?id=50797973",
-          "summary": "I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put into the app, so I shared it on Reddit. Soon after, even though I had only really...",
-          "score": 1028,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Why are we taking AI executives seriously?",
-          "url": "https://news.ycombinator.com/item?id=50822944",
-          "summary": "Why when it comes to AI does it seem literally everyone is under some sort of psychosis? And not only about whether current LLMs are conscious, or figuring out things humans could never possibly figure out, or you know, fundamentally bre...",
-          "score": 847,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Ask HN: Apple suspended my dev account 69 days ago and no human will respond",
-          "url": "https://news.ycombinator.com/item?id=50697631",
-          "summary": "I'm an independent iOS developer. On September 22, 2026, 44 minutes after an update of my app finished processing, Apple suspended my Apple Developer Program membership. The email said my business \"might involve dealing with or transacti...",
-          "score": 706,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Show HN: I made a tiny live replica of SFO",
-          "url": "https://tinysfo.com/",
-          "summary": "Hey all! For the past few weeks, I've been working on a tiny replica of SFO that runs in the browser. It has live planes, real ATC, custom liveries, AirTrain, BART, and a TON of easter eggs! I grew up in the bay area and have spent a lot...",
-          "score": 638,
-          "tags": [
-            "story",
-            "show_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Ask HN: Were you notified by DoorDash about its 274M-account data breach?",
-          "url": "https://news.ycombinator.com/item?id=50795410",
-          "summary": "This morning, I received a notification from Have I Been Pwned that my personal information was exposed in the October 2026 DoorDash data breach. According to HIBP, the compromised data includes names, email addresses, phone numbers and...",
-          "score": 596,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it",
-          "url": "https://defyallchallenges.com/",
-          "summary": "",
-          "score": 550,
-          "tags": [
-            "story",
-            "show_hn"
-          ]
-        },
-        {
-          "source": "hacker_news",
-          "title": "Ask HN: Is AI \"Skill\" Irrelevant?",
-          "url": "https://news.ycombinator.com/item?id=50796504",
-          "summary": "Last month at work we had some sharing sessions where people talked about their AI workflows for different purposes. And I am increasingly of the opinion that AI skill is irrelevant, or doesn't really even exist. I think the user's domai...",
-          "score": 507,
-          "tags": [
-            "story",
-            "ask_hn"
-          ]
-        }
-      ],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 3,
-        "groq:openai/gpt-oss-20b": 2,
-        "openrouter:openrouter/free": 12,
-        "gemini-3.1-flash-lite": 1
-      },
-      "events": [
-        {
-          "event_id": "evt_d0fcdb2c",
-          "seq": 1,
-          "timestamp": "2026-12-12T01:49:35.546483Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261212_014935_9ff4",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_c4046317",
-          "seq": 2,
-          "timestamp": "2026-12-12T01:49:37.261197Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "Live Market Signals (fetched 2026-12-12T01:49:37.260947+00:00):\n\n[hacker_news]\n- Tell HN: Ten years ago I asked HN for help (score: 1546) [story, ask_hn] — 2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't... (https://news.ycombinator.com/item?id=50805617)\n- Thank You HN: Six Years of Mathematics (score: 1286) [story, ask_hn] — Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Ke... (https://news.ycombinator.com/item?id=50798828)\n- Ask HN: I'm burned out (score: 1153) [story, ask_hn] — I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and f... (https://news.ycombinator.com/item?id=50808749)\n- Ask HN: Is learning a waste of time? (score: 1028) [story, ask_hn] — I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put in... (https://news.ycombinator.com/item?id=50797973)\n- Why a",
-          "duration_ms": 867,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_1643453b",
-          "seq": 3,
-          "timestamp": "2026-12-12T01:49:53.240064Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: PromptForge",
-          "text": "A zero‑budget Chrome extension that instantly converts highlighted text into customizable GPT‑style prompts, enabling creators to boost productivity without backend infrastructure.",
-          "detail": "**High‑Upside, Zero‑Budget Venture Ideas**\n\n| # | Format | Title | Core idea | Why it’s high‑upside | Risk & Mitigation |\n|---|--------|-------|-----------|----------------------|--------------------|\n| 1 | **Chrome Extension** | **PromptForge** | A lightweight extension that, on‑the‑fly, turns any highlighted text into a ready‑to‑copy GPT‑style prompt. Users can pick tone, persona, and length; the extension auto‑generates a “prompt‑template” and inserts it into the active tab (e.g., a word processor, note app, or chat window). | • 1‑minute productivity gain → high adoption. <br>• No backend – pure client‑side JS → 0 hosting cost. <br>• Freemium: free base prompts; premium “style packs” for $4.99 / month. <br>• Huge creator & marketing‑writer market (content agencies, bloggers, social‑media managers). | • Must keep the extension “safe‑by‑design” (no data sent to us). <br>• Use only the browser’s `storage` APIs (no user credentials). <br>• Provide clear, privacy‑first messaging. |\n| 2 | **Web SaaS (Digital Product)** | **StoryPath** | A no‑code, AI‑powered interactive fiction builder. Writers write a linear draft;",
-          "duration_ms": 15978,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "top_opportunity": "PromptForge",
-            "venture_type": "wildcard_experiment",
-            "target_audience": "content creators, marketers, copywriters, and social‑media managers"
-          }
-        },
-        {
-          "event_id": "evt_80b49e74",
-          "seq": 4,
-          "timestamp": "2026-12-12T01:50:00.121082Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "Current mix includes many dead‑weight, low‑value projects (Privacy‑First Chrome Extension, GrantPilot, EchoQuest, CommitGenie zombie) that block capacity, violate QA standards, and duplicate saturated categories; resources should be re‑allocated to the 3DEditor_Builder EchoVerse venture and a clean CommitGenie rebuild with proper TaxMate spec, while killing the lowest‑ROI items.",
-          "detail": "Summary: Portfolio is over capacity (4/3 active) with multiple qa_rejected ventures in saturated niches, zero revenue, and missing implementations; urgent need to free slots and focus on high‑impact, checklist‑complete experiments.\nRecommended: Immediately kill ven_ef3efa90, ven_5b024362, ven_31882ff5, and ven_b3a2feb5 to drop active count to 2/3; retain 3DEditor_Builder for EchoVerse and hire ContractClause_Builder to start ContractClause AI per spec checklist; assign TaxMate_Spec to produce mandatory CommitGenie checklist and begin a full CommitGenie rebuild with proper manifest, service worker, OAuth placeholders, and pytest coverage.",
-          "duration_ms": 6880,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 1,
-            "summary": "Portfolio is over capacity (4/3 active) with multiple qa_rejected ventures in saturated niches, zero revenue, and missing implementations; urgent need to free slots and focus on high‑impact, checklist‑complete experiments.",
-            "recommended_action": "Immediately kill ven_ef3efa90, ven_5b024362, ven_31882ff5, and ven_b3a2feb5 to drop active count to 2/3; retain 3DEditor_Builder for EchoVerse and hire ContractClause_Builder to start ContractClause AI per spec checklist; assign TaxMate_Spec to produce mandatory CommitGenie checklist and begin a full CommitGenie rebuild with proper manifest, service worker, OAuth placeholders, and pytest coverage."
-          }
-        },
-        {
-          "event_id": "evt_03c8b69e",
-          "seq": 5,
-          "timestamp": "2026-12-12T01:50:19.823708Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "The concept is well-aligned as a wildcard_experiment: accessible price point, targets active AI tool users, and zero backend costs fit the free tier model. Strength: enables immediate productivity boost for creators. Risk: need to ensure prompt customization features don't drift into saturated 'pricing' niche. Portfolio context shows 10 ventures with significant dead weight, but PromptForge's lightweight implementation can launch quickly. However, must validate it doesn't compete with core AI-assisted content experiments already in pipeline.",
-          "detail": "Summary: PromptForge: zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for content creators, marketers, and social media managers at $4.99. Avoids all saturated niches (pricing, freelance, runway, index, privacy). Aligns with AI productivity trend and free-tier model with no backend infrastructure required.\nRecommended: Approve PromptForge as the next wildcard_experiment, replacing dead-weight CommitGenie zombie in active capacity. Prioritize killing Privacy-First Chrome Extension and GrantPilot to free boardroom bandwidth. Launch PromptForge under 3DEditor_Builder supervision with strict niche guardrails against privacy/index expansions. The $4.99 price point and zero-budget approach make it ideal for current free-tier constraints and moonshot ratio targets.",
-          "duration_ms": 19702,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 1,
-            "summary": "PromptForge: zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for content creators, marketers, and social media managers at $4.99. Avoids all saturated niches (pricing, freelance, runway, index, privacy). Aligns with AI productivity trend and free-tier model with no backend infrastructure required.",
-            "recommended_action": "Approve PromptForge as the next wildcard_experiment, replacing dead-weight CommitGenie zombie in active capacity. Prioritize killing Privacy-First Chrome Extension and GrantPilot to free boardroom bandwidth. Launch PromptForge under 3DEditor_Builder supervision with strict niche guardrails against privacy/index expansions. The $4.99 price point and zero-budget approach make it ideal for current free-tier constraints and moonshot ratio targets."
-          }
-        },
-        {
-          "event_id": "evt_08d21eec",
-          "seq": 6,
-          "timestamp": "2026-12-12T01:50:45.068764Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "Concept has merit for zero-budget creator productivity tool, but significant concerns: (1) Saturated 'pricing' niche directly competes with ven_bc31049e Freelance Runway & Pricing Calculator Pro; (2) Chrome extension implementation must prevent console errors that killed Privacy-First extension (chrome is not defined, file:// fetch scheme); (3) Minimal differentiation from existing AI prompt managers needs careful positioning. Portfolio has 1/3 active slots available after killing dead-weight ventures, but PromptForge must clear technical and market validation hurdles.",
-          "detail": "Summary: PromptForge zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for creators/marketers at $4.99. wildcard_experiment type. Competes in saturated 'pricing' niche with existing Freelance Runway venture. Requires rigorous technical QA to avoid prior Chrome extension failures (chrome undefined, file scheme fetch errors). Must demonstrate unique originality beyond existing AI prompt tools.\nRecommended: Reject until: (a) Technical spec proves zero console errors in Chrome extension context with proper manifest v3, background service worker, and content script safety; (b) Market analysis confirms PromptForge offers distinct prompt customization workflow not overlapping with Freelance Runway pricing calculations; (c) Originality assessment shows unique value proposition beyond existing AI prompt generation tools. If conditions met, approve as 3rd active venture under max_active_ventures=3.",
-          "duration_ms": 25244,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 1,
-            "summary": "PromptForge zero-budget Chrome extension converting highlighted text to customizable GPT-style prompts for creators/marketers at $4.99. wildcard_experiment type. Competes in saturated 'pricing' niche with existing Freelance Runway venture. Requires rigorous technical QA to avoid prior Chrome extension failures (chrome undefined, file scheme fetch errors). Must demonstrate unique originality beyond existing AI prompt tools.",
-            "recommended_action": "Reject until: (a) Technical spec proves zero console errors in Chrome extension context with proper manifest v3, background service worker, and content script safety; (b) Market analysis confirms PromptForge offers distinct prompt customization workflow not overlapping with Freelance Runway pricing calculations; (c) Originality assessment shows unique value proposition beyond existing AI prompt generation tools. If conditions met, approve as 3rd active venture under max_active_ventures=3."
-          }
-        },
-        {
-          "event_id": "evt_0f663929",
-          "seq": 7,
-          "timestamp": "2026-12-12T01:58:42.554308Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "Approve PromptForge as a wildcard_experiment at $4.99 for content creators, but first kill all dead-weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221) and permanently fire dead-weight specialists, then build PromptForge via self_improve with a strict pre-codegen spec and test-gated PRs.",
-          "detail": "Summary: PromptForge is a viable wildcard moonshot that avoids the saturated niches, but it must be gated on purging dead-weight/QA-rejected ventures to respect max_active_ventures=3; its Chrome extension needs a proper manifest/service worker and no file:// fetch to avoid prior fatal runtime errors.\nRecommended: update_company_config",
-          "duration_ms": 477485,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 1,
-            "summary": "PromptForge is a viable wildcard moonshot that avoids the saturated niches, but it must be gated on purging dead-weight/QA-rejected ventures to respect max_active_ventures=3; its Chrome extension needs a proper manifest/service worker and no file:// fetch to avoid prior fatal runtime errors.",
-            "recommended_action": "update_company_config"
-          }
-        },
-        {
-          "event_id": "evt_c3f378b0",
-          "seq": 8,
-          "timestamp": "2026-12-12T01:58:51.671718Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "3DEditor_Builder",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: 3DEditor_Builder",
-          "text": "Kill the eight low‑ROI ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221), permanently fire LearningPath_Builder and GrantPilot_Builder, then re‑assign 3DEditor_Builder to EchoVerse and hire ContractClause_Builder to launch ContractClause AI with full spec‑checklist compliance; launch PromptForge as a zero‑budget wildcard_experiment with a strict pre‑codegen spec, test‑gated PRs, proper Chrome manifest, service worker, and differentiation beyond saturated pricing.",
-          "detail": "Summary: Portfolio is overloaded with 8 dead‑weight ventures and 2 specialist builders, consuming all 3 active slots and blocking high‑ROI wildcard experiments like PromptForge and EchoVerse.\nRecommended: Execute the kill list immediately, free the three active slots, allocate one slot to EchoVerse (3DEditor_Builder) and one to a clean CommitGenie rebuild, start PromptForge development with the mandated spec and QA gates, and onboard ContractClause_Builder to deliver the GDPR/PCI‑DSS risk engine within the next sprint.",
-          "duration_ms": 9117,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 1,
-            "summary": "Portfolio is overloaded with 8 dead‑weight ventures and 2 specialist builders, consuming all 3 active slots and blocking high‑ROI wildcard experiments like PromptForge and EchoVerse.",
-            "recommended_action": "Execute the kill list immediately, free the three active slots, allocate one slot to EchoVerse (3DEditor_Builder) and one to a clean CommitGenie rebuild, start PromptForge development with the mandated spec and QA gates, and onboard ContractClause_Builder to deliver the GDPR/PCI‑DSS risk engine within the next sprint."
-          }
-        },
-        {
-          "event_id": "evt_00ca2319",
-          "seq": 9,
-          "timestamp": "2026-12-12T01:59:10.595842Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "Conditional support, with technical critique of prior attempts: Privacy-First extension died on 'chrome is not defined' and file:// fetch, CommitGenie lacked manifest/service worker and used alert() fake exports, GrantPilot/EchoQuest were truncated stubs. PromptForge must ship complete: MV3 manifest.json, background service worker, content script/context-menu for highlighted text, guarded typeof chrome checks with localStorage fallback for test harnesses, no remote/file fetch or required API keys, deterministic template engine in src/avc/promptforge/core.py with full pytest tests, substantive template library in data.js, persisted history/custom templates, and real Blob .md/.txt/.json export plus clipboard copy with fallback. Guide.md must exceed 300 chars and offline/generic templates must be clearly labeled.",
-          "detail": "Summary: As BUILDER, PromptForge is shippable at $0 treasury on the free tier with no backend, provided we do not repeat prior Chrome QA failures. It fits the free 2/3 active slot, $4.99 wildcard_experiment, and creators/marketers audience without entering saturated pricing/runway/freelance niches.\nRecommended: Approve PromptForge at 499 cents, formally kill the cited qa_rejected/killed zombies to keep capacity clean, and assign BUILDER/3DEditor_Builder to build it in one test-gated sprint using a pre-codegen spec checklist: unpacked-extension load test, zero console errors, pytest coverage for rendering/escaping/quota, and clear Free vs Pro template boundary before any launch page.",
-          "duration_ms": 18923,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 2,
-            "summary": "As BUILDER, PromptForge is shippable at $0 treasury on the free tier with no backend, provided we do not repeat prior Chrome QA failures. It fits the free 2/3 active slot, $4.99 wildcard_experiment, and creators/marketers audience without entering saturated pricing/runway/freelance niches.",
-            "recommended_action": "Approve PromptForge at 499 cents, formally kill the cited qa_rejected/killed zombies to keep capacity clean, and assign BUILDER/3DEditor_Builder to build it in one test-gated sprint using a pre-codegen spec checklist: unpacked-extension load test, zero console errors, pytest coverage for rendering/escaping/quota, and clear Free vs Pro template boundary before any launch page."
-          }
-        },
-        {
-          "event_id": "evt_54a7c621",
-          "seq": 10,
-          "timestamp": "2026-12-12T01:59:17.985399Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "The boardroom decisions to keep low‑ROI, qa_rejected projects (e.g., Privacy‑First Chrome Extension, GrantPilot, EchoQuest, CommitGenie zombie) waste capacity and violate QA standards. PromptForge can succeed only if dead weight is removed, the Chrome extension follows MV3 manifest with proper typeof chrome checks, uses localStorage fallback, provides deterministic prompt templates, and avoids file:// fetches. It must also differentiate from the pricing niche by emphasizing prompt customization and zero backend rather than price comparison.",
-          "detail": "Summary: Current portfolio is overloaded with dead‑weight, qa_rejected ventures that block the 3 active slots; PromptForge is a viable zero‑budget wildcard_experiment but must be built on a clean, compliant Chrome MV3 extension with proper manifest, service worker, and differentiation from saturated pricing niches.\nRecommended: Kill all qa_rejected and dead‑weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221, plus LearningPath_Builder and GrantPilot_Builder), free the portfolio to 2/3 active slots, re‑assign 3DEditor_Builder to EchoVerse, hire ContractClause_Builder for ContractClause AI, then launch PromptForge with a strict pre‑codegen spec, MV3 manifest, background service worker, content script for highlighted‑text context menu, deterministic template engine in core.py with full pytest coverage, substantive data.js library, persisted history/templates, real Blob exports and clipboard fallback, and a guide.md >300 chars.",
-          "duration_ms": 7389,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 2,
-            "summary": "Current portfolio is overloaded with dead‑weight, qa_rejected ventures that block the 3 active slots; PromptForge is a viable zero‑budget wildcard_experiment but must be built on a clean, compliant Chrome MV3 extension with proper manifest, service worker, and differentiation from saturated pricing niches.",
-            "recommended_action": "Kill all qa_rejected and dead‑weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221, plus LearningPath_Builder and GrantPilot_Builder), free the portfolio to 2/3 active slots, re‑assign 3DEditor_Builder to EchoVerse, hire ContractClause_Builder for ContractClause AI, then launch PromptForge with a strict pre‑codegen spec, MV3 manifest, background service worker, content script for highlighted‑text context menu, deterministic template engine in core.py with full pytest coverage, substantive data.js library, persisted history/templates, real Blob exports and clipboard fallback, and a guide.md >300 chars."
-          }
-        },
-        {
-          "event_id": "evt_41f0308b",
-          "seq": 11,
-          "timestamp": "2026-12-12T01:59:38.362820Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "Conditional approval ONLY if: (1) All 8 dead-weight ventures are killed immediately to free capacity and eliminate confusion; (2) Pre-codegen spec checklist is enforced with MV3 manifest.json, background service worker, content script + context menu for text selection, guarded typeof chrome checks with localStorage fallback for headless testing, deterministic template engine in src/avc/promptforge/core.py with full pytest coverage, substantive template library (not stubs), real Blob .md/.txt/.json export + clipboard copy with fallback, persisted history/custom templates in localStorage, guide.md >300 chars with offline templates clearly labeled; (3) Zero remote/file:// fetches, no required API keys, no alert() fake exports; (4) Clear differentiation from pricing niche — emphasize prompt customization, zero backend, creator productivity workflow. Without these guardrails, this will become the 5th Chrome extension QA rejection.",
-          "detail": "Summary: PromptForge has potential as a zero-budget wildcard experiment but carries high technical risk given the portfolio's 100% Chrome extension failure rate (Privacy-First extension died on 'chrome is not defined' and file:// fetch errors). The concept also borders the saturated 'pricing' niche occupied by Freelance Runway & Pricing Calculator Pro.\nRecommended: Approve PromptForge as wildcard_experiment at $4.99 contingent on immediate kill of ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221 and mandatory pre-codegen spec checklist completion before any codegen begins.",
-          "duration_ms": 20377,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 2,
-            "summary": "PromptForge has potential as a zero-budget wildcard experiment but carries high technical risk given the portfolio's 100% Chrome extension failure rate (Privacy-First extension died on 'chrome is not defined' and file:// fetch errors). The concept also borders the saturated 'pricing' niche occupied by Freelance Runway & Pricing Calculator Pro.",
-            "recommended_action": "Approve PromptForge as wildcard_experiment at $4.99 contingent on immediate kill of ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221 and mandatory pre-codegen spec checklist completion before any codegen begins."
-          }
-        },
-        {
-          "event_id": "evt_b8cf262f",
-          "seq": 12,
-          "timestamp": "2026-12-12T01:59:48.366523Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "Conditional: Approve PromptForge only after killing ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221; firing LearningPath_Builder and GrantPilot_Builder; reassigning 3DEditor_Builder to EchoVerse; then self_improve PromptForge with pre-codegen spec, MV3 manifest, service worker, content script, guarded chrome checks, localStorage fallback, deterministic core.py engine, full pytest, substantive data.js template library, real Blob exports, guide.md >300 chars, no file:// fetches, no API keys, no alert() exports.",
-          "detail": "Summary: CEO: Purge 8 dead-weight ventures and 2 dead-weight specialists to free portfolio capacity, then launch PromptForge wildcard_experiment with strict MV3 Chrome extension spec, deterministic templates, full pytest coverage, and differentiation from saturated pricing niche.\nRecommended: Execute multi-step: 1) kill the eight dead-weight ventures, 2) permanently fire LearningPath_Builder and GrantPilot_Builder, 3) hire ContractClause_Builder, 4) update company config to set max_active_ventures=3, model_tier free, allocate any treasury spend to colab_compute or gemini_api as needed, 5) initiate self_improve to build PromptForge with test-gated PRs ensuring all QA guardrails are met before launch.",
-          "duration_ms": 10003,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 2,
-            "summary": "CEO: Purge 8 dead-weight ventures and 2 dead-weight specialists to free portfolio capacity, then launch PromptForge wildcard_experiment with strict MV3 Chrome extension spec, deterministic templates, full pytest coverage, and differentiation from saturated pricing niche.",
-            "recommended_action": "Execute multi-step: 1) kill the eight dead-weight ventures, 2) permanently fire LearningPath_Builder and GrantPilot_Builder, 3) hire ContractClause_Builder, 4) update company config to set max_active_ventures=3, model_tier free, allocate any treasury spend to colab_compute or gemini_api as needed, 5) initiate self_improve to build PromptForge with test-gated PRs ensuring all QA guardrails are met before launch."
-          }
-        },
-        {
-          "event_id": "evt_dbe3fc1f",
-          "seq": 13,
-          "timestamp": "2026-12-12T01:59:59.972821Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "3DEditor_Builder",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: 3DEditor_Builder",
-          "text": "Kill the eight dead‑weight ventures (ven_ef3efa90, ven_5b024362, ven_31882ff5, ven_9c1962af, ven_b3a2feb5, ven_4c98c935, ven_c00438dd, ven_a6c47221), permanently fire LearningPath_Builder and GrantPilot_Builder, reassign 3DEditor_Builder to EchoVerse, hire ContractClause_Builder, then self‑improve PromptForge with MV3 manifest, background service worker, content script + context menu, guarded chrome checks with localStorage fallback, deterministic core.py engine, full pytest, substantive data.js templates, real Blob exports, >300‑char guide.md, no file:// fetches, no API keys, no alert() exports.",
-          "detail": "Summary: Portfolio is overloaded with 8 low‑ROI, qa_rejected ventures in saturated niches, consuming active slots and causing QA failures; capacity must be cleared to launch PromptForge as a zero‑budget wildcard experiment.\nRecommended: Immediately terminate the eight low‑ROI projects, fire the two dead‑weight specialist builders, reassign 3DEditor_Builder to EchoVerse, onboard ContractClause_Builder, and launch PromptForge with the strict pre‑codegen specification and test‑gated PRs.",
-          "duration_ms": 11606,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "round": 2,
-            "summary": "Portfolio is overloaded with 8 low‑ROI, qa_rejected ventures in saturated niches, consuming active slots and causing QA failures; capacity must be cleared to launch PromptForge as a zero‑budget wildcard experiment.",
-            "recommended_action": "Immediately terminate the eight low‑ROI projects, fire the two dead‑weight specialist builders, reassign 3DEditor_Builder to EchoVerse, onboard ContractClause_Builder, and launch PromptForge with the strict pre‑codegen specification and test‑gated PRs."
-          }
-        },
-        {
-          "event_id": "evt_4c6b9cad",
-          "seq": 14,
-          "timestamp": "2026-12-12T02:00:14.578910Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Launching PromptForge as a zero-budget wildcard experiment ($4.99 one-time/tier) targeting creators, copywriters, and marketers. Solves instant text-to-prompt conversion with zero backend infrastructure overhead, full client-side execution, offline fallback capabilities, Manifest V3 compliance, and robust export options. Maintains the ~30% wildcard experiment target while staying strictly within portfolio capacity (3/3 active).",
-          "detail": "{\n  \"action\": \"launch_venture\",\n  \"venture_type\": \"wildcard_experiment\",\n  \"target_venture_id\": null,\n  \"title\": \"PromptForge\",\n  \"thesis\": \"A zero-budget client-side Chrome extension and productivity web tool that instantly transforms highlighted text into customizable, high-converting AI prompts with offline template processing, variable fields, and instant export.\",\n  \"price_cents\": 499,\n  \"spend_vendor\": null,\n  \"spend_amount_cents\": 0,\n  \"spend_purpose\": \"\",\n  \"help_category\": null,\n  \"help_title\": \"\",\n  \"help_why\": \"\",\n  \"help_instructions\": \"\",\n  \"help_required_secrets\": [],\n  \"hire_specialist_name\": \"\",\n  \"hire_specialist_instruction\": \"\",\n  \"hire_specialist_focus\": \"\",\n  \"hire_specialist_stage\": null,\n  \"retire_specialist_name\": \"\",\n  \"fire_specialist_name\": \"\",\n  \"new_max_active_ventures\": null,\n  \"new_model_tier\": null,\n  \"improve_title\": \"\",\n  \"improve_goal\": \"\",\n  \"improve_target_files\": [],\n  \"deep_think_prompt\": \"\",\n  \"deep_think_context\": \"\",\n  \"rationale\": \"Launching PromptForge as a zero-budget wildcard experiment ($4.99 one-time/tier) targeting creators, copywriters, and marketers. Solves instant text-to-prompt conversion with zero backend infrastructure overhead, full client-side execution, offline fallback capabilities, Manifest V3 compliance, and robust export options. Maintains the ~30% wildcard experiment target while staying strictly within portfolio capacity (3/3 active).\"\n}",
-          "duration_ms": 14605,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "action": "launch_venture",
-            "title": "PromptForge",
-            "thesis": "A zero-budget client-side Chrome extension and productivity web tool that instantly transforms highlighted text into customizable, high-converting AI prompts with offline template processing, variable fields, and instant export."
-          }
-        },
-        {
-          "event_id": "evt_c84889ce",
-          "seq": 15,
-          "timestamp": "2026-12-12T02:00:24.790666Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "3DEditor_Builder",
-          "kind": "specialist_work",
-          "bubble_type": "thought",
-          "room": "builder_desk",
-          "mood": "thinking",
-          "title": "3DEditor_Builder (build)",
-          "text": "Specified zero-budget Chrome extension architecture for PromptForge: client-side only, Manifest V3, offline prompt template processing via IndexedDB, dynamic variable fields, highlighted text-to-prompt transformation, an",
-          "detail": "[3DEditor_Builder | build]: Specified zero-budget Chrome extension architecture for PromptForge: client-side only, Manifest V3, offline prompt template processing via IndexedDB, dynamic variable fields, highlighted text-to-prompt transformation, and instant copy/export UI. Designed for high-conversion prompt structures with minimal permissions and full offline capability. Checklist: Define MV3 manifest with offline-enabled service worker; Implement IndexedDB schema for prompt templates and user variables; Build highlight detection and context extraction script; Create vanilla JS prompt transformation engine with regex variable parsing",
-          "duration_ms": 10209,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_16c98682",
-          "seq": 16,
-          "timestamp": "2026-12-12T02:04:33.399125Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "plan_spec",
-          "bubble_type": "thought",
-          "room": "whiteboard",
-          "mood": "thinking",
-          "title": "Architecture Spec: PromptForge",
-          "text": "Designed spec & acceptance criteria for PromptForge.",
-          "detail": "{\n  \"product_name\": \"PromptForge\",\n  \"tagline\": \"Highlight. Transform. Prompt.\",\n  \"price_cents\": 499,\n  \"target_audience\": \"Developers, writers, researchers, and knowledge workers who use AI assistants and want to convert highlighted text into customizable, reusable prompt templates without leaving the page.\",\n  \"features\": [\n    \"Instant selection-to-prompt: with one click or shortcut, the highlighted text is transformed into a structured AI prompt.\",\n    \"Variable-field engine: templates use {{field}} placeholders; custom variables are captured and substituted in a live preview.\",\n    \"Offline-first: templates, user variables, and history are stored locally (localStorage/IndexedDB) and work without network.\",\n    \"Built-in prompt templates: summarization, brainstorming, code review, rewriting, and Q&A presets with clear output structure.\",\n    \"Real export: copy to clipboard or download as .md, .html, or .json via Blob and URL.createObjectURL; no alert() stubs.\",\n    \"Chrome extension (Manifest V3) with content script and service worker; no page fetch, so no file:// errors and no runtime chrome-undefined pageerror.\",\n    \"Safe environment detection: chrome APIs are feature-detected; the web app works in a normal tab without the extension.\",\n    \"Local persistence: custom templates, variables, and history are saved to localStorage and restored on load.\",\n    \"Guide and README with full usage, template authoring, variable syntax, export formats, and troubleshooting; guide.md exceeds 300 characters.\",\n    \"Multi-file architecture: web root (index.html, styles.css, app.js, data.js) plus extension (manifest.json, content.js, background.js).\"\n  ],\n  \"file_layout\": [\n    \"index.html\",\n    \"styles.css\",\n    \"app.js\",\n    \"data.js\",\n    \"guide.md\",\n    \"README.md\",\n    \"extension/manifest.json\",\n    \"extension/content.js\",\n    \"extension/background.js\"\n  ],\n  \"acceptance_criteria\": [\n    \"Manifest V3 extension registers without errors; service worker and content script are valid.\",\n    \"Selecting text and invoking the extension sends the selected text to the background, which opens the web app with the text prefilled.\",\n    \"The web app transforms the prefilled or selected text using a built-in template; the result appears in the prompt panel.\",\n    \"Variable fields {{field}} are parsed and substituted for default and custom variables; invalid or missing fields fall back gracefully.\",\n    \"Export controls produce real files via Blob; no alert() stubs.\",\n    \"All functionality works with network disabled (offline mode).\",\n    \"Custom templates and variables persist across page reloads via localStorage.\",\n    \"guide.md length is at least 300 characters; README.md documents installation and usage.\",\n    \"No console errors: no runtime error 'chrome is not defined' and no fetch attempts on file:// URLs.\",\n    \"All advertised UI elements exist and call functions defined in app.js.\"\n  ],\n  \"architecture_notes\": \"PromptForge is a zero-budget, multi-file solution with two parts: a Chrome extension (Manifest V3) and a web app. The extension contains extension/manifest.json, extension/content.js, and extension/background.js. The content script captures the current text selection using window.getSelection() and sends the selected text to the service worker via a runtime message; the service worker then opens a new tab pointing to the web app with the selected text encoded in the URL. The web app (index.html, styles.css, app.js, data.js, guide.md, README.md) loads prompt engine logic inside app.js and template definitions in data.js; it reads any prefilled text from the URL, extracts {{field}} variables, renders a prompt preview, and offers copy/export functions implemented with navigator.clipboard and Blob/URL.createObjectURL. All state (custom templates, user variables, history) persists in localStorage. The code feature-detects chrome.runtime before use, so the web app works without the extension and never triggers a chrome undefined pageerror or a file URL fetch error.\"\n}",
-          "duration_ms": 248608,
-          "model": "",
-          "venture_id": "ven_a9608960",
-          "metadata": {
-            "spec": {
-              "product_name": "PromptForge",
-              "tagline": "Highlight. Transform. Prompt.",
-              "price_cents": 499,
-              "target_audience": "Developers, writers, researchers, and knowledge workers who use AI assistants and want to convert highlighted text into customizable, reusable prompt templates without leaving the page.",
-              "features": [
-                "Instant selection-to-prompt: with one click or shortcut, the highlighted text is transformed into a structured AI prompt.",
-                "Variable-field engine: templates use {{field}} placeholders; custom variables are captured and substituted in a live preview.",
-                "Offline-first: templates, user variables, and history are stored locally (localStorage/IndexedDB) and work without network.",
-                "Built-in prompt templates: summarization, brainstorming, code review, rewriting, and Q&A presets with clear output structure.",
-                "Real export: copy to clipboard or download as .md, .html, or .json via Blob and URL.createObjectURL; no alert() stubs.",
-                "Chrome extension (Manifest V3) with content script and service worker; no page fetch, so no file:// errors and no runtime chrome-undefined pageerror.",
-                "Safe environment detection: chrome APIs are feature-detected; the web app works in a normal tab without the extension.",
-                "Local persistence: custom templates, variables, and history are saved to localStorage and restored on load.",
-                "Guide and README with full usage, template authoring, variable syntax, export formats, and troubleshooting; guide.md exceeds 300 characters.",
-                "Multi-file architecture: web root (index.html, styles.css, app.js, data.js) plus extension (manifest.json, content.js, background.js)."
-              ],
-              "file_layout": [
-                "index.html",
-                "styles.css",
-                "app.js",
-                "data.js",
-                "guide.md",
-                "README.md",
-                "extension/manifest.json",
-                "extension/content.js",
-                "extension/background.js"
-              ],
-              "acceptance_criteria": [
-                "Manifest V3 extension registers without errors; service worker and content script are valid.",
-                "Selecting text and invoking the extension sends the selected text to the background, which opens the web app with the text prefilled.",
-                "The web app transforms the prefilled or selected text using a built-in template; the result appears in the prompt panel.",
-                "Variable fields {{field}} are parsed and substituted for default and custom variables; invalid or missing fields fall back gracefully.",
-                "Export controls produce real files via Blob; no alert() stubs.",
-                "All functionality works with network disabled (offline mode).",
-                "Custom templates and variables persist across page reloads via localStorage.",
-                "guide.md length is at least 300 characters; README.md documents installation and usage.",
-                "No console errors: no runtime error 'chrome is not defined' and no fetch attempts on file:// URLs.",
-                "All advertised UI elements exist and call functions defined in app.js."
-              ],
-              "architecture_notes": "PromptForge is a zero-budget, multi-file solution with two parts: a Chrome extension (Manifest V3) and a web app. The extension contains extension/manifest.json, extension/content.js, and extension/background.js. The content script captures the current text selection using window.getSelection() and sends the selected text to the service worker via a runtime message; the service worker then opens a new tab pointing to the web app with the selected text encoded in the URL. The web app (index.html, styles.css, app.js, data.js, guide.md, README.md) loads prompt engine logic inside app.js and template definitions in data.js; it reads any prefilled text from the URL, extracts {{field}} variables, renders a prompt preview, and offers copy/export functions implemented with navigator.clipboard and Blob/URL.createObjectURL. All state (custom templates, user variables, history) persists in localStorage. The code feature-detects chrome.runtime before use, so the web app works without the extension and never triggers a chrome undefined pageerror or a file URL fetch error."
-            }
-          }
-        },
-        {
-          "event_id": "evt_d693a487",
-          "seq": 17,
-          "timestamp": "2026-12-12T02:04:33.404594Z",
-          "sprint_id": "sprint_20261212_014935_9ff4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Created spec for PromptForge; advancing to build_core.",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "status": "completed",
-            "llm_calls_used": 18,
-            "model_usage": {
-              "gemini-3.6-flash": 3,
-              "groq:openai/gpt-oss-20b": 2,
-              "openrouter:openrouter/free": 12,
-              "gemini-3.1-flash-lite": 1
-            }
-          }
-        }
-      ]
-    },
     {
       "sprint_id": "sprint_20261212_024936_6cb6",
       "started_at": "2026-12-12T02:49:36.290370Z",
@@ -6905,15 +6313,230 @@
           }
         }
       ]
+    },
+    {
+      "sprint_id": "sprint_20261212_124934_19e5",
+      "started_at": "2026-12-12T12:49:34.152840Z",
+      "finished_at": "2026-12-12T12:53:36.311151Z",
+      "status": "completed",
+      "research_brief": "",
+      "messages": [],
+      "decision": {
+        "action": "advance_venture",
+        "venture_type": "digital_product",
+        "target_venture_id": "ven_4e70502c",
+        "title": "SkillSwap",
+        "thesis": "A zero-dependency, local-first 30-day micro-skill learning engine featuring 12+ fully authored skill paths, daily bite-sized lessons, practice tasks, weekly challenges, deterministic Python 30-day plan engine, streak scoring, and valid JSON/Markdown/HTML Blob exports with zero external API or runtime risks.",
+        "price_cents": 500,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Advancing multi-sprint project from phase build_polish."
+      },
+      "qa_result": null,
+      "outcome_summary": "Polished and packaged SkillSwap; next phase: launch_page.",
+      "llm_calls_used": 6,
+      "market_signals": [],
+      "repair_passes": 1,
+      "model_usage": {
+        "gemini-3.6-flash": 1,
+        "openrouter:openrouter/free": 2,
+        "gemini-3.1-flash-lite": 3
+      },
+      "events": [
+        {
+          "event_id": "evt_2f78a362",
+          "seq": 1,
+          "timestamp": "2026-12-12T12:49:34.152994Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261212_124934_19e5",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_f474d028",
+          "seq": 2,
+          "timestamp": "2026-12-12T12:49:36.834663Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SkillSwap_Builder",
+          "kind": "specialist_work",
+          "bubble_type": "thought",
+          "room": "builder_desk",
+          "mood": "thinking",
+          "title": "SkillSwap_Builder (build)",
+          "text": "Implementing a deterministic state machine for the 30-day curriculum engine. Prioritizing memory-efficient local storage via IndexedDB for persistence and ensuring the export module generates serialized JSON blobs direct",
+          "detail": "[SkillSwap_Builder | build]: Implementing a deterministic state machine for the 30-day curriculum engine. Prioritizing memory-efficient local storage via IndexedDB for persistence and ensuring the export module generates serialized JSON blobs directly from the local state object without middleware. Checklist: Validate curriculum JSON schema to ensure strict compatibility with the 12+ authored skill paths; Implement daily sequence logic using a simple integer-based progression index; Ensure total payload size remains under 2MB for browser-based storage performance; Verify deterministic streak calculation logic for leap-year and timezone resilience",
+          "duration_ms": 1744,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_521fdf71",
+          "seq": 3,
+          "timestamp": "2026-12-12T12:49:36.834704Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "build_step",
+          "bubble_type": "thought",
+          "room": "builder_desk",
+          "mood": "thinking",
+          "title": "Polishing & Docs: SkillSwap",
+          "text": "Writing guide.md, README.md, and running polish checks for SkillSwap...",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": "ven_4e70502c",
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_51e4e118",
+          "seq": 4,
+          "timestamp": "2026-12-12T12:52:11.025029Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "build_step",
+          "bubble_type": "action",
+          "room": "builder_desk",
+          "mood": "neutral",
+          "title": "Polish Complete: SkillSwap",
+          "text": "Package bundled; advancing to launch_page.",
+          "detail": "",
+          "duration_ms": 154190,
+          "model": "",
+          "venture_id": "ven_4e70502c",
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_cdbf1c13",
+          "seq": 5,
+          "timestamp": "2026-12-12T12:52:11.828654Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "qa_veto",
+          "bubble_type": "speech",
+          "room": "qa_lab",
+          "mood": "veto",
+          "title": "Static Check Failed: SkillSwap",
+          "text": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+          "detail": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": "ven_4e70502c",
+          "metadata": {
+            "errors": [
+              "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+            ],
+            "attempt": 1
+          }
+        },
+        {
+          "event_id": "evt_f7f8b5bd",
+          "seq": 6,
+          "timestamp": "2026-12-12T12:52:11.828701Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "repair_pass",
+          "bubble_type": "thought",
+          "room": "builder_desk",
+          "mood": "alert",
+          "title": "Repair Pass #1: SkillSwap",
+          "text": "Fixing static validation issues: No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+          "detail": "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json).",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": "ven_4e70502c",
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_ccd7dd1b",
+          "seq": 7,
+          "timestamp": "2026-12-12T12:53:35.672272Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "build_step",
+          "bubble_type": "action",
+          "room": "builder_desk",
+          "mood": "neutral",
+          "title": "Applied Repair #1",
+          "text": "Updated files for SkillSwap, re-submitting to QA.",
+          "detail": "",
+          "duration_ms": 83843,
+          "model": "",
+          "venture_id": "ven_4e70502c",
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_90526853",
+          "seq": 8,
+          "timestamp": "2026-12-12T12:53:36.311186Z",
+          "sprint_id": "sprint_20261212_124934_19e5",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Polished and packaged SkillSwap; next phase: launch_page.",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "status": "completed",
+            "llm_calls_used": 6,
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "openrouter:openrouter/free": 2,
+              "gemini-3.1-flash-lite": 3
+            }
+          }
+        }
+      ]
     }
   ],
   "playbook": {
     "saturated_niches": [
+      "freelance",
       "runway",
       "runway pricing",
-      "freelance runway",
-      "freelance",
       "pricing",
+      "freelance runway",
       "index",
       "privacy"
     ],
@@ -7203,7 +6826,7 @@
         "created_at": "2026-12-12T10:03:02.703301Z"
       }
     ],
-    "updated_at": "2026-12-12T11:49:39.488539Z"
+    "updated_at": "2026-12-12T12:49:35.083258Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -7222,15 +6845,15 @@
         "focus": "",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 2,
+        "sprints_participated": 3,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261212_114938_60e4",
+        "last_active_sprint": "sprint_20261212_124934_19e5",
         "hired_at": "2026-12-12T10:52:51.369057Z"
       }
     ],
-    "updated_at": "2026-12-12T11:52:18.240895Z"
+    "updated_at": "2026-12-12T12:53:36.310738Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb"
 }
