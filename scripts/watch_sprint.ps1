@@ -13,6 +13,8 @@ New-Item -ItemType Directory -Force (Join-Path $work "watch-logs") | Out-Null
 Start-Transcript -Path (Join-Path $work ("watch-logs\" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")) | Out-Null
 
 function Invoke-Git { & git -C $pub @args; if ($LASTEXITCODE -ne 0) { throw "git $args failed ($LASTEXITCODE)" } }
+. (Join-Path $PSScriptRoot "clipforge_pause.ps1")
+$clipForgePause = Join-Path $env:USERPROFILE "Desktop\AutoClipProject\clipforge\work\pause.json"
 
 $lock = Join-Path $work "watch.lock"
 if ((Test-Path $lock) -and ((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHours -lt 2) {
@@ -20,6 +22,7 @@ if ((Test-Path $lock) -and ((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHo
 }
 New-Item -ItemType File -Force $lock | Out-Null
 $loadedHere = $false
+$pausedClipForge = $false
 try {
   # production for watch mode = main as GitHub has it (state/ and docs/), read only
   & git -C $repo fetch -q origin main
@@ -32,6 +35,13 @@ try {
   $top = (& git -C $pub rev-parse --show-toplevel | Out-String).Trim()
   if ([IO.Path]::GetFullPath($top) -ne [IO.Path]::GetFullPath($pub)) { throw "publish worktree check failed ($top)" }
   Invoke-Git reset -q --hard origin/main
+
+  # pause ClipForge first: it frees its GPU memory, and its "lms unload --all" must be done before our model loads
+  $pausedClipForge = Suspend-ClipForge $clipForgePause
+  if ($pausedClipForge -and (Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match "clipforge" })) {
+    # shortcut: its watcher checks every 15 s and unloads within seconds; 45 s covers that unless ClipForge hangs
+    "Paused ClipForge; waiting 45 s for it to free the GPU."; Start-Sleep -Seconds 45
+  }
 
   # the model needs ~18 of 24 GB video memory: skip while a game or another model holds the GPU
   try { $gpu = ((Get-Counter "\GPU Adapter Memory(*)\Dedicated Usage" -ErrorAction Stop).CounterSamples | Measure-Object CookedValue -Sum).Sum / 1GB }
@@ -82,6 +92,7 @@ try {
 } finally {
   if ($loadedHere) { & $lms unload $model 2>&1 | Out-Null }
   if ($loadedHere -and -not $serverWasUp) { & $lms server stop 2>&1 | Out-Null }
+  if ($pausedClipForge) { Resume-ClipForge $clipForgePause; "ClipForge resumed." }
   Remove-Item -Force $lock -ErrorAction SilentlyContinue
   Stop-Transcript | Out-Null
 }
