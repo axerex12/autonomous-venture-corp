@@ -65,6 +65,14 @@ def _print_dry_run_report(settings: Settings, sprint, local_llm_preflight: Optio
     print(f"Outputs: {settings.dry_run_sandbox}")
 
 
+WATCH_LABEL = "\U0001F9EA Practice run \u00b7 "  # watch mode: no Telegram message may read as a live one
+
+
+def _pages_url(slug: str) -> str:
+    owner, _, repo = slug.partition("/")
+    return f"https://{owner}.github.io/{repo}/" if owner and repo else ""
+
+
 def _build_runtime(
     *,
     dry_run_override: Optional[bool] = None,
@@ -96,7 +104,8 @@ def _build_runtime(
         state_store=state_store,
         treasury=treasury,
         dry_run=settings.dry_run and not settings.watch_mode,  # watch mode: the owner gets the real messages
-        label="[WATCH / DRY-RUN] " if settings.watch_mode else "",
+        label=WATCH_LABEL if settings.watch_mode else "",
+        site_url=_pages_url(settings.github_repo_slug),
     )
     started = time.monotonic()
     try:

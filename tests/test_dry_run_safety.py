@@ -197,7 +197,7 @@ def test_watch_mode_stays_a_dry_run_keeps_one_sandbox_and_lets_only_telegram_thr
     assert settings.dry_run is True and settings.enable_playwright_check is False
     assert settings.dry_run_sandbox == root / ".avc-dryrun" / "watch"
     assert telegram.dry_run is False and orch.telegram.dry_run is False
-    assert telegram.label == "[WATCH / DRY-RUN] "  # no message can read as a live one
+    assert telegram.label == cli.WATCH_LABEL and "Practice run" in telegram.label  # never reads as a live one
     (settings.resolved_state_dir / "last_sprint.txt").write_text("kept", encoding="utf-8")
     again, *_ = cli._build_runtime()
     assert again.dry_run_sandbox == settings.dry_run_sandbox  # the next sprint builds on the last one
@@ -233,7 +233,7 @@ def test_a_telegram_failure_never_stops_a_sprint_or_shows_the_token(tmp_path: Pa
     token = "123456:SECRET-token"
     store = StateStore(tmp_path / "state", tmp_path / "docs")
     tg = TelegramController(bot_token=token, chat_id="42", state_store=store,
-                            treasury=TreasuryManager(store, []), label="[WATCH / DRY-RUN] ")
+                            treasury=TreasuryManager(store, []), label=cli.WATCH_LABEL)
     sent: list = []
 
     def reply(self, request, *args, **kwargs):
@@ -242,7 +242,7 @@ def test_a_telegram_failure_never_stops_a_sprint_or_shows_the_token(tmp_path: Pa
     monkeypatch.setattr(httpx.Client, "send", reply)
     assert tg.send_message("x" * 5000) is False  # no exception
     assert tg.process_updates() == []
-    assert json.loads(sent[0].content)["text"].startswith("[WATCH / DRY-RUN] ")
+    assert json.loads(sent[0].content)["text"].startswith(cli.WATCH_LABEL)
     assert len(json.loads(sent[0].content)["text"]) == 4096  # Telegram's limit
     assert token not in caplog.text and "400" in caplog.text
 

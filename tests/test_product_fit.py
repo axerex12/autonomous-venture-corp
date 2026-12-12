@@ -619,7 +619,9 @@ def test_dashboard_scripts_never_build_markup_from_data() -> None:
     assert re.search(r"if \(text !== undefined\) node\.textContent = text;", app)  # el() sets text, not markup
     # links take only these URL fields (set by AVC code, publishers or settings), never model-written metadata
     assert sorted(set(re.findall(r"\.href\s*=\s*([^;]+);", app))) == [
-        "checkoutUrl", "data.colab_notebook_url", "v.demo_url", "v.published_url"]
+        "checkoutUrl", "data.colab_notebook_url", "sourceUrl", "v.demo_url", "v.published_url"]
+    # sourceUrl: a verified sentence's fetched post, and only on the demand gate's own match requests
+    assert 'String(r.dedupe_key || "").startsWith("same_problem_match:")' in app
     assert "fetch(\"./data/dashboard.json\"" in app  # loaded as JSON data, never inlined into the page
 
 

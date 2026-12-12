@@ -1446,10 +1446,10 @@ class BoardroomOrchestrator:
         judgements = [ProblemMatchJudgement.model_validate(j) for j in match["judgements_unverified"]]
         split = _order_agreement_gap(*judgements)
         lone = len(_order_results(judgements, quotes, match["records_shown"])[2]) == 1
-        why_needed = ("Every automated demand check passed, but the local model is not a reliable same-problem judge "
-                      "(Stage 7H.6 calibration). A person must confirm the authors want the same thing."
-                      + (f" Read closely: only one author order passed every check{f' ({split})' if split else ''}."
-                         if lone else ""))
+        # the local model is not a reliable same-problem judge (Stage 7H.6 calibration): a person decides
+        why_needed = ("Every automatic check passed, but I'm not reliable enough to judge this alone."
+                      + (" Read closely: I checked it twice, and only one of the two checks said yes"
+                         + (f" (where they differ: {split})." if split else ".") if lone else ""))
         metadata = {
             "match_key": key,
             "opportunity": title,
@@ -1465,12 +1465,10 @@ class BoardroomOrchestrator:
         req, created = self.state_store.create_or_get_open_request(
             dedupe_key=f"{SAME_PROBLEM_REQUEST}:{key}",
             category=HumanRequestCategory.APPROVAL,
-            title=f"Confirm the same-problem match for '{title}'",
+            title=f"Do these people have the same problem? ({title})",
             why_needed=why_needed,
-            instructions=("Read each cited sentence at its URL. If every author is trying to do the same task and "
-                          "wants the same result, reply /resolve <request_id>"
-                          + ("" if self.settings.watch_mode else " (or `avc resolve <request_id>`)") + "; "
-                          "otherwise /decline <request_id>. The model readings in metadata are unverified."),
+            instructions=("Read what each person wrote. Approve only if they are trying to do the same thing and "
+                          "want the same result. My own readings (in the request details) may be wrong."),
             metadata=metadata,
         )
         if not created and (req.why_needed, req.metadata) != (why_needed, metadata):

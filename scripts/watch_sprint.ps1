@@ -59,6 +59,7 @@ try {
   $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "65536"
   $env:AVC_LOCAL_SPRINT_DEADLINE_SECONDS = "2700"  # ends well inside the task's 1-hour limit, so cleanup still runs
   $env:PYTHONIOENCODING = "utf-8"
+  $env:GITHUB_REPO_SLUG = ((& git -C $repo remote get-url origin) -replace "^.*github\.com[:/]", "" -replace "\.git$", "")  # for the dashboard link
   $sprintLog = Join-Path $work ("watch-logs\sprint-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
   $p = Start-Process -FilePath (Join-Path $repo ".venv\Scripts\avc.exe") -ArgumentList "sprint" -WorkingDirectory $repo `
     -RedirectStandardOutput $sprintLog -RedirectStandardError "$sprintLog.err" -NoNewWindow -PassThru

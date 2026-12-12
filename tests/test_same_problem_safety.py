@@ -434,17 +434,19 @@ def test_a_real_match_becomes_one_owner_request_and_no_venture(tmp_path: Path) -
     assert [s["quote"] for s in req.metadata["sentences"]] == [SENTENCES[C11A], SENTENCES[C11B]]
     assert all(s["url"].startswith("https://news.ycombinator.com/item?id=") for s in req.metadata["sentences"])
     assert all("author" not in s for s in req.metadata["sentences"])  # the request is exported with the dashboard
-    assert len(req.metadata["model_readings_unverified"]) == 2 and "unverified" in req.instructions
+    assert len(req.metadata["model_readings_unverified"]) == 2 and "may be wrong" in req.instructions
     assert _launch(orch).startswith("Postponed launch") and len(_match_requests(store)) == 1  # asked once
     assert orch.telegram.suppressed  # dry run: the alert is recorded, never sent
     assert "Read closely" not in req.why_needed  # both orders agreed
 
 
 @pytest.mark.parametrize("second, note", [
-    (_judge(READS, **RELATED), "Read closely: only one author order passed every check (the two author orders "
-                               "disagree on relation (same_specific_need vs related_but_distinct))."),
+    (_judge(READS, **RELATED), "Read closely: I checked it twice, and only one of the two checks said yes (where "
+                               "they differ: the two author orders disagree on relation (same_specific_need vs "
+                               "related_but_distinct))."),
     # same decision fields, but one description written for both authors: only the first order passes
-    (_judge({C11A: READS[C11A], C11B: READS[C11A]}), "Read closely: only one author order passed every check."),
+    (_judge({C11A: READS[C11A], C11B: READS[C11A]}), "Read closely: I checked it twice, and only one of the two "
+                                                      "checks said yes."),
 ], ids=["relation_split", "same_fields_but_copied"])
 def test_a_match_only_one_author_order_passed_tells_the_owner(tmp_path: Path, monkeypatch, second, note) -> None:
     answers = iter([_judge(READS), second])

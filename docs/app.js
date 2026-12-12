@@ -462,6 +462,22 @@ function render(data) {
       );
       box.appendChild(el("div", "", `${r.title}: ${r.why_needed}`));
       box.appendChild(el("div", "meta", `Steps: ${r.instructions}`));
+      // a same-problem match: show each person's own words and post, so the owner can judge them here. Only the
+      // demand gate creates these requests (verified sentences, fetched URLs); model-written requests never get links
+      const gateMatch = String(r.dedupe_key || "").startsWith("same_problem_match:");
+      const sentences = gateMatch && r.metadata && Array.isArray(r.metadata.sentences) ? r.metadata.sentences : [];
+      sentences.slice(0, 5).forEach((s) => {
+        const row = el("div", "meta", `"${String((s && s.quote) || "").slice(0, 300)}" `);
+        const sourceUrl = String((s && s.url) || "");
+        if (/^https:\/\//.test(sourceUrl)) {
+          const link = el("a", "", "open post");
+          link.href = sourceUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          row.appendChild(link);
+        }
+        box.appendChild(row);
+      });
       if (r.required_secrets && r.required_secrets.length > 0) {
         box.appendChild(el("div", "meta", `Secrets: ${r.required_secrets.join(", ")}`));
       }
