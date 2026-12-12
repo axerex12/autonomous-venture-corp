@@ -107,6 +107,26 @@ MAX_POSTPONEMENTS = 5
 DEMAND_APPROVAL_POLICY = "demand-gate/7G"
 
 
+def launch_readiness_note(
+    brief: ResearchBrief, research: Optional[LiveMarketDigest], *, allow_synthetic: bool
+) -> str:
+    """AVC's own note for the boardroom when the brief cannot pass the demand gate's first check (2+ different
+    people, each quoted word for word): a launch this sprint would only be postponed, so the CEO is told before
+    deciding. Empty when a launch could pass that check; the full gate still runs on any launch."""
+    if research is None or not research.demand_research_available:  # the gate postpones these too
+        why = "demand research is unavailable this sprint, so no quote can be verified"
+    else:
+        people = len(_check_pain_quotes(brief, research, allow_synthetic=allow_synthetic)[0])
+        if people >= 2:
+            return ""
+        why = (f"the research brief has {people} verified quote(s) from different people, and a new venture needs "
+               "at least 2")
+    # only low-risk alternatives: a thin brief is common, and self_improve or owner requests must not become the default
+    return (f"AVC launch check (written by AVC, not a model): {why}. Do not choose launch_venture this sprint; it "
+            "would only be postponed. Advance or iterate an existing venture if one is worth it, otherwise choose "
+            "hold_and_monitor.")
+
+
 def _check_pain_quotes(
     brief: ResearchBrief, research: LiveMarketDigest, *, allow_synthetic: bool
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -2303,6 +2323,13 @@ class BoardroomOrchestrator:
                     f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
                     f"Company Playbook:\n{playbook_text}"
                 )
+                launch_note = launch_readiness_note(brief, research, allow_synthetic=isinstance(self.llm, MockLLMClient))
+                if launch_note:  # outside every fence: AVC's own check, not web or model text
+                    debate_context += "\n\n" + launch_note
+                    logger.info("Launch check: %s", launch_note)
+                    self._emit_event(sprint, actor_role="RESEARCHER", kind="research_brief", bubble_type="thought",
+                                     room="whiteboard", mood="thinking", title="Not enough people for a launch",
+                                     text=launch_note)
                 if deep_think_notes:
                     debate_context += "\n\nColab Deep-Think Burst Insights:\n" + fence_untrusted(
                         "deep-think output", deep_think_notes
@@ -2349,7 +2376,8 @@ class BoardroomOrchestrator:
 
                 logger.info("CEO making final sprint decision...")
                 t_dec = time.perf_counter()
-                decision = self.ceo.decide(debate_context)
+                # repeated last: the CEO reads a long debate after the first copy, and must not lose it
+                decision = self.ceo.decide(debate_context + ("\n\n" + launch_note if launch_note else ""))
                 dt_dec = int((time.perf_counter() - t_dec) * 1000)
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)

@@ -259,12 +259,15 @@ class ResearcherAgent:
             "question_or_survey, announcement_or_solved, promotion, personal_story). A general question, a "
             "survey, an announcement, a promotion or a problem the author already solved is not a pain. Skip "
             "weak or ambiguous posts rather than stretch them; cite ids only and never invent ids or URLs. "
-            "Step 2: find 2-3 opportunities. For each give: (1) the candidate ids that support it: only "
-            "sentences about this same problem, each from a different record (one record is one person; it "
-            "never counts twice), (2) at least 1 existing product people already pay for "
+            "Step 2: group the candidates by problem, then find 2-3 opportunities. For each give: (1) the candidate "
+            "ids that support it: only sentences about this same problem, each from a different record by a "
+            "different author (one author is one person; they never count twice), (2) at least 1 existing product "
+            "people already pay for "
             "in that niche, with its own pricing page URL and the price shown there (it will be checked), "
             "(3) why a buyer would pick ours instead. Drop any idea without "
-            "this evidence. Do NOT repeat stale or saturated niches. Note that request_human_help is "
+            "this evidence. An opportunity needs at least 2 ids from different authors in (1): a problem only one "
+            "person wrote about is not an opportunity yet, so list it under 'Watching (1 person)' instead. If no "
+            "problem has 2, say 'No opportunity with 2+ people this sprint'. Do NOT repeat stale or saturated niches. Note that request_human_help is "
             "encouraged if an idea needs a new platform, domain, or API key from the owner.",
             f"Current Portfolio:\n{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}",
             f"Treasury: {treasury_summary}",
