@@ -62,7 +62,7 @@ def test_playbook_bootstrap_and_saturation_detection(tmp_path: Path) -> None:
     assert "freelance pricing" in pb.saturated_niches
     assert len(pb.lessons) == 4
     categories = {les.category for les in pb.lessons}
-    assert categories == {"win", "pricing", "qa_rejection", "kill"}
+    assert categories == {"launch", "pricing", "qa_rejection", "kill"}
 
     # Re-bootstrapping should not duplicate existing lessons
     pb_again = mgr.bootstrap_from_ventures(ventures)

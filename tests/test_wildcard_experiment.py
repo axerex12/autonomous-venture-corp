@@ -44,7 +44,7 @@ def _make_orchestrator(
         AVC_DRY_RUN=True,
         AVC_MULTI_SPRINT_MODE=multi_sprint_mode,
         AVC_ENABLE_PLAYWRIGHT_CHECK=False,
-        AVC_ENABLE_LIVE_RESEARCH=False,
+        AVC_ENABLE_LIVE_RESEARCH=True,  # offline: mock LLM gets MockMarketResearchScraper
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
         AVC_DOCS_DIR=tmp_path / "docs",
@@ -158,7 +158,7 @@ def test_wildcard_experiment_self_healing_qa_repair_loop(tmp_path: Path) -> None
 def test_creative_independence_prompts_and_moonshot_ratio_injection(tmp_path: Path) -> None:
     researcher_prompt = ROLE_INSTRUCTIONS[AgentRole.RESEARCHER].lower()
     assert "lemon squeezy" not in researcher_prompt
-    assert "30%" in researcher_prompt
+    assert "demand evidence" in researcher_prompt
     assert "stale" in researcher_prompt or "saturated" in researcher_prompt
     assert "$0" in researcher_prompt
     assert "tos" in researcher_prompt

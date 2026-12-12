@@ -17,7 +17,7 @@ def _make_orchestrator(tmp_path: Path, llm: MockLLMClient) -> tuple[StateStore, 
         docs_dir=tmp_path / "docs",
         dry_run=True,
         multi_sprint_mode=False,
-        enable_live_research=False,
+        enable_live_research=True,  # offline: mock LLM gets MockMarketResearchScraper
         enable_playwright_check=False,
     )
     treasury = TreasuryManager(state_store, settings.allowed_vendors)

@@ -21,6 +21,7 @@ from avc.models import (
     HumanRequestCategory,
     HumanRequestStatus,
     LedgerEntry,
+    OpportunityRecord,
     SelfImprovementRecord,
     SprintMeeting,
     VentureRecord,
@@ -166,6 +167,23 @@ class StateStore:
                 return
         ventures.append(venture)
         self.save_ventures(ventures)
+
+    # --- Opportunity queue ---
+    @property
+    def opportunities_path(self) -> Path:
+        return self.state_dir / "opportunities.json"
+
+    def load_opportunities(self) -> List[OpportunityRecord]:
+        return self._read_list(self.opportunities_path, OpportunityRecord)
+
+    def upsert_opportunity(self, opp: OpportunityRecord) -> None:
+        opps = self.load_opportunities()
+        idx = next((i for i, o in enumerate(opps) if o.opportunity_id == opp.opportunity_id), None)
+        if idx is None:
+            opps.append(opp)
+        else:
+            opps[idx] = opp
+        self._write_list(self.opportunities_path, opps)
 
     # --- GPU Queue ---
     @property

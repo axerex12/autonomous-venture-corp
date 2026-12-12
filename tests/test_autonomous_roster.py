@@ -20,7 +20,7 @@ def _make_setup(tmp_path: Path, *, llm: MockLLMClient, multi_sprint_mode: bool =
     settings = Settings(
         AVC_DRY_RUN=True,
         AVC_MULTI_SPRINT_MODE=multi_sprint_mode,
-        AVC_ENABLE_LIVE_RESEARCH=False,
+        AVC_ENABLE_LIVE_RESEARCH=True,  # offline: mock LLM gets MockMarketResearchScraper
         AVC_ENABLE_PLAYWRIGHT_CHECK=False,
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
@@ -174,6 +174,9 @@ def test_all_specialty_stages_execute_and_track_outcomes(tmp_path: Path) -> None
     assert "rev=$25.00" in prompt_line
 
     # Verify QA rejection increments ventures_qa_rejected
+    # (rename first: relaunching the same mock title would be skipped as a duplicate)
+    venture.title = "Earlier Shipped Product"
+    store.upsert_venture(venture)
     llm_reject = MockLLMClient(qa_approve=False, preferred_venture_type="digital_product")
     orch_reject = BoardroomOrchestrator(
         settings=orch.settings,

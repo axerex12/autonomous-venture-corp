@@ -2,11 +2,41 @@
 
 from __future__ import annotations
 
+import ipaddress
 from pathlib import Path
-from typing import List
+from typing import Annotated, List, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, ValidationError, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def validate_loopback_base_url(url: str) -> str:
+    """Accept only http://<loopback IP literal>:<port>/v1, so local LLM traffic can never leave this machine.
+
+    Host names (even "localhost") are refused: a hosts file or DNS could point them elsewhere.
+    """
+    if not isinstance(url, str) or url != url.strip() or any(ch.isspace() for ch in url):
+        raise ValueError("local LLM base URL must be a plain string without whitespace")
+    parts = urlsplit(url)
+    if parts.scheme != "http":
+        raise ValueError(f"local LLM base URL must use http, got {parts.scheme!r}")
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        raise ValueError("local LLM base URL must not contain user info")
+    if parts.query or parts.fragment or url.endswith(("?", "#")):
+        raise ValueError("local LLM base URL must not contain a query or fragment")
+    try:
+        host_ip = ipaddress.ip_address(parts.hostname or "")
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError(f"local LLM base URL needs a loopback IP literal and a valid port: {exc}") from exc
+    if not host_ip.is_loopback:
+        raise ValueError(f"local LLM base URL host {host_ip} is not a loopback address")
+    if port is None:
+        raise ValueError("local LLM base URL needs an explicit port")
+    if parts.path.rstrip("/") != "/v1":
+        raise ValueError(f"local LLM base URL path must be /v1, got {parts.path!r}")
+    return url.rstrip("/")
 
 
 DEFAULT_ALLOWED_VENDORS = [
@@ -29,7 +59,9 @@ class Settings(BaseSettings):
     )
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
-    dry_run: bool = Field(default=False, validation_alias="AVC_DRY_RUN")
+    dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")  # live only via explicit AVC_DRY_RUN=false
+    # Wall-clock budget for all LLM calls in one sprint; the Actions job is killed at 20 min (setup ~2-3 min)
+    sprint_deadline_seconds: int = Field(default=900, validation_alias="AVC_SPRINT_DEADLINE_SECONDS")
     model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
     fallback_model: str = Field(default="", validation_alias="AVC_FALLBACK_MODEL")
     fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")
@@ -44,15 +76,41 @@ class Settings(BaseSettings):
     multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")
     enable_playwright_check: bool = Field(default=True, validation_alias="AVC_ENABLE_PLAYWRIGHT_CHECK")
-    allowed_vendors: List[str] = Field(
+    # NoDecode: a comma list from env/.env reaches _parse_allowed_vendors instead of failing as JSON
+    allowed_vendors: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),
         validation_alias="AVC_ALLOWED_VENDORS",
+    )
+
+    # Experimental local LLM backend. "local" = Ollama on loopback only, forced dry-run, no cloud provider.
+    llm_backend: Literal["cloud", "local"] = Field(default="cloud", validation_alias="AVC_LLM_BACKEND")
+    # Which loopback server runs the local model. "lmstudio" is opt-in and needs the model's GGUF file path
+    # (pre-flight reads its vocabulary there) and an explicit base URL, e.g. http://127.0.0.1:1234/v1
+    local_llm_server: Literal["ollama", "lmstudio"] = Field(default="ollama", validation_alias="AVC_LOCAL_LLM_SERVER")
+    local_llm_gguf_path: str = Field(default="", validation_alias="AVC_LOCAL_LLM_GGUF_PATH")
+    # LM Studio only: "off" asks for no hidden reasoning and refuses a reply that used any
+    local_llm_reasoning: Literal["off", "on"] = Field(default="off", validation_alias="AVC_LOCAL_LLM_REASONING")
+    local_llm_base_url: str = Field(default="http://127.0.0.1:11434/v1", validation_alias="AVC_LOCAL_LLM_BASE_URL")
+    local_llm_model: str = Field(default="qwen2.5:14b", validation_alias="AVC_LOCAL_LLM_MODEL")
+    local_llm_timeout_seconds: int = Field(default=300, ge=10, validation_alias="AVC_LOCAL_LLM_TIMEOUT_SECONDS")
+    # Must equal the Ollama server's context length (OLLAMA_CONTEXT_LENGTH); the prompt-size guard uses it
+    local_llm_context_tokens: int = Field(default=32768, ge=2048, validation_alias="AVC_LOCAL_LLM_CONTEXT_TOKENS")
+    local_llm_max_output_tokens: int = Field(
+        default=8192, ge=256, validation_alias="AVC_LOCAL_LLM_MAX_OUTPUT_TOKENS"
+    )
+    # Covers pre-flight, model loading, warm-up and the whole sprint
+    local_sprint_deadline_seconds: int = Field(
+        default=3600, ge=60, validation_alias="AVC_LOCAL_SPRINT_DEADLINE_SECONDS"
     )
 
     # Paths
     root_dir: Path = Field(default_factory=lambda: Path.cwd(), validation_alias="AVC_ROOT_DIR")
     state_dir: Path | None = Field(default=None, validation_alias="AVC_STATE_DIR")
     docs_dir: Path | None = Field(default=None, validation_alias="AVC_DOCS_DIR")
+    # Where dry-runs copy production state to (default <root>/.avc-dryrun); never committed
+    dry_run_dir: Path | None = Field(default=None, validation_alias="AVC_DRY_RUN_DIR")
+    # Set by isolate_dry_run_storage(): the sandbox this dry-run writes to
+    dry_run_sandbox: Path | None = Field(default=None, validation_alias="AVC_DRY_RUN_SANDBOX")
 
     # External API keys (direct env var names)
     gemini_api_key: str = Field(default="", validation_alias="GEMINI_API_KEY")
@@ -77,6 +135,16 @@ class Settings(BaseSettings):
     devto_api_key: str = Field(default="", validation_alias="DEVTO_API_KEY")
     bluesky_handle: str = Field(default="", validation_alias="BLUESKY_HANDLE")
     bluesky_app_password: str = Field(default="", validation_alias="BLUESKY_APP_PASSWORD")
+    goatcounter_code: str = Field(default="", validation_alias="AVC_GOATCOUNTER_CODE")
+    goatcounter_api_token: str = Field(default="", validation_alias="GOATCOUNTER_API_TOKEN")
+    # Visits/clicks only feed traction classes after the owner has confirmed one live API response
+    # (request format is verified against GoatCounter's source, not yet against a real site)
+    goatcounter_verified: bool = Field(default=False, validation_alias="AVC_GOATCOUNTER_VERIFIED")
+    # Traction review heuristics (diagnostic only; nothing is killed automatically)
+    traction_review_days: int = Field(default=14, ge=1, validation_alias="AVC_TRACTION_REVIEW_DAYS")
+    traction_min_visits: int = Field(default=100, ge=1, validation_alias="AVC_TRACTION_MIN_VISITS")
+    traction_demand_visits: int = Field(default=300, ge=1, validation_alias="AVC_TRACTION_DEMAND_VISITS")
+    traction_min_click_rate: float = Field(default=0.02, gt=0, le=1, validation_alias="AVC_TRACTION_MIN_CLICK_RATE")
 
     @field_validator("allowed_vendors", mode="before")
     @classmethod
@@ -86,6 +154,55 @@ class Settings(BaseSettings):
         if isinstance(value, list):
             return [str(v).strip() for v in value if str(v).strip()]
         return list(DEFAULT_ALLOWED_VENDORS)
+
+    @field_validator("state_dir", "docs_dir", "dry_run_dir", "dry_run_sandbox", mode="before")
+    @classmethod
+    def _empty_path_is_unset(cls, value: object) -> object:
+        # .env.example ships "AVC_DRY_RUN_DIR=": an empty value would become Path(".") and drop
+        # dry-run sandboxes into the current (non-ignored) directory instead of <root>/.avc-dryrun
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator(
+        "local_llm_server",
+        "local_llm_gguf_path",
+        "local_llm_reasoning",
+        "local_llm_base_url",
+        "local_llm_model",
+        "local_llm_timeout_seconds",
+        "local_llm_context_tokens",
+        "local_llm_max_output_tokens",
+        "local_sprint_deadline_seconds",
+        mode="wrap",
+    )
+    @classmethod
+    def _local_only(cls, value: object, handler, info: ValidationInfo) -> object:
+        """Local settings are enforced strictly only when the local backend is selected.
+
+        In cloud mode a bad local-only value must not break cloud sprints or other commands; the default is
+        kept instead (cloud never reads these fields). llm_backend is declared first, so info.data has it.
+        """
+        local = info.data.get("llm_backend") == "local"
+        try:
+            parsed = handler(value)
+            if info.field_name == "local_llm_base_url" and local:
+                parsed = validate_loopback_base_url(parsed)
+            return parsed
+        except (ValidationError, ValueError):
+            if local:
+                raise
+            return cls.model_fields[info.field_name].default
+
+    def apply_local_backend_limits(self) -> None:
+        """Local backend: always a dry-run, never execute generated code, use the local time budget.
+
+        Called after every CLI/env override, so --live or AVC_DRY_RUN=false cannot turn it off.
+        Generated-code execution (Playwright) needs its own isolation design before it may run locally.
+        """
+        self.dry_run = True
+        self.enable_playwright_check = False
+        self.sprint_deadline_seconds = self.local_sprint_deadline_seconds
 
     @property
     def resolved_state_dir(self) -> Path:

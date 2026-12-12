@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+import struct
 import time
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from avc.config import validate_loopback_base_url
 from avc.state import StateStore
 
 if TYPE_CHECKING:
@@ -42,6 +45,35 @@ _FALLBACK_ERROR_MARKERS = (
     "readtimeout",
     "timeout",
 )
+
+
+# A provider call is not started with less time than this left in the sprint.
+MIN_CALL_SECONDS = 15.0
+
+
+class SprintDeadlineExceeded(RuntimeError):
+    """The sprint's time budget is spent: stop calling LLMs, save what exists, retry next sprint."""
+
+
+class Deadline:
+    """Wall-clock budget shared by every LLM call in one sprint. No seconds = unlimited."""
+
+    def __init__(self, seconds: Optional[float] = None, *, clock=time.monotonic) -> None:
+        self.clock = clock
+        self.expires_at = clock() + seconds if seconds else None
+
+    def remaining(self) -> float:
+        return math.inf if self.expires_at is None else self.expires_at - self.clock()
+
+    def call_budget(self, cap: float) -> float:
+        """Seconds the next call may take: its own cap, cut to what is left. Raises when too little is left."""
+        left = self.remaining()
+        if left < MIN_CALL_SECONDS:
+            raise SprintDeadlineExceeded(f"sprint time limit reached ({max(left, 0.0):.0f}s left)")
+        return min(cap, left - 5.0)  # 5s for parsing and bookkeeping after the call
+
+    def can_wait(self, seconds: float) -> bool:
+        return self.remaining() - seconds >= MIN_CALL_SECONDS
 
 
 class BudgetExceededError(RuntimeError):
@@ -77,10 +109,13 @@ class RateLimiter:
     """Simple RPM pacer to stay comfortably inside free-tier Gemini limits."""
 
     def __init__(self, rpm_limit: int) -> None:
-        self.min_interval = 60.0 / max(1, rpm_limit)
+        # rpm_limit <= 0 turns pacing off (local inference); cloud callers always pass >= 1
+        self.min_interval = 60.0 / rpm_limit if rpm_limit > 0 else 0.0
         self._last_call_ts = 0.0
 
     def wait(self) -> None:
+        if self.min_interval <= 0:
+            return
         now = time.monotonic()
         elapsed = now - self._last_call_ts
         if self._last_call_ts > 0 and elapsed < self.min_interval:
@@ -130,6 +165,10 @@ class GeminiInteractionsClient:
         self.model_usage: dict[str, int] = {}
         self._smart_exhausted: bool = False
         self._fallback_exhausted: bool = False
+        self.deadline = Deadline()
+
+    def set_deadline(self, deadline: Deadline) -> None:
+        self.deadline = deadline
 
     def _has_distinct_fallback(self) -> bool:
         return bool(
@@ -197,6 +236,8 @@ class GeminiInteractionsClient:
                 lambda: invoke_fn(chosen_model),
                 allow_fallback=chosen_model != self.fast_model,
             )
+        except SprintDeadlineExceeded:
+            raise  # "deadline" is also a fallback marker: never cascade on the sprint's own limit
         except Exception as exc:
             if chosen_model == self.fast_model or not self._is_fallback_error(exc):
                 raise
@@ -260,9 +301,12 @@ class GeminiInteractionsClient:
         max_attempts = 1 if allow_fallback else 2
         backoff = 2.0
         for attempt in range(max_attempts):
+            self.deadline.call_budget(30.0)  # raises SprintDeadlineExceeded before starting a call
             self.rate_limiter.wait()
             try:
                 return fn()
+            except SprintDeadlineExceeded:
+                raise
             except Exception as exc:
                 if allow_fallback and self._is_fallback_error(exc):
                     raise
@@ -287,7 +331,7 @@ class GeminiInteractionsClient:
                         "eof",
                     )
                 )
-                if not transient or attempt >= max_attempts - 1:
+                if not transient or attempt >= max_attempts - 1 or not self.deadline.can_wait(backoff):
                     raise
                 logger.warning("Transient Gemini error (attempt %d/%d): %s", attempt + 1, max_attempts, exc)
                 time.sleep(backoff)
@@ -311,7 +355,7 @@ class GeminiInteractionsClient:
                 system_instruction=system_instruction,
                 input=prompt,
                 store=False,
-                timeout=30.0,
+                timeout=self.deadline.call_budget(30.0),
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
@@ -340,7 +384,7 @@ class GeminiInteractionsClient:
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
-                "timeout": 30.0,
+                "timeout": self.deadline.call_budget(30.0),
             }
             if tools:
                 kwargs["tools"] = tools
@@ -802,6 +846,12 @@ def _adapt_payload_for_model(response_model: Type[BaseModel], candidates: Dict[s
     return adapted
 
 
+MOCK_PRODUCT_CAPABILITIES = [
+    "calculates a freelancer's monthly runway from bank balance and expenses",
+    "suggests an hourly rate from target income and billable hours",
+]
+
+
 class MockLLMClient:
     """Deterministic offline LLM client for --mock-llm runs and pytest."""
 
@@ -875,6 +925,14 @@ class MockLLMClient:
                         "recommended_venture_type": "wildcard_experiment",
                         "target_audience": "Indie game players, synthwave fans, and casual browser gamers",
                         "estimated_price_cents": 0,
+                        "pain_quotes": [
+                            {"source_id": "hn-9003", "sentence_id": "hn-9003#s2", "why_unmet_need": "wants a short browser game", "demand_type": "unresolved_problem"},
+                            {"source_id": "hn-9004", "sentence_id": "hn-9004#s2", "why_unmet_need": "wants a rhythm game that works offline", "demand_type": "unresolved_problem"},
+                        ],
+                        "competitors": [
+                            {"name": "Rhythm Doctor", "url": "https://rhythmdr.com/", "claimed_price": "$15"}
+                        ],
+                        "differentiator": "Free in-browser, no install, 2-minute sessions.",
                     }
                 )
             return response_model.model_validate(
@@ -884,7 +942,57 @@ class MockLLMClient:
                     "recommended_venture_type": self.preferred_venture_type,
                     "target_audience": "Freelance developers and solo SaaS founders",
                     "estimated_price_cents": 1200,
+                    "pain_quotes": [
+                        {"source_id": "hn-9001", "sentence_id": "hn-9001#s2", "why_unmet_need": "cannot work out what to charge", "demand_type": "unresolved_problem"},
+                        {"source_id": "hn-9002", "sentence_id": "hn-9002#s2", "why_unmet_need": "wants a runway tracker", "demand_type": "unresolved_problem"},
+                    ],
+                    "competitors": [
+                        {"name": "Bonsai", "url": "https://www.hellobonsai.com/pricing", "claimed_price": "$21/month"}
+                    ],
+                    "differentiator": "One-time price, works offline, no account.",
                 }
+            )
+
+        if name == "ProductFitVerdict":
+            sid = re.search(r"^Source id: (\S+)", prompt, flags=re.MULTILINE)
+            said = re.search(r"^Verified sentence: (.*)$", prompt, flags=re.MULTILINE)
+            first = re.search(r"^1\. (.*)$", prompt, flags=re.MULTILINE)
+            sentence = said.group(1) if said else ""
+            return response_model.model_validate(
+                {"source_id": sid.group(1) if sid else "", "sentence_evidence": sentence,
+                 "author_problem": "Mock problem (offline run).", "verdict": "directly_solves",
+                 # mock only: names the capability and the sentence, so it passes the gate's form checks
+                 "citations": [{"number": 1, "how_it_solves": f"{first.group(1) if first else ''}, for: {sentence}"}],
+                 "explanation": "Mock fit (offline run)."}
+            )
+
+        if name == "ProblemMatchJudgement":
+            # each block: "[id] post title: ..." then "Cited sentence: <exact sentence as JSON>"; evidence = sentence
+            ids = re.findall(r"^\[([^\]\s]+#[^\]\s]+)\] post title: ", prompt, flags=re.MULTILINE)
+            rows = list(zip(ids, re.findall(r"^Cited sentence: (\".*\")$", prompt, flags=re.MULTILINE)))
+            return response_model.model_validate(
+                {
+                    "authors": [
+                        # mock only: task and wanted result read from that author's own sentence, as the gate requires
+                        {"sentence_id": i, "evidence": json.loads(q), "actor": "mock actor", "task": json.loads(q),
+                         "desired_outcome": json.loads(q), "obstacle": "mock obstacle", "manifestation": "mock case"}
+                        for i, q in rows
+                    ],
+                    "same_task": "yes", "same_desired_outcome": "yes", "same_obstacle": "yes",
+                    "relation": "same_specific_need",
+                    "shared_problem": "Mock shared problem (offline run).",
+                    "authors_with_shared_need": [i for i, _ in rows],
+                }
+            )
+
+        if name == "SourceQualification":
+            sid = re.search(r"^Source id: (\S+)", prompt, flags=re.MULTILINE)
+            sentence = re.search(r"^Cited sentence: (.*)$", prompt, flags=re.MULTILINE)
+            text = sentence.group(1) if sentence else ""
+            return response_model.model_validate(
+                {"source_id": sid.group(1) if sid else "", "built_or_offers_evidence": "", "solved_evidence": "",
+                 "affected": "the_author", "specificity": "concrete_task_blocked", "kind": "own_unresolved_problem", "experience_evidence": text,
+                 "actor": "mock author", "task": "mock task", "obstacle": "mock obstacle", "desired_outcome": "mock outcome"}
             )
 
         if name == "DebateTurn":
@@ -895,8 +1003,8 @@ class MockLLMClient:
                     role = candidate
                     matched_core = True
                     break
-            if not matched_core:
-                match = re.search(r"You are\s+([A-Za-z0-9_-]{1,40})", system_instruction)
+            if not matched_core:  # hired specialist: its name is in the fenced role brief of the prompt
+                match = re.search(r"^Name: ([A-Za-z0-9_-]{1,40})", prompt, flags=re.MULTILINE)
                 if match:
                     role = match.group(1)
             return response_model.model_validate(
@@ -924,6 +1032,7 @@ class MockLLMClient:
                     "spend_amount_cents": 0,
                     "spend_purpose": "",
                     "rationale": "Mock decision override.",
+                    "product_capabilities": list(MOCK_PRODUCT_CAPABILITIES),
                 }
                 base_payload.update(self.decision_overrides)
                 return response_model.model_validate(base_payload)
@@ -994,6 +1103,7 @@ class MockLLMClient:
                     "spend_amount_cents": 0,
                     "spend_purpose": "",
                     "rationale": "Zero-cost creation, strong upside, passes strict QA.",
+                    "product_capabilities": list(MOCK_PRODUCT_CAPABILITIES),
                 }
             )
 
@@ -1168,7 +1278,7 @@ class MockLLMClient:
 
         if name == "SpecialistExecutionContribution":
             spec_name = "Specialist"
-            match = re.search(r"specialist '([^']+)'", prompt)
+            match = re.search(r"^Name: (.+)$", prompt, flags=re.MULTILINE)
             if match:
                 spec_name = match.group(1)
             stage_match = re.search(r"real '([^']+)' stage", prompt)
@@ -1306,6 +1416,13 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
     return any(m in msg for m in markers)
 
 
+class ProviderResponseError(RuntimeError):
+    """A provider answered, but with nothing usable (empty, non-JSON, or cut off). Never parsed further."""
+
+
+_RETRYABLE_STATUS = frozenset({500, 502, 503, 504})
+
+
 class OpenAICompatibleProvider:
     """Generic OpenAI-compatible chat completions client for free inference APIs."""
 
@@ -1321,9 +1438,15 @@ class OpenAICompatibleProvider:
         extra_headers: Optional[Dict[str, str]] = None,
         transport: Optional[httpx.BaseTransport] = None,
         max_tokens: Optional[int] = None,
+        max_attempts: int = 2,
+        backoff_seconds: float = 2.0,
+        timeout_seconds: float = 30.0,
+        trust_env: bool = True,
     ) -> None:
         if not api_key:
             raise ValueError(f"API key is required for {name}.")
+        # False = ignore proxy settings from the environment and the Windows registry (local backend)
+        self.trust_env = trust_env
         self.name = name
         self.endpoint_url = endpoint_url
         self.api_key = api_key.strip()
@@ -1332,6 +1455,12 @@ class OpenAICompatibleProvider:
         self.extra_headers = dict(extra_headers or {})
         self.transport = transport
         self.max_tokens = max_tokens
+        self.max_attempts = max(1, max_attempts)
+        # cloud: an HTTP 400 on response_format is retried once without it; the local provider turns this off
+        self.json_mode_fallback = True
+        self.backoff_seconds = backoff_seconds
+        self.timeout_seconds = timeout_seconds
+        self.deadline = Deadline()
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
@@ -1365,25 +1494,96 @@ class OpenAICompatibleProvider:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
-        with httpx.Client(timeout=30.0, transport=self.transport) as client:
-            resp = client.post(self.endpoint_url, headers=self._headers(), json=payload)
-            if json_mode and resp.status_code == 400:
-                # Some open-weight models reject response_format=json_object; retry without it
-                payload.pop("response_format", None)
-                resp = client.post(self.endpoint_url, headers=self._headers(), json=payload)
-            resp.raise_for_status()
+        resp = self._post_with_retries(payload, json_mode=json_mode)
+        if not resp.content.strip():
+            raise ProviderResponseError(f"{self.name}:{model} returned an empty body (HTTP {resp.status_code})")
+        try:
             data = resp.json()
+        except ValueError as exc:
+            raise ProviderResponseError(f"{self.name}:{model} returned a non-JSON body: {resp.text[:120]!r}") from exc
+        if not isinstance(data, dict):
+            raise ProviderResponseError(f"{self.name}:{model} returned JSON that is not an object")
 
         choices = data.get("choices") or []
-        if not choices:
-            raise RuntimeError(f"{self.name} returned empty choices")
-        content = (choices[0].get("message") or {}).get("content") or ""
+        if not choices or not isinstance(choices[0], dict):
+            raise ProviderResponseError(f"{self.name}:{model} returned no choices")
         if choices[0].get("finish_reason") == "length":
-            logger.warning("%s:%s reply was cut off at its output limit.", self.name, model)
+            # a cut-off reply is incomplete JSON/code: never parse it
+            raise ProviderResponseError(
+                f"{self.name}:{model} reply was cut off at its output limit (max_tokens={self.max_tokens})"
+            )
+        content = (choices[0].get("message") or {}).get("content") or ""
+        if not str(content).strip():
+            raise ProviderResponseError(f"{self.name}:{model} returned empty content")
         self.calls_made_in_run += 1
         usage_key = f"{self.name}:{model}"
         self.model_usage[usage_key] = self.model_usage.get(usage_key, 0) + 1
         return str(content)
+
+    def set_deadline(self, deadline: Deadline) -> None:
+        self.deadline = deadline
+
+    def _post_once(self, payload: Dict[str, Any]) -> httpx.Response:
+        """One POST whose TOTAL time is capped (httpx's own timeout is per read, so a slow drip could run on).
+
+        shortcut: the cap is checked between body chunks; connect (<=10s) and the wait for the first byte
+        (<= budget) are bounded by httpx itself. Use a worker thread if a hard wall-clock kill is ever needed.
+        """
+        budget = self.deadline.call_budget(self.timeout_seconds)
+        ends = time.monotonic() + budget
+        timeout = httpx.Timeout(budget, connect=min(10.0, budget))
+        with httpx.Client(
+            timeout=timeout, transport=self.transport, trust_env=self.trust_env, follow_redirects=False
+        ) as client:
+            with client.stream("POST", self.endpoint_url, headers=self._headers(), json=payload) as resp:
+                body = bytearray()
+                for chunk in resp.iter_bytes():
+                    body.extend(chunk)
+                    if time.monotonic() > ends:
+                        raise httpx.ReadTimeout(
+                            f"{self.name} call exceeded its {budget:.0f}s total limit", request=resp.request
+                        )
+                # body is already decoded: drop the headers that describe the wire encoding
+                headers = {
+                    k: v for k, v in resp.headers.items()
+                    if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+                }
+                return httpx.Response(resp.status_code, headers=headers, content=bytes(body), request=resp.request)
+
+    def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
+        """POST with bounded retries + exponential backoff for 5xx and network errors only.
+
+        429 and auth errors are not retried: the pool marks the provider exhausted and rolls over.
+        A retry is skipped when its backoff would eat into the sprint's remaining time.
+        """
+        delay = self.backoff_seconds
+        for attempt in range(1, self.max_attempts + 1):
+            failure: Optional[Exception] = None
+            try:
+                resp = self._post_once(payload)
+                if json_mode and resp.status_code == 400 and "response_format" in payload and self.json_mode_fallback:
+                    # Some open-weight models reject response_format=json_object; retry without it
+                    payload.pop("response_format", None)
+                    resp = self._post_once(payload)
+                if resp.status_code not in _RETRYABLE_STATUS or attempt >= self.max_attempts:
+                    resp.raise_for_status()
+                    return resp
+                reason = f"HTTP {resp.status_code}"
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if attempt >= self.max_attempts:
+                    raise
+                failure, reason = exc, f"network error: {exc}"
+            if not self.deadline.can_wait(delay):
+                logger.warning("%s %s; not retrying, the sprint time limit is near", self.name, reason)
+                if failure is not None:
+                    raise failure
+                resp.raise_for_status()
+            logger.warning(
+                "%s %s (attempt %d/%d); retrying in %.1fs", self.name, reason, attempt, self.max_attempts, delay
+            )
+            time.sleep(delay)
+            delay *= 2.0
+        raise RuntimeError("Unreachable retry state")
 
     def generate_structured(
         self,
@@ -1426,6 +1626,494 @@ class OpenAICompatibleProvider:
         )
 
 
+class LocalLLMUnavailable(SprintDeadlineExceeded):
+    """The local LLM failed or was refused: the whole run stops, with no fallback to any other provider.
+
+    shortcut: subclasses the sprint-stop exception so every existing re-raise path (repair, provider steps)
+    carries it to run_sprint unchanged; give it its own except clauses if those paths ever diverge.
+    """
+
+
+class LocalLLMInvalidOutput(LocalLLMUnavailable):
+    """The local model answered, but its reply failed the response schema (pydantic ValidationError, which
+    includes invalid JSON). Still stops the run, except where a caller catches this subclass on purpose: the
+    demand gate postpones the one opportunity. HTTP, timeout, truncation, empty-reply, prompt-size and
+    pre-flight failures never raise it."""
+
+
+# Evidence (qwen2.5:14b vocabulary from /api/show verbose): all 20 control tokens are "<|...|>"; two
+# user-defined tokens are "<tool_call>" and "</tool_call>"; 399 unused tokens are "[PADn]". Such strings in
+# prompt text can be matched as single special tokens. "<|" is always escaped; pre-flight adds every other
+# non-normal token of the served model (types other than 1 normal / 6 byte), so the list comes from the model.
+_ALWAYS_ESCAPED_PREFIX = "<|"
+_NORMAL_OR_BYTE_TOKEN_TYPES = (1, 6)
+# Bytes of the static chat-template text around one system + one user message (measured: 80) plus slack
+CHAT_TEMPLATE_RESERVE_TOKENS = 128
+CONTEXT_SAFETY_FRACTION = 0.85
+# Local only: a structured reply with a small, known shape reserves less output, so its larger prompt fits.
+# The reserve is also sent as max_tokens, so a longer reply ends with finish_reason "length" and is refused.
+# QAReviewResult (bool, score, two short lists, feedback) used 172 tokens in Stage 6B; 2048 leaves ~12x room.
+# BoardroomDecision (one action + short strings) used 308 and 338 tokens in Stages 5C/6A; 2048 leaves ~6x room.
+LOCAL_OUTPUT_TOKENS_BY_SCHEMA = {"QAReviewResult": 2048, "BoardroomDecision": 2048}
+# Verification judges only, local backend only: temperature 0 and a fixed seed REDUCE run-to-run variation; they do
+# not make replies identical (a 7H.1a repeat gave the same verdict with different wording), and nothing carries over
+# between model versions, quantizations, hardware or Ollama releases. Judgments stay model output, not reproducible.
+LOCAL_VERIFY_SCHEMAS = frozenset({"SourceQualification", "ProblemMatchJudgement", "ProductFitVerdict"})
+LOCAL_VERIFY_SAMPLING = {"temperature": 0.0, "seed": 42}
+
+
+def special_token_pattern(extra_tokens: Any = ()) -> "re.Pattern[str]":
+    """One regex for "<|" plus the model's other special-token strings (longest first)."""
+    extras = sorted({t for t in extra_tokens if t and not t.startswith(_ALWAYS_ESCAPED_PREFIX)}, key=len, reverse=True)
+    return re.compile("|".join([re.escape(_ALWAYS_ESCAPED_PREFIX)] + [re.escape(t) for t in extras]))
+
+
+_DEFAULT_SPECIAL_PATTERN = special_token_pattern()
+
+
+def escape_control_tokens(text: str, pattern: "re.Pattern[str]" = _DEFAULT_SPECIAL_PATTERN) -> tuple[str, int]:
+    """Insert a space after the first character of every special-token string ("<|" -> "< |",
+    "<tool_call>" -> "< tool_call>"), so none can be tokenized as a special token. Fails closed if any remain."""
+    escaped, count = pattern.subn(lambda m: m.group(0)[0] + " " + m.group(0)[1:], text)
+    if pattern.search(escaped):
+        raise ProviderResponseError("a special-token string survived escaping; not sent")
+    return escaped, count
+
+
+def utf8_token_upper_bound(text: str) -> int:
+    """Upper bound on the token count of `text` for a byte-level BPE tokenizer: its UTF-8 byte length.
+
+    Valid because every byte-level BPE token covers at least one byte. Qwen2.5 in Ollama reports
+    tokenizer.ggml.model == "gpt2" (byte-level BPE); pre-flight refuses any other tokenizer type, for
+    which this is NOT a proven bound. Very conservative for English (~4 bytes per real token).
+    Raises UnicodeEncodeError for text that is not valid UTF-8 (e.g. a lone surrogate).
+    """
+    return len(text.encode("utf-8"))
+
+
+class LocalOllamaProvider(OpenAICompatibleProvider):
+    """Ollama on loopback: one model, no pacing, no retries, no proxies, prompt-size guard, fail-stop errors."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        timeout_seconds: float,
+        context_tokens: int,
+        max_output_tokens: int,
+        transport: Optional[httpx.BaseTransport] = None,
+        name: str = "ollama",
+    ) -> None:
+        super().__init__(
+            name=name,
+            endpoint_url=f"{base_url}/chat/completions",
+            api_key="ollama",  # placeholder: the loopback server needs no key and no real credential is ever sent
+            smart_model=model,
+            fast_model=model,
+            rpm_limit=0,
+            transport=transport,
+            max_tokens=max_output_tokens,
+            max_attempts=1,
+            timeout_seconds=timeout_seconds,
+            trust_env=False,
+        )
+        self.json_mode_fallback = False  # an HTTP 400 is a failure, never a second request
+        self.base_url = base_url
+        self.context_tokens = context_tokens
+        self.usable_context_tokens = int(context_tokens * CONTEXT_SAFETY_FRACTION)
+        self.special_pattern = _DEFAULT_SPECIAL_PATTERN  # pre-flight extends it with the model's own tokens
+        self.control_tokens_escaped = 0
+        self.provider_failures: List[Dict[str, Any]] = []
+        self.preflight: Dict[str, Any] = {}
+        self._sampling: Dict[str, Any] = {}  # set only while a verification judge's request is being sent
+        self._prompt_bound = 0  # byte bound + template reserve of the request being sent
+
+    def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
+        return super()._post_with_retries({**payload, **self._sampling}, json_mode=json_mode)
+
+    def _post_chat(self, *, model: str, system_instruction: str, prompt: str, json_mode: bool = False) -> str:
+        # escape first, then measure exactly the text that is sent; the message structure stays system + user
+        system_instruction, n_system = escape_control_tokens(system_instruction, self.special_pattern)
+        prompt, n_prompt = escape_control_tokens(prompt, self.special_pattern)
+        self.control_tokens_escaped += n_system + n_prompt
+        try:
+            prompt_bound = utf8_token_upper_bound(system_instruction) + utf8_token_upper_bound(prompt)
+        except UnicodeEncodeError as exc:
+            raise ProviderResponseError(f"{self.name}:{model} prompt is not valid UTF-8; not sent") from exc
+        needed = prompt_bound + CHAT_TEMPLATE_RESERVE_TOKENS + (self.max_tokens or 0)
+        if needed > self.usable_context_tokens:
+            raise ProviderResponseError(
+                f"{self.name}:{model} prompt may need {needed} tokens (byte bound {prompt_bound} + template "
+                f"{CHAT_TEMPLATE_RESERVE_TOKENS} + output {self.max_tokens}), over the {self.usable_context_tokens} "
+                f"usable of {self.context_tokens}; not sent"
+            )
+        self._prompt_bound = prompt_bound + CHAT_TEMPLATE_RESERVE_TOKENS
+        return super()._post_chat(
+            model=model, system_instruction=system_instruction, prompt=prompt, json_mode=json_mode
+        )
+
+    def _fail(self, exc: Exception) -> LocalLLMUnavailable:
+        invalid_output = isinstance(exc, ValidationError)
+        message = f"{type(exc).__name__}: {exc}"[:500]
+        self.provider_failures.append(
+            {
+                "provider": self.name,
+                "model": self.smart_model,
+                "error_type": type(exc).__name__,
+                "message": message,
+                "taken_out_of_rotation": not invalid_output,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        error = LocalLLMInvalidOutput if invalid_output else LocalLLMUnavailable
+        return error(f"local LLM {self.name}:{self.smart_model} failed, run stopped: {message}")
+
+    def generate_structured(
+        self, *, system_instruction: str, prompt: str, response_model: Type[T], fast: bool = False
+    ) -> T:
+        configured = self.max_tokens
+        reserve = LOCAL_OUTPUT_TOKENS_BY_SCHEMA.get(response_model.__name__)
+        if reserve and configured:
+            self.max_tokens = min(configured, reserve)  # the guard and the request both use this limit
+        if response_model.__name__ in LOCAL_VERIFY_SCHEMAS:
+            self._sampling = dict(LOCAL_VERIFY_SAMPLING)
+        try:
+            return super().generate_structured(
+                system_instruction=system_instruction, prompt=prompt, response_model=response_model, fast=fast
+            )
+        except SprintDeadlineExceeded:
+            raise  # includes LocalLLMUnavailable
+        except Exception as exc:
+            raise self._fail(exc) from exc
+        finally:
+            self.max_tokens = configured
+            self._sampling = {}
+
+    def generate_grounded_text(
+        self, *, system_instruction: str, prompt: str, use_search: bool = True, fast: bool = False
+    ) -> str:
+        try:
+            return super().generate_grounded_text(
+                system_instruction=system_instruction, prompt=prompt, use_search=False, fast=fast
+            )
+        except SprintDeadlineExceeded:
+            raise
+        except Exception as exc:
+            raise self._fail(exc) from exc
+
+
+# LM Studio's OpenAI endpoint refuses response_format json_object ("must be 'json_schema' or 'text'"). A schema that
+# only says "an object" is the same constraint Ollama's json_object gives; the pydantic model stays the real check.
+LMSTUDIO_JSON_OBJECT = {"type": "json_schema", "json_schema": {"name": "reply", "schema": {"type": "object"}}}
+# Gemma 4's reasoning-channel strings (from its GGUF vocabulary) and the common <think> tags: hidden reasoning that
+# reaches the reply text is refused, never parsed around
+_REASONING_MARKERS = ("<|channel>", "<channel|>", "<|think|>", "<think>", "</think>")
+# Tokenizers for which "tokens <= UTF-8 bytes" holds: byte-level BPE (gpt2), and gemma4 = BPE merges over characters
+# with 256 byte-fallback tokens, so every token covers at least one input byte. LM Studio also reports the real
+# prompt_tokens of every reply, and a reply over the bound stops the run, so the bound is checked, not assumed.
+LMSTUDIO_TOKENIZERS = frozenset({"gpt2", "gemma4"})
+
+
+class LocalLMStudioProvider(LocalOllamaProvider):
+    """LM Studio on loopback: every Ollama guard, plus JSON-object mode through json_schema, hidden reasoning off unless
+    configured, reasoning text never parsed, and each reply's reported prompt size checked against the byte bound."""
+
+    def __init__(self, *, reasoning: str = "off", **kwargs: Any) -> None:
+        super().__init__(name="lmstudio", **kwargs)
+        self.reasoning = reasoning
+        self.reasoning_tokens = 0
+
+    def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
+        payload = dict(payload)
+        if "response_format" in payload:
+            payload["response_format"] = LMSTUDIO_JSON_OBJECT
+        if self.reasoning == "off":
+            payload["reasoning_effort"] = "none"
+        resp = super()._post_with_retries(payload, json_mode=json_mode)
+        self._check_reply(resp)
+        return resp
+
+    def _check_reply(self, resp: httpx.Response) -> None:
+        where = f"{self.name}:{self.smart_model}"
+        try:
+            data = resp.json()
+            message = data["choices"][0]["message"]
+            usage = data.get("usage")
+            content = str(message.get("content") or "")
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            return  # a malformed body is refused by the shared parser with its own message
+        if any(marker in content for marker in _REASONING_MARKERS):
+            raise ProviderResponseError(f"{where} reply contains reasoning-channel text; not parsed")
+        usage = usage if isinstance(usage, dict) else {}
+        details = usage.get("completion_tokens_details")
+        thought = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        thought = thought if type(thought) is int else 0
+        if self.reasoning == "off" and (thought or str(message.get("reasoning_content") or "").strip()):
+            raise ProviderResponseError(f"{where} used {thought} reasoning tokens although reasoning is off")
+        self.reasoning_tokens += thought
+        used = usage.get("prompt_tokens")
+        if type(used) is not int or used > self._prompt_bound:
+            raise ProviderResponseError(
+                f"{where} reported prompt_tokens={used!r}, over the byte bound {self._prompt_bound}: "
+                "the prompt-size guard does not hold for this model"
+            )
+
+
+_GGUF_SCALARS = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
+_GGUF_STRING, _GGUF_ARRAY = 8, 9
+_GGUF_KEPT_ARRAYS = ("tokenizer.ggml.tokens", "tokenizer.ggml.token_type")
+
+
+def read_gguf_metadata(path: str) -> Dict[str, Any]:
+    """The key/value metadata of a GGUF v2/v3 file header. Of the arrays only the vocabulary (tokens, token types) is
+    kept; the others are skipped and read as None. Raises ValueError for a file that is not a readable GGUF."""
+
+    def take(f: Any, n: int) -> bytes:
+        data = f.read(n)
+        if len(data) != n:
+            raise ValueError("truncated GGUF header")
+        return data
+
+    def num(f: Any, fmt: str) -> Any:
+        return struct.unpack(fmt, take(f, struct.calcsize(fmt)))[0]
+
+    def value(f: Any, kind: int, keep: bool) -> Any:
+        if kind == _GGUF_STRING:
+            return take(f, num(f, "<Q")).decode("utf-8")
+        if kind == _GGUF_ARRAY:
+            item, count = num(f, "<I"), num(f, "<Q")
+            if keep:
+                return [value(f, item, True) for _ in range(count)]
+            if item in _GGUF_SCALARS:
+                f.seek(count * struct.calcsize(_GGUF_SCALARS[item]), 1)
+            elif item == _GGUF_STRING:
+                for _ in range(count):
+                    f.seek(num(f, "<Q"), 1)
+            else:
+                raise ValueError(f"unsupported GGUF array item type {item}")
+            return None
+        if kind not in _GGUF_SCALARS:
+            raise ValueError(f"unknown GGUF value type {kind}")
+        return num(f, _GGUF_SCALARS[kind])
+
+    with open(path, "rb") as f:
+        if take(f, 4) != b"GGUF":
+            raise ValueError("not a GGUF file")
+        version = num(f, "<I")
+        if version not in (2, 3):
+            raise ValueError(f"unsupported GGUF version {version}")
+        num(f, "<Q")  # tensor count
+        meta: Dict[str, Any] = {}
+        for _ in range(num(f, "<Q")):
+            key = take(f, num(f, "<Q")).decode("utf-8")
+            meta[key] = value(f, num(f, "<I"), key in _GGUF_KEPT_ARRAYS)
+    return meta
+
+
+def _lmstudio_instance(client: httpx.Client, provider: LocalOllamaProvider, settings: "Settings") -> tuple:
+    """The single loaded LM Studio instance of the model and its load config (LM Studio REST GET /api/v1/models)."""
+    model = provider.smart_model
+    listed = _preflight_json(client, "GET", f"{provider.base_url[: -len('/v1')]}/api/v1/models")
+    found = [
+        (entry, instance)
+        for entry in listed.get("models") or [] if isinstance(entry, dict)
+        for instance in entry.get("loaded_instances") or [] if isinstance(instance, dict) and instance.get("id") == model
+    ]
+    if len(found) != 1:
+        raise LocalLLMUnavailable(f"LM Studio has {len(found)} loaded instances of {model!r}; load it exactly once")
+    entry, instance = found[0]
+    config = instance.get("config") if isinstance(instance.get("config"), dict) else {}
+    context = config.get("context_length")
+    if type(context) is not int or context != settings.local_llm_context_tokens:
+        raise LocalLLMUnavailable(
+            f"LM Studio runs {model!r} with context_length={context!r}, but AVC_LOCAL_LLM_CONTEXT_TOKENS="
+            f"{settings.local_llm_context_tokens}; load it with that context (lms load -c)"
+        )
+    # shortcut: parallel 1 is required because the guard assumes one request owns the whole context; allow more
+    # slots once LM Studio reports the per-slot context
+    if config.get("parallel") != 1:
+        raise LocalLLMUnavailable(f"LM Studio runs {model!r} with parallel={config.get('parallel')!r}; load it with --parallel 1")
+    return entry, config
+
+
+def _gguf_vocabulary(settings: "Settings", entry: Dict[str, Any]) -> tuple:
+    """Tokenizer, trained context and special tokens from the model's GGUF file, tied to the served model by its
+    architecture and trained context (LM Studio does not serve its vocabulary).
+
+    shortcut: the file is matched by architecture and trained context only, not by a hash of the loaded weights.
+    """
+    path = settings.local_llm_gguf_path
+    if not path:
+        raise LocalLLMUnavailable("AVC_LOCAL_LLM_GGUF_PATH must name the served model's GGUF file")
+    try:
+        meta = read_gguf_metadata(path)
+    except (OSError, ValueError) as exc:
+        raise LocalLLMUnavailable(f"cannot read the GGUF file {path!r}: {exc}") from exc
+    arch = meta.get("general.architecture")
+    if arch != entry.get("architecture"):
+        raise LocalLLMUnavailable(f"GGUF architecture {arch!r} is not the served model's {entry.get('architecture')!r}")
+    tokenizer = meta.get("tokenizer.ggml.model")
+    if tokenizer not in LMSTUDIO_TOKENIZERS:
+        raise LocalLLMUnavailable(
+            f"GGUF tokenizer is {tokenizer!r}; the prompt-size bound is only argued for {sorted(LMSTUDIO_TOKENIZERS)}"
+        )
+    trained = meta.get(f"{arch}.context_length")
+    if type(trained) is not int or trained != entry.get("max_context_length"):
+        raise LocalLLMUnavailable(
+            f"GGUF trained context {trained!r} is not the served model's {entry.get('max_context_length')!r}"
+        )
+    if settings.local_llm_context_tokens > trained:
+        raise LocalLLMUnavailable(
+            f"configured context {settings.local_llm_context_tokens} exceeds the model's trained context {trained}"
+        )
+    tokens, types = meta.get("tokenizer.ggml.tokens"), meta.get("tokenizer.ggml.token_type")
+    if not isinstance(tokens, list) or not isinstance(types, list) or len(tokens) != len(types) or not tokens:
+        raise LocalLLMUnavailable(f"cannot read the vocabulary in {path!r} to find its special tokens")
+    special = [t for t, ty in zip(tokens, types) if ty not in _NORMAL_OR_BYTE_TOKEN_TYPES and isinstance(t, str)]
+    return tokenizer, trained, special
+
+
+def _preflight_json(client: httpx.Client, method: str, url: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    resp = client.request(method, url, json=body)
+    if resp.status_code != 200:  # a 3xx is a failure too: redirects are never followed
+        raise LocalLLMUnavailable(f"pre-flight {method} {url} returned HTTP {resp.status_code}")
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise LocalLLMUnavailable(f"pre-flight {method} {url} returned a non-JSON body") from exc
+    if not isinstance(data, dict):
+        raise LocalLLMUnavailable(f"pre-flight {method} {url} returned JSON that is not an object")
+    return data
+
+
+def preflight_local_llm(provider: LocalOllamaProvider, settings: "Settings", *, clock=time.monotonic) -> Dict[str, Any]:
+    """Prove the local model is served, uses a byte-level tokenizer and answers, inside the local time budget.
+
+    Lowers settings.sprint_deadline_seconds by the time spent here, so pre-flight, model loading and
+    warm-up all count against local_sprint_deadline_seconds. The warm-up call is reset out of the
+    sprint's call statistics and reported in the returned record instead.
+    """
+    model = settings.local_llm_model
+    started = clock()
+    provider.set_deadline(Deadline(settings.local_sprint_deadline_seconds, clock=clock))
+    server_root = provider.base_url[: -len("/v1")]
+    try:
+        with httpx.Client(
+            timeout=httpx.Timeout(10.0), transport=provider.transport, trust_env=False, follow_redirects=False
+        ) as client:
+            listed = _preflight_json(client, "GET", f"{provider.base_url}/models")
+            served = [m.get("id") for m in listed.get("data") or [] if isinstance(m, dict)]
+            if model not in served:
+                raise LocalLLMUnavailable(f"model {model!r} is not served by {provider.name}; available: {served}")
+            lmstudio = isinstance(provider, LocalLMStudioProvider)
+            extra: Dict[str, Any] = {}
+            if lmstudio:
+                entry, _ = _lmstudio_instance(client, provider, settings)
+                tokenizer, trained, special = _gguf_vocabulary(settings, entry)
+            else:
+                show = _preflight_json(client, "POST", f"{server_root}/api/show", {"model": model, "verbose": True})
+                info = show.get("model_info") or {}
+                tokenizer = info.get("tokenizer.ggml.model")
+                if tokenizer != "gpt2":
+                    raise LocalLLMUnavailable(
+                        f"model {model!r} tokenizer is {tokenizer!r}; the prompt-size bound is only proven for byte-level BPE (gpt2)"
+                    )
+                trained = next(
+                    (v for k, v in info.items() if k.endswith(".context_length") and type(v) is int), None
+                )
+                if trained is None or settings.local_llm_context_tokens > trained:
+                    raise LocalLLMUnavailable(
+                        f"configured context {settings.local_llm_context_tokens} exceeds the model's trained context {trained}"
+                    )
+                tokens, types = info.get("tokenizer.ggml.tokens"), info.get("tokenizer.ggml.token_type")
+                if not isinstance(tokens, list) or not isinstance(types, list) or len(tokens) != len(types) or not tokens:
+                    raise LocalLLMUnavailable(f"cannot read model {model!r} vocabulary to find its special tokens")
+                special = [t for t, ty in zip(tokens, types) if ty not in _NORMAL_OR_BYTE_TOKEN_TYPES and isinstance(t, str)]
+            provider.special_pattern = special_token_pattern(special)
+            listed_at = clock()
+            provider.generate_grounded_text(
+                system_instruction="You are a health check. Reply with the single word OK.", prompt="OK?", use_search=False
+            )
+            if lmstudio:
+                # checked again after the warm-up: a just-in-time load could have started another instance
+                entry, config = _lmstudio_instance(client, provider, settings)
+                served_context = config["context_length"]
+                quantization = entry.get("quantization")
+                extra = {
+                    "server": "lmstudio",
+                    "architecture": entry.get("architecture"),
+                    "quantization": quantization.get("name") if isinstance(quantization, dict) else quantization,
+                    "parallel": config.get("parallel"),
+                    "reasoning": provider.reasoning,
+                    "gguf_path": settings.local_llm_gguf_path,
+                }
+            else:
+                # /api/ps context_length (Ollama v0.40.16 api.ProcessModelResponse) = the per-request context the runner
+                # was started with; the prompt-size guard is only valid if it equals the configured value exactly
+                loaded = _preflight_json(client, "GET", f"{server_root}/api/ps").get("models") or []
+                entry = next(
+                    (m for m in loaded if isinstance(m, dict) and model in (m.get("model"), m.get("name"))), None
+                )
+                served_context = entry.get("context_length") if entry else None
+                if type(served_context) is not int or served_context != settings.local_llm_context_tokens:
+                    raise LocalLLMUnavailable(
+                        f"Ollama runs {model!r} with context_length={served_context!r}, but AVC_LOCAL_LLM_CONTEXT_TOKENS="
+                        f"{settings.local_llm_context_tokens}; make them equal (OLLAMA_CONTEXT_LENGTH on the server)"
+                    )
+    except LocalLLMUnavailable:
+        raise
+    except SprintDeadlineExceeded as exc:
+        raise LocalLLMUnavailable(f"pre-flight ran out of time: {exc}") from exc
+    except Exception as exc:
+        raise LocalLLMUnavailable(f"pre-flight failed: {type(exc).__name__}: {exc}"[:500]) from exc
+    finished = clock()
+    remaining = settings.local_sprint_deadline_seconds - (finished - started)
+    if remaining < MIN_CALL_SECONDS:
+        raise LocalLLMUnavailable(f"pre-flight used the local time budget ({remaining:.0f}s left)")
+    settings.sprint_deadline_seconds = int(remaining)
+    provider.calls_made_in_run = 0  # the warm-up is not an agent task
+    provider.model_usage = {}
+    provider.preflight = {
+        "model": model,
+        "tokenizer": tokenizer,
+        "trained_context_tokens": trained,
+        "configured_context_tokens": settings.local_llm_context_tokens,
+        "served_context_tokens": served_context,
+        "model_special_tokens_escaped": len(special),
+        "checks_seconds": round(listed_at - started, 3),
+        "warmup_seconds": round(finished - listed_at, 3),
+        "preflight_seconds": round(finished - started, 3),
+        "sprint_deadline_seconds_left": settings.sprint_deadline_seconds,
+        "warmup_counted_in_sprint_stats": False,
+        **extra,
+    }
+    return provider.preflight
+
+
+def build_local_llm(settings: "Settings", *, transport: Optional[httpx.BaseTransport] = None) -> LocalOllamaProvider:
+    """The local backend's only provider. Reads no cloud credential field and builds no cloud provider."""
+    if not settings.dry_run or settings.dry_run_sandbox is None or settings.enable_playwright_check:
+        raise LocalLLMUnavailable(
+            "local LLM backend refused: it requires a sandboxed dry-run with the Playwright check off"
+        )
+    options = dict(
+        base_url=validate_loopback_base_url(settings.local_llm_base_url),
+        model=settings.local_llm_model,
+        timeout_seconds=settings.local_llm_timeout_seconds,
+        context_tokens=settings.local_llm_context_tokens,
+        max_output_tokens=settings.local_llm_max_output_tokens,
+        transport=transport,
+    )
+    provider = (
+        LocalLMStudioProvider(reasoning=settings.local_llm_reasoning, **options)
+        if settings.local_llm_server == "lmstudio"
+        else LocalOllamaProvider(**options)
+    )
+    preflight_local_llm(provider, settings)
+    return provider
+
+
 class MultiProviderLLMClient:
     """Stacks multiple free-tier LLM providers with best-to-worst smart routing."""
 
@@ -1443,6 +2131,13 @@ class MultiProviderLLMClient:
         self._exhausted_ids: set[int] = set()
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
+        # every failed provider call this run: which provider, why, and whether it was taken out of rotation
+        self.provider_failures: List[Dict[str, Any]] = []
+
+    def set_deadline(self, deadline: Deadline) -> None:
+        for p in self._all_unique_providers():
+            if hasattr(p, "set_deadline"):
+                p.set_deadline(deadline)
 
     def _all_unique_providers(self) -> List[LLMProtocol]:
         seen: set[int] = set()
@@ -1469,6 +2164,17 @@ class MultiProviderLLMClient:
             if p is provider:
                 self.exhausted_indices.add(idx)
 
+    def _record_failure(self, provider: LLMProtocol, exc: Exception, *, exhausted: bool) -> None:
+        self.provider_failures.append(
+            {
+                "provider": getattr(provider, "name", type(provider).__name__),
+                "error_type": type(exc).__name__,
+                "message": str(exc)[:500],
+                "taken_out_of_rotation": exhausted,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+
     def _call_across_pool(self, fn, *, fast: bool = False):
         pool = self.fast_providers if fast else self.providers
         last_exc: Optional[Exception] = None
@@ -1479,15 +2185,24 @@ class MultiProviderLLMClient:
                 result = fn(provider)
                 self._sync_stats()
                 return result
+            except SprintDeadlineExceeded:
+                self._sync_stats()
+                raise  # no provider may start: the whole sprint is out of time
             except BudgetExceededError as exc:
                 last_exc = exc
                 self._mark_exhausted(provider)
+                self._record_failure(provider, exc, exhausted=True)
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
-                if _is_exhausting_provider_error(exc):
+                exhausted = _is_exhausting_provider_error(exc)
+                if exhausted:
                     self._mark_exhausted(provider)
-                logger.warning("Provider #%d (%s) failed (%s); rolling over.", idx + 1, type(provider).__name__, exc)
+                self._record_failure(provider, exc, exhausted=exhausted)
+                logger.warning(
+                    "Provider #%d (%s) failed (%s: %s); rolling over.",
+                    idx + 1, getattr(provider, "name", type(provider).__name__), type(exc).__name__, exc,
+                )
         self._sync_stats()
         if last_exc is not None:
             raise last_exc
@@ -1536,6 +2251,9 @@ def build_free_llm_pool(
     state_store: StateStore,
 ) -> LLMProtocol:
     """Build an ordered multi-provider pool trying best smart models first before fast fallbacks."""
+    if settings.llm_backend == "local":
+        # before any cloud key is looked at: the local backend never builds or falls back to a cloud provider
+        return build_local_llm(settings)
     extra_providers: List[LLMProtocol] = []
 
     # Ordered best -> worst for smart coding, planning, and QA tasks
@@ -1589,6 +2307,7 @@ def build_free_llm_pool(
                 smart_model="Qwen/Qwen2.5-72B-Instruct",
                 fast_model="meta-llama/Llama-3.3-70B-Instruct",
                 rpm_limit=10,
+                max_tokens=8192,  # Qwen2.5-72B model card: "generation 8192 tokens"
             )
         )
 
@@ -1604,6 +2323,7 @@ def build_free_llm_pool(
                 smart_model="@cf/openai/gpt-oss-120b",
                 fast_model="@cf/openai/gpt-oss-20b",
                 rpm_limit=15,
+                # Cloudflare's documented default is max_tokens=256 when omitted, far too small for code
                 max_tokens=16000,
             )
         )

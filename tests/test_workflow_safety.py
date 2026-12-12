@@ -1,0 +1,123 @@
+"""The sprint workflow must stay dry-run unless live mode is chosen explicitly."""
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from avc.config import Settings
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "sprint.yml"
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _triggers(wf: dict) -> dict:
+    return wf.get("on", wf.get(True))  # PyYAML reads the bare key `on` as boolean True
+
+
+def _dry_run_expression(wf: dict) -> str:
+    job = wf["jobs"]["run-sprint"]
+    for step in job["steps"]:  # one job-level mode; no step may override it
+        assert "AVC_DRY_RUN" not in (step.get("env") or {}), step.get("name")
+    return job["env"]["AVC_DRY_RUN"]
+
+
+def _step(wf: dict, name: str) -> dict:
+    return next(s for s in wf["jobs"]["run-sprint"]["steps"] if s.get("name", "").startswith(name))
+
+
+def _evaluate(expression: str, inputs: dict, variables: dict) -> str:
+    """GitHub `a == 'x' && 'y' || b || 'c'`: the first operand that is a non-empty string wins."""
+    body = re.fullmatch(r"\$\{\{(.*)\}\}", expression.strip()).group(1)
+    for operand in (o.strip() for o in body.split("||")):
+        if "&&" in operand:
+            condition, result = (x.strip() for x in operand.split("&&"))
+            ref, expected = (x.strip() for x in condition.split("=="))
+            actual = inputs.get(ref.removeprefix("inputs."), "")
+            value = result.strip("'") if actual == expected.strip("'") else ""
+        elif operand.startswith("'"):
+            value = operand.strip("'")
+        elif operand.startswith("inputs."):
+            value = inputs.get(operand.removeprefix("inputs."), "")
+        elif operand.startswith("vars."):
+            value = variables.get(operand.removeprefix("vars."), "")
+        else:
+            raise AssertionError(f"unexpected operand {operand}")
+        if value:
+            return value
+    return ""
+
+
+def test_cron_schedule_is_preserved() -> None:
+    assert _triggers(_workflow())["schedule"] == [{"cron": "49 * * * *"}]
+
+
+def test_manual_dispatch_defaults_to_dry_run() -> None:
+    wf = _workflow()
+    default = _triggers(wf)["workflow_dispatch"]["inputs"]["dry_run"]["default"]
+    assert default == "true"
+    value = _evaluate(_dry_run_expression(wf), {"dry_run": default}, {})
+    assert Settings(AVC_DRY_RUN=value).dry_run is True
+
+
+@pytest.mark.parametrize("variables", [{}, {"AVC_DRY_RUN": ""}, {"AVC_DRY_RUN": "true"}])
+def test_scheduled_run_cannot_publish_without_explicit_opt_in(variables: dict) -> None:
+    # scheduled runs have no inputs
+    value = _evaluate(_dry_run_expression(_workflow()), {}, variables)
+    assert Settings(AVC_DRY_RUN=value).dry_run is True
+
+
+def test_live_requires_explicit_false() -> None:
+    expr = _dry_run_expression(_workflow())
+    assert Settings(AVC_DRY_RUN=_evaluate(expr, {}, {"AVC_DRY_RUN": "false"})).dry_run is False
+    assert Settings(AVC_DRY_RUN=_evaluate(expr, {"dry_run": "false"}, {})).dry_run is False
+
+
+def test_settings_default_is_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AVC_DRY_RUN", raising=False)
+    assert Settings().dry_run is True
+
+
+def _commit_runs(mode: str) -> bool:
+    """Evaluates the commit step's `env.AVC_DRY_RUN == 'false'` (GitHub string compare is case-insensitive)."""
+    return mode.lower() == "false"
+
+
+@pytest.mark.parametrize(
+    "inputs,variables,commits",
+    [
+        ({}, {}, False),  # scheduled, nothing configured
+        ({"dry_run": "true"}, {}, False),  # manual default
+        ({"dry_run": "false", "mock_llm": "true"}, {}, False),  # a mock run is always dry
+        ({}, {"AVC_DRY_RUN": "false"}, True),  # explicit live opt-in
+        ({"dry_run": "false", "mock_llm": "false"}, {}, True),
+    ],
+)
+def test_only_explicit_live_runs_commit_push_or_deploy_pages(inputs, variables, commits) -> None:
+    wf = _workflow()
+    mode = _evaluate(_dry_run_expression(wf), inputs, variables)
+    assert _commit_runs(mode) is commits
+    assert Settings(AVC_DRY_RUN=mode).dry_run is (not commits)
+
+
+def test_push_happens_only_in_the_live_gated_step() -> None:
+    wf = _workflow()
+    commit = _step(wf, "Commit & Push")
+    assert commit["if"] == "${{ env.AVC_DRY_RUN == 'false' }}"
+    pushing = [s.get("name") for s in wf["jobs"]["run-sprint"]["steps"] if "git push" in (s.get("run") or "")]
+    assert pushing == ["Commit & Push Updated State"]
+    assert _step(wf, "Dry-run summary")["if"] == "${{ env.AVC_DRY_RUN != 'false' }}"
+
+
+def test_sprints_never_run_concurrently() -> None:
+    assert _workflow()["concurrency"] == {"group": "avc-sprint", "cancel-in-progress": False}
+
+
+def test_workflow_never_selects_the_local_llm_backend() -> None:
+    # the local backend is for experiments on the owner's PC only; Actions runners cannot reach it anyway
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "AVC_LLM_BACKEND" not in text and "AVC_LOCAL_" not in text

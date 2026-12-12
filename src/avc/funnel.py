@@ -6,7 +6,8 @@ import html
 import json
 import re
 import shutil
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -308,7 +309,7 @@ def _render_product_landing_html(
       <h1>{esc_title}</h1>
       <p class="tagline">{esc_tagline}</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer">Buy Full Kit ({price_str})</a>
+        <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{esc_venture_id}">Buy Full Kit ({price_str})</a>
         <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">Open Full-Screen Demo</a>
       </div>
     </header>
@@ -366,7 +367,7 @@ def _rebuild_products_catalog(products_dir: Path) -> Path:
         <p>{tagline}</p>
         <div class="actions">
           <a class="btn btn-primary" href="./{vid}/index.html">View Product &amp; Demo</a>
-          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer">Buy Full Kit</a>
+          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{vid}">Buy Full Kit</a>
         </div>
       </article>"""
         )
@@ -535,6 +536,80 @@ def deploy_product_landing_page(
     return landing_page_path, demo_url
 
 
+_GOATCOUNTER_CODE_RE = re.compile(r"^[a-z0-9-]{2,50}$")
+
+
+def inject_analytics(docs_dir: Path, goatcounter_code: str) -> int:
+    """Add the free GoatCounter tracking script to every docs/ page missing it; returns pages changed."""
+    code = goatcounter_code.strip().lower()
+    if not _GOATCOUNTER_CODE_RE.match(code):
+        return 0
+    snippet = (
+        f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
+        'async src="//gc.zgo.at/count.js"></script>\n'
+    )
+    changed = 0
+    for page in Path(docs_dir).rglob("*.html"):
+        text = page.read_text(encoding="utf-8", errors="ignore")
+        if "data-goatcounter=" in text or "</head>" not in text:
+            continue
+        page.write_text(text.replace("</head>", snippet + "</head>", 1), encoding="utf-8")
+        changed += 1
+    return changed
+
+
+def fetch_goatcounter_visits(
+    goatcounter_code: str,
+    api_token: str,
+    *,
+    days: int = 30,
+    transport: httpx.BaseTransport | None = None,
+    page_delay: float = 0.3,
+    max_pages: int = 20,
+) -> Optional[Dict[str, int]]:
+    """Path -> visitors over the last `days` from GET /api/v0/stats/hits (api.json, checked 2026-12-10).
+
+    None when credentials are missing: analytics unavailable, never "zero visits".
+    Raises on HTTP/API errors so callers can treat the data as unavailable.
+    Event names (e.g. checkout-<venture_id> clicks) come back as paths too.
+    """
+    code = goatcounter_code.strip().lower()
+    if not _GOATCOUNTER_CODE_RE.match(code) or not api_token.strip():
+        return None
+    # spec: date-time, "should be rounded to the hour"
+    start = (datetime.now(timezone.utc) - timedelta(days=days)).replace(minute=0, second=0, microsecond=0)
+    params: Dict[str, Any] = {"start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "limit": 100}
+    visits: Dict[str, int] = {}
+    seen_path_ids: List[str] = []
+    with httpx.Client(timeout=20.0, transport=transport) as client:
+        for page in range(max_pages):
+            if page:
+                time.sleep(page_delay)  # documented limit: 4 requests/second
+                # pagination: exclude the path IDs already returned
+                # Comma-separated on purpose: the server decodes this into goatcounter.Strings, whose
+                # UnmarshalText splits on "," (types.go); repeated keys would keep only the first value.
+                # It fetches limit+1 rows and sets more=true when there are extra (hit_list.go HitLists.List).
+                params["exclude_paths"] = ",".join(seen_path_ids)
+            resp = client.get(
+                f"https://{code}.goatcounter.com/api/v0/stats/hits",
+                params=params,
+                headers={"Authorization": f"Bearer {api_token.strip()}"},
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get("hits", []), list):
+                raise ValueError("GoatCounter stats/hits returned an unexpected shape")
+            for hit in payload.get("hits") or []:
+                if not isinstance(hit, dict) or not hit.get("path"):
+                    continue
+                visits[str(hit["path"])] = visits.get(str(hit["path"]), 0) + int(hit.get("count") or 0)
+                if hit.get("path_id") is not None:
+                    seen_path_ids.append(str(hit["path_id"]))
+            if not payload.get("more"):
+                return visits
+    raise RuntimeError(f"GoatCounter pagination exceeded {max_pages} pages; refusing partial data")
+
+
 def rebuild_seo_sitemap(docs_dir: Path, github_repo_slug: str) -> Optional[Path]:
     """Generate docs/sitemap.xml and docs/robots.txt for free Google/Bing indexing."""
     slug = github_repo_slug.strip().strip("/")
@@ -650,7 +725,7 @@ def _render_experiment_showcase_html(
     cta_html = ""
     if esc_checkout:
         cta_html = (
-            f'<a class="btn btn-secondary" href="{esc_checkout}" '
+            f'<a class="btn btn-secondary" href="{esc_checkout}" data-goatcounter-click="checkout-{esc_vid}" '
             f'target="_blank" rel="noopener noreferrer">Support / Unlock Pro</a>'
         )
 

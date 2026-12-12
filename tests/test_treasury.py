@@ -58,3 +58,17 @@ def test_treasury_zero_floor_and_allowlist(tmp_path: Path) -> None:
     assert ok.approved
     assert ok.available_after_cents == 1500
     assert treasury.balance_cents() == 1500
+
+
+def test_allowed_vendors_comma_list_from_dotenv(tmp_path: Path, monkeypatch) -> None:
+    # .env.example writes a comma list; pydantic-settings must not try to JSON-decode it
+    from avc.config import Settings
+
+    monkeypatch.delenv("AVC_ALLOWED_VENDORS", raising=False)
+    env = tmp_path / ".env"
+    env.write_text("AVC_ALLOWED_VENDORS=gemini_api, colab_compute,,runpod_api\n", encoding="utf-8")
+    settings = Settings(_env_file=env)
+    assert settings.allowed_vendors == ["gemini_api", "colab_compute", "runpod_api"]
+
+    monkeypatch.setenv("AVC_ALLOWED_VENDORS", "namecheap_api")
+    assert Settings(_env_file=None).allowed_vendors == ["namecheap_api"]

@@ -35,7 +35,11 @@ class TelegramController:
         chat_id: str,
         state_store: StateStore,
         treasury: TreasuryManager,
+        dry_run: bool = False,
     ) -> None:
+        self.dry_run = dry_run
+        # messages a dry-run would have sent; reported instead of sent
+        self.suppressed: List[str] = []
         self.bot_token = bot_token.strip()
         self.chat_id = str(chat_id).strip()
         self.state_store = state_store
@@ -49,6 +53,10 @@ class TelegramController:
         return f"{self.BASE_URL}/bot{self.bot_token}/{method}"
 
     def send_message(self, text: str) -> bool:
+        if self.dry_run:
+            self.suppressed.append(text)
+            logger.info("Dry-run: Telegram message not sent: %s", text[:80])
+            return False
         if not self.enabled:
             logger.info("Telegram disabled; skipping message: %s", text[:80])
             return False
@@ -64,7 +72,8 @@ class TelegramController:
         """Process incoming Telegram commands; fetches from API if updates is None."""
         company = self.state_store.load_company_state()
         if updates is None:
-            if not self.enabled:
+            # dry-run must not consume the owner's queued commands (getUpdates offsets are acknowledgements)
+            if not self.enabled or self.dry_run:
                 return []
             with httpx.Client(timeout=20.0) as client:
                 resp = client.get(

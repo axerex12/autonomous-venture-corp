@@ -6,12 +6,14 @@ import argparse
 import json
 import logging
 import sys
+import time
 from pathlib import Path
 from typing import List, Optional
 
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
-from avc.llm import MockLLMClient, build_free_llm_pool
+from avc.dryrun import isolate_dry_run_storage
+from avc.llm import LocalLLMUnavailable, MockLLMClient, build_free_llm_pool
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
@@ -38,6 +40,31 @@ def _configure_logging() -> None:
     )
 
 
+def _write_sandbox_json(settings: Settings, name: str, payload: dict) -> None:
+    """Records go to the dry-run sandbox only; with no sandbox nothing is written."""
+    if settings.dry_run_sandbox:
+        (settings.dry_run_sandbox / name).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def _print_dry_run_report(settings: Settings, sprint, local_llm_preflight: Optional[dict] = None) -> None:
+    report = {
+        "sandbox": str(settings.dry_run_sandbox),
+        "sprint_id": sprint.sprint_id,
+        "status": sprint.status,
+        "outcome_summary": sprint.outcome_summary,
+        "would_have_happened": sprint.dry_run_actions,
+        "not_done": ["git commit", "git push", "GitHub Pages deploy", "payments or treasury spend"],
+    }
+    if local_llm_preflight:
+        report["local_llm_preflight"] = local_llm_preflight
+    if settings.dry_run_sandbox:
+        (settings.dry_run_sandbox / "dry_run_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print("DRY-RUN REPORT: these actions were skipped and would have happened live:")
+    for action in sprint.dry_run_actions or ["(none)"]:
+        print(f"  - {action}")
+    print(f"Outputs: {settings.dry_run_sandbox}")
+
+
 def _build_runtime(
     *,
     dry_run_override: Optional[bool] = None,
@@ -46,6 +73,13 @@ def _build_runtime(
     settings = Settings()
     if dry_run_override is not None:
         settings.dry_run = dry_run_override
+    if mock_llm:
+        settings.dry_run = True  # a mock LLM never publishes
+    if settings.llm_backend == "local":
+        settings.apply_local_backend_limits()  # after every override: --live cannot turn it off
+    if settings.dry_run:
+        sandbox = isolate_dry_run_storage(settings)
+        print(f"DRY-RUN: production state is read-only; all writes go to {sandbox}")
 
     state_store = StateStore(
         state_dir=settings.resolved_state_dir,
@@ -60,12 +94,28 @@ def _build_runtime(
         chat_id=settings.telegram_chat_id,
         state_store=state_store,
         treasury=treasury,
+        dry_run=settings.dry_run,
     )
-    llm = (
-        MockLLMClient()
-        if mock_llm
-        else build_free_llm_pool(settings, overrides, state_store)
-    )
+    started = time.monotonic()
+    try:
+        llm = (
+            MockLLMClient()
+            if mock_llm
+            else build_free_llm_pool(settings, overrides, state_store)
+        )
+    except LocalLLMUnavailable as exc:
+        _write_sandbox_json(settings, "local_llm_error.json", {
+            "stage": "preflight",
+            "error_type": type(exc).__name__,
+            "message": str(exc)[:500],
+            "server": settings.local_llm_server,
+            "model": settings.local_llm_model,
+            "base_url": settings.local_llm_base_url,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+        })
+        raise
+    if getattr(llm, "preflight", None):
+        _write_sandbox_json(settings, "local_llm_preflight.json", llm.preflight)
     orchestrator = BoardroomOrchestrator(
         settings=settings,
         state_store=state_store,
@@ -114,10 +164,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "sprint":
         _configure_logging()
         override = True if args.dry_run else (False if args.live else None)
-        _, _, _, _, orchestrator = _build_runtime(dry_run_override=override, mock_llm=args.mock_llm)
+        try:
+            settings, _, _, _, orchestrator = _build_runtime(dry_run_override=override, mock_llm=args.mock_llm)
+        except LocalLLMUnavailable as exc:
+            print(f"LOCAL LLM PRE-FLIGHT FAILED: {exc}", file=sys.stderr)
+            return 2
         sprint = orchestrator.run_sprint()
         print(f"[{sprint.sprint_id}] status={sprint.status} | {sprint.outcome_summary}")
-        return 0 if sprint.status in ("completed", "paused", "skipped_budget") else 1
+        if settings.dry_run:
+            _print_dry_run_report(settings, sprint, getattr(orchestrator.llm, "preflight", None))
+        return 0 if sprint.status in ("completed", "paused", "skipped_budget", "deadline") else 1
 
     settings = Settings()
     state_store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
