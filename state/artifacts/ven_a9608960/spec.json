@@ -1,0 +1,42 @@
+{
+  "product_name": "PromptForge",
+  "tagline": "Highlight. Transform. Prompt.",
+  "price_cents": 499,
+  "target_audience": "Developers, writers, researchers, and knowledge workers who use AI assistants and want to convert highlighted text into customizable, reusable prompt templates without leaving the page.",
+  "features": [
+    "Instant selection-to-prompt: with one click or shortcut, the highlighted text is transformed into a structured AI prompt.",
+    "Variable-field engine: templates use {{field}} placeholders; custom variables are captured and substituted in a live preview.",
+    "Offline-first: templates, user variables, and history are stored locally (localStorage/IndexedDB) and work without network.",
+    "Built-in prompt templates: summarization, brainstorming, code review, rewriting, and Q&A presets with clear output structure.",
+    "Real export: copy to clipboard or download as .md, .html, or .json via Blob and URL.createObjectURL; no alert() stubs.",
+    "Chrome extension (Manifest V3) with content script and service worker; no page fetch, so no file:// errors and no runtime chrome-undefined pageerror.",
+    "Safe environment detection: chrome APIs are feature-detected; the web app works in a normal tab without the extension.",
+    "Local persistence: custom templates, variables, and history are saved to localStorage and restored on load.",
+    "Guide and README with full usage, template authoring, variable syntax, export formats, and troubleshooting; guide.md exceeds 300 characters.",
+    "Multi-file architecture: web root (index.html, styles.css, app.js, data.js) plus extension (manifest.json, content.js, background.js)."
+  ],
+  "file_layout": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "data.js",
+    "guide.md",
+    "README.md",
+    "extension/manifest.json",
+    "extension/content.js",
+    "extension/background.js"
+  ],
+  "acceptance_criteria": [
+    "Manifest V3 extension registers without errors; service worker and content script are valid.",
+    "Selecting text and invoking the extension sends the selected text to the background, which opens the web app with the text prefilled.",
+    "The web app transforms the prefilled or selected text using a built-in template; the result appears in the prompt panel.",
+    "Variable fields {{field}} are parsed and substituted for default and custom variables; invalid or missing fields fall back gracefully.",
+    "Export controls produce real files via Blob; no alert() stubs.",
+    "All functionality works with network disabled (offline mode).",
+    "Custom templates and variables persist across page reloads via localStorage.",
+    "guide.md length is at least 300 characters; README.md documents installation and usage.",
+    "No console errors: no runtime error 'chrome is not defined' and no fetch attempts on file:// URLs.",
+    "All advertised UI elements exist and call functions defined in app.js."
+  ],
+  "architecture_notes": "PromptForge is a zero-budget, multi-file solution with two parts: a Chrome extension (Manifest V3) and a web app. The extension contains extension/manifest.json, extension/content.js, and extension/background.js. The content script captures the current text selection using window.getSelection() and sends the selected text to the service worker via a runtime message; the service worker then opens a new tab pointing to the web app with the selected text encoded in the URL. The web app (index.html, styles.css, app.js, data.js, guide.md, README.md) loads prompt engine logic inside app.js and template definitions in data.js; it reads any prefilled text from the URL, extracts {{field}} variables, renders a prompt preview, and offers copy/export functions implemented with navigator.clipboard and Blob/URL.createObjectURL. All state (custom templates, user variables, history) persists in localStorage. The code feature-detects chrome.runtime before use, so the web app works without the extension and never triggers a chrome undefined pageerror or a file URL fetch error."
+}
