@@ -51,8 +51,7 @@ def test_the_note_reaches_the_ceo_outside_any_fence(tmp_path: Path, monkeypatch)
     # AVC's own text: every untrusted block before it is already closed
     assert before.count("<<<UNTRUSTED DATA") == before.count("<<<END UNTRUSTED DATA") > 0
     # and repeated as the very last thing the CEO reads, after the whole debate
-    assert seen[0].rstrip().endswith("otherwise choose hold_and_monitor.")
-    assert "self_improve" not in note and "request_human_help" not in note
+    assert seen[0].rstrip().endswith("Choose whichever other action you think is most likely to succeed.")
     [event] = [e for e in sprint.events if e.title == "Not enough people for a launch"]
     assert "has 1 verified quote(s)" in event.text  # the owner sees why nothing launched
 
@@ -74,3 +73,15 @@ def test_the_researcher_is_told_one_person_is_not_an_opportunity() -> None:
     ResearcherAgent(llm).gather_brief("[]", "{}")
     assert "An opportunity needs at least 2 ids from different authors" in prompts[0]
     assert "No opportunity with 2+ people this sprint" in prompts[0]
+
+
+def test_qa_rejected_ventures_take_no_slot(tmp_path: Path, monkeypatch) -> None:
+    from avc.models import VentureRecord, VentureStatus, VentureType
+    seen: list[str] = []
+    store, orch = _orch(tmp_path, MockLLMClient())
+    store.save_ventures([VentureRecord(venture_id=f"ven_rej0000{n}", title=f"Rejected {n}", status=VentureStatus.QA_REJECTED,
+                                       venture_type=VentureType.DIGITAL_PRODUCT) for n in range(3)])
+    decide = orch.ceo.decide
+    monkeypatch.setattr(orch.ceo, "decide", lambda context: seen.append(context) or decide(context))
+    orch.run_sprint()
+    assert "Portfolio (0/3 active;" in seen[0]  # three rejected ventures, every slot still free

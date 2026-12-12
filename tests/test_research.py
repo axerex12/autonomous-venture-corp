@@ -159,6 +159,12 @@ def _make_happy_transport(captured_headers: list[httpx.Headers] | None = None) -
   </channel>
 </rss>"""
             return httpx.Response(200, text=rss_xml)
+        if "api.github.com/search/issues" in url:
+            return httpx.Response(200, json={"items": []})
+        if "api.stackexchange.com" in url:
+            return httpx.Response(200, json={"items": []})
+        if "lobste.rs" in url:
+            return httpx.Response(200, json=[])
 
         return httpx.Response(404, text="not found")
 
@@ -176,6 +182,9 @@ def test_gather_digest_all_five_sources_and_dedup() -> None:
 
     assert digest.sources_succeeded == [
         "pain_search",
+        "pain_github",
+        "pain_stackexchange",
+        "pain_lobsters",
         "hacker_news",
         "github_trending",
         "product_hunt",
@@ -276,8 +285,8 @@ def test_partial_source_failure_resilience() -> None:
     scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
     digest = scraper.gather_digest()
 
-    assert set(digest.sources_failed.keys()) == {"pain_search", "hacker_news"}
-    assert digest.sources_succeeded == ["github_trending", "product_hunt", "google_trends"]
+    assert set(digest.sources_failed.keys()) == {"pain_search", "pain_stackexchange", "pain_lobsters", "hacker_news"}
+    assert digest.sources_succeeded == ["pain_github", "github_trending", "product_hunt", "google_trends"]
     assert len(digest.items) == 1
     assert digest.items[0].title == "ok/repo"
 
@@ -306,9 +315,9 @@ def test_empty_and_malformed_xml_json_handling() -> None:
     digest = scraper.gather_digest()
 
     # pain_search answered with zero hits: "empty", which is not the same as unavailable
-    assert digest.sources_succeeded == ["pain_search", "hacker_news", "github_trending"]
+    assert digest.sources_succeeded == ["pain_search", "pain_github", "hacker_news", "github_trending"]
     assert digest.source_status["pain_search"] == "empty"
-    assert set(digest.sources_failed.keys()) == {"product_hunt", "google_trends"}
+    assert set(digest.sources_failed.keys()) == {"pain_stackexchange", "pain_lobsters", "product_hunt", "google_trends"}
     assert digest.items == []
 
 

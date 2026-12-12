@@ -121,10 +121,9 @@ def launch_readiness_note(
             return ""
         why = (f"the research brief has {people} verified quote(s) from different people, and a new venture needs "
                "at least 2")
-    # only low-risk alternatives: a thin brief is common, and self_improve or owner requests must not become the default
+    # the owner lets the agents choose any other action they think can succeed (2026-12-12)
     return (f"AVC launch check (written by AVC, not a model): {why}. Do not choose launch_venture this sprint; it "
-            "would only be postponed. Advance or iterate an existing venture if one is worth it, otherwise choose "
-            "hold_and_monitor.")
+            "would only be postponed. Choose whichever other action you think is most likely to succeed.")
 
 
 def _check_pain_quotes(
@@ -261,6 +260,25 @@ def _anchored(evidence: Any, text: str) -> bool:
             return False
         pos = found + len(" ".join(piece)) + 1
     return True
+
+
+STORED_RECORD_CHARS = 600
+
+
+def _stored_records(research: LiveMarketDigest, cited_in: str = "") -> List[Dict[str, Any]]:
+    """Fetched pain records as saved with the sprint (and shown on the public dashboard): full text only for records
+    the research notes cite; the rest are cut, since GitHub issues can hold 65k characters of logs. A launched
+    venture keeps its own verified quotes, so nothing the gate used is lost."""
+    out = []
+    for item in research.items:
+        if item.source != "pain_search":
+            continue
+        record = item.model_dump(mode="json")
+        cited = bool(cited_in) and re.search(rf"\b{re.escape(item.source_id)}\b", cited_in)
+        if not cited and len(record["summary"]) > STORED_RECORD_CHARS:
+            record["summary"] = record["summary"][:STORED_RECORD_CHARS] + "\u2026"
+        out.append(record)
+    return out
 
 
 def _thread_of(record: Any) -> str:
@@ -2144,8 +2162,10 @@ class BoardroomOrchestrator:
         # stored lessons are model text (QA feedback, kill reasons, deep-think output): prompts get a fenced copy
         playbook_text = fence_untrusted("company playbook lessons", self.playbook.format_for_prompt())
 
+        # a QA-rejected venture is finished unless someone iterates it: it must not read as a filled slot
         active_ventures = [
-            v for v in ventures if v.status not in (VentureStatus.KILLED, VentureStatus.PUBLISHED)
+            v for v in ventures
+            if v.status not in (VentureStatus.KILLED, VentureStatus.PUBLISHED, VentureStatus.QA_REJECTED)
         ]
         portfolio_summary = json.dumps(
             [
@@ -2241,9 +2261,7 @@ class BoardroomOrchestrator:
                             )
                             for name, status in digest.source_status.items()
                         }
-                        sprint.evidence_records = [
-                            item.model_dump(mode="json") for item in digest.items if item.source == "pain_search"
-                        ]
+                        sprint.evidence_records = _stored_records(digest)
                         self._emit_event(
                             sprint,
                             actor_role="RESEARCHER",
@@ -2287,6 +2305,8 @@ class BoardroomOrchestrator:
                 )
                 dt_res = int((time.perf_counter() - t_res) * 1000)
                 sprint.research_brief = raw_notes
+                if research is not None:
+                    sprint.evidence_records = _stored_records(research, cited_in=raw_notes)
                 self._emit_event(
                     sprint,
                     actor_role="RESEARCHER",
@@ -2313,7 +2333,8 @@ class BoardroomOrchestrator:
                 owner_replies = json.dumps({r.request_id: r.human_reply for r in recent_requests if r.human_reply})
                 debate_context = (
                     f"Research Brief:\n{fence_untrusted('research brief written from web data', brief.model_dump_json())}\n"
-                    f"Portfolio ({len(active_ventures)}/{company_config.max_active_ventures} active):\n"
+                    f"Portfolio ({len(active_ventures)}/{company_config.max_active_ventures} active; killed, published and "
+                    "qa_rejected ventures take no slot):\n"
                     f"{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}\n"
                     f"{fence_untrusted('specialist roster', self.scaler.format_for_prompt(company_config))}\n"
                     f"Moonshot Portfolio Ratio: {moonshot_ratio_note}\n"

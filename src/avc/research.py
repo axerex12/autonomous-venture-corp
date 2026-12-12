@@ -8,7 +8,7 @@ import re
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 from xml.etree.ElementTree import Element
 
@@ -29,6 +29,13 @@ THREAD_FETCHES = 3
 THREAD_MIN_COMMENTS = 5
 THREAD_MAX_DEPTH = 2  # replies and replies to them; deeper is mostly back-and-forth
 THREAD_MAX_REPLIES = 80  # shortcut: first 80 in thread order; rank by demand_signal if the best replies sit later
+# More places where people state a need, all free with no account or key (owner's choice, 2026-12-12). Their
+# records are pain_search records like Ask HN posts, so every demand-gate check applies to them unchanged.
+# GitHub's unauthenticated search allows 10 requests a minute: keep this list short.
+GITHUB_PAIN_QUERIES = ('"is there a tool"', '"would pay for"', '"looking for a tool"')
+# Stack Exchange allows 300 requests a day per IP without a key: 2 a sprint, so even hourly sprints use 48.
+STACKEXCHANGE_SITES = ("softwarerecs", "webapps")  # softwarerecs: every question asks for a tool
+PAIN_SOURCES = ("pain_search", "pain_github", "pain_stackexchange", "pain_lobsters")
 
 
 def _clean_text(raw: str | None, max_len: int = 240) -> str:
@@ -41,6 +48,28 @@ def _clean_text(raw: str | None, max_len: int = 240) -> str:
     if len(text) > max_len:
         return text[: max_len - 3].rstrip() + "..."
     return text
+
+
+_BLOCKQUOTE_RE = re.compile(r"(?is)<blockquote\b.*?</blockquote>")
+_MD_QUOTE_LINE_RE = re.compile(r"(?m)^[ \t]*>.*$")
+_MD_HTML_RE = re.compile(r"(?s)<!--.*?-->|</?[A-Za-z][^<>\n]*>")
+
+
+def _clean_markdown(raw: str | None) -> str:
+    """Markdown body (GitHub, Lobsters) as plain text: quoted lines ('> ...', someone else's words) and comments
+    are dropped and only real HTML tags removed, so text like "n < 3" survives (_clean_text would eat it)."""
+    text = _MD_HTML_RE.sub(" ", _MD_QUOTE_LINE_RE.sub(" ", raw or ""))
+    return _WHITESPACE_RE.sub(" ", html.unescape(text)).strip()
+
+
+def _json_list(resp: httpx.Response, key: str = "") -> List[Any]:
+    """The response's JSON list (or its `key` list); raises on any other shape, so the query counts as failed."""
+    payload = resp.json()
+    if key and isinstance(payload, dict):
+        payload = payload.get(key)
+    if not isinstance(payload, list):
+        raise ValueError("response is not the expected JSON list")
+    return payload
 
 
 def _parse_int_score(raw: str | int | None) -> int:
@@ -281,7 +310,9 @@ class LiveMarketDigest(BaseModel):
 
     @property
     def demand_research_available(self) -> bool:
-        return self.source_status.get("pain_search") in ("ok", "empty", "partial")
+        # an empty answer from a small extra source alone is not "research ran": it would read as "no demand"
+        return self.source_status.get("pain_search") in ("ok", "empty", "partial") or any(
+            self.source_status.get(s) in ("ok", "partial") for s in PAIN_SOURCES)
 
     def evidence_sources(self) -> Dict[str, MarketSignalItem]:
         """source_id -> fetched pain_search record: the only records the demand gate accepts as evidence."""
@@ -302,9 +333,14 @@ class LiveMarketDigest(BaseModel):
         query gets a fair share; inside a query the records with a stronger demand_signal go first (fetch
         order breaks ties). Each record takes one slot, however many queries found it."""
         queues: Dict[str, List[MarketSignalItem]] = {}
+        site: Dict[str, str] = {}  # query -> its site (first tag), so one site's many queries cannot fill every slot
         for record in self.evidence_sources().values():
             for query in [t for t in record.tags if t.startswith("query:")] or [""]:
                 queues.setdefault(query, []).append(record)
+                site.setdefault(query, record.tags[0] if record.tags else "")
+        # interleave sites: each site's 1st query, then each site's 2nd query, and so on
+        rank = {q: sum(1 for p in list(queues)[:n] if site[p] == site[q]) for n, q in enumerate(queues)}
+        queues = {q: queues[q] for q in sorted(queues, key=lambda q: rank[q])}  # stable within a rank
         for queue in queues.values():
             queue.sort(key=demand_signal, reverse=True)  # stable
         picked: Dict[str, MarketSignalItem] = {}
@@ -464,6 +500,97 @@ class MarketResearchScraper:
             raise RuntimeError("all pain queries failed: " + "; ".join(errors))
         items += self._fetch_thread_replies(client, threads, errors)
         self.partial_errors["pain_search"] = errors
+        return items
+
+    def fetch_github_issues(self, client: httpx.Client) -> List[MarketSignalItem]:
+        """Open GitHub issues from the last 60 days where someone asks for a tool, most-reacted first."""
+        since = (datetime.now(timezone.utc) - timedelta(days=60)).date().isoformat()
+
+        def one(query: str) -> List[MarketSignalItem]:
+            resp = client.get("https://api.github.com/search/issues", params={
+                "q": f"{query} is:issue is:open created:>{since}", "sort": "reactions", "per_page": "10"})
+            resp.raise_for_status()
+            return [
+                MarketSignalItem(
+                    source="pain_search", title=_clean_text(i.get("title"), max_len=300), url=i["html_url"],
+                    summary=_clean_markdown(i.get("body")),
+                    score=_parse_int_score((i.get("reactions") or {}).get("total_count")),
+                    tags=["github_issue", f"query:github {query}"],
+                    author=_hit_author({"author": (i.get("user") or {}).get("login")}),
+                )
+                for i in _json_list(resp, "items")
+                # bots file issues for nobody's need; a pull request is not a request for a tool
+                if isinstance(i, dict) and i.get("html_url") and (i.get("user") or {}).get("type") == "User"
+                and "pull_request" not in i
+            ]
+
+        return self._each(GITHUB_PAIN_QUERIES, one, "pain_github")
+
+    def fetch_stackexchange(self, client: httpx.Client) -> List[MarketSignalItem]:
+        """The most-voted questions of the last 60 days on Stack Exchange sites where people ask for software."""
+        since = int((datetime.now(timezone.utc) - timedelta(days=60)).timestamp())
+
+        backoff: List[int] = []
+
+        def one(site: str) -> List[MarketSignalItem]:
+            if backoff:  # Stack Exchange asked us to wait: calling again risks an IP block
+                raise RuntimeError(f"skipped: asked to back off {backoff[0]} s")
+            resp = client.get("https://api.stackexchange.com/2.3/questions", params={
+                "order": "desc", "sort": "votes", "site": site, "fromdate": str(since), "pagesize": "10",
+                "filter": "withbody"})
+            resp.raise_for_status()
+            if isinstance(resp.json(), dict) and resp.json().get("backoff"):
+                backoff.append(_parse_int_score(resp.json()["backoff"]))
+            return [
+                MarketSignalItem(
+                    source="pain_search", title=_clean_text(q.get("title"), max_len=300), url=q["link"],
+                    # quoted text is someone else's words: dropped before the tags, which would hide the quote
+                    summary=_clean_text(_BLOCKQUOTE_RE.sub(" ", str(q.get("body") or "")), max_len=_NO_TRUNCATION),
+                    score=_parse_int_score(q.get("score")),
+                    tags=["stackexchange", f"query:stackexchange {site}"],
+                    # shortcut: display names are not unique, so two people may merge into one; that only ever
+                    # costs an independent source. Use owner.user_id if that turns out to drop real matches.
+                    author=_hit_author({"author": html.unescape(str((q.get("owner") or {}).get("display_name") or ""))}),
+                )
+                for q in _json_list(resp, "items")
+                if isinstance(q, dict) and str(q.get("link", "")).startswith("https://")
+            ]
+
+        return self._each(STACKEXCHANGE_SITES, one, "pain_stackexchange")
+
+    def fetch_lobsters(self, client: httpx.Client) -> List[MarketSignalItem]:
+        """Recent 'ask' posts on Lobsters, a small tech forum."""
+        resp = client.get("https://lobste.rs/t/ask.json")
+        resp.raise_for_status()
+        items: List[MarketSignalItem] = []
+        for story in _json_list(resp):
+            user = story.get("submitter_user") if isinstance(story, dict) else None
+            user = user.get("username") if isinstance(user, dict) else user  # older API: an object
+            if isinstance(story, dict) and str(story.get("short_id_url", "")).startswith("https://lobste.rs/"):
+                items.append(MarketSignalItem(
+                    source="pain_search", title=_clean_text(story.get("title"), max_len=300),
+                    url=story["short_id_url"],
+                    summary=_clean_markdown(story.get("description_plain"))
+                    or _clean_text(_BLOCKQUOTE_RE.sub(" ", str(story.get("description") or "")),
+                                   max_len=_NO_TRUNCATION),
+                    score=_parse_int_score(story.get("score")), tags=["lobsters", "query:lobsters ask"],
+                    author=_hit_author({"author": user}),
+                ))
+        return items
+
+    def _each(self, queries: Tuple[str, ...], fetch: Callable[[str], List[MarketSignalItem]],
+              source: str) -> List[MarketSignalItem]:
+        """Run every query; one failed query is a partial source, all failed raises (source unavailable)."""
+        items: List[MarketSignalItem] = []
+        errors: List[str] = []
+        for query in queries:
+            try:
+                items += fetch(query)
+            except Exception as exc:  # noqa: BLE001 - one dead query must not drop the others
+                errors.append(f"{query!r}: {exc}")
+        self.partial_errors[source] = errors
+        if len(errors) == len(queries):
+            raise RuntimeError("all queries failed: " + "; ".join(errors))
         return items
 
     def _fetch_thread_replies(
@@ -708,6 +835,9 @@ class MarketResearchScraper:
         # pain_search goes first so its demand evidence survives the prompt's item cap
         sources: List[Tuple[str, Callable[[httpx.Client], List[MarketSignalItem]]]] = [
             ("pain_search", self.fetch_pain_signals),
+            ("pain_github", self.fetch_github_issues),
+            ("pain_stackexchange", self.fetch_stackexchange),
+            ("pain_lobsters", self.fetch_lobsters),
             ("hacker_news", self.fetch_hacker_news),
             # Reddit's unauthenticated JSON answers 403 Blocked (verified 2026-12-10), so it is not a
             # default source; fetch_reddit stays for a future authenticated client.
@@ -744,7 +874,8 @@ class MarketResearchScraper:
         deduped: Dict[str, MarketSignalItem] = {}
         for item in raw_items:
             # a reply has no title of its own: its post id keys it
-            key = item.title.strip().casefold() or (item.source_id if item.source == "pain_search" else "")
+            # a pain record is keyed by its post: two people's issues may share a template title ("Feature request")
+            key = item.source_id if item.source == "pain_search" else item.title.strip().casefold()
             if not key:
                 continue
             if key in deduped:  # same post from another query: keep one record, remember every query

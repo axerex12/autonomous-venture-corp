@@ -190,7 +190,9 @@ ROLE_INSTRUCTIONS = {
         "decision to hire new custom execution specialists or permanently fire dead-weight agents based on their "
         "objective scorecard (sprints, shipped, qa_rejected, revenue). Note: CEO and QA_CRITIC are protected from "
         "deletion. Adjust new_max_active_ventures (1-10) or new_model_tier (paid tiers require prepaid credits). "
-        "Enforce legal/non-scam/ToS compliance and respect QA veto."
+        "Enforce legal/non-scam/ToS compliance and respect QA veto. The owner lets you choose any action you "
+        "believe can succeed; AVC's own checks (demand evidence for new launches, QA, budget, owner approval) "
+        "still decide whether it goes ahead."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "
