@@ -1,0 +1,51 @@
+{
+  "product_name": "DebateDuel",
+  "tagline": "Practice debating. See your score. Beat anyone.",
+  "price_cents": 1200,
+  "target_audience": "Debate teams, coaches, and competitive debaters aged 15-30 seeking free, offline practice and analytics on any device, with no account and no paywall",
+  "features": [
+    "Verbatim hero copy: Headline 'Practice debating. See your score. Beat anyone.' Subhead 'Free, offline text-debate practice for teams, coaches and debaters aged 15-30 - no account, no paywall.' Pricing display 'Free Forever - $0 | No account | No paywall | Offline bot included' and footer 'Coaches: bring your whole team - everyone practices free.' No Pro tier and no prices invented in UI",
+    "12 hand-authored topics in window.TOPICS in data.js, each {id,title,sideA,sideB,context,bot:{A:[3+ rebuttals],B:[3+ rebuttals]}} written topically not placeholders: social media age, phone ban in schools, abolish homework, free university, voting age 16, remote work default, AI in schools, universal basic income, standardized testing, climate deadlines, raise school starting age, space funding",
+    "Deterministic lexicon-based scoring rubric capped 0-100 in Python and identical JS port: Evidence 40, Reasoning 30, Clarity 20, Civility 10 start, total clamped 0-100",
+    "Evidence 40 markers: bracket citations like [1], URLs, quotes, phrases according to / study shows / research / data from, named sources WHO CDC OECD Pew World Bank UNESCO UNICEF, statistics digits plus % or million/billion, years 1900-2099",
+    "Reasoning 30 markers: because, therefore, thus, however, consequence, cause, for example, on the other hand, counterargument",
+    "Clarity 20: reward 40-180 words and 3-10 sentences, penalize under 15 words, over 300 words, fragments",
+    "Civility 10 minus fallacies/insults, each fallacy -4 capped at 20 deduction, sorted names returned",
+    "Fallacies with exact names: strawman (you said, so you think), ad_hominem (idiot, stupid, liar, dumb, corrupt), appeal_to_emotion (think of the children, heartbreaking), slippery_slope (will lead to, inevitably lead to), false_dilemma (either, only two options), appeal_to_authority (experts say without named source), hasty_generalization (everyone knows, always, never, all people)",
+    "Sentiment with identical POSITIVE_WORDS and NEGATIVE_WORDS sets of about 60 each in Python and JS (benefit improve effective fair success essential etc vs harm fail unfair dangerous crisis etc), sentiment=(pos-neg)/max(1,pos+neg) rounded 3dp, heat heated/warm/neutral from sentiment and insult presence, rendered with heat-pos/heat-neu/heat-neg classes in score panel and heatmap",
+    "Pass-and-Play mode alternating Player A/Player B on same device with clear turn banner",
+    "Offline Bot Mode persistently labeled 'Offline Bot Mode - Lexicon bot (not live AI, no network calls)' - after player submit, setTimeout 500ms bot picks rebuttal by keyword/sentiment match from topic bot arrays and scores it as a turn; never claim live AI",
+    "Score on submit only, rendering breakdown, evidence markers, fallacies and heat; historyTable and sentiment heatmap update per turn without destroying/recreating inputs on input events",
+    "Persistence via localStorage key debateduel.v1 saving {topicId,mode,turns,scores,timestamp} on every submit, restored on load, Clear Session removes key and resets UI",
+    "Real Blob exports via URL.createObjectURL(new Blob(...)), a.download='debateduel-'+report_id+'.csv/.json/.html'; CSV header turn,side,score,evidence,reasoning,clarity,civility,sentiment,heat,fallacies with doubling-quote escaping; JSON pretty-printed; HTML standalone with inline style and html.escape on all user text; print button calls window.print()",
+    "Plain global-script frontend, no bundler/modules/CDN/fetch, works file:// offline from index.html"
+  ],
+  "file_layout": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "data.js",
+    "guide.md",
+    "README.md",
+    "src/avc/debateduel/core.py",
+    "src/avc/debateduel/__init__.py",
+    "tests/test_debateduel.py"
+  ],
+  "acceptance_criteria": [
+    "src/avc/debateduel/core.py imports only Python stdlib (re, hashlib, json, csv, io, html, dataclasses), no random and no clock inside scoring, and score_argument/score_turns/build_report are deterministic on repeated calls",
+    "Evidence caps at 40, reasoning 30, clarity 20, civility 10, total clamped 0-100 in both Python core and JS port",
+    "Empty and 5-word inputs do not crash and score low on evidence",
+    "Unit tests cover citation [1], URL, named source and statistic markers; sentiment positive/negative/neutral lexicon cases; and every fallacy name strawman, ad_hominem, appeal_to_emotion, slippery_slope, false_dilemma, appeal_to_authority, hasty_generalization",
+    "Report ID is first 16 hex chars of SHA-256 over sorted compact JSON via hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(comma,colon)).encode('utf-8')).hexdigest()[:16]; identical payload gives identical ID and any edit changes ID",
+    "pytest -q passes for tests/test_debateduel.py covering the rubric caps, markers, sentiment, fallacies and report_id stability/change",
+    "data.js defines window.TOPICS with exactly 12 fully hand-authored topics as global script loaded by index.html before app.js, no ESM export default, no Array.from placeholder generation",
+    "index.html loads styles.css then data.js then app.js, uses semantic header/main/section/form/table with labels for all inputs, and includes IDs topicSelect, modeRadios, botBadge, turnForm, argumentInput, scorePanel, heatmap, historyTable, clearBtn, exportCsvBtn, exportJsonBtn, exportHtmlBtn, printBtn",
+    "app.js exposes window.DebateDuel initialized on DOMContentLoaded, scores only on submit, and never recreates inputs on input events losing focus or values",
+    "Bot mode shows verbatim label 'Offline Bot Mode - Lexicon bot (not live AI, no network calls)', uses setTimeout 500ms, makes no network/fetch/CDN calls, and never claims live AI",
+    "localStorage key debateduel.v1 is written on every submit with {topicId,mode,turns,scores,timestamp}, restored on load, and Clear Session removes the key and resets UI",
+    "CSV/JSON/HTML exports download real Blob content named debateduel-<report_id>.csv/.json/.html with correct MIME, valid CSV quoting, pretty JSON, and escaped standalone HTML; print CSS @media print hides .no-print, shows #reportPrint only, @page margin 18mm",
+    "guide.md at repo root is over 300 chars aiming 2000+ covering opening index.html offline, running python -m pytest -q, choosing modes, rubric, exports/print-to-PDF, and localStorage/privacy stating no data leaves device; README.md has install/run/test instructions",
+    "Verbatim headline, subhead, pricing display and footer copy appear exactly as specified with no Pro tier or invented prices; UI works entirely from file:// with zero console errors"
+  ],
+  "architecture_notes": "CORE src/avc/debateduel/core.py stdlib only (re, hashlib, json, csv, io, html, dataclasses), deterministic, no random and no clock inside scoring. Dataclasses: Turn(side,text), ScoreBreakdown(total,evidence,reasoning,clarity,civility,sentiment,heat,evidence_markers,fallacies), Report(report_id,topic_id,mode,turns,totals). Functions: score_argument(text,side)->ScoreBreakdown; score_turns(turns,topic_id,mode)->Report; build_report(...); report_id_for(payload) returns hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(',',':')).encode('utf-8')).hexdigest()[:16]; to_csv(report), to_json(report), to_html(report) with html.escape on all user text. FRONTEND plain global scripts no bundler/modules/CDN/fetch works file:// offline: index.html loads styles.css then data.js then app.js; semantic header/main/section/form/table, labels for all inputs. data.js window.TOPICS exactly 12 topics each {id,title,sideA,sideB,context,bot:{A:[3+ rebuttals],B:[3+ rebuttals]}}. app.js window.DebateDuel init on DOMContentLoaded with IDs topicSelect, modeRadios, botBadge, turnForm, argumentInput, scorePanel, heatmap, historyTable, clearBtn, exportCsvBtn, exportJsonBtn, exportHtmlBtn, printBtn; port score_argument to JS identically using identical POSITIVE_WORDS/NEGATIVE_WORDS sets about 60 each, sentiment=(pos-neg)/max(1,pos+neg) rounded 3dp, heat heated/warm/neutral; score on submit only render breakdown markers fallacies and heat classes heat-pos/heat-neu/heat-neg. Modes: Pass-and-Play alternates A/B with turn banner; Offline Bot Mode labeled verbatim 'Offline Bot Mode - Lexicon bot (not live AI, no network calls)' setTimeout 500ms bot keyword/sentiment match scores rebuttal as turn, never claim live AI. Persistence localStorage debateduel.v1 {topicId,mode,turns,scores,timestamp} on every submit restore on load Clear removes key resets UI. Exports Blob URL.createObjectURL a.download debateduel-<report_id>.csv/.json/.html CSV header turn,side,score,evidence,reasoning,clarity,civility,sentiment,heat,fallacies doubling-quote escaping JSON pretty HTML inline style escaped; print window.print() styles.css @media print hides .no-print shows #reportPrint only @page margin 18mm. guide.md 2000+ chars root covering offline open pytest modes rubric exports/print-to-PDF privacy no data leaves device."
+}
