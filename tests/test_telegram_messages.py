@@ -114,3 +114,20 @@ def test_the_bot_token_never_reaches_the_logs(caplog) -> None:
     logging.getLogger("httpx").info("HTTP Request: GET https://api.github.com/repos/o/bottle/x")
     assert "AAH-secret" not in caplog.text and "api.telegram.org/bot<hidden>/sendMessage" in caplog.text
     assert "/repos/o/bottle/x" in caplog.text  # other URLs are left alone
+
+
+def test_key_requests_point_at_env_on_this_pc_and_at_github_in_the_cloud(tmp_path: Path) -> None:
+    from avc.boardroom import BoardroomOrchestrator
+    from avc.config import Settings
+    from avc.llm import MockLLMClient
+
+    def where(backend: str) -> str:
+        settings = Settings(AVC_LLM_BACKEND=backend, AVC_DRY_RUN=True, AVC_ROOT_DIR=tmp_path,
+                            AVC_STATE_DIR=tmp_path / "state", AVC_DOCS_DIR=tmp_path / "docs", GITHUB_REPO_SLUG="o/r")
+        store = StateStore(tmp_path / "state", tmp_path / "docs")
+        treasury = TreasuryManager(store, [])
+        tg = TelegramController(bot_token="", chat_id="", state_store=store, treasury=treasury)
+        return BoardroomOrchestrator(settings=settings, state_store=store, llm=MockLLMClient(), treasury=treasury,
+                                     telegram=tg)._secrets_url()
+    assert where("local").startswith("the .env file") and "github.com" not in where("local")
+    assert where("cloud") == "https://github.com/o/r/settings/secrets/actions"

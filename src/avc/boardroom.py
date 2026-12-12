@@ -1189,6 +1189,10 @@ class BoardroomOrchestrator:
         return newly_recorded
 
     def _secrets_url(self) -> str:
+        """Where the owner puts keys AVC asks for: the .env file when AVC runs on the owner's PC (local model),
+        else the GitHub Actions secrets page the cloud workflow reads."""
+        if self.settings.llm_backend == "local":
+            return "the .env file in the AVC project folder on this PC (never paste keys into Telegram)"
         if not self.settings.github_repo_slug:
             return ""
         return f"https://github.com/{self.settings.github_repo_slug}/settings/secrets/actions"
@@ -1894,7 +1898,9 @@ class BoardroomOrchestrator:
                         "but external platform credentials are missing (agents cannot create payout/OAuth accounts themselves)."
                     ),
                     instructions=(
-                        f"Add {', '.join(missing)} to GitHub Repository Secrets, then run /resolve <id> (or wait for next sprint)."
+                        f"Add {', '.join(missing)} to "
+                        + ("the .env file on this PC" if self.settings.llm_backend == "local" else "GitHub Repository Secrets")
+                        + ", then run /resolve <id> (or wait for next sprint)."
                     ),
                     required_secrets=missing,
                     venture_id=venture.venture_id,
