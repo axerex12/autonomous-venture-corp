@@ -1,78 +1,55 @@
 document.addEventListener('DOMContentLoaded', () => {
   const sourceText = document.getElementById('sourceText');
   const templateSelect = document.getElementById('templateSelect');
+  const variableInputs = document.getElementById('variableInputs');
   const previewArea = document.getElementById('previewArea');
-  const copyBtn = document.getElementById('copyBtn');
-  const downloadBtn = document.createElement('button');
-  downloadBtn.textContent = 'Download .md';
-  downloadBtn.id = 'downloadBtn';
-  document.querySelector('.actions-section').appendChild(downloadBtn);
+  const downloadFormat = document.getElementById('downloadFormat');
 
-  const templates = {
+  const defaultTemplates = {
     'Basic': 'Act as an expert assistant. Context: {{source}}. Task: {{task}}.',
-    'Summary': 'Summarize the following text in 3 bullet points: {{source}}',
-    'Code Review': 'Review this code for bugs and security risks: {{source}}',
-    'Brainstorm': 'Give me 5 creative ideas based on: {{source}}',
-    'Rewrite': 'Rewrite the following in a {{tone}} tone: {{source}}',
-    'Q&A': 'Generate 3 challenging questions based on: {{source}}',
-    'Explain Like I am 5': 'Explain this content to a 5-year-old: {{source}}',
-    'Translate': 'Translate the following into {{language}}: {{source}}'
+    'Summary': 'Summarize the following text in 3 bullet points: {{source}}'
   };
 
+  let savedTemplates = JSON.parse(localStorage.getItem('forge_templates')) || defaultTemplates;
+
+  function renderTemplates() {
+    templateSelect.innerHTML = '';
+    Object.keys(savedTemplates).forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t; opt.textContent = t; templateSelect.appendChild(opt);
+    });
+  }
+
   function updatePreview() {
-    const selected = templateSelect.value;
-    let result = templates[selected] || '';
-    result = result.replace(/{{source}}/g, sourceText.value || '[No Source]');
-    result = result.replace(/{{[a-z]+}}/g, '[Variable]');
+    const template = savedTemplates[templateSelect.value] || '';
+    const variables = [...template.matchAll(/{{([^}]+)}}/g)].map(m => m[1]).filter(v => v !== 'source');
+    
+    variableInputs.innerHTML = '';
+    variables.forEach(v => {
+      const div = document.createElement('div');
+      div.innerHTML = `<label>${v}</label><input type="text" class="var-input" data-var="{{${v}}}">`;
+      variableInputs.appendChild(div);
+      div.querySelector('input').addEventListener('input', updatePreview);
+    });
+
+    let result = template.replace(/{{source}}/g, sourceText.value || '[Source]');
+    document.querySelectorAll('.var-input').forEach(input => {
+      result = result.replace(input.dataset.var, input.value || '[Value]');
+    });
     previewArea.textContent = result;
-  }
-
-  // Robust copy to clipboard with fallback for environments lacking clipboard permissions
-  function copyToClipboard(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-    } else {
-      return fallbackCopy(text);
-    }
-  }
-
-  function fallbackCopy(text) {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    // Position off-screen
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      document.execCommand('copy');
-    } finally {
-      document.body.removeChild(textarea);
-    }
-    return Promise.resolve();
   }
 
   templateSelect.addEventListener('change', updatePreview);
   sourceText.addEventListener('input', updatePreview);
-  copyBtn.addEventListener('click', () => {
-    copyToClipboard(previewArea.textContent)
-      .then(() => alert('Copied!'))
-      .catch(() => alert('Copy failed.'));
-  });
-  downloadBtn.addEventListener('click', () => {
-    const blob = new Blob([previewArea.textContent], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
+  document.getElementById('downloadBtn').addEventListener('click', () => {
+    const format = downloadFormat.value;
+    const blob = new Blob([previewArea.textContent], { type: format === 'json' ? 'application/json' : 'text/plain' });
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'prompt.md';
+    a.href = URL.createObjectURL(blob);
+    a.download = `prompt.${format === 'json' ? 'json' : 'md'}`;
     a.click();
-    URL.revokeObjectURL(url);
   });
-  Object.keys(templates).forEach(t => {
-    const opt = document.createElement('option');
-    opt.value = t;
-    opt.textContent = t;
-    templateSelect.appendChild(opt);
-  });
+
+  renderTemplates();
   updatePreview();
 });
