@@ -1,0 +1,676 @@
+{
+  "sprint_id": "sprint_20261212_074938_1baf",
+  "started_at": "2026-12-12T07:49:38.653273Z",
+  "finished_at": "2026-12-12T07:52:58.682639Z",
+  "status": "completed",
+  "research_brief": "Below are **three new venture concepts** that fit the portfolio guidelines and the current active‑venture capacity (0/3).  \nThe mix satisfies the 30 % moonshot rule (1 / 3 = 33 %) while still offering two solid, “core” revenue bets that have clear product‑market fit signals.\n\n| # | Venture Type | Title | Core Idea | Why It’s New & High‑Upside | Initial Milestone (0‑budget) |\n|---|--------------|-------|-----------|---------------------------|--------------------------------|\n| 1 | **Digital Product** | **AutoDocWriter** | AI‑driven technical‑document generator that ingests a repo (GitHub, GitLab, local) and outputs a fully‑structured README, API docs, changelog, and versioned release notes in Markdown/HTML/PDF. | 1. Many teams waste hours writing docs; 2. Existing doc generators are template‑based and not context‑aware; 3. AutoDocWriter uses a lightweight LLM (e.g., GPT‑4o mini or locally‑hosted Llama‑2‑13B) to understand code patterns, docstrings, and commit history, producing *semantic* docs that auto‑update on each push. | Create a single‑page static site (React or Svelte) that accepts a GitHub repo URL, fetches the repo via the public API, runs a minimal LLM prompt locally (or via free tier of OpenAI if needed), and renders the resulting docs. Publish the prototype on GitHub Pages. |\n| 2 | **Digital Product** | **MicroCourse Creator** | AI‑powered micro‑learning builder that turns any text (blog post, research paper, internal memo) into a 3‑5‑minute “micro‑course” with: 1) automatically segmented lesson chunks, 2) short quizzes, 3) video‑script outlines, 4) exportable to Canvas/LMS formats. | 1. Education is moving toward bite‑size, just‑in‑time learning; 2. Current platforms (Udemy, Coursera) require manual authoring; 3. MicroCourse Creator can generate ready‑to‑publish modules from a single document, lowering the barrier for SMEs and independent creators. | Build a CLI (`mcourse create <doc_url>`) that pulls the text, runs a summarization LLM, splits into modules, and outputs a JSON package that can be imported into any LMS. Distribute the tool as a GitHub Actions workflow (free to use). |\n| 3 | **Wildcard Experiment** | **AI‑Game‑Companion** | A browser‑based interactive web app that lets a player “talk” to an AI NPC in real time to build a custom text‑based adventure. The AI generates story branches, character backstories, and in‑game puzzles on the fly, while the player can seed the world with a handful of keywords. Think *Dungeons‑and‑Dragons* meets ChatGPT, but fully online and share‑able. | 1. The current market has a surge in indie story games (e.g., “AI Dungeon” style) but most are closed or require heavy backend. 2. This project is purely client‑side (Three.js/React) with all AI calls routed through a free tier of OpenAI or an open‑source LLM. 3. Because it is instantly playable in a browser and can be embedded on social‑media or Discord, it can go viral with a single link. | Deliver a minimal HTML5/React app that:  * accepts a short prompt (“dragon forest”),  * streams the LLM’s narrative via WebSocket/Serverless function (free tier),  * renders the story in a scrollable view,  * allows players to type actions that influence the next paragraph,  * and provides an “Export to PDF” button. Publish the demo on CodeSandbox + a static host (Netlify). |\n\n---\n\n### Portfolio Balancing\n\n| Portfolio Slot | Venture ID | Status |\n|----------------|------------|--------|\n| 1 (core) | AutoDocWriter | `spec` |\n| 2 (core) | MicroCourse Creator | `spec` |\n| 3 (wildcard) | AI‑Game‑Companion | `launch_page` |\n\n- **Moonshot Ratio**: 1 wildcard / 3 total = **33 %** → meets the 30 % guideline.  \n- **Active Slots**: 3/3 – we’re at capacity but within the allowed limit.  \n- **Zero‑budget launch**: All three ideas can be spun up as static pages or GitHub Actions, requiring no paid services beyond optional free tiers.\n\n---\n\n### Next Steps (Owner‑approved)\n\n1. **Kick off AutoDocWriter** – Draft the spec, define the LLM prompt, set up GitHub repo.  \n2. **Kick off MicroCourse Creator** – Outline the CLI flow, test the summarization pipeline with a free LLM API.  \n3. **Launch the AI‑Game‑Companion** – Build the minimal React/Next.js front end, hook into the free tier of GPT‑4o mini (or local Llama‑2).  \n4. **Monitor feedback & iterate** – Use the built‑in analytics (Google Analytics for the browser app, GitHub Actions logs for the CLI) to track usage.\n\nFeel free to let me know which of these you’d like to prioritize or if you need any additional research before proceeding.",
+  "messages": [
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "BUILDER perspective: AutoDocWriter is buildable at $0 on static hosting only if scoped to client-side deterministic parsing, not fake server LLM ingestion. Portfolio is effectively clear for 0/3 with a 2 core + 1 wildcard mix restoring the 33% moonshot ratio. Past QA failures were build completeness failures, not idea failures: truncated app.js, unwired data.js, stub core.py/tests, non-persisted localStorage, broken Blob exports, guide.md under 300 chars, chrome/file-fetch errors, and focus loss from recreating inputs. This sprint must ship a complete multi-file prototype with no placeholders or overclaimed metadata.",
+      "proposal_or_critique": "Critique the brief as written: a static GitHub Pages app cannot securely ingest arbitrary GitHub/GitLab repos or call free-tier LLMs with keys, and fetch of file:// or cross-origin repos will repeat the Privacy Extension QA crash. Proposal: build AutoDocWriter v1 as deterministic offline-first engine. Users paste code or upload .py/.js/.md/.txt via FileReader, or click a bundled sample repo. A Python core in src/avc/autodocwriter/core.py mirrors the JS parser: extract modules, functions, classes, docstrings/comments, TODOs, and commit/changelog text supplied by the user, then render structured README, API docs, CHANGELOG, and release notes. Optional localhost Ollama enhancement only, clearly labelled offline fallback when unavailable, never simulated. Single global-script app.js loaded by index.html after data.js, no unwired ESM, no innerHTML-recreated inputs on input events, guarded clipboard/localStorage, real Blob exports for .md/.html/.json with correct MIME and valid JSON, >1000-char guide.md, substantial README, and full pytest coverage for parsing/rendering/sanitisation. MicroCourse Creator can reuse this parser/exporter in sprint 2; AI-Game-Companion wildcard should use a deterministic seeded story engine, not an LLM dependency, in sprint 3.",
+      "recommended_action": "Approve AutoDocWriter as first build and assign next builder sprint with a pre-codegen checklist gate: index.html, styles.css, app.js, data.js, guide.md, README.md, src/avc/autodocwriter/core.py, src/avc/autodocwriter/__init__.py, tests/test_autodocwriter.py. Acceptance: sample-repo demo works fully offline on file:// and Pages, uploaded files parse without fetch/cors errors, localStorage save/load/reset works, all exports download real content, Python tests pass, guide.md >300 chars, no coming-soon/TODO stubs, no secrets, $0 spend. Do not start MicroCourse or Game Companion until AutoDocWriter passes QA; sequence them to reuse the proven engine."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "GROWTH view: AutoDocWriter is the strongest core bet for indie developers, small startups and OSS maintainers who waste hours on docs, and it avoids saturated freelance, runway, privacy and index niches. The brief headline overpromises GitHub/GitLab auto-ingest, live LLM understanding and auto-update on push, which the static v1 cannot deliver; repeating that in launch copy would be clickbait and repeat prior overclaim QA failures.",
+      "proposal_or_critique": "Endorse the offline-first scope as a positioning asset, not a limitation: private, no repo access, no API keys, $0 to run. Positioning: Your code already says it - AutoDocWriter turns pasted code, docstrings and supplied changelog notes into a structured README, API docs and release notes you review and export. SEO title: AutoDocWriter - README and API Docs from Your Code, Offline-First. Proof-first page: one-click bundled sample repo to real Markdown/HTML export, honest limitations, no auto-sync claim until built. Pricing: Free for first project and basic Markdown export to earn trust, Pro at $19 to test as a one-time solo license versus $19/mo team tier, never paywalling the first successful export. Launch to Show HN and GitHub communities with the sample output, no superlatives or spam. Keep MicroCourse Creator as a separate educator page in sprint 2 and AI-Game-Companion as a separate viral wildcard landing so audiences and SEO do not dilute each other.",
+      "recommended_action": "Approve AutoDocWriter v1 with the revised honest title, subhead and sample-repo demo, $19 Pro boundary defined before build, and launch copy limited to paste/upload/offline claims; build MicroCourse second reusing the parser, and hold the game as the 1-of-3 wildcard."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "QA_CRITIC veto on brief as written: static GitHub Pages cannot securely ingest arbitrary GitHub/GitLab repos, auto-update on push, or call free-tier LLMs with embedded keys without repeating prior file-fetch, chrome-undefined, and misleading-claim QA failures. Offline-first revision is publishable only if fully implemented and verified, not as claimed in the original brief.",
+      "proposal_or_critique": "Hard gates before any publish: 1) Honest scope - paste/upload via FileReader and bundled original sample only, no repo fetch, scraping, key exposure, auto-sync, or simulated AI; localhost Ollama optional with guarded try/catch and clearly labelled offline fallback. 2) Completeness - complete non-truncated global-script app.js loaded after data.js, no dead ESM/unwired files, no innerHTML-recreated inputs losing focus, all export functions defined with real Blob downloads, correct MIME and valid JSON. 3) Deterministic parity - substantive src/avc/autodocwriter/core.py mirroring the JS parser for modules, functions, classes, docstrings and TODOs with HTML-escaping sanitisation, backed by passing pytest for parsing, rendering, sanitisation and exports. 4) Persistence integrity - localStorage actually writes, guarded for file:// failures, no false IndexedDB or history claims. 5) Packaging - guide.md well over 300 chars (target 1000+), substantial README, substantive rendered text, no stubs, placeholders, coming-soon, or copied sample code. Wildcard AI-Game-Companion judged separately later on original seeded narrative, real branching interactivity and state persistence, stability without LLM dependency, and polish; viral claims alone fail.",
+      "recommended_action": "VETO original AutoDocWriter GitHub-ingestion/free-LLM/auto-update claim. CONDITIONALLY APPROVE Builder offline-first v1 for sprint 1 only, sequenced ahead of MicroCourse Creator sprint 2 and deterministic AI-Game-Companion sprint 3, with no publishing until QA re-verifies code, tests, exports, console cleanliness on file://, and guide length. No paywall before first successful export."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "CEO decision: approve AutoDocWriter only as narrowed offline-first v1, sequenced ahead of MicroCourse Creator and the AI-Game-Companion wildcard. This gives a $0, static-hostable core bet at $19 with a free first export, avoids saturated freelance/pricing/privacy niches, and avoids repeating prior QA failures from fake AI, repo fetch, dead ESM, truncated JS, and stub exports.",
+      "proposal_or_critique": "Endorse Builder/Growth/QA synthesis. No GitHub/GitLab ingestion, API keys, scraping, or auto-sync claims in v1: paste/upload via FileReader plus an original bundled sample, deterministic Python core mirrored in global-script JS, guarded localStorage, optional localhost Ollama with labelled offline fallback, and real Blob Markdown/HTML/valid-JSON exports. Sequence rather than parallelize: AutoDocWriter sprint 1 proves the reusable parser/exporter, MicroCourse Creator sprint 2 reuses it for educators, AI-Game-Companion sprint 3 uses a seeded deterministic engine as the 1/3 wildcard. Keep treasury floor $0 and free tier.",
+      "recommended_action": "Launch AutoDocWriter (digital_product) sprint 1 now; hire_specialist_name=AutoDocWriter_Builder hire_specialist_stage=build hire_specialist_focus=autodocwriter_offline_parser_exporter hire_specialist_instruction='Ship deterministic src/avc/autodocwriter/core.py with pytest parity to JS parser, FileReader paste/upload and bundled original sample, sanitised README/API/CHANGELOG/release-notes rendering, real Blob exports, guarded persistence and labelled Ollama offline fallback, >1000-char guide.md, no repo fetch, keys, simulated AI, dead ESM, or innerHTML-recreated inputs'; keep model_tier=free, max_active_ventures=3, no reinvest_treasury and $0 spend; queue MicroCourse Creator sprint 2 and AI-Game-Companion wildcard sprint 3."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": "GrantScribe_Builder",
+      "round_number": 1,
+      "summary": "Endorse CEO/Builder/Growth/QA synthesis: as written, repo ingestion and free-tier LLM calls are unbuildable on static $0 hosting and repeat prior fetch/crash QA failures, but narrowed AutoDocWriter v1 is viable, reusable, and high-ROI.",
+      "proposal_or_critique": "Build AutoDocWriter v1 offline-first and deterministic: paste/upload .py/.js/.md/.txt via FileReader plus one original bundled sample only; no GitHub/GitLab fetch, API keys, scraping, or auto-sync claims. Ship substantive src/avc/autodocwriter/core.py mirroring global-script JS parser for modules, functions, classes, docstrings, comments and TODOs, with HTML-escaping sanitisation and pytest for parsing/rendering/exports. Load data.js before app.js in index.html, no dead ESM or unwired files, never recreate inputs on input events, guarded localStorage that actually writes, and real Blob exports for Markdown, HTML, and valid JSON with correct MIME. Optional localhost Ollama only via guarded try/catch with clearly labelled offline fallback, never simulated AI. Require 1000+ char guide.md, substantial README, and no placeholders, stubs, or truncated code. Position honestly as private, no repo access, no keys; Free first project/basic Markdown, test Pro at $19, never paywall first successful export.",
+      "recommended_action": "Approve AutoDocWriter sprint 1 only to this checklist at $0 treasury on free tier; sequence MicroCourse Creator sprint 2 reusing parser/exporter, and AI-Game-Companion sprint 3 as seeded deterministic wildcard with no LLM dependency. Do not parallelize or expand scope until AutoDocWriter passes QA gates."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "BUILDER R2: R1 synthesis is buildable at $0 on static hosting and directly fixes prior QA failures. Original brief is still not buildable as written: live GitHub/GitLab ingestion, auto-sync on push, and free-tier LLM keys would repeat the Privacy Extension file:// and chrome-undefined crashes and expose secrets. Approve offline-first deterministic AutoDocWriter v1 only, with MicroCourse Creator reusing its parser in sprint 2 and AI-Game-Companion on a seeded non-LLM engine in sprint 3.",
+      "proposal_or_critique": "Build spec: index.html loads global data.js then app.js, no ESM or unwired files; persistent textarea/file inputs never recreated on input events, preview-only updates. Paste or FileReader upload of .py/.js/.md/.txt plus one original bundled sample in data.js; no repo fetch, scraping, chrome APIs, or API keys. Substantive src/avc/autodocwriter/core.py mirrors JS parser for modules, functions, classes, docstrings/comments, headings, and TODO/FIXME, with HTML escaping; tests/test_autodocwriter.py covers Python/JS/Markdown parsing, README/API/CHANGELOG/release-notes rendering, sanitisation of script input, empty input, and export payloads. Guarded localStorage actually writes and restores state under try/catch for file://. Real Blob exports: Markdown text/markdown, HTML text/html, valid structured JSON application/json. Optional localhost Ollama via guarded fetch with timeout, clearly labelled deterministic offline fallback on any failure, never simulated AI. 1000+ char guide.md, substantive README, no stubs, placeholders, coming-soon, or truncated code.",
+      "recommended_action": "Approve AutoDocWriter sprint 1 under this pre-codegen checklist at $19 test price, Free first project and first Markdown export never paywalled, $0 treasury and free tier preserved. Ship Python core plus pytest and complete JS parity before polish, pass QA gates for completeness, persistence, exports, and honest scope, then sequence MicroCourse Creator and the wildcard game separately."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "Endorse Builder R2 offline-first build as a Growth asset: private paste/upload documentation generation with a proof sample, no repo fetch, keys, auto-sync or simulated AI. Clear positioning protects trust and conversion for AutoDocWriter sprint 1, with separate pages and pricing for MicroCourse Creator and the wildcard later.",
+      "proposal_or_critique": "Position AutoDocWriter: Your code already says it. Paste code or upload .py/.js/.md/.txt files and review a structured README, API docs, changelog and release notes you export as Markdown, HTML or JSON. SEO title: AutoDocWriter - README and API Docs from Your Code, Offline-First. Above the fold: one-click bundled sample to real export, honest limitations, and no GitHub/GitLab ingestion claim. Pricing: Free first project and basic Markdown export, never paywalling the first successful export; test Pro at $19 as a one-time solo license for v1, deferring any $19/mo team tier until hosted sync actually exists. Launch proof-first to Show HN and GitHub/OSS communities with sample input/output, no superlatives or spam. Keep separate SEO and pricing: MicroCourse Creator - Turn Your Document into 3-5 Minute Lessons for educators in sprint 2; AI-Game-Companion - Play a Branching Text Adventure in Your Browser as a seeded deterministic wildcard in sprint 3 with no LLM-required claim.",
+      "recommended_action": "Approve Builder R2 spec with a copy freeze: publish only claims matching shipped paste/upload parsing, deterministic rendering, guarded Ollama fallback and real Blob exports. Launch AutoDocWriter first, reuse the exporter for MicroCourse Creator second, then AI-Game-Companion on its own page. Measure click-to-first-export and sample-to-export conversion before changing pricing."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "QA_CRITIC R2: Builder and Growth R2 correctly adopt the R1 hard gates. AutoDocWriter is only publishable as an honest offline-first deterministic tool - paste/upload plus bundled original sample, no GitHub/GitLab fetch, keys, scraping, or auto-sync, and no simulated AI. Spec approval is not publish approval; veto remains until artifacts are verified.",
+      "proposal_or_critique": "Endorse the locked spec with veto enforcement: 1) Complete, non-truncated global-script app.js loaded after data.js in index.html, no dead ESM/unwired files, persistent inputs never recreated on input events. 2) Substantive src/avc/autodocwriter/core.py mirroring JS for modules/functions/classes/docstrings/headings/TODOs, with HTML-escaping sanitisation and passing pytest in tests/test_autodocwriter.py for parsing, rendering, sanitisation, empty input, and export payloads. 3) Guarded localStorage that actually writes/restores under try/catch, no false IndexedDB/history claims. 4) Real Blob exports only: Markdown text/markdown, HTML text/html, valid structured JSON application/json. 5) Optional localhost Ollama only via guarded fetch with timeout and clearly labelled deterministic offline fallback, never fabricated AI output. 6) Packaging: 1000+ char guide.md, substantive README and rendered text, no stubs, placeholders, coming-soon, copied code, or overclaims. Growth pricing is acceptable only as stated: Free first project/basic Markdown, never paywall first successful export, $19 one-time solo Pro test for v1, no $19/mo hosted/sync tier until built. MicroCourse Creator and AI-Game-Companion are future sprints, not v1 claims; the wildcard will be judged separately on original seeded narrative, real branching interactivity, state persistence, stability without LLM dependency, and polish.",
+      "recommended_action": "Proceed to build AutoDocWriter sprint 1 under this exact pre-codegen checklist at $0/free tier. QA_CRITIC holds veto: do not publish until browser run and pytest prove complete files, working exports, persistence, and sanitisation. Sequence MicroCourse sprint 2 reusing the parser/exporter, then AI-Game-Companion sprint 3 as the 1/3 wildcard, each with separate QA."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "CEO Round 2: Approve the locked offline-first AutoDocWriter v1 spec. No hosted repo ingestion, API keys, scraping, or auto-sync claims; this honest constraint is the positioning advantage.",
+      "proposal_or_critique": "Build v1 deterministically: paste/FileReader upload of .py/.js/.md/.txt plus one original bundled sample; substantive src/avc/autodocwriter/core.py mirroring global-script JS (data.js loaded before app.js) for modules, functions, classes, docstrings, headings, and TODOs with HTML escaping; persistent inputs never recreated on input; guarded localStorage that actually writes; real Blob exports for Markdown, HTML, and valid JSON with correct MIME; optional localhost Ollama only with labelled deterministic fallback, never simulated AI. Require passing pytest, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead files, or overclaims. Growth: Free first project/basic Markdown, never paywall first successful export, test $19 one-time solo Pro, defer $19/mo until hosted sync exists. Sequence MicroCourse Creator sprint 2 and the seeded deterministic AI-Game-Companion wildcard sprint 3 only after v1 passes QA.",
+      "recommended_action": "Proceed to build AutoDocWriter v1 this sprint via the existing builder at $0 treasury on free tier, no reinvest_treasury or human help; enforce QA veto on all gates above before launching MicroCourse Creator or the wildcard."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": "GrantScribe_Builder",
+      "round_number": 2,
+      "summary": "Endorse R2 consensus: ship AutoDocWriter v1 offline-first and deterministic at $0 on free tier; brief as written overclaims GitHub/GitLab ingestion, free-tier LLM calls, and auto-sync that a static page cannot securely deliver and that caused prior QA failures.",
+      "proposal_or_critique": "Build only paste/FileReader upload of .py/.js/.md/.txt plus one original bundled sample, no repo fetch, scraping, API keys, chrome APIs, or simulated AI. Ship substantive src/avc/autodocwriter/core.py mirroring global-script JS loaded after data.js, persistent inputs never recreated on input, HTML-escaping sanitisation, guarded localStorage that actually writes, optional localhost Ollama via guarded fetch with labelled deterministic offline fallback, and real Blob exports for Markdown text/markdown, HTML text/html, and valid structured JSON application/json. Require passing pytest for parsing/rendering/sanitisation/empty-input/exports, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead ESM files, truncated code, or overclaims. Position honestly: private, no repo access, no keys; Free first project/basic Markdown never paywalled, test $19 one-time solo Pro, defer $19/mo until hosted sync exists.",
+      "recommended_action": "Approve AutoDocWriter sprint 1 only, gated on all QA checks above; then sequence MicroCourse Creator sprint 2 reusing the parser/exporter and seeded deterministic AI-Game-Companion wildcard sprint 3, keeping treasury at $0 and avoiding saturated privacy/pricing/runway niches."
+    }
+  ],
+  "decision": {
+    "action": "launch_venture",
+    "venture_type": "digital_product",
+    "target_venture_id": null,
+    "title": "AutoDocWriter",
+    "thesis": "Offline-first deterministic documentation generator: paste code or upload .py/.js/.md/.txt via FileReader plus one original bundled sample; no GitHub/GitLab fetch, API keys, scraping, auto-sync, or simulated AI. Ship substantive src/avc/autodocwriter/core.py and tests/test_autodocwriter.py mirroring a complete global-script JS parser loaded after data.js, extracting modules, functions, classes, docstrings/comments, headings, and TODOs with HTML-escaping sanitisation. Persistent inputs never recreated on input events, guarded localStorage that actually writes, real Blob exports for Markdown, HTML, and valid structured JSON with correct MIME, and optional localhost Ollama only via guarded fetch with clearly labelled deterministic offline fallback. Require passing pytest, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead ESM files, truncated code, or overclaims. Free first project/basic Markdown export, test $19 one-time solo Pro, never paywall first successful export; MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion wildcard sprint 3 follow only after QA passes.",
+    "price_cents": 1900,
+    "spend_vendor": null,
+    "spend_amount_cents": 0,
+    "spend_purpose": "",
+    "help_category": null,
+    "help_title": "",
+    "help_why": "",
+    "help_instructions": "",
+    "help_required_secrets": [],
+    "hire_specialist_name": "",
+    "hire_specialist_instruction": "",
+    "hire_specialist_focus": "",
+    "hire_specialist_stage": null,
+    "retire_specialist_name": "",
+    "fire_specialist_name": "",
+    "new_max_active_ventures": null,
+    "new_model_tier": null,
+    "improve_title": "",
+    "improve_goal": "",
+    "improve_target_files": [],
+    "deep_think_prompt": "",
+    "deep_think_context": "",
+    "rationale": "Highest-consensus zero-budget opportunity with unlocked portfolio capacity, $0 treasury on free tier, and a QA-locked spec reusing a proven deterministic parser/exporter pattern while avoiding saturated niches and prior QA failure modes."
+  },
+  "qa_result": null,
+  "outcome_summary": "Created spec for AutoDocWriter; advancing to build_core.",
+  "llm_calls_used": 18,
+  "market_signals": [
+    {
+      "source": "hacker_news",
+      "title": "Tell HN: Ten years ago I asked HN for help",
+      "url": "https://news.ycombinator.com/item?id=50805617",
+      "summary": "2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't know what else to do. I graduated with a software engineering degree 3 months e...",
+      "score": 1547,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Thank You HN: Six Years of Mathematics",
+      "url": "https://news.ycombinator.com/item?id=50798828",
+      "summary": "Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Keynes, United Kingdom. I had a full-time job and had been away from formal educat...",
+      "score": 1286,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: I'm burned out",
+      "url": "https://news.ycombinator.com/item?id=50808749",
+      "summary": "I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and frontier models are allowing us to do. Yet at the same time, I don't think I've b...",
+      "score": 1155,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is learning a waste of time?",
+      "url": "https://news.ycombinator.com/item?id=50797973",
+      "summary": "I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put into the app, so I shared it on Reddit. Soon after, even though I had only really...",
+      "score": 1028,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Why are we taking AI executives seriously?",
+      "url": "https://news.ycombinator.com/item?id=50822944",
+      "summary": "Why when it comes to AI does it seem literally everyone is under some sort of psychosis? And not only about whether current LLMs are conscious, or figuring out things humans could never possibly figure out, or you know, fundamentally bre...",
+      "score": 847,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Apple suspended my dev account 69 days ago and no human will respond",
+      "url": "https://news.ycombinator.com/item?id=50697631",
+      "summary": "I'm an independent iOS developer. On September 22, 2026, 44 minutes after an update of my app finished processing, Apple suspended my Apple Developer Program membership. The email said my business \"might involve dealing with or transacti...",
+      "score": 706,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Show HN: I made a tiny live replica of SFO",
+      "url": "https://tinysfo.com/",
+      "summary": "Hey all! For the past few weeks, I've been working on a tiny replica of SFO that runs in the browser. It has live planes, real ATC, custom liveries, AirTrain, BART, and a TON of easter eggs! I grew up in the bay area and have spent a lot...",
+      "score": 638,
+      "tags": [
+        "story",
+        "show_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Were you notified by DoorDash about its 274M-account data breach?",
+      "url": "https://news.ycombinator.com/item?id=50795410",
+      "summary": "This morning, I received a notification from Have I Been Pwned that my personal information was exposed in the October 2026 DoorDash data breach. According to HIBP, the compromised data includes names, email addresses, phone numbers and...",
+      "score": 597,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it",
+      "url": "https://defyallchallenges.com/",
+      "summary": "",
+      "score": 551,
+      "tags": [
+        "story",
+        "show_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is AI \"Skill\" Irrelevant?",
+      "url": "https://news.ycombinator.com/item?id=50796504",
+      "summary": "Last month at work we had some sharing sessions where people talked about their AI workflows for different purposes. And I am increasingly of the opinion that AI skill is irrelevant, or doesn't really even exist. I think the user's domai...",
+      "score": 507,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    }
+  ],
+  "repair_passes": 0,
+  "model_usage": {
+    "gemini-3.6-flash": 2,
+    "groq:openai/gpt-oss-20b": 1,
+    "openrouter:openrouter/free": 14,
+    "gemini-3.1-flash-lite": 1
+  },
+  "events": [
+    {
+      "event_id": "evt_5bb814f6",
+      "seq": 1,
+      "timestamp": "2026-12-12T07:49:38.653408Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_start",
+      "bubble_type": "action",
+      "room": "whiteboard",
+      "mood": "neutral",
+      "title": "Sprint Started: sprint_20261212_074938_1baf",
+      "text": "Kicking off autonomous sprint (LIVE mode).",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_331ab2d4",
+      "seq": 2,
+      "timestamp": "2026-12-12T07:49:40.856301Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_signals",
+      "bubble_type": "thought",
+      "room": "research_desk",
+      "mood": "thinking",
+      "title": "Scanned Live Market Signals",
+      "text": "Collected 10 fresh HN/GitHub signals.",
+      "detail": "Live Market Signals (fetched 2026-12-12T07:49:40.856013+00:00):\n\n[hacker_news]\n- Tell HN: Ten years ago I asked HN for help (score: 1547) [story, ask_hn] — 2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't... (https://news.ycombinator.com/item?id=50805617)\n- Thank You HN: Six Years of Mathematics (score: 1286) [story, ask_hn] — Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Ke... (https://news.ycombinator.com/item?id=50798828)\n- Ask HN: I'm burned out (score: 1155) [story, ask_hn] — I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and f... (https://news.ycombinator.com/item?id=50808749)\n- Ask HN: Is learning a waste of time? (score: 1028) [story, ask_hn] — I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put in... (https://news.ycombinator.com/item?id=50797973)\n- Why a",
+      "duration_ms": 1184,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "signals_count": 10
+      }
+    },
+    {
+      "event_id": "evt_83335acb",
+      "seq": 3,
+      "timestamp": "2026-12-12T07:50:03.117567Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_brief",
+      "bubble_type": "speech",
+      "room": "whiteboard",
+      "mood": "talking",
+      "title": "Research Brief: AutoDocWriter: an AI-driven technical-document generator that ingests a GitHub, GitLab, or local repo and outputs a fully-structured README, API docs, changelog, and versioned release notes in Markdown/HTML/PDF. Unlike template-based generators, it uses a lightweight LLM to understand code patterns, docstrings, and commit history to produce semantic docs that auto-update on each push, starting with a single-page prototype demo.",
+      "text": "Zero-budget portfolio filling 0/3 capacity with 3 ventures balancing 2 core bets and 1 wildcard for a 33% moonshot ratio: AutoDocWriter for semantic repo documentation, MicroCourse Creator for turning any document into 3-5 minute LMS-ready micro-courses, and AI-Game-Companion, a viral browser-based AI NPC text adventure. All are launchable on static hosting, GitHub Pages/Actions, and free-tier LLMs with $0 infrastructure.",
+      "detail": "Below are **three new venture concepts** that fit the portfolio guidelines and the current active‑venture capacity (0/3).  \nThe mix satisfies the 30 % moonshot rule (1 / 3 = 33 %) while still offering two solid, “core” revenue bets that have clear product‑market fit signals.\n\n| # | Venture Type | Title | Core Idea | Why It’s New & High‑Upside | Initial Milestone (0‑budget) |\n|---|--------------|-------|-----------|---------------------------|--------------------------------|\n| 1 | **Digital Product** | **AutoDocWriter** | AI‑driven technical‑document generator that ingests a repo (GitHub, GitLab, local) and outputs a fully‑structured README, API docs, changelog, and versioned release notes in Markdown/HTML/PDF. | 1. Many teams waste hours writing docs; 2. Existing doc generators are template‑based and not context‑aware; 3. AutoDocWriter uses a lightweight LLM (e.g., GPT‑4o mini or locally‑hosted Llama‑2‑13B) to understand code patterns, docstrings, and commit history, producing *semantic* docs that auto‑update on each push. | Create a single‑page static site (React or Svelte) that accepts a GitHub repo URL, fetches the repo via the public API, runs a minimal LLM prompt locally (or via free tier of OpenAI if needed), and renders the resulting docs. Publish the prototype on GitHub Pages. |\n| 2 | **Digital Product** | **MicroCourse Creator** | AI‑powered micro‑learning builder that turns any text (blog post, research paper, internal memo) into a 3‑5‑minute “micro‑course” with: 1) automatically segmented lesson chunks, 2) short quizzes, 3) video‑script outlines, 4) exportable to Canvas/LMS formats. | 1. Education is moving toward bite‑size, just‑in‑time learning; 2. Current platforms (Udemy, Coursera) require manual authoring; 3. MicroCourse Creator can generate ready‑to‑publish modules from a single document, lowering the barrier for SMEs and independent creators. | Build a CLI (`mcourse create <doc_url>`) that pulls the text, runs a summarization LLM, splits into modules, and outputs a JSON package that can be imported into any LMS. Distribute the tool as a GitHub Actions workflow (free to use). |\n| 3 | **Wildcard Experiment** | **AI‑Game‑Companion** | A browser‑based interactive web app that lets a player “talk” to an AI NPC in real time to build a custom text‑based adventure. The AI generates story branches, character backstories, and in‑game puzzles on the fly, while the player can seed the world with a handful of keywords. Think *Dungeons‑and‑Dragons* meets ChatGPT, but fully online and share‑able. | 1. The current market has a surge in indie story games (e.g., “AI Dungeon” style) but most are closed or require heavy backend. 2. This project is purely client‑side (Three.js/React) with all AI calls routed through a free tier of OpenAI or an open‑source LLM. 3. Because it is instantly playable in a browser and can be embedded on social‑media or Discord, it can go viral with a single link. | Deliver a minimal HTML5/React app that:  * accepts a short prompt (“dragon forest”),  * streams the LLM’s narrative via WebSocket/Serverless function (free tier),  * renders the story in a scrollable view,  * allows players to type actions that influence the next paragraph,  * and provides an “Export to PDF” button. Publish the demo on CodeSandbox + a static host (Netlify). |\n\n---\n\n### Portfolio Balancing\n\n| Portfolio Slot | Venture ID | Status |\n|----------------|------------|--------|\n| 1 (core) | AutoDocWriter | `spec` |\n| 2 (core) | MicroCourse Creator | `spec` |\n| 3 (wildcard) | AI‑Game‑Companion | `launch_page` |\n\n- **Moonshot Ratio**: 1 wildcard / 3 total = **33 %** → meets the 30 % guideline.  \n- **Active Slots**: 3/3 – we’re at capacity but within the allowed limit.  \n- **Zero‑budget launch**: All three ideas can be spun up as static pages or GitHub Actions, requiring no paid services beyond optional free tiers.\n\n---\n\n### Next Steps (Owner‑approved)\n\n1. **Kick off AutoDocWriter** – Draft the spec, define the LLM prompt, set up GitHub repo.  \n2. **Kick off MicroCourse Creator** – Outline the CLI flow, test the summarization pipeline with a free LLM API.  \n3. **Launch the AI‑Game‑Companion** – Build the minimal React/Next.js front end, hook into the free tier of GPT‑4o mini (or local Llama‑2).  \n4. **Monitor feedback & iterate** – Use the built‑in analytics (Google Analytics for the browser app, GitHub Actions logs for the CLI) to track usage.\n\nFeel free to let me know which of these you’d like to prioritize or if you need any additional research before proceeding.",
+      "duration_ms": 22261,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "top_opportunity": "AutoDocWriter: an AI-driven technical-document generator that ingests a GitHub, GitLab, or local repo and outputs a fully-structured README, API docs, changelog, and versioned release notes in Markdown/HTML/PDF. Unlike template-based generators, it uses a lightweight LLM to understand code patterns, docstrings, and commit history to produce semantic docs that auto-update on each push, starting with a single-page prototype demo.",
+        "venture_type": "digital_product",
+        "target_audience": "Indie developers, small startups, open-source maintainers, and engineering teams wasting hours on documentation; secondary audiences include SME creators and educators for MicroCourse Creator and indie story gamers for AI-Game-Companion"
+      }
+    },
+    {
+      "event_id": "evt_ad7b1424",
+      "seq": 4,
+      "timestamp": "2026-12-12T07:50:11.163433Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: BUILDER",
+      "text": "Critique the brief as written: a static GitHub Pages app cannot securely ingest arbitrary GitHub/GitLab repos or call free-tier LLMs with keys, and fetch of file:// or cross-origin repos will repeat the Privacy Extension QA crash. Proposal: build AutoDocWriter v1 as deterministic offline-first engine. Users paste code or upload .py/.js/.md/.txt via FileReader, or click a bundled sample repo. A Python core in src/avc/autodocwriter/core.py mirrors the JS parser: extract modules, functions, classes, docstrings/comments, TODOs, and commit/changelog text supplied by the user, then render structured README, API docs, CHANGELOG, and release notes. Optional localhost Ollama enhancement only, clearly labelled offline fallback when unavailable, never simulated. Single global-script app.js loaded by index.html after data.js, no unwired ESM, no innerHTML-recreated inputs on input events, guarded clipboard/localStorage, real Blob exports for .md/.html/.json with correct MIME and valid JSON, >1000-char guide.md, substantial README, and full pytest coverage for parsing/rendering/sanitisation. MicroCourse Creator can reuse this parser/exporter in sprint 2; AI-Game-Companion wildcard should use a deterministic seeded story engine, not an LLM dependency, in sprint 3.",
+      "detail": "Summary: BUILDER perspective: AutoDocWriter is buildable at $0 on static hosting only if scoped to client-side deterministic parsing, not fake server LLM ingestion. Portfolio is effectively clear for 0/3 with a 2 core + 1 wildcard mix restoring the 33% moonshot ratio. Past QA failures were build completeness failures, not idea failures: truncated app.js, unwired data.js, stub core.py/tests, non-persisted localStorage, broken Blob exports, guide.md under 300 chars, chrome/file-fetch errors, and focus loss from recreating inputs. This sprint must ship a complete multi-file prototype with no placeholders or overclaimed metadata.\nRecommended: Approve AutoDocWriter as first build and assign next builder sprint with a pre-codegen checklist gate: index.html, styles.css, app.js, data.js, guide.md, README.md, src/avc/autodocwriter/core.py, src/avc/autodocwriter/__init__.py, tests/test_autodocwriter.py. Acceptance: sample-repo demo works fully offline on file:// and Pages, uploaded files parse without fetch/cors errors, localStorage save/load/reset works, all exports download real content, Python tests pass, guide.md >300 chars, no coming-soon/TODO stubs, no secrets, $0 spend. Do not start MicroCourse or Game Companion until AutoDocWriter passes QA; sequence them to reuse the proven engine.",
+      "duration_ms": 8045,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "BUILDER perspective: AutoDocWriter is buildable at $0 on static hosting only if scoped to client-side deterministic parsing, not fake server LLM ingestion. Portfolio is effectively clear for 0/3 with a 2 core + 1 wildcard mix restoring the 33% moonshot ratio. Past QA failures were build completeness failures, not idea failures: truncated app.js, unwired data.js, stub core.py/tests, non-persisted localStorage, broken Blob exports, guide.md under 300 chars, chrome/file-fetch errors, and focus loss from recreating inputs. This sprint must ship a complete multi-file prototype with no placeholders or overclaimed metadata.",
+        "recommended_action": "Approve AutoDocWriter as first build and assign next builder sprint with a pre-codegen checklist gate: index.html, styles.css, app.js, data.js, guide.md, README.md, src/avc/autodocwriter/core.py, src/avc/autodocwriter/__init__.py, tests/test_autodocwriter.py. Acceptance: sample-repo demo works fully offline on file:// and Pages, uploaded files parse without fetch/cors errors, localStorage save/load/reset works, all exports download real content, Python tests pass, guide.md >300 chars, no coming-soon/TODO stubs, no secrets, $0 spend. Do not start MicroCourse or Game Companion until AutoDocWriter passes QA; sequence them to reuse the proven engine."
+      }
+    },
+    {
+      "event_id": "evt_0e3f9748",
+      "seq": 5,
+      "timestamp": "2026-12-12T07:50:27.427942Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: GROWTH",
+      "text": "Endorse the offline-first scope as a positioning asset, not a limitation: private, no repo access, no API keys, $0 to run. Positioning: Your code already says it - AutoDocWriter turns pasted code, docstrings and supplied changelog notes into a structured README, API docs and release notes you review and export. SEO title: AutoDocWriter - README and API Docs from Your Code, Offline-First. Proof-first page: one-click bundled sample repo to real Markdown/HTML export, honest limitations, no auto-sync claim until built. Pricing: Free for first project and basic Markdown export to earn trust, Pro at $19 to test as a one-time solo license versus $19/mo team tier, never paywalling the first successful export. Launch to Show HN and GitHub communities with the sample output, no superlatives or spam. Keep MicroCourse Creator as a separate educator page in sprint 2 and AI-Game-Companion as a separate viral wildcard landing so audiences and SEO do not dilute each other.",
+      "detail": "Summary: GROWTH view: AutoDocWriter is the strongest core bet for indie developers, small startups and OSS maintainers who waste hours on docs, and it avoids saturated freelance, runway, privacy and index niches. The brief headline overpromises GitHub/GitLab auto-ingest, live LLM understanding and auto-update on push, which the static v1 cannot deliver; repeating that in launch copy would be clickbait and repeat prior overclaim QA failures.\nRecommended: Approve AutoDocWriter v1 with the revised honest title, subhead and sample-repo demo, $19 Pro boundary defined before build, and launch copy limited to paste/upload/offline claims; build MicroCourse second reusing the parser, and hold the game as the 1-of-3 wildcard.",
+      "duration_ms": 16264,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "GROWTH view: AutoDocWriter is the strongest core bet for indie developers, small startups and OSS maintainers who waste hours on docs, and it avoids saturated freelance, runway, privacy and index niches. The brief headline overpromises GitHub/GitLab auto-ingest, live LLM understanding and auto-update on push, which the static v1 cannot deliver; repeating that in launch copy would be clickbait and repeat prior overclaim QA failures.",
+        "recommended_action": "Approve AutoDocWriter v1 with the revised honest title, subhead and sample-repo demo, $19 Pro boundary defined before build, and launch copy limited to paste/upload/offline claims; build MicroCourse second reusing the parser, and hold the game as the 1-of-3 wildcard."
+      }
+    },
+    {
+      "event_id": "evt_195d997c",
+      "seq": 6,
+      "timestamp": "2026-12-12T07:50:41.685323Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: QA_CRITIC",
+      "text": "Hard gates before any publish: 1) Honest scope - paste/upload via FileReader and bundled original sample only, no repo fetch, scraping, key exposure, auto-sync, or simulated AI; localhost Ollama optional with guarded try/catch and clearly labelled offline fallback. 2) Completeness - complete non-truncated global-script app.js loaded after data.js, no dead ESM/unwired files, no innerHTML-recreated inputs losing focus, all export functions defined with real Blob downloads, correct MIME and valid JSON. 3) Deterministic parity - substantive src/avc/autodocwriter/core.py mirroring the JS parser for modules, functions, classes, docstrings and TODOs with HTML-escaping sanitisation, backed by passing pytest for parsing, rendering, sanitisation and exports. 4) Persistence integrity - localStorage actually writes, guarded for file:// failures, no false IndexedDB or history claims. 5) Packaging - guide.md well over 300 chars (target 1000+), substantial README, substantive rendered text, no stubs, placeholders, coming-soon, or copied sample code. Wildcard AI-Game-Companion judged separately later on original seeded narrative, real branching interactivity and state persistence, stability without LLM dependency, and polish; viral claims alone fail.",
+      "detail": "Summary: QA_CRITIC veto on brief as written: static GitHub Pages cannot securely ingest arbitrary GitHub/GitLab repos, auto-update on push, or call free-tier LLMs with embedded keys without repeating prior file-fetch, chrome-undefined, and misleading-claim QA failures. Offline-first revision is publishable only if fully implemented and verified, not as claimed in the original brief.\nRecommended: VETO original AutoDocWriter GitHub-ingestion/free-LLM/auto-update claim. CONDITIONALLY APPROVE Builder offline-first v1 for sprint 1 only, sequenced ahead of MicroCourse Creator sprint 2 and deterministic AI-Game-Companion sprint 3, with no publishing until QA re-verifies code, tests, exports, console cleanliness on file://, and guide length. No paywall before first successful export.",
+      "duration_ms": 14257,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "QA_CRITIC veto on brief as written: static GitHub Pages cannot securely ingest arbitrary GitHub/GitLab repos, auto-update on push, or call free-tier LLMs with embedded keys without repeating prior file-fetch, chrome-undefined, and misleading-claim QA failures. Offline-first revision is publishable only if fully implemented and verified, not as claimed in the original brief.",
+        "recommended_action": "VETO original AutoDocWriter GitHub-ingestion/free-LLM/auto-update claim. CONDITIONALLY APPROVE Builder offline-first v1 for sprint 1 only, sequenced ahead of MicroCourse Creator sprint 2 and deterministic AI-Game-Companion sprint 3, with no publishing until QA re-verifies code, tests, exports, console cleanliness on file://, and guide length. No paywall before first successful export."
+      }
+    },
+    {
+      "event_id": "evt_042fd529",
+      "seq": 7,
+      "timestamp": "2026-12-12T07:50:52.540944Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: CEO",
+      "text": "Endorse Builder/Growth/QA synthesis. No GitHub/GitLab ingestion, API keys, scraping, or auto-sync claims in v1: paste/upload via FileReader plus an original bundled sample, deterministic Python core mirrored in global-script JS, guarded localStorage, optional localhost Ollama with labelled offline fallback, and real Blob Markdown/HTML/valid-JSON exports. Sequence rather than parallelize: AutoDocWriter sprint 1 proves the reusable parser/exporter, MicroCourse Creator sprint 2 reuses it for educators, AI-Game-Companion sprint 3 uses a seeded deterministic engine as the 1/3 wildcard. Keep treasury floor $0 and free tier.",
+      "detail": "Summary: CEO decision: approve AutoDocWriter only as narrowed offline-first v1, sequenced ahead of MicroCourse Creator and the AI-Game-Companion wildcard. This gives a $0, static-hostable core bet at $19 with a free first export, avoids saturated freelance/pricing/privacy niches, and avoids repeating prior QA failures from fake AI, repo fetch, dead ESM, truncated JS, and stub exports.\nRecommended: Launch AutoDocWriter (digital_product) sprint 1 now; hire_specialist_name=AutoDocWriter_Builder hire_specialist_stage=build hire_specialist_focus=autodocwriter_offline_parser_exporter hire_specialist_instruction='Ship deterministic src/avc/autodocwriter/core.py with pytest parity to JS parser, FileReader paste/upload and bundled original sample, sanitised README/API/CHANGELOG/release-notes rendering, real Blob exports, guarded persistence and labelled Ollama offline fallback, >1000-char guide.md, no repo fetch, keys, simulated AI, dead ESM, or innerHTML-recreated inputs'; keep model_tier=free, max_active_ventures=3, no reinvest_treasury and $0 spend; queue MicroCourse Creator sprint 2 and AI-Game-Companion wildcard sprint 3.",
+      "duration_ms": 10855,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "CEO decision: approve AutoDocWriter only as narrowed offline-first v1, sequenced ahead of MicroCourse Creator and the AI-Game-Companion wildcard. This gives a $0, static-hostable core bet at $19 with a free first export, avoids saturated freelance/pricing/privacy niches, and avoids repeating prior QA failures from fake AI, repo fetch, dead ESM, truncated JS, and stub exports.",
+        "recommended_action": "Launch AutoDocWriter (digital_product) sprint 1 now; hire_specialist_name=AutoDocWriter_Builder hire_specialist_stage=build hire_specialist_focus=autodocwriter_offline_parser_exporter hire_specialist_instruction='Ship deterministic src/avc/autodocwriter/core.py with pytest parity to JS parser, FileReader paste/upload and bundled original sample, sanitised README/API/CHANGELOG/release-notes rendering, real Blob exports, guarded persistence and labelled Ollama offline fallback, >1000-char guide.md, no repo fetch, keys, simulated AI, dead ESM, or innerHTML-recreated inputs'; keep model_tier=free, max_active_ventures=3, no reinvest_treasury and $0 spend; queue MicroCourse Creator sprint 2 and AI-Game-Companion wildcard sprint 3."
+      }
+    },
+    {
+      "event_id": "evt_d9e7312d",
+      "seq": 8,
+      "timestamp": "2026-12-12T07:50:58.987829Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "GrantScribe_Builder",
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: GrantScribe_Builder",
+      "text": "Build AutoDocWriter v1 offline-first and deterministic: paste/upload .py/.js/.md/.txt via FileReader plus one original bundled sample only; no GitHub/GitLab fetch, API keys, scraping, or auto-sync claims. Ship substantive src/avc/autodocwriter/core.py mirroring global-script JS parser for modules, functions, classes, docstrings, comments and TODOs, with HTML-escaping sanitisation and pytest for parsing/rendering/exports. Load data.js before app.js in index.html, no dead ESM or unwired files, never recreate inputs on input events, guarded localStorage that actually writes, and real Blob exports for Markdown, HTML, and valid JSON with correct MIME. Optional localhost Ollama only via guarded try/catch with clearly labelled offline fallback, never simulated AI. Require 1000+ char guide.md, substantial README, and no placeholders, stubs, or truncated code. Position honestly as private, no repo access, no keys; Free first project/basic Markdown, test Pro at $19, never paywall first successful export.",
+      "detail": "Summary: Endorse CEO/Builder/Growth/QA synthesis: as written, repo ingestion and free-tier LLM calls are unbuildable on static $0 hosting and repeat prior fetch/crash QA failures, but narrowed AutoDocWriter v1 is viable, reusable, and high-ROI.\nRecommended: Approve AutoDocWriter sprint 1 only to this checklist at $0 treasury on free tier; sequence MicroCourse Creator sprint 2 reusing parser/exporter, and AI-Game-Companion sprint 3 as seeded deterministic wildcard with no LLM dependency. Do not parallelize or expand scope until AutoDocWriter passes QA gates.",
+      "duration_ms": 6446,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "Endorse CEO/Builder/Growth/QA synthesis: as written, repo ingestion and free-tier LLM calls are unbuildable on static $0 hosting and repeat prior fetch/crash QA failures, but narrowed AutoDocWriter v1 is viable, reusable, and high-ROI.",
+        "recommended_action": "Approve AutoDocWriter sprint 1 only to this checklist at $0 treasury on free tier; sequence MicroCourse Creator sprint 2 reusing parser/exporter, and AI-Game-Companion sprint 3 as seeded deterministic wildcard with no LLM dependency. Do not parallelize or expand scope until AutoDocWriter passes QA gates."
+      }
+    },
+    {
+      "event_id": "evt_2184f734",
+      "seq": 9,
+      "timestamp": "2026-12-12T07:51:07.893781Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: BUILDER",
+      "text": "Build spec: index.html loads global data.js then app.js, no ESM or unwired files; persistent textarea/file inputs never recreated on input events, preview-only updates. Paste or FileReader upload of .py/.js/.md/.txt plus one original bundled sample in data.js; no repo fetch, scraping, chrome APIs, or API keys. Substantive src/avc/autodocwriter/core.py mirrors JS parser for modules, functions, classes, docstrings/comments, headings, and TODO/FIXME, with HTML escaping; tests/test_autodocwriter.py covers Python/JS/Markdown parsing, README/API/CHANGELOG/release-notes rendering, sanitisation of script input, empty input, and export payloads. Guarded localStorage actually writes and restores state under try/catch for file://. Real Blob exports: Markdown text/markdown, HTML text/html, valid structured JSON application/json. Optional localhost Ollama via guarded fetch with timeout, clearly labelled deterministic offline fallback on any failure, never simulated AI. 1000+ char guide.md, substantive README, no stubs, placeholders, coming-soon, or truncated code.",
+      "detail": "Summary: BUILDER R2: R1 synthesis is buildable at $0 on static hosting and directly fixes prior QA failures. Original brief is still not buildable as written: live GitHub/GitLab ingestion, auto-sync on push, and free-tier LLM keys would repeat the Privacy Extension file:// and chrome-undefined crashes and expose secrets. Approve offline-first deterministic AutoDocWriter v1 only, with MicroCourse Creator reusing its parser in sprint 2 and AI-Game-Companion on a seeded non-LLM engine in sprint 3.\nRecommended: Approve AutoDocWriter sprint 1 under this pre-codegen checklist at $19 test price, Free first project and first Markdown export never paywalled, $0 treasury and free tier preserved. Ship Python core plus pytest and complete JS parity before polish, pass QA gates for completeness, persistence, exports, and honest scope, then sequence MicroCourse Creator and the wildcard game separately.",
+      "duration_ms": 8905,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "BUILDER R2: R1 synthesis is buildable at $0 on static hosting and directly fixes prior QA failures. Original brief is still not buildable as written: live GitHub/GitLab ingestion, auto-sync on push, and free-tier LLM keys would repeat the Privacy Extension file:// and chrome-undefined crashes and expose secrets. Approve offline-first deterministic AutoDocWriter v1 only, with MicroCourse Creator reusing its parser in sprint 2 and AI-Game-Companion on a seeded non-LLM engine in sprint 3.",
+        "recommended_action": "Approve AutoDocWriter sprint 1 under this pre-codegen checklist at $19 test price, Free first project and first Markdown export never paywalled, $0 treasury and free tier preserved. Ship Python core plus pytest and complete JS parity before polish, pass QA gates for completeness, persistence, exports, and honest scope, then sequence MicroCourse Creator and the wildcard game separately."
+      }
+    },
+    {
+      "event_id": "evt_56715c97",
+      "seq": 10,
+      "timestamp": "2026-12-12T07:51:18.163046Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: GROWTH",
+      "text": "Position AutoDocWriter: Your code already says it. Paste code or upload .py/.js/.md/.txt files and review a structured README, API docs, changelog and release notes you export as Markdown, HTML or JSON. SEO title: AutoDocWriter - README and API Docs from Your Code, Offline-First. Above the fold: one-click bundled sample to real export, honest limitations, and no GitHub/GitLab ingestion claim. Pricing: Free first project and basic Markdown export, never paywalling the first successful export; test Pro at $19 as a one-time solo license for v1, deferring any $19/mo team tier until hosted sync actually exists. Launch proof-first to Show HN and GitHub/OSS communities with sample input/output, no superlatives or spam. Keep separate SEO and pricing: MicroCourse Creator - Turn Your Document into 3-5 Minute Lessons for educators in sprint 2; AI-Game-Companion - Play a Branching Text Adventure in Your Browser as a seeded deterministic wildcard in sprint 3 with no LLM-required claim.",
+      "detail": "Summary: Endorse Builder R2 offline-first build as a Growth asset: private paste/upload documentation generation with a proof sample, no repo fetch, keys, auto-sync or simulated AI. Clear positioning protects trust and conversion for AutoDocWriter sprint 1, with separate pages and pricing for MicroCourse Creator and the wildcard later.\nRecommended: Approve Builder R2 spec with a copy freeze: publish only claims matching shipped paste/upload parsing, deterministic rendering, guarded Ollama fallback and real Blob exports. Launch AutoDocWriter first, reuse the exporter for MicroCourse Creator second, then AI-Game-Companion on its own page. Measure click-to-first-export and sample-to-export conversion before changing pricing.",
+      "duration_ms": 10269,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Endorse Builder R2 offline-first build as a Growth asset: private paste/upload documentation generation with a proof sample, no repo fetch, keys, auto-sync or simulated AI. Clear positioning protects trust and conversion for AutoDocWriter sprint 1, with separate pages and pricing for MicroCourse Creator and the wildcard later.",
+        "recommended_action": "Approve Builder R2 spec with a copy freeze: publish only claims matching shipped paste/upload parsing, deterministic rendering, guarded Ollama fallback and real Blob exports. Launch AutoDocWriter first, reuse the exporter for MicroCourse Creator second, then AI-Game-Companion on its own page. Measure click-to-first-export and sample-to-export conversion before changing pricing."
+      }
+    },
+    {
+      "event_id": "evt_998b762b",
+      "seq": 11,
+      "timestamp": "2026-12-12T07:51:23.983665Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: QA_CRITIC",
+      "text": "Endorse the locked spec with veto enforcement: 1) Complete, non-truncated global-script app.js loaded after data.js in index.html, no dead ESM/unwired files, persistent inputs never recreated on input events. 2) Substantive src/avc/autodocwriter/core.py mirroring JS for modules/functions/classes/docstrings/headings/TODOs, with HTML-escaping sanitisation and passing pytest in tests/test_autodocwriter.py for parsing, rendering, sanitisation, empty input, and export payloads. 3) Guarded localStorage that actually writes/restores under try/catch, no false IndexedDB/history claims. 4) Real Blob exports only: Markdown text/markdown, HTML text/html, valid structured JSON application/json. 5) Optional localhost Ollama only via guarded fetch with timeout and clearly labelled deterministic offline fallback, never fabricated AI output. 6) Packaging: 1000+ char guide.md, substantive README and rendered text, no stubs, placeholders, coming-soon, copied code, or overclaims. Growth pricing is acceptable only as stated: Free first project/basic Markdown, never paywall first successful export, $19 one-time solo Pro test for v1, no $19/mo hosted/sync tier until built. MicroCourse Creator and AI-Game-Companion are future sprints, not v1 claims; the wildcard will be judged separately on original seeded narrative, real branching interactivity, state persistence, stability without LLM dependency, and polish.",
+      "detail": "Summary: QA_CRITIC R2: Builder and Growth R2 correctly adopt the R1 hard gates. AutoDocWriter is only publishable as an honest offline-first deterministic tool - paste/upload plus bundled original sample, no GitHub/GitLab fetch, keys, scraping, or auto-sync, and no simulated AI. Spec approval is not publish approval; veto remains until artifacts are verified.\nRecommended: Proceed to build AutoDocWriter sprint 1 under this exact pre-codegen checklist at $0/free tier. QA_CRITIC holds veto: do not publish until browser run and pytest prove complete files, working exports, persistence, and sanitisation. Sequence MicroCourse sprint 2 reusing the parser/exporter, then AI-Game-Companion sprint 3 as the 1/3 wildcard, each with separate QA.",
+      "duration_ms": 5820,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "QA_CRITIC R2: Builder and Growth R2 correctly adopt the R1 hard gates. AutoDocWriter is only publishable as an honest offline-first deterministic tool - paste/upload plus bundled original sample, no GitHub/GitLab fetch, keys, scraping, or auto-sync, and no simulated AI. Spec approval is not publish approval; veto remains until artifacts are verified.",
+        "recommended_action": "Proceed to build AutoDocWriter sprint 1 under this exact pre-codegen checklist at $0/free tier. QA_CRITIC holds veto: do not publish until browser run and pytest prove complete files, working exports, persistence, and sanitisation. Sequence MicroCourse sprint 2 reusing the parser/exporter, then AI-Game-Companion sprint 3 as the 1/3 wildcard, each with separate QA."
+      }
+    },
+    {
+      "event_id": "evt_c3459ff0",
+      "seq": 12,
+      "timestamp": "2026-12-12T07:51:30.817029Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: CEO",
+      "text": "Build v1 deterministically: paste/FileReader upload of .py/.js/.md/.txt plus one original bundled sample; substantive src/avc/autodocwriter/core.py mirroring global-script JS (data.js loaded before app.js) for modules, functions, classes, docstrings, headings, and TODOs with HTML escaping; persistent inputs never recreated on input; guarded localStorage that actually writes; real Blob exports for Markdown, HTML, and valid JSON with correct MIME; optional localhost Ollama only with labelled deterministic fallback, never simulated AI. Require passing pytest, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead files, or overclaims. Growth: Free first project/basic Markdown, never paywall first successful export, test $19 one-time solo Pro, defer $19/mo until hosted sync exists. Sequence MicroCourse Creator sprint 2 and the seeded deterministic AI-Game-Companion wildcard sprint 3 only after v1 passes QA.",
+      "detail": "Summary: CEO Round 2: Approve the locked offline-first AutoDocWriter v1 spec. No hosted repo ingestion, API keys, scraping, or auto-sync claims; this honest constraint is the positioning advantage.\nRecommended: Proceed to build AutoDocWriter v1 this sprint via the existing builder at $0 treasury on free tier, no reinvest_treasury or human help; enforce QA veto on all gates above before launching MicroCourse Creator or the wildcard.",
+      "duration_ms": 6833,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "CEO Round 2: Approve the locked offline-first AutoDocWriter v1 spec. No hosted repo ingestion, API keys, scraping, or auto-sync claims; this honest constraint is the positioning advantage.",
+        "recommended_action": "Proceed to build AutoDocWriter v1 this sprint via the existing builder at $0 treasury on free tier, no reinvest_treasury or human help; enforce QA veto on all gates above before launching MicroCourse Creator or the wildcard."
+      }
+    },
+    {
+      "event_id": "evt_15c8811a",
+      "seq": 13,
+      "timestamp": "2026-12-12T07:51:36.490033Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "GrantScribe_Builder",
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: GrantScribe_Builder",
+      "text": "Build only paste/FileReader upload of .py/.js/.md/.txt plus one original bundled sample, no repo fetch, scraping, API keys, chrome APIs, or simulated AI. Ship substantive src/avc/autodocwriter/core.py mirroring global-script JS loaded after data.js, persistent inputs never recreated on input, HTML-escaping sanitisation, guarded localStorage that actually writes, optional localhost Ollama via guarded fetch with labelled deterministic offline fallback, and real Blob exports for Markdown text/markdown, HTML text/html, and valid structured JSON application/json. Require passing pytest for parsing/rendering/sanitisation/empty-input/exports, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead ESM files, truncated code, or overclaims. Position honestly: private, no repo access, no keys; Free first project/basic Markdown never paywalled, test $19 one-time solo Pro, defer $19/mo until hosted sync exists.",
+      "detail": "Summary: Endorse R2 consensus: ship AutoDocWriter v1 offline-first and deterministic at $0 on free tier; brief as written overclaims GitHub/GitLab ingestion, free-tier LLM calls, and auto-sync that a static page cannot securely deliver and that caused prior QA failures.\nRecommended: Approve AutoDocWriter sprint 1 only, gated on all QA checks above; then sequence MicroCourse Creator sprint 2 reusing the parser/exporter and seeded deterministic AI-Game-Companion wildcard sprint 3, keeping treasury at $0 and avoiding saturated privacy/pricing/runway niches.",
+      "duration_ms": 5672,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Endorse R2 consensus: ship AutoDocWriter v1 offline-first and deterministic at $0 on free tier; brief as written overclaims GitHub/GitLab ingestion, free-tier LLM calls, and auto-sync that a static page cannot securely deliver and that caused prior QA failures.",
+        "recommended_action": "Approve AutoDocWriter sprint 1 only, gated on all QA checks above; then sequence MicroCourse Creator sprint 2 reusing the parser/exporter and seeded deterministic AI-Game-Companion wildcard sprint 3, keeping treasury at $0 and avoiding saturated privacy/pricing/runway niches."
+      }
+    },
+    {
+      "event_id": "evt_9e03bdab",
+      "seq": 14,
+      "timestamp": "2026-12-12T07:52:17.825399Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "decision",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "excited",
+      "title": "CEO Decision: launch_venture",
+      "text": "Highest-consensus zero-budget opportunity with unlocked portfolio capacity, $0 treasury on free tier, and a QA-locked spec reusing a proven deterministic parser/exporter pattern while avoiding saturated niches and prior QA failure modes.",
+      "detail": "{\n  \"action\": \"launch_venture\",\n  \"venture_type\": \"digital_product\",\n  \"target_venture_id\": null,\n  \"title\": \"AutoDocWriter\",\n  \"thesis\": \"Offline-first deterministic documentation generator: paste code or upload .py/.js/.md/.txt via FileReader plus one original bundled sample; no GitHub/GitLab fetch, API keys, scraping, auto-sync, or simulated AI. Ship substantive src/avc/autodocwriter/core.py and tests/test_autodocwriter.py mirroring a complete global-script JS parser loaded after data.js, extracting modules, functions, classes, docstrings/comments, headings, and TODOs with HTML-escaping sanitisation. Persistent inputs never recreated on input events, guarded localStorage that actually writes, real Blob exports for Markdown, HTML, and valid structured JSON with correct MIME, and optional localhost Ollama only via guarded fetch with clearly labelled deterministic offline fallback. Require passing pytest, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead ESM files, truncated code, or overclaims. Free first project/basic Markdown export, test $19 one-time solo Pro, never paywall first successful export; MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion wildcard sprint 3 follow only after QA passes.\",\n  \"price_cents\": 1900,\n  \"spend_vendor\": null,\n  \"spend_amount_cents\": 0,\n  \"spend_purpose\": \"\",\n  \"help_category\": null,\n  \"help_title\": \"\",\n  \"help_why\": \"\",\n  \"help_instructions\": \"\",\n  \"help_required_secrets\": [],\n  \"hire_specialist_name\": \"\",\n  \"hire_specialist_instruction\": \"\",\n  \"hire_specialist_focus\": \"\",\n  \"hire_specialist_stage\": null,\n  \"retire_specialist_name\": \"\",\n  \"fire_specialist_name\": \"\",\n  \"new_max_active_ventures\": null,\n  \"new_model_tier\": null,\n  \"improve_title\": \"\",\n  \"improve_goal\": \"\",\n  \"improve_target_files\": [],\n  \"deep_think_prompt\": \"\",\n  \"deep_think_context\": \"\",\n  \"rationale\": \"Highest-consensus zero-budget opportunity with unlocked portfolio capacity, $0 treasury on free tier, and a QA-locked spec reusing a proven deterministic parser/exporter pattern while avoiding saturated niches and prior QA failure modes.\"\n}",
+      "duration_ms": 41335,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "action": "launch_venture",
+        "title": "AutoDocWriter",
+        "thesis": "Offline-first deterministic documentation generator: paste code or upload .py/.js/.md/.txt via FileReader plus one original bundled sample; no GitHub/GitLab fetch, API keys, scraping, auto-sync, or simulated AI. Ship substantive src/avc/autodocwriter/core.py and tests/test_autodocwriter.py mirroring a complete global-script JS parser loaded after data.js, extracting modules, functions, classes, docstrings/comments, headings, and TODOs with HTML-escaping sanitisation. Persistent inputs never recreated on input events, guarded localStorage that actually writes, real Blob exports for Markdown, HTML, and valid structured JSON with correct MIME, and optional localhost Ollama only via guarded fetch with clearly labelled deterministic offline fallback. Require passing pytest, 1000+ char guide.md, substantive README, and no stubs, placeholders, dead ESM files, truncated code, or overclaims. Free first project/basic Markdown export, test $19 one-time solo Pro, never paywall first successful export; MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion wildcard sprint 3 follow only after QA passes."
+      }
+    },
+    {
+      "event_id": "evt_b43584dc",
+      "seq": 15,
+      "timestamp": "2026-12-12T07:52:41.565176Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "GrantScribe_Builder",
+      "kind": "specialist_work",
+      "bubble_type": "thought",
+      "room": "builder_desk",
+      "mood": "thinking",
+      "title": "GrantScribe_Builder (build)",
+      "text": "BUILD SPEC AutoDocWriter v1 offline-first deterministic: Ship src/avc/autodocwriter/core.py (stdlib only) with dataclasses and build_documentation(source, filename=None, language=None) returning markdown, html, json_data",
+      "detail": "[GrantScribe_Builder | build]: BUILD SPEC AutoDocWriter v1 offline-first deterministic: Ship src/avc/autodocwriter/core.py (stdlib only) with dataclasses and build_documentation(source, filename=None, language=None) returning markdown, html, json_data, meta{language, counts, source_kind, engine deterministic-offline}. Detectors: .py via ast for module docstring, imports, classes, functions, args, docstrings, line numbers; .js via deterministic regex for function, arrow const, class declarations and line/block comments; .md ATX headings and code fences; .txt paragraph fallback. extract_todos for TODO/FIXME/HACK case-insensitive with line numbers in all outputs. html.escape all user text interpolated into HTML; JSON via json.dumps indent=2. Mirror exactly in global script window.AutoDocWriterParser loaded after data.js, no type=module and no dead ESM files, with escapeHTML, parsePython/JS/Markdown/Text, renderMarkdown/HTML, toJSON and parity counts on the bundled sample. UI: static persistent #titleInput #languageSelect #sourceInput created once, oninput only updates preview and debounced guarded localStorage, never recreates inputs or loses focus. Guarded storage tests write first, keys autodocwriter:v1:source/title/language actually setItem on input, restore on load, Clear removes keys, fails silently if disabled. File input accept .py,.js,.md,.txt via FileReader.readAsText with type/size guard, plus one original bundled SAMPLE with module docstring, class, function and TODO loaded on button click; no GitHub/GitLab fetch, API keys, scraping, auto-sync or simulated AI. Real Blob exports: text/markdown .md, text/html .html, application/json .json via createObjectURL, slug filename, click, revoke. Optional Ollama off by default, only guarded fetch to localhost:11434/api/generate with AbortController 8s if enabled, on failure banner labelled deterministic offline fallback active and ship local output, never claim AI rewrite. Copy verbatim: empty state Paste code, upload a file, or load the bundled sample - generation is free, offline and deterministic. Oversize error Unsupported or oversized file - use .py/.js/.md/.txt under 500 KB. Success Markdown exported - deterministic offline result. Pricing: Free first project and basic Markdown export never paywalled; only after first successful export show test $19 one-time Solo Pro for HTML/JSON/multi-project, no fake checkout. Docs: substantive README install/run/test/architecture/limits/pricing and guide.md over 1000 chars aiming 1800 with paste/upload/sample/export/Ollama/troubleshooting, no placeholders. tests/test_autodocwriter.py covers detection, escaping script payloads, docstring/comment/heading/TODO counts, markdown/html/json validity, empty/unicode inputs and sample parity. Block MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion sprint 3 until pytest and manual export QA pass. Checklist: core.py substantive stdlib only: build_documentation entry, ast Python parser, JS/md/txt parsers, TODO extraction, html.escape, generate markdown/html/json, no stub pass or TODO implementations; tests/test_autodocwriter.py passes pytest -q covering detection, escaping script tag, docstring/comment/heading/TODO counts, valid JSON roundtrip, empty and unicode inputs; JS parity: window.AutoDocWriterParser global script loaded after data.js in index.html, no type=module and no dead .mjs or ESM files, same counts as Python on bundled sample; Persistent DOM: title/language/source inputs static once, input listeners update preview only, never recreate inputs or lose caret/focus",
+      "duration_ms": 23733,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_562c1c67",
+      "seq": 16,
+      "timestamp": "2026-12-12T07:52:58.679491Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "plan_spec",
+      "bubble_type": "thought",
+      "room": "whiteboard",
+      "mood": "thinking",
+      "title": "Architecture Spec: AutoDocWriter",
+      "text": "Designed spec & acceptance criteria for AutoDocWriter.",
+      "detail": "{\n  \"product_name\": \"AutoDocWriter\",\n  \"tagline\": \"Offline-first deterministic documentation generator: paste or upload code, get Markdown, HTML and JSON docs locally with no APIs, scraping, or simulated AI.\",\n  \"price_cents\": 1900,\n  \"target_audience\": \"Solo developers, indie hackers, freelancers, students and small teams who need clean client-ready documentation from existing Python, JavaScript, Markdown or text files without sending code to a cloud service, requiring API keys, or relying on non-deterministic AI generation.\",\n  \"features\": [\n    \"Deterministic offline documentation generation from pasted text or uploaded .py/.js/.md/.txt files via FileReader.readAsText, plus one original bundled sample loaded on button click; no GitHub/GitLab fetch, API keys, scraping, auto-sync, or simulated AI\",\n    \"Python engine in src/avc/autodocwriter/core.py (stdlib only) with dataclasses and build_documentation(source, filename=None, language=None) returning markdown, html, json_data and meta{language, counts, source_kind, engine='deterministic-offline'}\",\n    \"Python .py parsing via ast: module docstring, imports, classes, functions, args, docstrings and line numbers; .js parsing via deterministic regex for function, arrow const and class declarations plus line/block comments; .md ATX headings and code fences; .txt paragraph fallback\",\n    \"extract_todos for TODO/FIXME/HACK case-insensitive with line numbers in all outputs; extraction of modules, functions, classes, docstrings/comments, headings and TODOs in both Python and JS\",\n    \"Mirror JS parser as complete global script window.AutoDocWriterParser loaded after data.js in index.html, no type=module and no dead .mjs/ESM files, with escapeHTML, parsePython/parseJS/parseMarkdown/parseText, renderMarkdown/renderHTML, toJSON and parity counts matching Python on the bundled sample\",\n    \"HTML-escaping sanitisation: Python html.escape on all user text interpolated into HTML and JS escapeHTML equivalent, preventing script payload breakout in preview and export\",\n    \"Persistent static DOM created once: #titleInput, #languageSelect, #sourceInput; oninput handlers only update preview and debounced guarded localStorage, never recreate inputs, clear innerHTML of input containers, or lose caret/focus\",\n    \"Guarded localStorage that actually writes on input with keys autodocwriter:v1:source, autodocwriter:v1:title, autodocwriter:v1:language, restores on load, Clear removes keys, and fails silently if storage is disabled or unavailable\",\n    \"Real Blob exports via createObjectURL, slugified filename, anchor click and revokeObjectURL: text/markdown .md, text/html .html, and application/json .json produced by structured serialisation (json.dumps indent=2 in Python, JSON.stringify in JS) with correct MIME types and valid JSON round-trip\",\n    \"File upload accept=.py,.js,.md,.txt with type and 500 KB size guard via FileReader; verbatim oversize error: Unsupported or oversized file - use .py/.js/.md/.txt under 500 KB\",\n    \"Verbatim empty state: Paste code, upload a file, or load the bundled sample - generation is free, offline and deterministic.\",\n    \"Verbatim success notice: Markdown exported - deterministic offline result.\",\n    \"Optional Ollama off by default, only via guarded fetch to http://localhost:11434/api/generate with AbortController 8s timeout when explicitly enabled; on failure show banner clearly labelled deterministic offline fallback active and ship local output, never claim AI rewrite or simulated AI\",\n    \"Pricing: Free first project and basic Markdown export never paywalled, never paywall first successful export; only after first successful export show test $19 one-time Solo Pro for HTML/JSON/multi-project, with no fake checkout, payment form, or secrets\",\n    \"Substantive docs: README.md covering install/run/test/architecture/limits/pricing and guide.md over 1000 chars aiming 1800 chars covering paste/upload/sample/export/Ollama/troubleshooting, with no placeholders, TODO stubs, or coming-soon markers\"\n  ],\n  \"file_layout\": [\n    \"index.html - Static persistent UI (#titleInput, #languageSelect, #sourceInput, file input, Load Sample, Clear, Export Markdown/HTML/JSON, Ollama toggle/banner, preview, status) with labelled controls; loads data.js then app.js as global scripts, no type=module\",\n    \"styles.css - Complete responsive styling for layout, preview, badges, banners, buttons and code blocks; only selectors used by index.html\",\n    \"data.js - Global script defining window.AutoDocWriterData with exactly one original bundled SAMPLE (module docstring, class, function, TODO) and language constants; loaded before app.js, no ESM export default\",\n    \"app.js - Complete non-truncated global script: guarded storage helpers, window.AutoDocWriterParser (escapeHTML, parsePython, parseJS, parseMarkdown, parseText, extractTODOs, renderMarkdown, renderHTML, toJSON), persistent-input listeners, FileReader upload, Blob exports, optional guarded Ollama fetch\",\n    \"guide.md - 1000+ char (aim 1800) user guide: quick start, paste, upload, bundled sample, language detection, preview, Markdown/HTML/JSON export, persistence/Clear, optional Ollama with fallback label, pricing boundary, troubleshooting and limits\",\n    \"README.md - Substantive README: overview, install/run (static file / local server), pytest command, architecture/Python-JS parity, security/escaping, deterministic limits, pricing Free vs $19 Pro, file map\",\n    \"src/avc/autodocwriter/core.py - Substantive stdlib-only Python core: dataclasses, build_documentation entry point, ast Python parser, JS/Markdown/text parsers, TODO extraction, html.escape, Markdown/HTML/JSON generators; no stub pass implementations\",\n    \"src/avc/autodocwriter/__init__.py - Package exports exposing build_documentation for tests\",\n    \"tests/test_autodocwriter.py - Passing pytest suite covering detection, escaping, docstring/comment/heading/TODO counts, Markdown/HTML/JSON validity, empty/unicode inputs and bundled-sample parity\"\n  ],\n  \"acceptance_criteria\": [\n    \"pytest -q passes tests/test_autodocwriter.py covering language detection (.py/.js/.md/.txt and explicit override), escaping of <script> payloads in HTML, docstring/comment/heading/TODO counts, Markdown structure, valid HTML output, JSON round-trip via json.loads/dumps indent=2, empty and unicode inputs, and sample parity counts\",\n    \"src/avc/autodocwriter/core.py is substantive stdlib-only code with build_documentation, ast Python parser, JS/Markdown/text parsers, TODO extraction and html.escape; no stub, placeholder, pass-only, or truncated implementations\",\n    \"JS parity: window.AutoDocWriterParser is a complete global script loaded after data.js in index.html, no type=module and no dead .mjs or ESM files anywhere; JS parse/render/toJSON produce same counts as Python on the bundled sample with module docstring, class, function and TODO\",\n    \"Persistent DOM: #titleInput, #languageSelect and #sourceInput are static in index.html created once; input listeners update preview only and debounced localStorage, never recreate inputs or containers on input events and never lose focus/caret\",\n    \"Guarded localStorage actually writes: setItem called for autodocwriter:v1:source/title/language on input, restored on load, Clear removes all keys, storage failures are caught silently with no pageerror\",\n    \"FileReader upload works for .py/.js/.md/.txt under 500 KB, rejects oversize/unsupported with verbatim error Unsupported or oversized file - use .py/.js/.md/.txt under 500 KB, and bundled SAMPLE loads original content on button click without any network fetch\",\n    \"Real Blob exports verified: Markdown text/markdown, HTML text/html, JSON application/json with valid structured JSON (not plain text with JSON MIME), slug filename, createObjectURL/click/revoke; JSON parses, HTML contains escaped content, Markdown contains headings/TODOs\",\n    \"Optional Ollama only when enabled: guarded fetch to localhost:11434/api/generate with AbortController 8s, off by default, no API keys or cloud calls, failure shows banner labelled deterministic offline fallback active and still delivers local deterministic output\",\n    \"Verbatim UI strings present: empty state Paste code, upload a file, or load the bundled sample - generation is free, offline and deterministic. and success Markdown exported - deterministic offline result.\",\n    \"Pricing boundary honoured: Free first project and basic Markdown export never paywalled before first successful export; $19 one-time Solo Pro prompt appears only after first successful export, no fake checkout or secrets\",\n    \"Docs pass: guide.md >1000 chars aiming 1800 and substantive README with install/run/test/architecture/limits/pricing; no stubs, placeholders, coming-soon markers, dead files, truncated code, or overclaims (no GitHub fetch, scraping, auto-sync, IndexedDB, clipboard or AI claims unless implemented)\",\n    \"No pageerrors on load/input/export: no chrome-undefined, no file-scheme fetch errors, no unhandled storage/fetch exceptions; index.html renders >50 chars body text with labelled controls\",\n    \"Sequencing gate: MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion wildcard sprint 3 are blocked until pytest and manual paste/upload/sample/export QA pass for AutoDocWriter v1\"\n  ],\n  \"architecture_notes\": \"Python core (src/avc/autodocwriter/core.py, stdlib only: ast, re, html, json, dataclasses) is the source of truth: build_documentation(source, filename=None, language=None) detects language by extension then content, dispatches to parse_python/parse_javascript/parse_markdown/parse_text returning dataclasses for module, imports, functions, classes, headings, paragraphs and TODOs (TODO/FIXME/HACK case-insensitive with line numbers), then renders markdown, escapes all interpolated user text with html.escape for html, and serialises json_data with json.dumps(indent=2); meta includes language, counts, source_kind and engine='deterministic-offline'. JS mirror in app.js exposes window.AutoDocWriterParser as a plain global script loaded after data.js (window.AutoDocWriterData with one original SAMPLE) with identical regex/heading/TODO logic, escapeHTML, renderMarkdown/renderHTML/toJSON, and parity counts asserted in tests. UI in index.html is static-once: title/language/source inputs are never recreated on input events (fixing PromptForge/GrantPilot lessons); listeners only recompute preview and debounce guarded localStorage writes to autodocwriter:v1:* keys (try/catch getItem/setItem/removeItem). Upload uses FileReader.readAsText with extension/MIME and 500KB guards. Exports use Blob + URL.createObjectURL + revoke with correct MIME text/markdown, text/html, application/json. Ollama is opt-in, localhost-only guarded fetch with AbortController(8000), labelled deterministic offline fallback on any failure. No modules/ESM, no network except opt-in localhost, no secrets.\"\n}",
+      "duration_ms": 17114,
+      "model": "",
+      "venture_id": "ven_3787f7bd",
+      "metadata": {
+        "spec": {
+          "product_name": "AutoDocWriter",
+          "tagline": "Offline-first deterministic documentation generator: paste or upload code, get Markdown, HTML and JSON docs locally with no APIs, scraping, or simulated AI.",
+          "price_cents": 1900,
+          "target_audience": "Solo developers, indie hackers, freelancers, students and small teams who need clean client-ready documentation from existing Python, JavaScript, Markdown or text files without sending code to a cloud service, requiring API keys, or relying on non-deterministic AI generation.",
+          "features": [
+            "Deterministic offline documentation generation from pasted text or uploaded .py/.js/.md/.txt files via FileReader.readAsText, plus one original bundled sample loaded on button click; no GitHub/GitLab fetch, API keys, scraping, auto-sync, or simulated AI",
+            "Python engine in src/avc/autodocwriter/core.py (stdlib only) with dataclasses and build_documentation(source, filename=None, language=None) returning markdown, html, json_data and meta{language, counts, source_kind, engine='deterministic-offline'}",
+            "Python .py parsing via ast: module docstring, imports, classes, functions, args, docstrings and line numbers; .js parsing via deterministic regex for function, arrow const and class declarations plus line/block comments; .md ATX headings and code fences; .txt paragraph fallback",
+            "extract_todos for TODO/FIXME/HACK case-insensitive with line numbers in all outputs; extraction of modules, functions, classes, docstrings/comments, headings and TODOs in both Python and JS",
+            "Mirror JS parser as complete global script window.AutoDocWriterParser loaded after data.js in index.html, no type=module and no dead .mjs/ESM files, with escapeHTML, parsePython/parseJS/parseMarkdown/parseText, renderMarkdown/renderHTML, toJSON and parity counts matching Python on the bundled sample",
+            "HTML-escaping sanitisation: Python html.escape on all user text interpolated into HTML and JS escapeHTML equivalent, preventing script payload breakout in preview and export",
+            "Persistent static DOM created once: #titleInput, #languageSelect, #sourceInput; oninput handlers only update preview and debounced guarded localStorage, never recreate inputs, clear innerHTML of input containers, or lose caret/focus",
+            "Guarded localStorage that actually writes on input with keys autodocwriter:v1:source, autodocwriter:v1:title, autodocwriter:v1:language, restores on load, Clear removes keys, and fails silently if storage is disabled or unavailable",
+            "Real Blob exports via createObjectURL, slugified filename, anchor click and revokeObjectURL: text/markdown .md, text/html .html, and application/json .json produced by structured serialisation (json.dumps indent=2 in Python, JSON.stringify in JS) with correct MIME types and valid JSON round-trip",
+            "File upload accept=.py,.js,.md,.txt with type and 500 KB size guard via FileReader; verbatim oversize error: Unsupported or oversized file - use .py/.js/.md/.txt under 500 KB",
+            "Verbatim empty state: Paste code, upload a file, or load the bundled sample - generation is free, offline and deterministic.",
+            "Verbatim success notice: Markdown exported - deterministic offline result.",
+            "Optional Ollama off by default, only via guarded fetch to http://localhost:11434/api/generate with AbortController 8s timeout when explicitly enabled; on failure show banner clearly labelled deterministic offline fallback active and ship local output, never claim AI rewrite or simulated AI",
+            "Pricing: Free first project and basic Markdown export never paywalled, never paywall first successful export; only after first successful export show test $19 one-time Solo Pro for HTML/JSON/multi-project, with no fake checkout, payment form, or secrets",
+            "Substantive docs: README.md covering install/run/test/architecture/limits/pricing and guide.md over 1000 chars aiming 1800 chars covering paste/upload/sample/export/Ollama/troubleshooting, with no placeholders, TODO stubs, or coming-soon markers"
+          ],
+          "file_layout": [
+            "index.html - Static persistent UI (#titleInput, #languageSelect, #sourceInput, file input, Load Sample, Clear, Export Markdown/HTML/JSON, Ollama toggle/banner, preview, status) with labelled controls; loads data.js then app.js as global scripts, no type=module",
+            "styles.css - Complete responsive styling for layout, preview, badges, banners, buttons and code blocks; only selectors used by index.html",
+            "data.js - Global script defining window.AutoDocWriterData with exactly one original bundled SAMPLE (module docstring, class, function, TODO) and language constants; loaded before app.js, no ESM export default",
+            "app.js - Complete non-truncated global script: guarded storage helpers, window.AutoDocWriterParser (escapeHTML, parsePython, parseJS, parseMarkdown, parseText, extractTODOs, renderMarkdown, renderHTML, toJSON), persistent-input listeners, FileReader upload, Blob exports, optional guarded Ollama fetch",
+            "guide.md - 1000+ char (aim 1800) user guide: quick start, paste, upload, bundled sample, language detection, preview, Markdown/HTML/JSON export, persistence/Clear, optional Ollama with fallback label, pricing boundary, troubleshooting and limits",
+            "README.md - Substantive README: overview, install/run (static file / local server), pytest command, architecture/Python-JS parity, security/escaping, deterministic limits, pricing Free vs $19 Pro, file map",
+            "src/avc/autodocwriter/core.py - Substantive stdlib-only Python core: dataclasses, build_documentation entry point, ast Python parser, JS/Markdown/text parsers, TODO extraction, html.escape, Markdown/HTML/JSON generators; no stub pass implementations",
+            "src/avc/autodocwriter/__init__.py - Package exports exposing build_documentation for tests",
+            "tests/test_autodocwriter.py - Passing pytest suite covering detection, escaping, docstring/comment/heading/TODO counts, Markdown/HTML/JSON validity, empty/unicode inputs and bundled-sample parity"
+          ],
+          "acceptance_criteria": [
+            "pytest -q passes tests/test_autodocwriter.py covering language detection (.py/.js/.md/.txt and explicit override), escaping of <script> payloads in HTML, docstring/comment/heading/TODO counts, Markdown structure, valid HTML output, JSON round-trip via json.loads/dumps indent=2, empty and unicode inputs, and sample parity counts",
+            "src/avc/autodocwriter/core.py is substantive stdlib-only code with build_documentation, ast Python parser, JS/Markdown/text parsers, TODO extraction and html.escape; no stub, placeholder, pass-only, or truncated implementations",
+            "JS parity: window.AutoDocWriterParser is a complete global script loaded after data.js in index.html, no type=module and no dead .mjs or ESM files anywhere; JS parse/render/toJSON produce same counts as Python on the bundled sample with module docstring, class, function and TODO",
+            "Persistent DOM: #titleInput, #languageSelect and #sourceInput are static in index.html created once; input listeners update preview only and debounced localStorage, never recreate inputs or containers on input events and never lose focus/caret",
+            "Guarded localStorage actually writes: setItem called for autodocwriter:v1:source/title/language on input, restored on load, Clear removes all keys, storage failures are caught silently with no pageerror",
+            "FileReader upload works for .py/.js/.md/.txt under 500 KB, rejects oversize/unsupported with verbatim error Unsupported or oversized file - use .py/.js/.md/.txt under 500 KB, and bundled SAMPLE loads original content on button click without any network fetch",
+            "Real Blob exports verified: Markdown text/markdown, HTML text/html, JSON application/json with valid structured JSON (not plain text with JSON MIME), slug filename, createObjectURL/click/revoke; JSON parses, HTML contains escaped content, Markdown contains headings/TODOs",
+            "Optional Ollama only when enabled: guarded fetch to localhost:11434/api/generate with AbortController 8s, off by default, no API keys or cloud calls, failure shows banner labelled deterministic offline fallback active and still delivers local deterministic output",
+            "Verbatim UI strings present: empty state Paste code, upload a file, or load the bundled sample - generation is free, offline and deterministic. and success Markdown exported - deterministic offline result.",
+            "Pricing boundary honoured: Free first project and basic Markdown export never paywalled before first successful export; $19 one-time Solo Pro prompt appears only after first successful export, no fake checkout or secrets",
+            "Docs pass: guide.md >1000 chars aiming 1800 and substantive README with install/run/test/architecture/limits/pricing; no stubs, placeholders, coming-soon markers, dead files, truncated code, or overclaims (no GitHub fetch, scraping, auto-sync, IndexedDB, clipboard or AI claims unless implemented)",
+            "No pageerrors on load/input/export: no chrome-undefined, no file-scheme fetch errors, no unhandled storage/fetch exceptions; index.html renders >50 chars body text with labelled controls",
+            "Sequencing gate: MicroCourse Creator sprint 2 and seeded deterministic AI-Game-Companion wildcard sprint 3 are blocked until pytest and manual paste/upload/sample/export QA pass for AutoDocWriter v1"
+          ],
+          "architecture_notes": "Python core (src/avc/autodocwriter/core.py, stdlib only: ast, re, html, json, dataclasses) is the source of truth: build_documentation(source, filename=None, language=None) detects language by extension then content, dispatches to parse_python/parse_javascript/parse_markdown/parse_text returning dataclasses for module, imports, functions, classes, headings, paragraphs and TODOs (TODO/FIXME/HACK case-insensitive with line numbers), then renders markdown, escapes all interpolated user text with html.escape for html, and serialises json_data with json.dumps(indent=2); meta includes language, counts, source_kind and engine='deterministic-offline'. JS mirror in app.js exposes window.AutoDocWriterParser as a plain global script loaded after data.js (window.AutoDocWriterData with one original SAMPLE) with identical regex/heading/TODO logic, escapeHTML, renderMarkdown/renderHTML/toJSON, and parity counts asserted in tests. UI in index.html is static-once: title/language/source inputs are never recreated on input events (fixing PromptForge/GrantPilot lessons); listeners only recompute preview and debounce guarded localStorage writes to autodocwriter:v1:* keys (try/catch getItem/setItem/removeItem). Upload uses FileReader.readAsText with extension/MIME and 500KB guards. Exports use Blob + URL.createObjectURL + revoke with correct MIME text/markdown, text/html, application/json. Ollama is opt-in, localhost-only guarded fetch with AbortController(8000), labelled deterministic offline fallback on any failure. No modules/ESM, no network except opt-in localhost, no secrets."
+        }
+      }
+    },
+    {
+      "event_id": "evt_1bcb043e",
+      "seq": 17,
+      "timestamp": "2026-12-12T07:52:58.682663Z",
+      "sprint_id": "sprint_20261212_074938_1baf",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_end",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "celebrating",
+      "title": "Sprint Finished (completed)",
+      "text": "Created spec for AutoDocWriter; advancing to build_core.",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "status": "completed",
+        "llm_calls_used": 18,
+        "model_usage": {
+          "gemini-3.6-flash": 2,
+          "groq:openai/gpt-oss-20b": 1,
+          "openrouter:openrouter/free": 14,
+          "gemini-3.1-flash-lite": 1
+        }
+      }
+    }
+  ]
+}
