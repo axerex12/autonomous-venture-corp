@@ -1,17 +1,18 @@
-# SkillSwap User Guide
+# SkillSwap Guide
 
-SkillSwap is an offline-first 30-day learning engine. 
+Welcome to **SkillSwap**, your offline‑first, 30‑day micro‑skill learning engine. Follow these steps to get the most out of the platform:
 
-## Getting Started
-1. **Choose a Skill:** Select one of our 13 expertly authored paths from the dropdown.
-2. **Set Your Date:** Pick a start date to anchor your learning. The engine calculates a deterministic sequence.
-3. **Daily Routine:** Aim for 10-20 minutes daily. Each day includes a concept overview, a concrete coding or theoretical example, and a specific task.
-4. **Weekly Challenges:** Days 7, 14, 21, and 28 are integrative. They contain no new content, allowing you to synthesize what you've learned. You must score at least 70/100 on the checkpoint to earn the +20 XP bonus.
+1. **Select a Skill Path** – Choose from the available paths (Python, SQL, Linux, etc.) using the drop‑down menu.
+2. **Initialize Your Plan** – Pick a start date and click **Initialize Plan**. The dashboard with the 30‑day grid will appear.
+3. **Study Each Day** – Click a day box to view the lesson title, concept, example, and practice task. Complete the task and optionally enter a checkpoint score (0‑100).
+4. **Mark Completion** – Press **Complete Day**. XP, streak counters, and total minutes are updated automatically.
+5. **Export Your Progress** – Use the Export buttons to download your data as JSON, Markdown, or HTML for backup or sharing.
+6. **Reset If Needed** – Click **Reset Everything** to clear all progress and start anew.
 
-## Persistence and Streaks
-- **Streaks:** Completing a day keeps your streak alive. Missing two days resets the current streak to 1, but keeps your total XP and best streak intact.
-- **Storage:** Your progress is saved locally using browser `localStorage`. 
-- **Export:** Use the Export buttons to save your state. JSON exports can be re-imported later. Markdown/HTML exports provide a clean printable record of your 30-day curriculum.
+### Tips & Troubleshooting
+- If the grid does not appear, ensure you have selected a skill before initializing.
+- Scores below 70 still grant base XP; scores of 70+ award a bonus.
+- Weekly challenge days (7, 14, 21, 28) give extra XP when completed.
+- All data is stored locally in `localStorage`; clearing browser storage will erase progress.
 
-## Troubleshooting
-- If your browser state becomes corrupted, you can manually reset via the 'Reset Everything' button, or use the CLI export features to recover data manually.
+Enjoy consistent learning and watch your streaks grow!
