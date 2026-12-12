@@ -1634,5 +1634,99 @@
     },
     "created_at": "2026-12-12T07:52:17.825632Z",
     "updated_at": "2026-12-12T10:03:02.699846Z"
+  },
+  {
+    "venture_id": "ven_4e70502c",
+    "title": "SkillSwap",
+    "venture_type": "digital_product",
+    "status": "building",
+    "phase": "build_core",
+    "phase_sprint_count": 1,
+    "thesis": "A zero-dependency, local-first 30-day micro-skill learning engine featuring 12+ fully authored skill paths, daily bite-sized lessons, practice tasks, weekly challenges, deterministic Python 30-day plan engine, streak scoring, and valid JSON/Markdown/HTML Blob exports with zero external API or runtime risks.",
+    "price_cents": 500,
+    "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_4e70502c",
+    "bundle_path": "",
+    "external_id": "",
+    "published_url": "",
+    "demo_url": "",
+    "spec": {
+      "product_name": "SkillSwap",
+      "tagline": "A zero-dependency, local-first 30-day micro-skill engine with 13 fully authored paths, daily lessons, weekly challenges, streaks, and offline JSON/Markdown/HTML exports.",
+      "price_cents": 500,
+      "target_audience": "Self-directed learners, career switchers, freelancers, and busy professionals who want a structured 10-20 minute/day skill habit with no subscription, no account, and no internet dependency; also educators and cohort facilitators who need a deterministic, exportable 30-day plan they can reproduce offline.",
+      "features": [
+        "13 fully authored skill paths x 30 unique progressive lessons each (390 lessons): Python Basics, SQL Basics, Excel Formulas, Git/GitHub, HTML/CSS, Linux CLI, Markdown Writing, Data Literacy, Personal Finance, Public Speaking, Productivity Systems, Cybersecurity Hygiene, Creative Writing",
+        "Every Lesson object: day 1-30, title, concept <=120 words, concrete example, practice task <=15 minutes and non-empty, checkpoint question, mins 5-30, is_weekly_challenge flag; Day 1 of every path completable in <10 minutes with an observable outcome",
+        "Weekly integrative challenges forced on days 7, 14, 21, 28: no new concept, integrative practice task plus a 3-point rubric, checkpoint scoring",
+        "Deterministic Python stdlib-only 30-day plan engine: seed=sha256(f'{skill_id}:{start_date.isoformat()}'), plan_id=seed[:12], generate_plan(skill_id, start_date) with dates=start_date+timedelta(day-1), optional seeded shuffle only within week 1 via random.Random(seed), never wall-clock or network; same inputs produce byte-identical plan JSON",
+        "Streak and XP scoring: state {version, skill_id, start_date, completed:{day:iso_date}, current_streak, best_streak, total_minutes, xp}; same-day completion idempotent with no double XP, yesterday completion extends streak+1, 2+ day gap resets current_streak to 1 while preserving best_streak and XP; XP = 10 base + 20 weekly-challenge bonus + 5 checkpoint pass (score>=70)",
+        "Offline-first web app: no external APIs, no fetch to network, no CDN, no chrome.* APIs, no microphone/camera, no file:// fetch; opened via file:// or static host it runs identically with zero console errors",
+        "Local persistence that actually writes: localStorage keys skillswap_state_v1, skillswap_progress_v1, skillswap_settings_v1 saved on every complete/reset/skill change via setItem, loaded on startup via complete loadState(); Python CLI persists to ./.skillswap/state.json with temp-file + os.replace atomic writes and .bak backup on corrupt JSON",
+        "Valid Blob exports from both web and Python: exportJson produces JSON.parse-able output {schema_version:1, exported_at, plan, progress, completed}; exportMd produces title/outcome, 30-day table, per-day headings with - [ ] practice checklists; exportHtml produces a single-file document with inline CSS only, html.escape() on every interpolated string, no <script> and no external URLs; all via new Blob([content], {type}) + URL.createObjectURL + a.download",
+        "Non-destructive progressive UI: skill picker, start-date picker, Today view, 30-day grid, lesson detail, practice checklist, checkpoint self-score input, progress/XP/streak header; inputs are created once and updated in place, never innerHTML-recreated on input events so focus and typed values are preserved",
+        "Python CLI with validated argparse and non-zero exit on error: list, init --skill <id> --start YYYY-MM-DD, today, show <day>, complete <day> --score 0-100, progress, export --format json|md|html --out <path>",
+        "Shared frozen content schema v1: content/skills.json is the source of truth mirrored as window.SKILLS in data.js (plain global script, not ESM export default, loaded before app.js in index.html) so no dead/unwired dataset file exists",
+        "Complete documentation and packaging: >300-character guide.md walkthrough, README.md with install/run/test instructions, inline labels/instructions for every control in index.html, used CSS classes only"
+      ],
+      "file_layout": [
+        "index.html - Complete entry page: header, skill select, start-date input, plan generation, today card, 30-day grid container, lesson detail panel, checkpoint score input, streak/XP display, Export JSON/Markdown/HTML buttons, Reset button; loads data.js then app.js as plain global scripts in order; no external URLs",
+        "styles.css - All styles for layout, grid, cards, checklist, buttons, pass/fail states; only classes actually used in index.html/app.js; no external font or CDN imports",
+        "app.js - Complete, non-truncated script defining loadState, saveState, generatePlan, renderSkills, renderGrid, renderToday, renderLesson, completeDay, updateStreak, exportJson, exportMd, exportHtml, downloadBlob, resetProgress and init; event listeners wired once, no input recreation destroying focus, guards for undefined globals, Blob exports validated before download",
+        "data.js - Plain global script assigning window.SKILLS and window.WEEKLY_CHALLENGE_DAYS=[7,14,21,28]; contains all 13 paths x 30 lessons with full concept/example/practice/checkpoint text, mins 5-30; loaded by index.html before app.js, never ESM or orphaned",
+        "guide.md - >300 characters (target 2500+): how to choose a path, daily 10-20 minute routine, weekly challenges, streak/XP rules, export formats, offline/privacy guarantees, CLI examples, troubleshooting and corrupt-state recovery",
+        "README.md - Product overview, price/tier boundary, quick start for web (open index.html) and CLI (python -m avc.skillswap), file map, deterministic seed explanation, export descriptions, pytest command, $0/no-API design constraints",
+        "src/avc/skillswap/__init__.py - Package marker and __version__, re-exports generate_plan and models",
+        "src/avc/skillswap/models.py - Dataclasses Skill{id,title,category,level,mins_per_day,outcome,lessons} and Lesson{day,title,concept,example,practice,checkpoint,mins,is_weekly_challenge} with __post_init__ validation: 30 lessons, days 1-30 unique, weekly flags on 7/14/21/28, mins 5-30, non-empty practice",
+        "src/avc/skillswap/engine.py - Deterministic planner using only json, hashlib, datetime, random: seed=sha256(f'{skill_id}:{start_date.isoformat()}'), plan_id=seed[:12], generate_plan sorted by day, calendar dates, no datetime.now/network/random.SystemRandom",
+        "src/avc/skillswap/storage.py - load_state/save_state with atomic temp-file + os.replace writes to ./.skillswap/state.json, corrupt JSON backup to state.json.bak with clear error, complete() implementing idempotent same-day, yesterday, and gap streak rules",
+        "src/avc/skillswap/exporters.py - export_json/export_markdown/export_html pure functions; HTML uses html.escape everywhere, inline CSS string only, no script tags or external links; JSON passes json.loads round-trip",
+        "src/avc/skillswap/cli.py - argparse CLI: list, init, today, show, complete, progress, export; validates skill_id, day 1-30, score 0-100, ISO date; exits non-zero with message on error; no tracebacks on expected validation failures",
+        "src/avc/skillswap/__main__.py - Thin entry delegating to cli.main() for python -m avc.skillswap",
+        "content/skills.json - Frozen schema_version 1 source of truth: 13 skills, 390 lessons, each with title/concept/example/practice/checkpoint/mins/is_weekly_challenge; validated by Python loader and mirrored in data.js",
+        "tests/test_skillswap.py - Full pytest suite with no stubs: golden deterministic plan test, streak edge cases, storage atomicity/corruption, exporter validity and escaping, schema/content completeness (13x30, weekly days, mins bounds), CLI smoke tests via subprocess/tmp_path"
+      ],
+      "acceptance_criteria": [
+        "Web app runs from file:// and static hosting with zero console errors, zero pageerrors, no 'chrome is not defined', no failed fetch / ERR_CONNECTION_REFUSED / ERR_FILE_NOT_FOUND, and no network requests; rendered body text >1000 characters after selecting a skill",
+        "app.js is complete end-to-end: loadState, saveState (calls localStorage.setItem), exportJson, exportMd, exportHtml all defined and callable; no truncated mid-line functions, no syntax errors, no 'coming soon' or placeholder markers anywhere",
+        "Selecting/typing in every input preserves focus and value (no innerHTML recreation of #variableInputs-style containers on input); date and score inputs validate with inline messages",
+        "Dataset is substantive and wired: data.js loaded before app.js, window.SKILLS contains 13 paths x 30 lessons (390 total), all concepts/examples/practices/checkpoints non-trivial (concept 40-120 words), none are generic one-line stubs; content/skills.json and data.js counts match",
+        "Deterministic engine golden test passes: generate_plan('python-basics', date(2025,1,1)) yields stable asserted plan_id (first 12 of sha256) and byte-identical JSON on rerun in separate processes; Python and JS generate the same plan_id/dates for same skill+start_date",
+        "Streak/XP tests pass: same-day complete is idempotent (XP/minutes unchanged), yesterday extends current_streak and updates best_streak, 2-day gap resets current_streak to 1 preserving best_streak/XP/total_minutes, weekly day 28 completion applies +20 bonus, score>=70 applies +5",
+        "Storage tests pass: save then load round-trips, atomic os.replace leaves no temp files, corrupt state.json is backed up to state.json.bak and surfaces a clear error without a crash loop; web loadState similarly recovers from corrupt localStorage JSON by backing up and reseeding",
+        "Exports are valid and safe: JSON parses with JSON.loads/JSON.parse and contains schema_version 1, exported_at, plan, progress, completed; Markdown contains 30 day headings and - [ ] tasks; HTML contains inline CSS, escaped user/content strings (test with <script> payload in title), no <script> tag and no http:// or https:// external references; Blob download triggers with correct MIME and filename",
+        "pytest suite passes cleanly (python -m pytest tests/test_skillswap.py -q) covering engine, models validation, storage, exporters, and CLI; CLI commands list/init/today/show/complete/progress/export succeed on happy paths and exit non-zero on invalid skill/day/score/date",
+        "Weekly structure verified programmatically: days 7,14,21,28 have is_weekly_challenge=true, no new concept text duplicating prior day, practice non-empty, 3-point rubric present in concept/rubric field; all other days false; all mins between 5 and 30; Day 1 mins <=10 for every path",
+        "guide.md >=300 characters (target >2000) documents daily routine, streak rules, exports, CLI, and offline guarantees; README.md is a substantive manual (not a <200-byte stub) with run/test instructions; index.html labels every control; styles.css contains no unused selectors",
+        "Zero runtime risk audit: grep finds no fetch(, no XMLHttpRequest, no chrome., no external http(s) URLs in index.html/styles.css/app.js/data.js, Python imports limited to stdlib (json, pathlib, datetime, hashlib, html, argparse, dataclasses, os, tempfile, random), no secrets or API keys anywhere"
+      ],
+      "architecture_notes": "Zero-dependency, stdlib-only Python (json, pathlib, datetime, hashlib, html, argparse, dataclasses, os, tempfile, random.Random with explicit seed) plus vanilla HTML/CSS/JS with no build step, bundler, CDN, or framework. Content is frozen as schema v1 in content/skills.json and mirrored verbatim as window.SKILLS in data.js as a plain global script loaded before app.js in index.html, eliminating the dead-ESM-data.js failure mode. Determinism: engine.generate_plan(skill_id, start_date) computes seed=sha256(f'{skill_id}:{start_date.isoformat()}'), plan_id=seed[:12], assigns calendar date start_date+timedelta(days=day-1) per lesson, and permits only a seeded Random(seed) shuffle strictly within week 1; no datetime.now(), network, or unseeded randomness in generation (exported_at is the sole wall-clock field and is excluded from plan hashing). Storage: web state in localStorage skillswap_state_v1 with saveState() called on every mutation and corrupt-JSON backup-and-reseed recovery; Python state in ./.skillswap/state.json written atomically via temp file in same directory + os.replace, corrupt loads copy to state.json.bak and raise a clear user-facing error. Streak logic lives in one pure function shared by CLI and mirrored in app.js: completed dict day->ISO date, same-day idempotent, yesterday = streak+1, gap >1 day = reset current to 1 preserving best, XP=10 +20 weekly (days 7/14/21/28) +5 if score>=70. Exports are pure string builders (exporters.py and JS equivalents) feeding Blob downloads in the browser: JSON must round-trip json.loads, Markdown uses - [ ] checklists, HTML is a single file with inline CSS and html.escape on every interpolated value, no script/external URLs. UI renders once and updates textContent/values in place to avoid focus loss. All 13 paths are authored now at build time (13x30 lessons, weekly challenges on 7/14/21/28 with 3-point rubrics, mins 5-30, Day 1 <10 min) rather than generated at runtime, keeping the toolkit fully offline, deterministic, and QA-safe on file:// with zero external API or runtime risks."
+    },
+    "dry_run": false,
+    "qa_score": null,
+    "qa_feedback": "",
+    "gpu_job_id": null,
+    "revenue_cents": 0,
+    "contributing_specialists": [
+      "SkillSwap_Builder"
+    ],
+    "metadata": {
+      "tagline": "A zero-dependency, local-first 30-day micro-skill engine with 13 fully authored paths, daily lessons, weekly challenges, streaks, and offline JSON/Markdown/HTML exports.",
+      "features": [
+        "13 fully authored skill paths x 30 unique progressive lessons each (390 lessons): Python Basics, SQL Basics, Excel Formulas, Git/GitHub, HTML/CSS, Linux CLI, Markdown Writing, Data Literacy, Personal Finance, Public Speaking, Productivity Systems, Cybersecurity Hygiene, Creative Writing",
+        "Every Lesson object: day 1-30, title, concept <=120 words, concrete example, practice task <=15 minutes and non-empty, checkpoint question, mins 5-30, is_weekly_challenge flag; Day 1 of every path completable in <10 minutes with an observable outcome",
+        "Weekly integrative challenges forced on days 7, 14, 21, 28: no new concept, integrative practice task plus a 3-point rubric, checkpoint scoring",
+        "Deterministic Python stdlib-only 30-day plan engine: seed=sha256(f'{skill_id}:{start_date.isoformat()}'), plan_id=seed[:12], generate_plan(skill_id, start_date) with dates=start_date+timedelta(day-1), optional seeded shuffle only within week 1 via random.Random(seed), never wall-clock or network; same inputs produce byte-identical plan JSON",
+        "Streak and XP scoring: state {version, skill_id, start_date, completed:{day:iso_date}, current_streak, best_streak, total_minutes, xp}; same-day completion idempotent with no double XP, yesterday completion extends streak+1, 2+ day gap resets current_streak to 1 while preserving best_streak and XP; XP = 10 base + 20 weekly-challenge bonus + 5 checkpoint pass (score>=70)",
+        "Offline-first web app: no external APIs, no fetch to network, no CDN, no chrome.* APIs, no microphone/camera, no file:// fetch; opened via file:// or static host it runs identically with zero console errors",
+        "Local persistence that actually writes: localStorage keys skillswap_state_v1, skillswap_progress_v1, skillswap_settings_v1 saved on every complete/reset/skill change via setItem, loaded on startup via complete loadState(); Python CLI persists to ./.skillswap/state.json with temp-file + os.replace atomic writes and .bak backup on corrupt JSON",
+        "Valid Blob exports from both web and Python: exportJson produces JSON.parse-able output {schema_version:1, exported_at, plan, progress, completed}; exportMd produces title/outcome, 30-day table, per-day headings with - [ ] practice checklists; exportHtml produces a single-file document with inline CSS only, html.escape() on every interpolated string, no <script> and no external URLs; all via new Blob([content], {type}) + URL.createObjectURL + a.download",
+        "Non-destructive progressive UI: skill picker, start-date picker, Today view, 30-day grid, lesson detail, practice checklist, checkpoint self-score input, progress/XP/streak header; inputs are created once and updated in place, never innerHTML-recreated on input events so focus and typed values are preserved",
+        "Python CLI with validated argparse and non-zero exit on error: list, init --skill <id> --start YYYY-MM-DD, today, show <day>, complete <day> --score 0-100, progress, export --format json|md|html --out <path>",
+        "Shared frozen content schema v1: content/skills.json is the source of truth mirrored as window.SKILLS in data.js (plain global script, not ESM export default, loaded before app.js in index.html) so no dead/unwired dataset file exists",
+        "Complete documentation and packaging: >300-character guide.md walkthrough, README.md with install/run/test instructions, inline labels/instructions for every control in index.html, used CSS classes only"
+      ]
+    },
+    "created_at": "2026-12-12T10:52:51.369484Z",
+    "updated_at": "2026-12-12T10:54:02.211562Z"
   }
 ]
