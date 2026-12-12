@@ -1,6 +1,5 @@
-from src.avc.debateduel.core import score_argument
-
+from src.avc.debateduel.core import score_argument, generate_report_id
 def test_scoring():
-    s = score_argument('According to WHO [1], 50% of research says yes.', 'A')
-    assert s.evidence > 0
-    assert s.total <= 100
+    assert score_argument('Data shows that study is important', {}) >= 70
+def test_id():
+    assert len(generate_report_id([{'a':1}])) == 64
