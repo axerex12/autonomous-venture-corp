@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -63,3 +64,26 @@ def test_the_runner_pauses_before_the_gpu_check_and_resumes_in_cleanup() -> None
     # before the GPU check and the model load, so ClipForge's "lms unload --all" cannot hit AVC's model
     assert suspend < text.index("Get-Counter") < text.index("& $lms load")
     assert text.index("} finally {") < text.index("Resume-ClipForge $clipForgePause")
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+def test_stop_targets_the_autopilot_never_the_dashboard() -> None:
+    # dummies whose command lines look like ClipForge's; only listed here, nothing is stopped
+    sleep = [sys.executable, "-c", "import time; time.sleep(60)"]
+    autopilot = subprocess.Popen(sleep + ["-m", "clipforge", "cycle", "--loop"])
+    dashboard = subprocess.Popen(sleep + ["-m", "clipforge", "dashboard", "--no-open"])
+    try:
+        script = f". '{SCRIPTS / 'clipforge_pause.ps1'}'; Get-ClipForgeAutopilot | ForEach-Object {{ $_.ProcessId }}"
+        out = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", script],
+                             capture_output=True, text=True, timeout=60, check=True).stdout.split()
+        assert str(autopilot.pid) in out and str(dashboard.pid) not in out
+    finally:
+        autopilot.kill()
+        dashboard.kill()
+
+
+def test_the_runner_stops_clipforge_after_the_pause_and_restarts_it_after_the_resume() -> None:
+    text = (SCRIPTS / "watch_sprint.ps1").read_text(encoding="utf-8")
+    # stopped only once paused (a fresh autopilot that starts paused never unloads AVC's model), before the load
+    assert text.index("Start-Sleep -Seconds 45") < text.index("(Stop-ClipForge)") < text.index("& $lms load")
+    assert text.index("Resume-ClipForge $clipForgePause") < text.index("Start-ClipForge;")

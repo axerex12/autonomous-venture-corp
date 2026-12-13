@@ -12,6 +12,27 @@ function Suspend-ClipForge([string]$File) {
   return $true
 }
 
+function Get-ClipForgeAutopilot {
+  # the launcher window and its autopilot (same match as start_clipforge.ps1); never the dashboard or clipforge-app
+  @(Get-CimInstance Win32_Process | Where-Object {
+    $_.CommandLine -and $_.CommandLine -notmatch 'clipforge-app' -and ($_.CommandLine -match '-m clipforge cycle' -or
+      ($_.Name -eq 'powershell.exe' -and $_.CommandLine -match '[\\" ]start_clipforge\.ps1' -and $_.CommandLine -notmatch '-Watchdog')) })
+}
+
+function Stop-ClipForge {
+  # pausing frees ClipForge's GPU, not its RAM: its autopilot held 24 GB and crashed LM Studio (2026-12-13).
+  # The launcher goes first, or it restarts the autopilot after 60 s. A restart while paused (its 10-min watchdog
+  # task) is harmless: the autopilot only unloads models when a pause starts mid-run, not when it starts paused.
+  $procs = Get-ClipForgeAutopilot
+  $procs | Sort-Object { $_.Name -ne 'powershell.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  return $procs.Count
+}
+
+function Start-ClipForge {
+  # its own watchdog task starts the launcher, unless one already runs
+  try { Start-ScheduledTask -TaskName "ClipForge" -ErrorAction Stop } catch { "Could not restart ClipForge: $_" }
+}
+
 function Resume-ClipForge([string]$File) {
   # undo only AVC's own pause: if the owner paused or resumed it meanwhile, their choice stays
   try { $state = Get-Content $File -Raw | ConvertFrom-Json } catch { return }

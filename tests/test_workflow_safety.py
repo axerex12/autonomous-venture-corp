@@ -144,3 +144,9 @@ def test_the_watch_runner_never_waits_for_a_github_login() -> None:
     text = WATCH.read_text(encoding="utf-8")  # 2026-12-13: an expired login opened a window at 00:06
     no_prompt = text.index('$env:GCM_INTERACTIVE = "never"; $env:GIT_TERMINAL_PROMPT = "0"')
     assert no_prompt < text.index("git -C $repo fetch") and no_prompt < text.index("Invoke-Git push")
+
+
+def test_the_watch_runner_never_waits_for_a_signing_passphrase() -> None:
+    # 2026-12-13: gpg's prompt timed out at 03:00, 06:00 and 09:00 and the dashboard never reached main
+    commits = [c for c in re.findall(r"Invoke-Git ([^\r\n]*)", WATCH.read_text(encoding="utf-8")) if " commit " in f" {c} "]
+    assert commits and all("-c commit.gpgsign=false" in c and "user.name=avc-watch" in c for c in commits)

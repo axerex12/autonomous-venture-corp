@@ -8,7 +8,7 @@ $ErrorActionPreference = "Continue"  # PS 5.1 turns native stderr into errors un
 $env:GCM_INTERACTIVE = "never"; $env:GIT_TERMINAL_PROMPT = "0"
 $repo = Split-Path -Parent $PSScriptRoot
 $lms = Join-Path $env:USERPROFILE ".lmstudio\bin\lms.exe"
-$model = "qwen/qwen3.6-27b"
+$model = "qwen4-35b-a3b"
 $work = Join-Path $repo ".avc-dryrun"
 $pub = Join-Path $repo ".avc-publish"  # a separate git worktree on main: the owner's checkout is never touched
 New-Item -ItemType Directory -Force (Join-Path $work "watch-logs") | Out-Null
@@ -25,6 +25,7 @@ if ((Test-Path $lock) -and ((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHo
 New-Item -ItemType File -Force $lock | Out-Null
 $loadedHere = $false
 $pausedClipForge = $false
+$stoppedClipForge = $false
 try {
   # production for watch mode = main as GitHub has it (state/ and docs/), read only
   & git -C $repo fetch -q origin main
@@ -43,6 +44,8 @@ try {
   if ($pausedClipForge -and (Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match "clipforge" })) {
     # shortcut: its watcher checks every 15 s and unloads within seconds; 45 s covers that unless ClipForge hangs
     "Paused ClipForge; waiting 45 s for it to free the GPU."; Start-Sleep -Seconds 45
+    $stoppedClipForge = (Stop-ClipForge) -gt 0
+    if ($stoppedClipForge) { "Stopped ClipForge to free its memory; it starts again after the sprint." }
   }
 
   # the model needs ~18 of 24 GB video memory: skip while a game or another model holds the GPU
@@ -66,7 +69,7 @@ try {
   $env:AVC_LOCAL_LLM_SERVER = "lmstudio"
   $env:AVC_LOCAL_LLM_MODEL = $model
   $env:AVC_LOCAL_LLM_BASE_URL = "http://127.0.0.1:1234/v1"
-  $env:AVC_LOCAL_LLM_GGUF_PATH = Join-Path $env:USERPROFILE ".lmstudio\models\lmstudio-community\Qwen3.6-27B-GGUF\Qwen3.6-27B-Q4_K_M.gguf"
+  $env:AVC_LOCAL_LLM_GGUF_PATH = Join-Path $env:USERPROFILE ".lmstudio\models\unsloth\Qwen4-35B-A3B-GGUF\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"  # shard 1 holds the tokenizer metadata
   $env:AVC_LOCAL_LLM_REASONING = "off"
   $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "65536"
   $env:AVC_LOCAL_SPRINT_DEADLINE_SECONDS = "2700"  # ends well inside the task's 1-hour limit, so cleanup still runs
@@ -88,7 +91,8 @@ try {
   Invoke-Git add docs/data
   & git -C $pub diff --cached --quiet
   if ($LASTEXITCODE -eq 0) { "Dashboard unchanged; nothing to push."; return }
-  Invoke-Git -c user.name=avc-watch -c user.email=avc-watch@users.noreply.github.com commit -q -m "chore(watch): local sprint dashboard"
+  # unattended: a signing passphrase prompt would time out and nothing gets pushed (owner's choice, 2026-12-13)
+  Invoke-Git -c user.name=avc-watch -c user.email=avc-watch@users.noreply.github.com -c commit.gpgsign=false commit -q -m "chore(watch): local sprint dashboard"
   try {
     Invoke-Git push -q origin HEAD:main
   }
@@ -98,6 +102,7 @@ try {
   if ($loadedHere) { & $lms unload $model 2>&1 | Out-Null }
   if ($loadedHere -and -not $serverWasUp) { & $lms server stop 2>&1 | Out-Null }
   if ($pausedClipForge) { Resume-ClipForge $clipForgePause; "ClipForge resumed." }
+  if ($stoppedClipForge) { Start-ClipForge; "ClipForge restarted." }  # after the resume, so it starts unpaused
   Remove-Item -Force $lock -ErrorAction SilentlyContinue
   Stop-Transcript | Out-Null
 }
