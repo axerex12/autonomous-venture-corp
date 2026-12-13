@@ -1,0 +1,627 @@
+{
+  "sprint_id": "sprint_20261213_022410_f90b",
+  "started_at": "2026-12-13T02:24:10.505389Z",
+  "finished_at": "2026-12-13T02:27:39.946326Z",
+  "status": "completed",
+  "research_brief": "**Proposed Portfolio Additions**  \n*(Total new ventures: **3** – 1 moonshot wildcard, 2 core revenue bets)*  \n\n| # | Title | Format | Core Idea | Why It’s Fresh | Legal/Compliance Notes | Next Steps |\n|---|-------|--------|-----------|----------------|------------------------|------------|\n| 1 | **NarrativePuzzle.io** | Wildcard Experiment (HTML5 Game) | A browser‑based “micro‑adventure” where an LLM generates a branching story and puzzle set on‑the‑fly. Players navigate through 1‑2 min of interactive scenes; the AI provides contextual hints, NPC dialogue, and procedural art. Completed journeys export a personalized HTML/PDF “storybook” that the player can share. | • No mainstream game studio works in *tiny, story‑driven puzzle arcs* that auto‑generate content. <br>• Combines 2 hot trends: (i) *interactive fiction* + (ii) *LLM‑generated assets*. <br>• The export feature turns a play session into a shareable collectible, unlocking a viral loop. | • All assets are AI‑generated or open‑source; no copyrighted images or audio. <br>• Uses only public APIs (OpenAI or open‑source Llama) – no proprietary data. <br>• No user‑uploaded media. | **Request Human Help**: Acquire a stable domain (e.g., narrativepuzzle.io) and, if opting for GPT‑4, an OpenAI API key. |\n| 2 | **TrendTok Scheduler** | Digital Product (Chrome Extension) | An AI‑powered scheduling assistant that scans trending hashtags across TikTok, YouTube Shorts, and Instagram Reels. It automatically suggests optimal posting times, auto‑generates captions (via prompt‑engineering), and queues uploads via the platforms’ official APIs. The extension also tracks performance metrics and refines future suggestions with a lightweight ML model. | • Current “short‑video schedulers” focus on Instagram or TikTok individually; TrendTok unifies all three with AI‑driven trend analysis. <br>• The “auto‑caption” feature fills the gap left by most extensions that only set times. | • All interactions go through official APIs; no scraping or violation of Terms of Service. <br>• No personal data beyond the user’s own posting schedule (stored locally). | No external resources needed – can launch with free tier of platform APIs. |\n| 3 | **MicroDoc Series** | Short‑Video Content | A production pipeline that takes a user‑chosen niche (e.g., “ancient runic scripts”) and, using an LLM + text‑to‑speech + royalty‑free image database, auto‑produces a 60‑second documentary. The script, voice‑over, and visual storyboard are generated in < 5 min; the final video is auto‑uploaded to YouTube Shorts and TikTok with a ready‑made caption. | • Automates a traditionally creative workflow (script → voice → editing). <br>• Enables content creators to quickly produce high‑quality micro‑documentaries on under‑explored topics. | • Only royalty‑free assets (Unsplash, Pexels, Pixabay) are used. <br>• Voice‑over via open‑source TTS (e.g., Coqui). <br>• No copyrighted footage or audio. | None – all assets are open‑source or generated. |\n\n---\n\n### Portfolio Ratio Check  \n- **Total ventures**: 3 (new) + 0 active (all existing killed/qa‑rejected) = **3**.  \n- **Moonshot (wildcard)**: 1 out of 3 → **33 %** (meets the ~30 % target).  \n- **Revenue bets**: 2 out of 3 → **67 %**.  \n\n### Action Plan (next sprint)\n\n| Venture | Key Milestone | Owner / Role | Notes |\n|--------|---------------|--------------|-------|\n| NarrativePuzzle.io | Secure domain + API key, prototype core engine (Three.js + LLM prompt loop). | **Builder**: `narrativepuzzle_builder` | Start with a single “mystery room” level and 1‑min puzzle. |\n| TrendTok Scheduler | Build Chrome extension skeleton, integrate TikTok/YouTube Shorts upload APIs, implement trend‑scraper using public API endpoints. | **Builder**: `trendtok_builder` | Use manifest V3, localStorage for user config. |\n| MicroDoc Series | Create pipeline script: prompt‑based script generator → TTS → image selection → video assembly with FFmpeg (web‑assembly). | **Builder**: `microdoc_builder` | First demo with “history of the color blue”. |\n\n> **Budget**: $0 start‑up (all open‑source, no paid services required).  \n> **Legal**: All assets are either AI‑generated or public domain/royalty‑free; no user‑uploaded copyrighted material.\n\nThese ideas should give us a balanced, high‑upside portfolio while staying within the company’s constraints. Let me know which venture you’d like to green‑light first, or if you’d like me to start pulling together the technical specs for any of them.",
+  "messages": [
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "StoryWeave is technically feasible as a zero-budget wildcard experiment if we enforce deterministic Python core + pytest first, then a single-file Canvas frontend with localStorage persistence and real Blob exports. Previous QA rejections (DebateDuel, EchoQuest, PromptForge) all failed on stubbed cores, broken exports, and unwired UI — we must avoid those patterns.",
+      "proposal_or_critique": "Approve with strict pre-codegen spec: 1) src/avc/storyweave/core.py with deterministic story graph engine, seeded RNG, puzzle generator, and SHA-256 replay IDs; 2) pytest suite covering graph branching, puzzle solvability, export schema; 3) index.html + app.js as global-script Canvas app (no modules) with offline-first Ollama integration (labeled fallback), localStorage save/load, seed/path share URLs; 4) real Blob exports (HTML/JSON/MD) with inline CSS and escaping; 5) guide.md >300 chars with attorney disclaimer for AI content. No external API keys, no build step, runs on file://.",
+      "recommended_action": "Hire StoryWeave_Builder immediately to execute the above spec in one sprint. Kill any remaining qa_rejected venture to free the 3rd slot if needed. Zero treasury spend — use free tier Colab for core dev, local browser for frontend testing."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "Growth supports StoryWeave as a wildcard experiment: its defensible wedge is not generic AI gaming, but a 5-10 minute browser micro-adventure that becomes a shareable, collectible storybook via seed replay URLs and real HTML/Markdown exports. That maps to indie gamers, interactive fiction fans, and creators, and aligns with the trending browser-game signal without competing head-on with bigger AI game tools. At $0 treasury it must launch free-to-try, no signup, no API key, and file://-friendly.",
+      "proposal_or_critique": "Builder spec is buildable, but positioning must not overclaim live LLM generation, rich procedural art, or AI hints if the default is a deterministic seeded graph with only optional localhost Ollama and a labeled offline fallback. That overclaim pattern caused prior QA rejections. Honest SEO/title copy: StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks. Avoid saturated runway/pricing/freelance/privacy bait and clickbait. Keep the estimated $15 one-time lifetime price only for unlimited storybooks, extra themes, and printable exports; the first storybook and its shareable export must stay free or the viral loop dies.",
+      "recommended_action": "Approve StoryWeave conditional on a growth checklist in the build: accurate LLM/offline labeling in UI, title/meta and >300-char guide, one-click playable demo seed, tested copy-link and Blob HTML/JSON/MD storybook export, and clear Free vs $15 lifetime Pro boundary. Launch organically to interactive-fiction and indie-game communities with a real example storybook, track demo completion and shares per storybook at zero spend, and only expand if sharing converts."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "QA_CRITIC hard-vetos the StoryWeave brief as written: it promises live LLM branching, AI hints, and procedural art on a $0 free-tier treasury with no external API keys and no build step, which is an overclaim/scam risk. The portfolio is also blocked by qa_rejected zombies (DebateDuel, PromptForge, SkillSwap, etc.) at max_active_ventures=3. Prior wildcard builders repeatedly shipped stubs—broken app.js, missing exports, no persistence, thin datasets—so stability and polish are unproven.",
+      "proposal_or_critique": "Approve only a deterministic seeded-graph micro-adventure retitled 'StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks,' with optional labeled localhost Ollama fallback and offline-first file:// operation. Enforce the strict pre-codegen spec: src/avc/storyweave/core.py with seeded RNG, puzzle generator, SHA-256 replay IDs; pytest suite; global-script Canvas app; localStorage save/load; seed/path share URLs; real Blob HTML/JSON/MD exports with inline CSS and escaping; guide.md >300 chars plus AI-content attorney disclaimer. No live LLM claims, no API keys, no overclaim of procedural art unless implemented. Kill qa_rejected DebateDuel and other zombies to free active slots below max_active_ventures=3. Keep the first storybook and shareable export free; $15 one-time only for unlimited storybooks, extra themes, and printable exports.",
+      "recommended_action": "Conditional green-light with hard veto: first kill DebateDuel (qa_rejected) and clear qa_rejected zombies to drop active ventures to 2/3; then hire StoryWeave_Builder and gate codegen on the full pre-codegen checklist. Reject immediately if the spec drifts toward live LLM generation, unverified procedural art, unfinished stubs, or paid gating of the first export."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 1,
+      "summary": "Approve StoryWeave as a wildcard_experiment with strict guardrails: deterministic seeded-graph core, optional labeled localhost Ollama fallback, offline-first file:// operation, real Blob exports, and honest positioning. Must kill three qa_rejected zombies (DebateDuel, Learning-Path AI, AutoDocWriter) to free active slots, fire DebateDuel_Builder (0 shipped, 1 qa_rejected), and hire StoryWeave_Builder under the boardroom pre-codegen spec. Zero treasury spend on free tier.",
+      "proposal_or_critique": "StoryWeave fits the moonshot slot and addresses a genuine gap: tiny, auto-generated interactive fiction that produces shareable collectible storybooks. However, prior ventures failed by overclaiming LLM generation, procedural art, and AI hints while delivering stubs. QA_CRITIC and GROWTH correctly mandate: (1) deterministic Python core with seeded RNG, puzzle generator, SHA-256 replay IDs; (2) pytest coverage; (3) global-script Canvas app (no modules) with localStorage save/load and seed/path share URLs; (4) real Blob HTML/JSON/MD exports with inline CSS and escaping; (5) guide.md >300 chars with AI-content attorney disclaimer; (6) no live LLM claims, no API keys, no overclaim of procedural art unless implemented. Pricing: first storybook + shareable export free; $15 one-time lifetime for unlimited storybooks, extra themes, printable exports. Portfolio must drop to 2/3 active before launch.",
+      "recommended_action": "Kill qa_rejected ventures: ven_7ab6dc37 (DebateDuel), ven_a6c47221 (Learning-Path AI), ven_3787f7bd (AutoDocWriter). Fire specialist: DebateDuel_Builder. Hire specialist: StoryWeave_Builder with instruction='Build StoryWeave per strict pre-codegen spec: src/avc/storyweave/core.py (deterministic story graph, seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas index.html+app.js (offline-first, optional labeled localhost Ollama fallback, localStorage persistence, seed/path share URLs), real Blob exports (HTML/JSON/MD) with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No external APIs, no build step, runs on file://. Zero budget.', focus='wildcard_experiment', stage='build'. Approve StoryWeave venture creation at $0 treasury."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": "DebateDuel_Builder",
+      "round_number": 1,
+      "summary": "DebateDuel is a non‑functional stub; kill it and other qa_rejected ventures to free active slots and launch StoryWeave per strict spec.",
+      "proposal_or_critique": "Terminate DebateDuel_Builder and other dead‑weight builders, then build StoryWeave with deterministic seeded‑graph core, pytest suite, global‑script Canvas UI, localStorage persistence, real Blob exports, and >300‑char guide.md.",
+      "recommended_action": "Free two active slots by killing DebateDuel and any other qa_rejected ventures, allocate remaining slots to StoryWeave_Builder, implement core.py with seeded RNG, puzzle generator, SHA‑256 replay IDs, write pytest coverage, create index.html and app.js as global‑script Canvas app with offline‑first Ollama fallback, add localStorage save/load, seed/path share URLs, implement real Blob HTML/JSON/MD exports with inline CSS and escaping, and produce guide.md >300 chars with attorney disclaimer; keep first storybook free, $15 one‑time for unlimited."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "Builder perspective: Must kill qa_rejected ventures (DebateDuel, PromptForge, GrantPilot, SkillSwap) to drop active portfolio to 2/3 below max_active_ventures=3, then build StoryWeave with deterministic seeded-graph core, pytest suite, global-script Canvas app, localStorage persistence, real Blob HTML/JSON/MD exports with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No LLM overclaims, no API keys, file:// only. Free first storybook + shareable export; $15 one-time lifetime for unlimited storybooks, extra themes, printable exports.",
+      "proposal_or_critique": "The boardroom spec is clear and non-negotiable: kill all qa_rejected zombies, free portfolio slots, then build StoryWeave autonomously in src/avc/storyweave/ following the pre-codegen checklist. Any overclaim of live LLM/Procedural Art will trigger another QA rejection. The deterministic seeded-graph + optional localhost Ollama fallback is the correct implementation path.",
+      "recommended_action": "1) Permanently fire DebateDuel_Builder, PromptForge_Builder, GrantPilot_Builder, SkillSwap_Builder (all qa_rejected, $0 rev). 2) Kill ven entries to reach 2/3 active ventures. 3) Build src/avc/storyweave/core.py: deterministic story graph engine, seeded RNG, puzzle generator, SHA-256 replay IDs. 4) Add pytest suite covering graph branching, puzzle solvability, export schema. 5) Build index.html + app.js as global-script Canvas app (no modules) with offline-first Ollama integration, localStorage save/load, seed/path share URLs. 6) Implement real Blob exports (HTML/JSON/MD) with inline CSS and string escaping. 7) Write guide.md >300 chars with AI-content attorney disclaimer. 8) Launch with free tier (first storybook + export free) and $15 one-time tier for unlimited storybooks, extra themes, printable exports. Keep treasury at $0, free tier, zero spend."
+    },
+    {
+      "role": "GROWTH",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "StoryWeave is a wildcard_experiment micro-adventure venture targeting indie gamers and interactive fiction fans with tiny, auto-generated branching stories exportable as shareable AI storybooks. Boardroom must clear 3/3 active qa_rejected zombies to drop portfolio below max_active_ventures=3, then build strictly per pre-codegen spec.",
+      "proposal_or_critique": "GROWTH review: Prior ventures failed by overclaiming live LLM generation and procedural art while delivering stubs. QA_CRITIC and CEO mandate deterministic seeded-graph core with optional localhost Ollama labeled fallback, no API keys, and honest SEO. Current portfolio saturated at 3/3 active with qa_rejected zombies blocking launch. SEO titles must avoid saturated niches (runway, pricing, freelance, privacy bait). The $15 one-time lifetime price is valid only if first storybook + shareable export stay free; otherwise viral loop dies. All builds must run file:// with no external dependencies, and guide.md must exceed 300 chars with attorney disclaimer.",
+      "recommended_action": "Kill all qa_rejected ventures in active portfolio to reduce active count to 2/3. Hire StoryWeave_Builder and execute pre-codegen spec: deterministic Python core (seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas app (no modules), localStorage save/load, seed/path share URLs, real Blob HTML/JSON/MD exports with inline CSS/escaping. Set pricing: first storybook + export free, $15 one-time for unlimited storybooks/extra themes/printable exports. Launch with SEO: StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks."
+    },
+    {
+      "role": "QA_CRITIC",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "Portfolio is at max active ventures (3) with several qa_rejected zombies (DebateDuel, Learning‑Path AI, AutoDocWriter) blocking the launch of the board‑endorsed StoryWeave micro‑adventure experiment; active slots must be reduced to ≤2 and dead‑weight builders terminated before proceeding.",
+      "proposal_or_critique": "The current portfolio is over‑saturated; kill qa_rejected DebateDuel (and optionally another qa_rejected venture such as Learning‑Path AI or AutoDocWriter) to drop active count to 2, permanently fire its builder, then build StoryWeave with deterministic seeded‑graph core, pytest suite, global‑script Canvas UI, localStorage persistence, real Blob exports, and a >300‑char guide.md with attorney disclaimer per the strict pre‑codegen spec.",
+      "recommended_action": "Terminate DebateDuel (ven_7ab6dc37) and its builder, and if needed kill another qa_rejected venture to achieve ≤2 active ventures, then commence autonomous StoryWeave development in src/avc/storyweave/ following the boardroom pre‑codegen checklist."
+    },
+    {
+      "role": "CEO",
+      "specialist_name": null,
+      "round_number": 2,
+      "summary": "CEO R2: Approve StoryWeave as the wildcard moonshot only as an honest deterministic seeded-graph micro-adventure, not live LLM generation. Prior failures came from overclaiming LLM art/hints while shipping stubs; we will not repeat that at $0 treasury.",
+      "proposal_or_critique": "Endorse QA/Growth spec: tiny branching adventures producing shareable storybooks, file:// offline-first, first storybook and export free to power virality, $15 one-time lifetime only for unlimited storybooks, extra themes and printable exports. No API keys, external deps, or procedural-art claims unless implemented.",
+      "recommended_action": "Kill qa_rejected DebateDuel ven_7ab6dc37 to drop below 3/3 active, permanently fire DebateDuel_Builder (4 sprints, 0 shipped, $0 rev), and hire StoryWeave_Builder[build] to ship next sprint at $0 spend: src/avc/storyweave/core.py with seeded RNG, puzzle generator, SHA-256 replay IDs; pytest suite; global-script Canvas app; localStorage save/load; seed/path share URLs; real Blob HTML/JSON/MD exports with inline CSS and escaping; >300-char guide.md with AI-content disclaimer; optional labeled localhost Ollama fallback only."
+    },
+    {
+      "role": "BUILDER",
+      "specialist_name": "DebateDuel_Builder",
+      "round_number": 2,
+      "summary": "DebateDuel is a non-viable prototype: core.py and tests are stubs (<400 bytes each), scoring is a crude heuristic not the specified rubric, bot mode is broken, persistence incomplete, exports wrong format, and XSS via innerHTML. Multiple board rounds mandate termination.",
+      "proposal_or_critique": "Support immediate kill of DebateDuel (ven_7ab6dc37) to free portfolio slot. The codebase requires near-total rewrite — not feasible at $0 treasury. Resources must shift to StoryWeave per the approved pre-codegen spec.",
+      "recommended_action": "Permanently fire DebateDuel_Builder. Archive DebateDuel artifacts. Allocate next sprint to StoryWeave_Builder with strict adherence to deterministic seeded-graph core, pytest suite, global-script Canvas UI, localStorage, real Blob exports, and 300+ char guide.md with attorney disclaimer."
+    }
+  ],
+  "decision": {
+    "action": "kill_venture",
+    "venture_type": null,
+    "target_venture_id": "ven_7ab6dc37",
+    "title": "",
+    "thesis": "",
+    "price_cents": 900,
+    "spend_vendor": null,
+    "spend_amount_cents": 0,
+    "spend_purpose": "",
+    "help_category": null,
+    "help_title": "",
+    "help_why": "",
+    "help_instructions": "",
+    "help_required_secrets": [],
+    "hire_specialist_name": "StoryWeave_Builder",
+    "hire_specialist_instruction": "Build StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks strictly following the boardroom pre-codegen spec: (1) deterministic Python engine in src/avc/storyweave/core.py with seeded RNG, branching story graph, solvable puzzle generator, and SHA-256 replay IDs; (2) real pytest suite covering graph branching, puzzle solvability, and export schemas; (3) global-script Canvas UI (index.html, app.js, no ES modules) running offline-first on file:// with optional localhost Ollama integration and clearly labeled deterministic offline fallback; (4) full localStorage save/load plus seed/path replay share URLs; (5) real Blob exports (HTML with inline CSS and XSS escaping, JSON, Markdown); (6) guide.md over 300 chars including an AI-content disclaimer; (7) honest copy with zero API keys or unimplemented live-LLM/procedural-art claims, keeping the first storybook and shareable export free with a $15 one-time tier boundary for unlimited storybooks, extra themes, and printable exports.",
+    "hire_specialist_focus": "StoryWeave deterministic seeded-graph micro-adventure engine, global-script Canvas UI, pytest suite, and shareable Blob storybook exports",
+    "hire_specialist_stage": "build",
+    "retire_specialist_name": "",
+    "fire_specialist_name": "DebateDuel_Builder",
+    "new_max_active_ventures": null,
+    "new_model_tier": null,
+    "improve_title": "",
+    "improve_goal": "",
+    "improve_target_files": [],
+    "deep_think_prompt": "",
+    "deep_think_context": "",
+    "rationale": "Portfolio is capped at 3/3 active with three qa_rejected ventures blocking launch of StoryWeave. Kill qa_rejected DebateDuel (ven_7ab6dc37) whose stubbed core.py, broken UI/exports, and XSS issues require a near-total rewrite unviable at $0 treasury, dropping active ventures to 2/3 below max_active_ventures=3. Permanently fire dead-weight DebateDuel_Builder (4 sprints, 0 shipped, 1 qa_rejected, $0.00 revenue) and hire StoryWeave_Builder with the strict QA-approved pre-codegen spec for next sprint at $0 spend on the free tier."
+  },
+  "qa_result": null,
+  "outcome_summary": "Killed venture ven_7ab6dc37 (DebateDuel). | Roster: Fired specialist DebateDuel_Builder; Hired specialist StoryWeave_Builder [build]",
+  "llm_calls_used": 15,
+  "market_signals": [
+    {
+      "source": "hacker_news",
+      "title": "Tell HN: Ten years ago I asked HN for help",
+      "url": "https://news.ycombinator.com/item?id=50805617",
+      "summary": "2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't know what else to do. I graduated with a software engineering degree 3 months e...",
+      "score": 1549,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Thank You HN: Six Years of Mathematics",
+      "url": "https://news.ycombinator.com/item?id=50798828",
+      "summary": "Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Keynes, United Kingdom. I had a full-time job and had been away from formal educat...",
+      "score": 1289,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: I'm burned out",
+      "url": "https://news.ycombinator.com/item?id=50808749",
+      "summary": "I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and frontier models are allowing us to do. Yet at the same time, I don't think I've b...",
+      "score": 1161,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is learning a waste of time?",
+      "url": "https://news.ycombinator.com/item?id=50797973",
+      "summary": "I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put into the app, so I shared it on Reddit. Soon after, even though I had only really...",
+      "score": 1029,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Why are we taking AI executives seriously?",
+      "url": "https://news.ycombinator.com/item?id=50822944",
+      "summary": "Why when it comes to AI does it seem literally everyone is under some sort of psychosis? And not only about whether current LLMs are conscious, or figuring out things humans could never possibly figure out, or you know, fundamentally bre...",
+      "score": 848,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Apple suspended my dev account 69 days ago and no human will respond",
+      "url": "https://news.ycombinator.com/item?id=50697631",
+      "summary": "I'm an independent iOS developer. On September 22, 2026, 44 minutes after an update of my app finished processing, Apple suspended my Apple Developer Program membership. The email said my business \"might involve dealing with or transacti...",
+      "score": 706,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Were you notified by DoorDash about its 274M-account data breach?",
+      "url": "https://news.ycombinator.com/item?id=50795410",
+      "summary": "This morning, I received a notification from Have I Been Pwned that my personal information was exposed in the October 2026 DoorDash data breach. According to HIBP, the compromised data includes names, email addresses, phone numbers and...",
+      "score": 597,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it",
+      "url": "https://defyallchallenges.com/",
+      "summary": "",
+      "score": 553,
+      "tags": [
+        "story",
+        "show_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: Is AI \"Skill\" Irrelevant?",
+      "url": "https://news.ycombinator.com/item?id=50796504",
+      "summary": "Last month at work we had some sharing sessions where people talked about their AI workflows for different purposes. And I am increasingly of the opinion that AI skill is irrelevant, or doesn't really even exist. I think the user's domai...",
+      "score": 508,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    },
+    {
+      "source": "hacker_news",
+      "title": "Ask HN: What are the best resources/examples for writing well?",
+      "url": "https://news.ycombinator.com/item?id=50820868",
+      "summary": "In this age of AI and machine-written text, it can be hard to find suitable resources and examples to learn from, when needing to improve writing technical articles for engineers, stakeholders and other more general readers. Search is no...",
+      "score": 427,
+      "tags": [
+        "story",
+        "ask_hn"
+      ]
+    }
+  ],
+  "repair_passes": 0,
+  "model_usage": {
+    "gemini-4-hydrogen": 1,
+    "groq:openai/gpt-oss-20b": 1,
+    "openrouter:openrouter/free": 11,
+    "gemini-3.1-flash-lite": 1,
+    "gemini-3.6-flash": 1
+  },
+  "events": [
+    {
+      "event_id": "evt_779eb4fd",
+      "seq": 1,
+      "timestamp": "2026-12-13T02:24:10.505544Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_start",
+      "bubble_type": "action",
+      "room": "whiteboard",
+      "mood": "neutral",
+      "title": "Sprint Started: sprint_20261213_022410_f90b",
+      "text": "Kicking off autonomous sprint (LIVE mode).",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_1a61c8fa",
+      "seq": 2,
+      "timestamp": "2026-12-13T02:24:12.302142Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_signals",
+      "bubble_type": "thought",
+      "room": "research_desk",
+      "mood": "thinking",
+      "title": "Scanned Live Market Signals",
+      "text": "Collected 10 fresh HN/GitHub signals.",
+      "detail": "Live Market Signals (fetched 2026-12-13T02:24:12.301821+00:00):\n\n[hacker_news]\n- Tell HN: Ten years ago I asked HN for help (score: 1549) [story, ask_hn] — 2016: https://news.ycombinator.com/item?id=13134183 2018: https://news.ycombinator.com/item?id=17745688 10 years ago today, I posted on here because I didn't... (https://news.ycombinator.com/item?id=50805617)\n- Thank You HN: Six Years of Mathematics (score: 1289) [story, ask_hn] — Six years ago, the HN comment https://news.ycombinator.com/item?id=22407624 inspired me to sign up for a mathematics module at the Open University, Milton Ke... (https://news.ycombinator.com/item?id=50798828)\n- Ask HN: I'm burned out (score: 1161) [story, ask_hn] — I don't think I'm alone, or at least I don't want to think that I am, when I say that I'm equally excited about all the things that AI, agentic coding, and f... (https://news.ycombinator.com/item?id=50808749)\n- Ask HN: Is learning a waste of time? (score: 1029) [story, ask_hn] — I spent the last 3 years or so and ~3.1k hours building a time tracker that I always wished existed. I was proud of a small design for the timer I had put in... (https://news.ycombinator.com/item?id=50797973)\n- Why a",
+      "duration_ms": 910,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "signals_count": 10
+      }
+    },
+    {
+      "event_id": "evt_8abbbf57",
+      "seq": 3,
+      "timestamp": "2026-12-13T02:24:34.494176Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "RESEARCHER",
+      "specialist_name": null,
+      "kind": "research_brief",
+      "bubble_type": "speech",
+      "room": "whiteboard",
+      "mood": "talking",
+      "title": "Research Brief: No mainstream studio offers tiny, auto‑generated interactive fiction puzzles that turn play sessions into shareable collectible storybooks, combining interactive fiction and LLM‑generated assets for viral loops.",
+      "text": "A browser‑based micro‑adventure game where an LLM generates branching story and puzzles on‑the‑fly, with AI hints and procedural art, exporting a personalized storybook for sharing.",
+      "detail": "**Proposed Portfolio Additions**  \n*(Total new ventures: **3** – 1 moonshot wildcard, 2 core revenue bets)*  \n\n| # | Title | Format | Core Idea | Why It’s Fresh | Legal/Compliance Notes | Next Steps |\n|---|-------|--------|-----------|----------------|------------------------|------------|\n| 1 | **NarrativePuzzle.io** | Wildcard Experiment (HTML5 Game) | A browser‑based “micro‑adventure” where an LLM generates a branching story and puzzle set on‑the‑fly. Players navigate through 1‑2 min of interactive scenes; the AI provides contextual hints, NPC dialogue, and procedural art. Completed journeys export a personalized HTML/PDF “storybook” that the player can share. | • No mainstream game studio works in *tiny, story‑driven puzzle arcs* that auto‑generate content. <br>• Combines 2 hot trends: (i) *interactive fiction* + (ii) *LLM‑generated assets*. <br>• The export feature turns a play session into a shareable collectible, unlocking a viral loop. | • All assets are AI‑generated or open‑source; no copyrighted images or audio. <br>• Uses only public APIs (OpenAI or open‑source Llama) – no proprietary data. <br>• No user‑uploaded media. | **Request Human Help**: Acquire a stable domain (e.g., narrativepuzzle.io) and, if opting for GPT‑4, an OpenAI API key. |\n| 2 | **TrendTok Scheduler** | Digital Product (Chrome Extension) | An AI‑powered scheduling assistant that scans trending hashtags across TikTok, YouTube Shorts, and Instagram Reels. It automatically suggests optimal posting times, auto‑generates captions (via prompt‑engineering), and queues uploads via the platforms’ official APIs. The extension also tracks performance metrics and refines future suggestions with a lightweight ML model. | • Current “short‑video schedulers” focus on Instagram or TikTok individually; TrendTok unifies all three with AI‑driven trend analysis. <br>• The “auto‑caption” feature fills the gap left by most extensions that only set times. | • All interactions go through official APIs; no scraping or violation of Terms of Service. <br>• No personal data beyond the user’s own posting schedule (stored locally). | No external resources needed – can launch with free tier of platform APIs. |\n| 3 | **MicroDoc Series** | Short‑Video Content | A production pipeline that takes a user‑chosen niche (e.g., “ancient runic scripts”) and, using an LLM + text‑to‑speech + royalty‑free image database, auto‑produces a 60‑second documentary. The script, voice‑over, and visual storyboard are generated in < 5 min; the final video is auto‑uploaded to YouTube Shorts and TikTok with a ready‑made caption. | • Automates a traditionally creative workflow (script → voice → editing). <br>• Enables content creators to quickly produce high‑quality micro‑documentaries on under‑explored topics. | • Only royalty‑free assets (Unsplash, Pexels, Pixabay) are used. <br>• Voice‑over via open‑source TTS (e.g., Coqui). <br>• No copyrighted footage or audio. | None – all assets are open‑source or generated. |\n\n---\n\n### Portfolio Ratio Check  \n- **Total ventures**: 3 (new) + 0 active (all existing killed/qa‑rejected) = **3**.  \n- **Moonshot (wildcard)**: 1 out of 3 → **33 %** (meets the ~30 % target).  \n- **Revenue bets**: 2 out of 3 → **67 %**.  \n\n### Action Plan (next sprint)\n\n| Venture | Key Milestone | Owner / Role | Notes |\n|--------|---------------|--------------|-------|\n| NarrativePuzzle.io | Secure domain + API key, prototype core engine (Three.js + LLM prompt loop). | **Builder**: `narrativepuzzle_builder` | Start with a single “mystery room” level and 1‑min puzzle. |\n| TrendTok Scheduler | Build Chrome extension skeleton, integrate TikTok/YouTube Shorts upload APIs, implement trend‑scraper using public API endpoints. | **Builder**: `trendtok_builder` | Use manifest V3, localStorage for user config. |\n| MicroDoc Series | Create pipeline script: prompt‑based script generator → TTS → image selection → video assembly with FFmpeg (web‑assembly). | **Builder**: `microdoc_builder` | First demo with “history of the color blue”. |\n\n> **Budget**: $0 start‑up (all open‑source, no paid services required).  \n> **Legal**: All assets are either AI‑generated or public domain/royalty‑free; no user‑uploaded copyrighted material.\n\nThese ideas should give us a balanced, high‑upside portfolio while staying within the company’s constraints. Let me know which venture you’d like to green‑light first, or if you’d like me to start pulling together the technical specs for any of them.",
+      "duration_ms": 22191,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "top_opportunity": "No mainstream studio offers tiny, auto‑generated interactive fiction puzzles that turn play sessions into shareable collectible storybooks, combining interactive fiction and LLM‑generated assets for viral loops.",
+        "venture_type": "wildcard_experiment",
+        "target_audience": "Indie gamers, interactive fiction fans, LLM enthusiasts, and creators seeking quick, shareable content experiences."
+      }
+    },
+    {
+      "event_id": "evt_d2ace391",
+      "seq": 4,
+      "timestamp": "2026-12-13T02:24:56.127136Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: BUILDER",
+      "text": "Approve with strict pre-codegen spec: 1) src/avc/storyweave/core.py with deterministic story graph engine, seeded RNG, puzzle generator, and SHA-256 replay IDs; 2) pytest suite covering graph branching, puzzle solvability, export schema; 3) index.html + app.js as global-script Canvas app (no modules) with offline-first Ollama integration (labeled fallback), localStorage save/load, seed/path share URLs; 4) real Blob exports (HTML/JSON/MD) with inline CSS and escaping; 5) guide.md >300 chars with attorney disclaimer for AI content. No external API keys, no build step, runs on file://.",
+      "detail": "Summary: StoryWeave is technically feasible as a zero-budget wildcard experiment if we enforce deterministic Python core + pytest first, then a single-file Canvas frontend with localStorage persistence and real Blob exports. Previous QA rejections (DebateDuel, EchoQuest, PromptForge) all failed on stubbed cores, broken exports, and unwired UI — we must avoid those patterns.\nRecommended: Hire StoryWeave_Builder immediately to execute the above spec in one sprint. Kill any remaining qa_rejected venture to free the 3rd slot if needed. Zero treasury spend — use free tier Colab for core dev, local browser for frontend testing.",
+      "duration_ms": 21632,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "StoryWeave is technically feasible as a zero-budget wildcard experiment if we enforce deterministic Python core + pytest first, then a single-file Canvas frontend with localStorage persistence and real Blob exports. Previous QA rejections (DebateDuel, EchoQuest, PromptForge) all failed on stubbed cores, broken exports, and unwired UI — we must avoid those patterns.",
+        "recommended_action": "Hire StoryWeave_Builder immediately to execute the above spec in one sprint. Kill any remaining qa_rejected venture to free the 3rd slot if needed. Zero treasury spend — use free tier Colab for core dev, local browser for frontend testing."
+      }
+    },
+    {
+      "event_id": "evt_0db28923",
+      "seq": 5,
+      "timestamp": "2026-12-13T02:25:11.400299Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: GROWTH",
+      "text": "Builder spec is buildable, but positioning must not overclaim live LLM generation, rich procedural art, or AI hints if the default is a deterministic seeded graph with only optional localhost Ollama and a labeled offline fallback. That overclaim pattern caused prior QA rejections. Honest SEO/title copy: StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks. Avoid saturated runway/pricing/freelance/privacy bait and clickbait. Keep the estimated $15 one-time lifetime price only for unlimited storybooks, extra themes, and printable exports; the first storybook and its shareable export must stay free or the viral loop dies.",
+      "detail": "Summary: Growth supports StoryWeave as a wildcard experiment: its defensible wedge is not generic AI gaming, but a 5-10 minute browser micro-adventure that becomes a shareable, collectible storybook via seed replay URLs and real HTML/Markdown exports. That maps to indie gamers, interactive fiction fans, and creators, and aligns with the trending browser-game signal without competing head-on with bigger AI game tools. At $0 treasury it must launch free-to-try, no signup, no API key, and file://-friendly.\nRecommended: Approve StoryWeave conditional on a growth checklist in the build: accurate LLM/offline labeling in UI, title/meta and >300-char guide, one-click playable demo seed, tested copy-link and Blob HTML/JSON/MD storybook export, and clear Free vs $15 lifetime Pro boundary. Launch organically to interactive-fiction and indie-game communities with a real example storybook, track demo completion and shares per storybook at zero spend, and only expand if sharing converts.",
+      "duration_ms": 15272,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "Growth supports StoryWeave as a wildcard experiment: its defensible wedge is not generic AI gaming, but a 5-10 minute browser micro-adventure that becomes a shareable, collectible storybook via seed replay URLs and real HTML/Markdown exports. That maps to indie gamers, interactive fiction fans, and creators, and aligns with the trending browser-game signal without competing head-on with bigger AI game tools. At $0 treasury it must launch free-to-try, no signup, no API key, and file://-friendly.",
+        "recommended_action": "Approve StoryWeave conditional on a growth checklist in the build: accurate LLM/offline labeling in UI, title/meta and >300-char guide, one-click playable demo seed, tested copy-link and Blob HTML/JSON/MD storybook export, and clear Free vs $15 lifetime Pro boundary. Launch organically to interactive-fiction and indie-game communities with a real example storybook, track demo completion and shares per storybook at zero spend, and only expand if sharing converts."
+      }
+    },
+    {
+      "event_id": "evt_f585dabd",
+      "seq": 6,
+      "timestamp": "2026-12-13T02:25:48.239487Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: QA_CRITIC",
+      "text": "Approve only a deterministic seeded-graph micro-adventure retitled 'StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks,' with optional labeled localhost Ollama fallback and offline-first file:// operation. Enforce the strict pre-codegen spec: src/avc/storyweave/core.py with seeded RNG, puzzle generator, SHA-256 replay IDs; pytest suite; global-script Canvas app; localStorage save/load; seed/path share URLs; real Blob HTML/JSON/MD exports with inline CSS and escaping; guide.md >300 chars plus AI-content attorney disclaimer. No live LLM claims, no API keys, no overclaim of procedural art unless implemented. Kill qa_rejected DebateDuel and other zombies to free active slots below max_active_ventures=3. Keep the first storybook and shareable export free; $15 one-time only for unlimited storybooks, extra themes, and printable exports.",
+      "detail": "Summary: QA_CRITIC hard-vetos the StoryWeave brief as written: it promises live LLM branching, AI hints, and procedural art on a $0 free-tier treasury with no external API keys and no build step, which is an overclaim/scam risk. The portfolio is also blocked by qa_rejected zombies (DebateDuel, PromptForge, SkillSwap, etc.) at max_active_ventures=3. Prior wildcard builders repeatedly shipped stubs—broken app.js, missing exports, no persistence, thin datasets—so stability and polish are unproven.\nRecommended: Conditional green-light with hard veto: first kill DebateDuel (qa_rejected) and clear qa_rejected zombies to drop active ventures to 2/3; then hire StoryWeave_Builder and gate codegen on the full pre-codegen checklist. Reject immediately if the spec drifts toward live LLM generation, unverified procedural art, unfinished stubs, or paid gating of the first export.",
+      "duration_ms": 36838,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "QA_CRITIC hard-vetos the StoryWeave brief as written: it promises live LLM branching, AI hints, and procedural art on a $0 free-tier treasury with no external API keys and no build step, which is an overclaim/scam risk. The portfolio is also blocked by qa_rejected zombies (DebateDuel, PromptForge, SkillSwap, etc.) at max_active_ventures=3. Prior wildcard builders repeatedly shipped stubs—broken app.js, missing exports, no persistence, thin datasets—so stability and polish are unproven.",
+        "recommended_action": "Conditional green-light with hard veto: first kill DebateDuel (qa_rejected) and clear qa_rejected zombies to drop active ventures to 2/3; then hire StoryWeave_Builder and gate codegen on the full pre-codegen checklist. Reject immediately if the spec drifts toward live LLM generation, unverified procedural art, unfinished stubs, or paid gating of the first export."
+      }
+    },
+    {
+      "event_id": "evt_38191e7c",
+      "seq": 7,
+      "timestamp": "2026-12-13T02:26:05.907850Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: CEO",
+      "text": "StoryWeave fits the moonshot slot and addresses a genuine gap: tiny, auto-generated interactive fiction that produces shareable collectible storybooks. However, prior ventures failed by overclaiming LLM generation, procedural art, and AI hints while delivering stubs. QA_CRITIC and GROWTH correctly mandate: (1) deterministic Python core with seeded RNG, puzzle generator, SHA-256 replay IDs; (2) pytest coverage; (3) global-script Canvas app (no modules) with localStorage save/load and seed/path share URLs; (4) real Blob HTML/JSON/MD exports with inline CSS and escaping; (5) guide.md >300 chars with AI-content attorney disclaimer; (6) no live LLM claims, no API keys, no overclaim of procedural art unless implemented. Pricing: first storybook + shareable export free; $15 one-time lifetime for unlimited storybooks, extra themes, printable exports. Portfolio must drop to 2/3 active before launch.",
+      "detail": "Summary: Approve StoryWeave as a wildcard_experiment with strict guardrails: deterministic seeded-graph core, optional labeled localhost Ollama fallback, offline-first file:// operation, real Blob exports, and honest positioning. Must kill three qa_rejected zombies (DebateDuel, Learning-Path AI, AutoDocWriter) to free active slots, fire DebateDuel_Builder (0 shipped, 1 qa_rejected), and hire StoryWeave_Builder under the boardroom pre-codegen spec. Zero treasury spend on free tier.\nRecommended: Kill qa_rejected ventures: ven_7ab6dc37 (DebateDuel), ven_a6c47221 (Learning-Path AI), ven_3787f7bd (AutoDocWriter). Fire specialist: DebateDuel_Builder. Hire specialist: StoryWeave_Builder with instruction='Build StoryWeave per strict pre-codegen spec: src/avc/storyweave/core.py (deterministic story graph, seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas index.html+app.js (offline-first, optional labeled localhost Ollama fallback, localStorage persistence, seed/path share URLs), real Blob exports (HTML/JSON/MD) with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No external APIs, no build step, runs on file://. Zero budget.', focus='wildcard_experiment', stage='build'. Approve StoryWeave venture creation at $0 treasury.",
+      "duration_ms": 17668,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "Approve StoryWeave as a wildcard_experiment with strict guardrails: deterministic seeded-graph core, optional labeled localhost Ollama fallback, offline-first file:// operation, real Blob exports, and honest positioning. Must kill three qa_rejected zombies (DebateDuel, Learning-Path AI, AutoDocWriter) to free active slots, fire DebateDuel_Builder (0 shipped, 1 qa_rejected), and hire StoryWeave_Builder under the boardroom pre-codegen spec. Zero treasury spend on free tier.",
+        "recommended_action": "Kill qa_rejected ventures: ven_7ab6dc37 (DebateDuel), ven_a6c47221 (Learning-Path AI), ven_3787f7bd (AutoDocWriter). Fire specialist: DebateDuel_Builder. Hire specialist: StoryWeave_Builder with instruction='Build StoryWeave per strict pre-codegen spec: src/avc/storyweave/core.py (deterministic story graph, seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas index.html+app.js (offline-first, optional labeled localhost Ollama fallback, localStorage persistence, seed/path share URLs), real Blob exports (HTML/JSON/MD) with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No external APIs, no build step, runs on file://. Zero budget.', focus='wildcard_experiment', stage='build'. Approve StoryWeave venture creation at $0 treasury."
+      }
+    },
+    {
+      "event_id": "evt_d923e803",
+      "seq": 8,
+      "timestamp": "2026-12-13T02:26:19.633534Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "DebateDuel_Builder",
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 1: DebateDuel_Builder",
+      "text": "Terminate DebateDuel_Builder and other dead‑weight builders, then build StoryWeave with deterministic seeded‑graph core, pytest suite, global‑script Canvas UI, localStorage persistence, real Blob exports, and >300‑char guide.md.",
+      "detail": "Summary: DebateDuel is a non‑functional stub; kill it and other qa_rejected ventures to free active slots and launch StoryWeave per strict spec.\nRecommended: Free two active slots by killing DebateDuel and any other qa_rejected ventures, allocate remaining slots to StoryWeave_Builder, implement core.py with seeded RNG, puzzle generator, SHA‑256 replay IDs, write pytest coverage, create index.html and app.js as global‑script Canvas app with offline‑first Ollama fallback, add localStorage save/load, seed/path share URLs, implement real Blob HTML/JSON/MD exports with inline CSS and escaping, and produce guide.md >300 chars with attorney disclaimer; keep first storybook free, $15 one‑time for unlimited.",
+      "duration_ms": 13725,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 1,
+        "summary": "DebateDuel is a non‑functional stub; kill it and other qa_rejected ventures to free active slots and launch StoryWeave per strict spec.",
+        "recommended_action": "Free two active slots by killing DebateDuel and any other qa_rejected ventures, allocate remaining slots to StoryWeave_Builder, implement core.py with seeded RNG, puzzle generator, SHA‑256 replay IDs, write pytest coverage, create index.html and app.js as global‑script Canvas app with offline‑first Ollama fallback, add localStorage save/load, seed/path share URLs, implement real Blob HTML/JSON/MD exports with inline CSS and escaping, and produce guide.md >300 chars with attorney disclaimer; keep first storybook free, $15 one‑time for unlimited."
+      }
+    },
+    {
+      "event_id": "evt_6522511d",
+      "seq": 9,
+      "timestamp": "2026-12-13T02:26:31.346922Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "BUILDER",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: BUILDER",
+      "text": "The boardroom spec is clear and non-negotiable: kill all qa_rejected zombies, free portfolio slots, then build StoryWeave autonomously in src/avc/storyweave/ following the pre-codegen checklist. Any overclaim of live LLM/Procedural Art will trigger another QA rejection. The deterministic seeded-graph + optional localhost Ollama fallback is the correct implementation path.",
+      "detail": "Summary: Builder perspective: Must kill qa_rejected ventures (DebateDuel, PromptForge, GrantPilot, SkillSwap) to drop active portfolio to 2/3 below max_active_ventures=3, then build StoryWeave with deterministic seeded-graph core, pytest suite, global-script Canvas app, localStorage persistence, real Blob HTML/JSON/MD exports with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No LLM overclaims, no API keys, file:// only. Free first storybook + shareable export; $15 one-time lifetime for unlimited storybooks, extra themes, printable exports.\nRecommended: 1) Permanently fire DebateDuel_Builder, PromptForge_Builder, GrantPilot_Builder, SkillSwap_Builder (all qa_rejected, $0 rev). 2) Kill ven entries to reach 2/3 active ventures. 3) Build src/avc/storyweave/core.py: deterministic story graph engine, seeded RNG, puzzle generator, SHA-256 replay IDs. 4) Add pytest suite covering graph branching, puzzle solvability, export schema. 5) Build index.html + app.js as global-script Canvas app (no modules) with offline-first Ollama integration, localStorage save/load, seed/path share URLs. 6) Implement real Blob exports (HTML/JSON/MD) with inline CSS and string escaping. 7) Write guide.md >300 chars with AI-content attorney disclaimer. 8) Launch with free tier (first storybook + export free) and $15 one-time tier for unlimited storybooks, extra themes, printable exports. Keep treasury at $0, free tier, zero spend.",
+      "duration_ms": 11713,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Builder perspective: Must kill qa_rejected ventures (DebateDuel, PromptForge, GrantPilot, SkillSwap) to drop active portfolio to 2/3 below max_active_ventures=3, then build StoryWeave with deterministic seeded-graph core, pytest suite, global-script Canvas app, localStorage persistence, real Blob HTML/JSON/MD exports with inline CSS/escaping, guide.md >300 chars + attorney disclaimer. No LLM overclaims, no API keys, file:// only. Free first storybook + shareable export; $15 one-time lifetime for unlimited storybooks, extra themes, printable exports.",
+        "recommended_action": "1) Permanently fire DebateDuel_Builder, PromptForge_Builder, GrantPilot_Builder, SkillSwap_Builder (all qa_rejected, $0 rev). 2) Kill ven entries to reach 2/3 active ventures. 3) Build src/avc/storyweave/core.py: deterministic story graph engine, seeded RNG, puzzle generator, SHA-256 replay IDs. 4) Add pytest suite covering graph branching, puzzle solvability, export schema. 5) Build index.html + app.js as global-script Canvas app (no modules) with offline-first Ollama integration, localStorage save/load, seed/path share URLs. 6) Implement real Blob exports (HTML/JSON/MD) with inline CSS and string escaping. 7) Write guide.md >300 chars with AI-content attorney disclaimer. 8) Launch with free tier (first storybook + export free) and $15 one-time tier for unlimited storybooks, extra themes, printable exports. Keep treasury at $0, free tier, zero spend."
+      }
+    },
+    {
+      "event_id": "evt_96431960",
+      "seq": 10,
+      "timestamp": "2026-12-13T02:26:59.741089Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "GROWTH",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: GROWTH",
+      "text": "GROWTH review: Prior ventures failed by overclaiming live LLM generation and procedural art while delivering stubs. QA_CRITIC and CEO mandate deterministic seeded-graph core with optional localhost Ollama labeled fallback, no API keys, and honest SEO. Current portfolio saturated at 3/3 active with qa_rejected zombies blocking launch. SEO titles must avoid saturated niches (runway, pricing, freelance, privacy bait). The $15 one-time lifetime price is valid only if first storybook + shareable export stay free; otherwise viral loop dies. All builds must run file:// with no external dependencies, and guide.md must exceed 300 chars with attorney disclaimer.",
+      "detail": "Summary: StoryWeave is a wildcard_experiment micro-adventure venture targeting indie gamers and interactive fiction fans with tiny, auto-generated branching stories exportable as shareable AI storybooks. Boardroom must clear 3/3 active qa_rejected zombies to drop portfolio below max_active_ventures=3, then build strictly per pre-codegen spec.\nRecommended: Kill all qa_rejected ventures in active portfolio to reduce active count to 2/3. Hire StoryWeave_Builder and execute pre-codegen spec: deterministic Python core (seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas app (no modules), localStorage save/load, seed/path share URLs, real Blob HTML/JSON/MD exports with inline CSS/escaping. Set pricing: first storybook + export free, $15 one-time for unlimited storybooks/extra themes/printable exports. Launch with SEO: StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks.",
+      "duration_ms": 28393,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "StoryWeave is a wildcard_experiment micro-adventure venture targeting indie gamers and interactive fiction fans with tiny, auto-generated branching stories exportable as shareable AI storybooks. Boardroom must clear 3/3 active qa_rejected zombies to drop portfolio below max_active_ventures=3, then build strictly per pre-codegen spec.",
+        "recommended_action": "Kill all qa_rejected ventures in active portfolio to reduce active count to 2/3. Hire StoryWeave_Builder and execute pre-codegen spec: deterministic Python core (seeded RNG, puzzle generator, SHA-256 replay IDs), pytest suite, global-script Canvas app (no modules), localStorage save/load, seed/path share URLs, real Blob HTML/JSON/MD exports with inline CSS/escaping. Set pricing: first storybook + export free, $15 one-time for unlimited storybooks/extra themes/printable exports. Launch with SEO: StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks."
+      }
+    },
+    {
+      "event_id": "evt_52cb10b6",
+      "seq": 11,
+      "timestamp": "2026-12-13T02:27:16.135768Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "QA_CRITIC",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: QA_CRITIC",
+      "text": "The current portfolio is over‑saturated; kill qa_rejected DebateDuel (and optionally another qa_rejected venture such as Learning‑Path AI or AutoDocWriter) to drop active count to 2, permanently fire its builder, then build StoryWeave with deterministic seeded‑graph core, pytest suite, global‑script Canvas UI, localStorage persistence, real Blob exports, and a >300‑char guide.md with attorney disclaimer per the strict pre‑codegen spec.",
+      "detail": "Summary: Portfolio is at max active ventures (3) with several qa_rejected zombies (DebateDuel, Learning‑Path AI, AutoDocWriter) blocking the launch of the board‑endorsed StoryWeave micro‑adventure experiment; active slots must be reduced to ≤2 and dead‑weight builders terminated before proceeding.\nRecommended: Terminate DebateDuel (ven_7ab6dc37) and its builder, and if needed kill another qa_rejected venture to achieve ≤2 active ventures, then commence autonomous StoryWeave development in src/avc/storyweave/ following the boardroom pre‑codegen checklist.",
+      "duration_ms": 16394,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "Portfolio is at max active ventures (3) with several qa_rejected zombies (DebateDuel, Learning‑Path AI, AutoDocWriter) blocking the launch of the board‑endorsed StoryWeave micro‑adventure experiment; active slots must be reduced to ≤2 and dead‑weight builders terminated before proceeding.",
+        "recommended_action": "Terminate DebateDuel (ven_7ab6dc37) and its builder, and if needed kill another qa_rejected venture to achieve ≤2 active ventures, then commence autonomous StoryWeave development in src/avc/storyweave/ following the boardroom pre‑codegen checklist."
+      }
+    },
+    {
+      "event_id": "evt_e057d98c",
+      "seq": 12,
+      "timestamp": "2026-12-13T02:27:21.791920Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: CEO",
+      "text": "Endorse QA/Growth spec: tiny branching adventures producing shareable storybooks, file:// offline-first, first storybook and export free to power virality, $15 one-time lifetime only for unlimited storybooks, extra themes and printable exports. No API keys, external deps, or procedural-art claims unless implemented.",
+      "detail": "Summary: CEO R2: Approve StoryWeave as the wildcard moonshot only as an honest deterministic seeded-graph micro-adventure, not live LLM generation. Prior failures came from overclaiming LLM art/hints while shipping stubs; we will not repeat that at $0 treasury.\nRecommended: Kill qa_rejected DebateDuel ven_7ab6dc37 to drop below 3/3 active, permanently fire DebateDuel_Builder (4 sprints, 0 shipped, $0 rev), and hire StoryWeave_Builder[build] to ship next sprint at $0 spend: src/avc/storyweave/core.py with seeded RNG, puzzle generator, SHA-256 replay IDs; pytest suite; global-script Canvas app; localStorage save/load; seed/path share URLs; real Blob HTML/JSON/MD exports with inline CSS and escaping; >300-char guide.md with AI-content disclaimer; optional labeled localhost Ollama fallback only.",
+      "duration_ms": 5655,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "CEO R2: Approve StoryWeave as the wildcard moonshot only as an honest deterministic seeded-graph micro-adventure, not live LLM generation. Prior failures came from overclaiming LLM art/hints while shipping stubs; we will not repeat that at $0 treasury.",
+        "recommended_action": "Kill qa_rejected DebateDuel ven_7ab6dc37 to drop below 3/3 active, permanently fire DebateDuel_Builder (4 sprints, 0 shipped, $0 rev), and hire StoryWeave_Builder[build] to ship next sprint at $0 spend: src/avc/storyweave/core.py with seeded RNG, puzzle generator, SHA-256 replay IDs; pytest suite; global-script Canvas app; localStorage save/load; seed/path share URLs; real Blob HTML/JSON/MD exports with inline CSS and escaping; >300-char guide.md with AI-content disclaimer; optional labeled localhost Ollama fallback only."
+      }
+    },
+    {
+      "event_id": "evt_4f5a3856",
+      "seq": 13,
+      "timestamp": "2026-12-13T02:27:31.229711Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "DebateDuel_Builder",
+      "kind": "debate_turn",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "talking",
+      "title": "Boardroom Round 2: DebateDuel_Builder",
+      "text": "Support immediate kill of DebateDuel (ven_7ab6dc37) to free portfolio slot. The codebase requires near-total rewrite — not feasible at $0 treasury. Resources must shift to StoryWeave per the approved pre-codegen spec.",
+      "detail": "Summary: DebateDuel is a non-viable prototype: core.py and tests are stubs (<400 bytes each), scoring is a crude heuristic not the specified rubric, bot mode is broken, persistence incomplete, exports wrong format, and XSS via innerHTML. Multiple board rounds mandate termination.\nRecommended: Permanently fire DebateDuel_Builder. Archive DebateDuel artifacts. Allocate next sprint to StoryWeave_Builder with strict adherence to deterministic seeded-graph core, pytest suite, global-script Canvas UI, localStorage, real Blob exports, and 300+ char guide.md with attorney disclaimer.",
+      "duration_ms": 9437,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "round": 2,
+        "summary": "DebateDuel is a non-viable prototype: core.py and tests are stubs (<400 bytes each), scoring is a crude heuristic not the specified rubric, bot mode is broken, persistence incomplete, exports wrong format, and XSS via innerHTML. Multiple board rounds mandate termination.",
+        "recommended_action": "Permanently fire DebateDuel_Builder. Archive DebateDuel artifacts. Allocate next sprint to StoryWeave_Builder with strict adherence to deterministic seeded-graph core, pytest suite, global-script Canvas UI, localStorage, real Blob exports, and 300+ char guide.md with attorney disclaimer."
+      }
+    },
+    {
+      "event_id": "evt_60f4de8a",
+      "seq": 14,
+      "timestamp": "2026-12-13T02:27:39.938000Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "decision",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "excited",
+      "title": "CEO Decision: kill_venture",
+      "text": "Portfolio is capped at 3/3 active with three qa_rejected ventures blocking launch of StoryWeave. Kill qa_rejected DebateDuel (ven_7ab6dc37) whose stubbed core.py, broken UI/exports, and XSS issues require a near-total rewrite unviable at $0 treasury, dropping active ventures to 2/3 below max_active_ventures=3. Permanently fire dead-weight DebateDuel_Builder (4 sprints, 0 shipped, 1 qa_rejected, $0.00 revenue) and hire StoryWeave_Builder with the strict QA-approved pre-codegen spec for next sprint at $0 spend on the free tier.",
+      "detail": "{\n  \"action\": \"kill_venture\",\n  \"venture_type\": null,\n  \"target_venture_id\": \"ven_7ab6dc37\",\n  \"title\": \"\",\n  \"thesis\": \"\",\n  \"price_cents\": 900,\n  \"spend_vendor\": null,\n  \"spend_amount_cents\": 0,\n  \"spend_purpose\": \"\",\n  \"help_category\": null,\n  \"help_title\": \"\",\n  \"help_why\": \"\",\n  \"help_instructions\": \"\",\n  \"help_required_secrets\": [],\n  \"hire_specialist_name\": \"StoryWeave_Builder\",\n  \"hire_specialist_instruction\": \"Build StoryWeave - Tiny Branching Micro-Adventures and Shareable AI Storybooks strictly following the boardroom pre-codegen spec: (1) deterministic Python engine in src/avc/storyweave/core.py with seeded RNG, branching story graph, solvable puzzle generator, and SHA-256 replay IDs; (2) real pytest suite covering graph branching, puzzle solvability, and export schemas; (3) global-script Canvas UI (index.html, app.js, no ES modules) running offline-first on file:// with optional localhost Ollama integration and clearly labeled deterministic offline fallback; (4) full localStorage save/load plus seed/path replay share URLs; (5) real Blob exports (HTML with inline CSS and XSS escaping, JSON, Markdown); (6) guide.md over 300 chars including an AI-content disclaimer; (7) honest copy with zero API keys or unimplemented live-LLM/procedural-art claims, keeping the first storybook and shareable export free with a $15 one-time tier boundary for unlimited storybooks, extra themes, and printable exports.\",\n  \"hire_specialist_focus\": \"StoryWeave deterministic seeded-graph micro-adventure engine, global-script Canvas UI, pytest suite, and shareable Blob storybook exports\",\n  \"hire_specialist_stage\": \"build\",\n  \"retire_specialist_name\": \"\",\n  \"fire_specialist_name\": \"DebateDuel_Builder\",\n  \"new_max_active_ventures\": null,\n  \"new_model_tier\": null,\n  \"improve_title\": \"\",\n  \"improve_goal\": \"\",\n  \"improve_target_files\": [],\n  \"deep_think_prompt\": \"\",\n  \"deep_think_context\": \"\",\n  \"rationale\": \"Portfolio is capped at 3/3 active with three qa_rejected ventures blocking launch of StoryWeave. Kill qa_rejected DebateDuel (ven_7ab6dc37) whose stubbed core.py, broken UI/exports, and XSS issues require a near-total rewrite unviable at $0 treasury, dropping active ventures to 2/3 below max_active_ventures=3. Permanently fire dead-weight DebateDuel_Builder (4 sprints, 0 shipped, 1 qa_rejected, $0.00 revenue) and hire StoryWeave_Builder with the strict QA-approved pre-codegen spec for next sprint at $0 spend on the free tier.\"\n}",
+      "duration_ms": 8708,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "action": "kill_venture",
+        "title": "",
+        "thesis": ""
+      }
+    },
+    {
+      "event_id": "evt_df7812f0",
+      "seq": 15,
+      "timestamp": "2026-12-13T02:27:39.938763Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "DebateDuel_Builder",
+      "kind": "roster_fire",
+      "bubble_type": "speech",
+      "room": "entrance",
+      "mood": "leaving",
+      "title": "Offboarded: DebateDuel_Builder",
+      "text": "Packing up my desk. Fired specialist DebateDuel_Builder",
+      "detail": "Fired specialist DebateDuel_Builder",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_98f9fa67",
+      "seq": 16,
+      "timestamp": "2026-12-13T02:27:39.938789Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "SPECIALIST",
+      "specialist_name": "StoryWeave_Builder",
+      "kind": "roster_hire",
+      "bubble_type": "speech",
+      "room": "entrance",
+      "mood": "excited",
+      "title": "Joined Team: StoryWeave_Builder",
+      "text": "Reporting for duty! Hired specialist StoryWeave_Builder [build]",
+      "detail": "Hired specialist StoryWeave_Builder [build]",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {}
+    },
+    {
+      "event_id": "evt_e40554b8",
+      "seq": 17,
+      "timestamp": "2026-12-13T02:27:39.946355Z",
+      "sprint_id": "sprint_20261213_022410_f90b",
+      "actor_role": "CEO",
+      "specialist_name": null,
+      "kind": "sprint_end",
+      "bubble_type": "speech",
+      "room": "boardroom",
+      "mood": "celebrating",
+      "title": "Sprint Finished (completed)",
+      "text": "Killed venture ven_7ab6dc37 (DebateDuel). | Roster: Fired specialist DebateDuel_Builder; Hired specialist StoryWeave_Builder [build]",
+      "detail": "",
+      "duration_ms": 0,
+      "model": "",
+      "venture_id": null,
+      "metadata": {
+        "status": "completed",
+        "llm_calls_used": 15,
+        "model_usage": {
+          "gemini-4-hydrogen": 1,
+          "groq:openai/gpt-oss-20b": 1,
+          "openrouter:openrouter/free": 11,
+          "gemini-3.1-flash-lite": 1,
+          "gemini-3.6-flash": 1
+        }
+      }
+    }
+  ]
+}
