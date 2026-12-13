@@ -87,3 +87,11 @@ def test_the_runner_stops_clipforge_after_the_pause_and_restarts_it_after_the_re
     # stopped only once paused (a fresh autopilot that starts paused never unloads AVC's model), before the load
     assert text.index("Start-Sleep -Seconds 45") < text.index("(Stop-ClipForge)") < text.index("& $lms load")
     assert text.index("Resume-ClipForge $clipForgePause") < text.index("Start-ClipForge;")
+
+
+def test_clipforge_watchdog_is_off_while_stopped_and_back_on_before_the_restart() -> None:
+    # 2026-12-13 12:08: the watchdog restarted ClipForge mid-sprint; its "lms server start" dropped AVC's request
+    text = (SCRIPTS / "clipforge_pause.ps1").read_text(encoding="utf-8")
+    stop, start = text.index("function Stop-ClipForge"), text.index("function Start-ClipForge")
+    assert stop < text.index("Disable-ScheduledTask", stop) < text.index("Get-ClipForgeAutopilot", stop) < start
+    assert text.index("Enable-ScheduledTask", start) < text.index("Start-ScheduledTask", start)

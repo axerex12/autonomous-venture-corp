@@ -21,16 +21,19 @@ function Get-ClipForgeAutopilot {
 
 function Stop-ClipForge {
   # pausing frees ClipForge's GPU, not its RAM: its autopilot held 24 GB and crashed LM Studio (2026-12-13).
-  # The launcher goes first, or it restarts the autopilot after 60 s. A restart while paused (its 10-min watchdog
-  # task) is harmless: the autopilot only unloads models when a pause starts mid-run, not when it starts paused.
+  # Its 10-min watchdog task goes off first: a restart runs "lms server start", which restarted LM Studio's server
+  # and dropped AVC's request mid-answer (2026-12-13 12:08). The launcher goes before the autopilot, or it restarts
+  # the autopilot after 60 s.
+  try { Disable-ScheduledTask -TaskName "ClipForge" -ErrorAction Stop | Out-Null } catch {}
   $procs = Get-ClipForgeAutopilot
   $procs | Sort-Object { $_.Name -ne 'powershell.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   return $procs.Count
 }
 
 function Start-ClipForge {
-  # its own watchdog task starts the launcher, unless one already runs
-  try { Start-ScheduledTask -TaskName "ClipForge" -ErrorAction Stop } catch { "Could not restart ClipForge: $_" }
+  # its own watchdog task, switched back on, starts the launcher unless one already runs
+  try { Enable-ScheduledTask -TaskName "ClipForge" -ErrorAction Stop | Out-Null; Start-ScheduledTask -TaskName "ClipForge" -ErrorAction Stop }
+  catch { "Could not restart ClipForge: $_" }
 }
 
 function Resume-ClipForge([string]$File) {
