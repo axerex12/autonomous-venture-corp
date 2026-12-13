@@ -306,8 +306,11 @@ def test_any_ollama_failure_raises_after_exactly_one_request(fake_ollama, reply)
 def test_http_400_in_json_mode_is_one_request_and_stops_the_run(fake_ollama) -> None:
     fake_ollama.chat.append((400, b'{"error":"response_format not supported"}'))
     provider = _provider(fake_ollama)
-    with pytest.raises(LocalLLMUnavailable, match="400"):
+    with pytest.raises(LocalLLMUnavailable, match="400") as info:
         provider.generate_structured(system_instruction=SYSTEM, prompt="p", response_model=Pong)
+    # the server's own reason reaches the run-stopped message and the sprint record
+    assert "server said: {\"error\":\"response_format not supported\"}" in str(info.value)
+    assert "response_format not supported" in provider.provider_failures[-1]["message"]
     bodies = fake_ollama.chat_bodies()
     assert len(bodies) == 1 and bodies[0]["response_format"] == {"type": "json_object"}
 

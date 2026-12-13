@@ -1755,7 +1755,11 @@ class LocalOllamaProvider(OpenAICompatibleProvider):
 
     def _fail(self, exc: Exception) -> LocalLLMUnavailable:
         invalid_output = isinstance(exc, ValidationError)
-        message = f"{type(exc).__name__}: {exc}"[:500]
+        message = f"{type(exc).__name__}: {exc}"
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.text.strip():
+            # the status alone hides why: LM Studio answers 400 after its engine crashed out of memory
+            message += f" | server said: {' '.join(exc.response.text.split())[:200]}"
+        message = message[:500]
         self.provider_failures.append(
             {
                 "provider": self.name,
