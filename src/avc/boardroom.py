@@ -3449,6 +3449,8 @@ class BoardroomOrchestrator:
                     amount_cents=decision.spend_amount_cents,
                     venture_id=decision.target_venture_id,
                     purpose=decision.spend_purpose or decision.rationale,
+                    sprint_id=sprint.sprint_id,
+                    idempotency_key=f"sprint:{sprint.sprint_id}:reinvest:{decision.spend_vendor}:{decision.spend_amount_cents}",
                 )
             )
             if (

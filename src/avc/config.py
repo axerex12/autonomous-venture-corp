@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 from pathlib import Path
-from typing import Annotated, List, Literal
+from typing import Annotated, Dict, List, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationError, ValidationInfo, field_validator
@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     allowed_vendors: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),
         validation_alias="AVC_ALLOWED_VENDORS",
+    )
+    treasury_per_sprint_limit_cents: int | None = Field(
+        default=None, ge=0, validation_alias="AVC_TREASURY_PER_SPRINT_LIMIT_CENTS"
+    )
+    treasury_vendor_limits_cents: Dict[str, int] = Field(
+        default_factory=dict, validation_alias="AVC_TREASURY_VENDOR_LIMITS_CENTS"
     )
 
     # Experimental local LLM backend. "local" = Ollama on loopback only, forced dry-run, no cloud provider.

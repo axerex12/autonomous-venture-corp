@@ -539,12 +539,17 @@ class SelfImprovementRecord(BaseModel):
 
 class LedgerEntry(BaseModel):
     entry_id: str
+    transaction_id: str = ""
     entry_type: LedgerEntryType
     amount_cents: int = Field(gt=0)
     vendor: str
     venture_id: Optional[str] = None
     description: str
     external_ref: Optional[str] = None
+    idempotency_key: Optional[str] = None
+    sprint_id: Optional[str] = None
+    currency: str = "usd"
+    simulated: bool = False
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -553,6 +558,8 @@ class SpendRequest(BaseModel):
     amount_cents: int = Field(gt=0)
     venture_id: Optional[str] = None
     purpose: str
+    idempotency_key: Optional[str] = None
+    sprint_id: Optional[str] = None
 
 
 class SpendDecision(BaseModel):
@@ -561,6 +568,8 @@ class SpendDecision(BaseModel):
     available_before_cents: int
     available_after_cents: int
     ledger_entry_id: Optional[str] = None
+    transaction_id: Optional[str] = None
+    duplicate: bool = False
 
 
 class CompanyState(BaseModel):
