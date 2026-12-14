@@ -1066,10 +1066,21 @@ class MarketResearchScraper:
         errors: List[str] = []
         limited: set[str] = set()
         forums_failed = 0
+        deadline_logged = False
         req_timeout = min(self.timeout, DISCOURSE_TIMEOUT_SECONDS)
 
+        def _fmt_err(exc: Exception) -> str:
+            msg = str(exc).strip()
+            return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
+
         def _get(host: str, url: str, **params: str) -> Optional[httpx.Response]:
-            if host in limited or (deadline is not None and time.monotonic() >= deadline):
+            nonlocal deadline_logged
+            if host in limited:
+                return None
+            if deadline is not None and time.monotonic() >= deadline:
+                if not deadline_logged:
+                    errors.append("research deadline reached before querying remaining forums")
+                    deadline_logged = True
                 return None
             try:
                 resp = client.get(url, params=params or None, timeout=req_timeout)
@@ -1080,7 +1091,7 @@ class MarketResearchScraper:
                     limited.add(host)
                     errors.append(f"{host}: 429 Too Many Requests; skipped {host} for the rest of this search")
                 else:
-                    errors.append(f"{host}: {exc}")
+                    errors.append(f"{host}: {_fmt_err(exc)}")
                 return None
 
         for host, path, period in DISCOURSE_PILEON_ENDPOINTS:
@@ -1095,7 +1106,7 @@ class MarketResearchScraper:
                     raise ValueError("topic_list.topics is not a list")
             except Exception as exc:  # noqa: BLE001
                 forums_failed += 1
-                errors.append(f"{host}: {exc}")
+                errors.append(f"{host}: {_fmt_err(exc)}")
                 continue
 
             candidates = [
@@ -1129,7 +1140,7 @@ class MarketResearchScraper:
                     if not isinstance(posts, list):
                         raise ValueError("post_stream.posts is not a list")
                 except Exception as exc:  # noqa: BLE001
-                    errors.append(f"{host} t/{tid}: {exc}")
+                    errors.append(f"{host} t/{tid}: {_fmt_err(exc)}")
                     continue
                 topic_title = str(t_payload.get("title") or topic.get("title") or "")
                 titles = {tid: topic_title, int(tid): topic_title}
@@ -1139,7 +1150,7 @@ class MarketResearchScraper:
 
         self.partial_errors["pain_discourse"] = errors
         if forums_failed == len(DISCOURSE_PILEON_ENDPOINTS):
-            raise RuntimeError("all discourse forums failed: " + "; ".join(errors))
+            raise RuntimeError("all discourse forums failed: " + ("; ".join(errors) or "no responses received"))
         return items
 
     def fetch_hn_pileon_threads(

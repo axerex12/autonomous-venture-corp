@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import time
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Type, TypeVar
 
 import httpx
@@ -10,19 +13,24 @@ import pytest
 from pydantic import BaseModel
 
 from avc.agents import judge_product_fit, judge_shared_problem, judge_source_qualification
+from avc.config import Settings
 from avc.llm import (
+    GeminiInteractionsClient,
     LocalLMStudioProvider,
     MultiProviderLLMClient,
     ProviderResponseError,
+    build_free_llm_pool,
     llm_task_role,
 )
 from avc.models import (
+    CompanyConfig,
     CompetitorClaim,
     ProblemMatchJudgement,
     ProductFitVerdict,
     SourceQualification,
 )
 from avc.research import CompetitorVerifier, MarketResearchScraper
+from avc.state import StateStore
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -250,3 +258,141 @@ def test_market_research_scraper_reddit_oauth_parses_pain_posts() -> None:
     assert items[0].author == "alice_dev"
     assert items[0].url == "https://www.reddit.com/r/ObsidianMD/comments/xyz/csv_tool/"
     assert "reddit_oauth" in items[0].tags
+
+
+class _AnswerModel(BaseModel):
+    answer: str
+
+
+def test_local_plus_gemini_routes_smart_timeout_to_local_before_flash_lite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(time, "sleep", lambda *_: None)
+    settings = Settings(
+        AVC_ROOT_DIR=tmp_path,
+        AVC_STATE_DIR=tmp_path / "state",
+        AVC_DOCS_DIR=tmp_path / "docs",
+        AVC_LLM_BACKEND="local",
+        GEMINI_API_KEY="gem-test",
+        AVC_FALLBACK_MODEL="gemini-3.6-flash",
+    )
+    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    store.ensure_dirs()
+    store.save_company_config(CompanyConfig(use_gemini_free=True))
+
+    local_calls: list[tuple[str, bool]] = []
+    local_stub = _NamedStubLLM("lmstudio", local_calls)
+    monkeypatch.setattr("avc.llm.build_local_llm", lambda _s: local_stub)
+
+    overrides = {
+        "model": "gemini-4-hydrogen",
+        "fast_model": "gemini-3.1-flash-lite",
+        "daily_call_budget": 300,
+        "smart_model_daily_cap": 18,
+    }
+    pool = build_free_llm_pool(settings, overrides, store)
+    assert isinstance(pool, MultiProviderLLMClient)
+    assert [p.name for p in pool.providers] == ["gemini", "lmstudio", "gemini_fast"]
+    assert [p.name for p in pool.fast_providers] == ["gemini_fast", "lmstudio"]
+
+    gem_calls: list[str] = []
+
+    def _timeout_create(**kw):
+        gem_calls.append(kw["model"])
+        raise httpx.ReadTimeout("timed out")
+
+    pool.providers[0]._client = SimpleNamespace(interactions=SimpleNamespace(create=_timeout_create))
+
+    qual = judge_source_qualification(
+        pool,
+        {"source_id": "hn-1", "title": "InvoiceFlow", "quote": "I spend hours matching invoices.", "context": "ctx"},
+    )
+    assert qual.kind == "own_unresolved_problem"
+    assert local_calls == [("lmstudio", False)]
+    assert "gemini-3.1-flash-lite" not in gem_calls
+
+
+def test_smart_transient_retry_and_two_strike_exhaustion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(time, "sleep", lambda *_: None)
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    store.ensure_dirs()
+    client = GeminiInteractionsClient(
+        api_key="gem-test",
+        model="gemini-4-hydrogen",
+        fast_model="gemini-3.1-flash-lite",
+        rpm_limit=1000,
+        daily_call_budget=100,
+        state_store=store,
+        smart_model_daily_cap=18,
+        allow_fast_fallback=False,
+        retry_smart_transient=True,
+    )
+
+    attempts = {"count": 0}
+
+    def _flaky_then_ok(**kw):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise httpx.ReadTimeout("")
+        return SimpleNamespace(output_text='{"answer": "ok"}')
+
+    client._client = SimpleNamespace(interactions=SimpleNamespace(create=_flaky_then_ok))
+    res = client.generate_structured(
+        system_instruction="sys", prompt="p", response_model=_AnswerModel, fast=False
+    )
+    assert res.answer == "ok"
+    assert attempts["count"] == 2
+    assert client._smart_exhausted is False
+
+    # 1st failed call (after retry) does NOT permanently exhaust smart model; 2nd failed call does.
+    client._client = SimpleNamespace(
+        interactions=SimpleNamespace(create=lambda **kw: (_ for _ in ()).throw(httpx.ReadTimeout("")))
+    )
+    with pytest.raises(httpx.ReadTimeout):
+        client.generate_structured(system_instruction="sys", prompt="p", response_model=_AnswerModel, fast=False)
+    assert client._smart_exhausted is False
+
+    with pytest.raises(httpx.ReadTimeout):
+        client.generate_structured(system_instruction="sys", prompt="p", response_model=_AnswerModel, fast=False)
+    assert client._smart_exhausted is True
+
+    # Hard quota error (429) exhausts immediately with 1 attempt.
+    client2 = GeminiInteractionsClient(
+        api_key="gem-test",
+        model="gemini-4-hydrogen",
+        fast_model="gemini-3.1-flash-lite",
+        rpm_limit=1000,
+        daily_call_budget=100,
+        state_store=store,
+        smart_model_daily_cap=18,
+        allow_fast_fallback=False,
+        retry_smart_transient=True,
+    )
+    q_calls = 0
+
+    def _quota_err(**kw):
+        nonlocal q_calls
+        q_calls += 1
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    client2._client = SimpleNamespace(interactions=SimpleNamespace(create=_quota_err))
+    with pytest.raises(RuntimeError, match="429"):
+        client2.generate_structured(system_instruction="sys", prompt="p", response_model=_AnswerModel, fast=False)
+    assert q_calls == 1
+    assert client2._smart_exhausted is True
+
+
+def test_fetch_discourse_threads_logs_deadline_and_exception_type() -> None:
+    scraper = MarketResearchScraper()
+    with httpx.Client() as client:
+        with pytest.raises(RuntimeError, match="deadline"):
+            scraper.fetch_discourse_threads(client, deadline=time.monotonic() - 1.0)
+
+    def _timeout_handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("")
+
+    with httpx.Client(transport=httpx.MockTransport(_timeout_handler)) as client:
+        with pytest.raises(RuntimeError, match="ReadTimeout"):
+            scraper.fetch_discourse_threads(client)

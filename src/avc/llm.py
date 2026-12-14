@@ -194,6 +194,7 @@ class GeminiInteractionsClient:
         smart_model_daily_cap: int = 18,
         fallback_model: str = "",
         allow_fast_fallback: bool = True,
+        retry_smart_transient: bool = False,
         name: str = "gemini",
     ) -> None:
         if not api_key:
@@ -215,12 +216,15 @@ class GeminiInteractionsClient:
         self.daily_call_budget = daily_call_budget
         self.smart_model_daily_cap = smart_model_daily_cap
         self.allow_fast_fallback = allow_fast_fallback
+        self.retry_smart_transient = retry_smart_transient
         self.state_store = state_store
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self._smart_exhausted: bool = False
         self._fallback_exhausted: bool = False
+        self._smart_transient_failures: int = 0
+        self._fallback_transient_failures: int = 0
         self.deadline = Deadline()
 
     def set_deadline(self, deadline: Deadline) -> None:
@@ -288,10 +292,15 @@ class GeminiInteractionsClient:
 
     def _run_with_cascade(self, chosen_model: str, invoke_fn):
         try:
-            return self._call_with_retry(
+            result = self._call_with_retry(
                 lambda: invoke_fn(chosen_model),
                 allow_fallback=chosen_model != self.fast_model,
             )
+            if chosen_model == self.model:
+                self._smart_transient_failures = 0
+            elif chosen_model == self.fallback_model:
+                self._fallback_transient_failures = 0
+            return result
         except SprintDeadlineExceeded:
             raise  # "deadline" is also a fallback marker: never cascade on the sprint's own limit
         except Exception as exc:
@@ -299,7 +308,12 @@ class GeminiInteractionsClient:
                 raise
 
             if chosen_model == self.model:
-                self._smart_exhausted = True
+                if self.retry_smart_transient and self._is_transient_only_error(exc):
+                    self._smart_transient_failures += 1
+                    if self._smart_transient_failures >= 2:
+                        self._smart_exhausted = True
+                else:
+                    self._smart_exhausted = True
                 if self._has_distinct_fallback():
                     logger.warning(
                         "Smart model %s failed (%s); falling back to mid-tier model %s.",
@@ -309,14 +323,21 @@ class GeminiInteractionsClient:
                     )
                     self._record_fallback_swap(chosen_model, self.fallback_model)
                     try:
-                        return self._call_with_retry(
+                        fb_res = self._call_with_retry(
                             lambda: invoke_fn(self.fallback_model),
                             allow_fallback=True,
                         )
+                        self._fallback_transient_failures = 0
+                        return fb_res
                     except Exception as fb_exc:
                         if not self._is_fallback_error(fb_exc):
                             raise
-                        self._fallback_exhausted = True
+                        if self.retry_smart_transient and self._is_transient_only_error(fb_exc):
+                            self._fallback_transient_failures += 1
+                            if self._fallback_transient_failures >= 2:
+                                self._fallback_exhausted = True
+                        else:
+                            self._fallback_exhausted = True
                         if not self.allow_fast_fallback:
                             raise
                         logger.warning(
@@ -331,7 +352,12 @@ class GeminiInteractionsClient:
                             allow_fallback=False,
                         )
             elif chosen_model == self.fallback_model:
-                self._fallback_exhausted = True
+                if self.retry_smart_transient and self._is_transient_only_error(exc):
+                    self._fallback_transient_failures += 1
+                    if self._fallback_transient_failures >= 2:
+                        self._fallback_exhausted = True
+                else:
+                    self._fallback_exhausted = True
 
             if not self.allow_fast_fallback:
                 raise
@@ -350,11 +376,43 @@ class GeminiInteractionsClient:
 
     @staticmethod
     def _is_fallback_error(exc: Exception) -> bool:
-        msg = str(exc).lower()
+        msg = f"{type(exc).__name__} {exc}".lower()
         return any(marker in msg for marker in _FALLBACK_ERROR_MARKERS)
 
+    @staticmethod
+    def _is_transient_only_error(exc: Exception) -> bool:
+        msg = f"{type(exc).__name__} {exc}".lower()
+        permanent = (
+            "429",
+            "quota",
+            "resource_exhausted",
+            "404",
+            "not found",
+            "unsupported",
+            "permission",
+            "invalid_argument",
+        )
+        transient = (
+            "500",
+            "502",
+            "503",
+            "504",
+            "unavailable",
+            "overloaded",
+            "readtimeout",
+            "timeout",
+            "server disconnected",
+            "disconnected",
+            "remoteprotocol",
+            "remoteprotocolerror",
+            "connection",
+            "reset",
+            "eof",
+        )
+        return any(m in msg for m in transient) and not any(m in msg for m in permanent)
+
     def _call_with_retry(self, fn, *, allow_fallback: bool = False):
-        max_attempts = 1 if allow_fallback else 2
+        max_attempts = 2 if (not allow_fallback or self.retry_smart_transient) else 1
         backoff = 2.0
         for attempt in range(max_attempts):
             self.deadline.call_budget(30.0)  # raises SprintDeadlineExceeded before starting a call
@@ -365,8 +423,13 @@ class GeminiInteractionsClient:
                 raise
             except Exception as exc:
                 if allow_fallback and self._is_fallback_error(exc):
-                    raise
-                msg = str(exc).lower()
+                    if not (
+                        self.retry_smart_transient
+                        and self._is_transient_only_error(exc)
+                        and attempt < max_attempts - 1
+                    ):
+                        raise
+                msg = f"{type(exc).__name__} {exc}".lower()
                 transient = any(
                     code in msg
                     for code in (
@@ -2517,7 +2580,7 @@ def build_free_llm_pool(
         # the CEO may turn on the owner's free Gemini key (owner, 2026-12-14); off by default, and no key is read then
         if state_store is None or not state_store.load_company_config().use_gemini_free or not settings.gemini_api_key:
             return local
-        gemini = GeminiInteractionsClient(
+        gemini_smart = GeminiInteractionsClient(
             api_key=settings.gemini_api_key,
             model=overrides["model"],
             fast_model=overrides["fast_model"],
@@ -2525,10 +2588,26 @@ def build_free_llm_pool(
             daily_call_budget=overrides["daily_call_budget"],
             state_store=state_store,
             smart_model_daily_cap=overrides["smart_model_daily_cap"],
-            allow_fast_fallback=True,
+            fallback_model=settings.fallback_model,
+            allow_fast_fallback=False,
+            retry_smart_transient=True,
             name="gemini",
         )
-        return MultiProviderLLMClient([gemini, local])  # the local model answers whenever Gemini fails
+        gemini_fast = GeminiInteractionsClient(
+            api_key=settings.gemini_api_key,
+            model=overrides["fast_model"],
+            fast_model=overrides["fast_model"],
+            rpm_limit=settings.rpm_limit,
+            daily_call_budget=overrides["daily_call_budget"],
+            state_store=state_store,
+            smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            allow_fast_fallback=True,
+            name="gemini_fast",
+        )
+        return MultiProviderLLMClient(
+            [gemini_smart, local, gemini_fast],
+            fast_providers=[gemini_fast, local],
+        )  # local Qwen answers smart calls whenever Gemini fails, before flash-lite
     extra_providers: List[LLMProtocol] = []
 
     # Ordered best -> worst for smart coding, planning, and QA tasks
@@ -2635,6 +2714,7 @@ def build_free_llm_pool(
         smart_model_daily_cap=overrides["smart_model_daily_cap"],
         fallback_model=settings.fallback_model,
         allow_fast_fallback=False,
+        retry_smart_transient=True,
         name="gemini",
     )
     gemini_fast = GeminiInteractionsClient(
