@@ -80,6 +80,7 @@ from avc.research import (
     QUALIFYING_DEMAND_TYPES,
     MockMarketResearchScraper,
     MAX_WATCH_QUERIES,
+    PROMPT_MAX_RECORDS,
     clean_watch_query,
     fence_untrusted,
     normalize_author,
@@ -170,6 +171,14 @@ def action_status_note(settings: Settings, treasury: Dict[str, int], open_reques
     parts.append(f"a sprint has about {settings.sprint_deadline_seconds // 60} minutes, and a venture moves one "
                  "phase per sprint (spec, build_core, build_polish, launch_page, post_launch)")
     return "AVC action check (written by AVC, not a model): " + "; ".join(parts) + "."
+
+
+def researcher_prompt_budgets(settings: Settings) -> Tuple[int, int]:
+    """(signals_max_chars, evidence_max_chars) sized to keep local-LLM researcher calls safely inside context."""
+    if settings.llm_backend != "local":
+        return 36_000, 20_000
+    avail = max(8_000, settings.local_llm_context_tokens - settings.local_llm_max_output_tokens - CEO_PROMPT_HEADROOM_TOKENS)
+    return min(36_000, int(avail * 0.45)), min(20_000, int(avail * 0.30))
 
 
 def fit_ceo_context(context: str, signals_part: str, settings: Settings) -> str:
@@ -1461,8 +1470,9 @@ class BoardroomOrchestrator:
         if not new:
             return raw_notes, brief
         cited = [r for r in known.values() if re.search(rf"\b{re.escape(r.source_id)}\b", raw_notes)]
+        signals_budget, _ = researcher_prompt_budgets(self.settings)
         focus = LiveMarketDigest(items=cited + new, source_status=research.source_status).to_prompt_text(
-            max_items=SECOND_PASS_RECORDS)
+            max_items=SECOND_PASS_RECORDS, max_chars=signals_budget)
         try:
             raw2, brief2 = rerun("Second-person search: AVC searched for the problems only one person wrote about. "
                                  "Look for 2+ different people with the SAME problem among these records.\n\n" + focus)
@@ -2400,12 +2410,16 @@ class BoardroomOrchestrator:
                 # 4. Live Research + bounded 5-agent boardroom discussion
                 logger.info("Gathering live market research signals...")
                 market_signals_text = ""
+                signals_budget, evidence_budget = researcher_prompt_budgets(self.settings)
                 if self.scraper is not None and self.settings.enable_live_research:
                     t_sig = time.perf_counter()
                     try:
                         digest = self.scraper.gather_digest()
                         research = digest
-                        market_signals_text = digest.to_prompt_text()
+                        market_signals_text = digest.to_prompt_text(
+                            max_items=PROMPT_MAX_RECORDS,
+                            max_chars=signals_budget,
+                        )
                         sprint.market_signals = [
                             item.model_dump(mode="json") for item in digest.items[:10]
                         ]
@@ -2413,7 +2427,10 @@ class BoardroomOrchestrator:
                             name: (
                                 f"{status}: {'; '.join(getattr(self.scraper, 'partial_errors', {}).get(name, []))}"
                                 if status == "partial"
-                                else f"unavailable: {digest.sources_failed.get(name, '')}"
+                                else (
+                                    f"unavailable: "
+                                    f"{digest.sources_failed.get(name) or '; '.join(getattr(self.scraper, 'partial_errors', {}).get(name, []))}"
+                                )
                                 if status == "unavailable"
                                 else status
                             )
@@ -2460,6 +2477,7 @@ class BoardroomOrchestrator:
                     moonshot_ratio_note=moonshot_ratio_note,
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
+                    max_evidence_chars=evidence_budget,
                 )
                 if research is not None and research.demand_research_available:
                     raw_notes, brief = self._second_person_search(
@@ -2472,6 +2490,7 @@ class BoardroomOrchestrator:
                             playbook_text=playbook_text,
                             moonshot_ratio_note=moonshot_ratio_note,
                             evidence=research,
+                            max_evidence_chars=evidence_budget,
                         ),
                     )
                 dt_res = int((time.perf_counter() - t_res) * 1000)
