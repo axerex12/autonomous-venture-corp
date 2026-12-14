@@ -10,6 +10,14 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+from avc.autonomy import (
+    ApprovalGateStore,
+    AutonomousJobQueue,
+    JobStatus,
+    OperationalAuditLog,
+    SprintRecoveryManager,
+    generate_performance_recommendations,
+)
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.dryrun import isolate_dry_run_storage
@@ -193,6 +201,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     p_intel = sub.add_parser("intelligence", help="Show Venture Intelligence Engine summary and agent scorecards.")
     p_intel.add_argument("--json", action="store_true", help="Print intelligence summary as JSON.")
+
+    p_aut = sub.add_parser("autonomy", help="Inspect controlled autonomy state, audit integrity, and recommendations.")
+    p_aut.add_argument(
+        "action",
+        choices=["status", "audit-verify", "reclaim-stale", "recommendations"],
+        help="Controlled autonomy inspection action.",
+    )
+    p_aut.add_argument("--json", action="store_true", help="Print output as JSON.")
 
     args = parser.parse_args(argv)
 
@@ -403,6 +419,57 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             print(f"Agent Scorecards: sprints_analyzed={scorecards.sprints_analyzed}, self_graded={scorecards.self_graded}")
         return 0
+
+    if args.command == "autonomy":
+        audit_log = OperationalAuditLog(state_store.state_dir)
+        job_queue = AutonomousJobQueue(state_store.state_dir)
+        recovery_mgr = SprintRecoveryManager(state_store.state_dir)
+        gate_store = ApprovalGateStore(state_store.state_dir)
+
+        if args.action == "audit-verify":
+            ok, errors = audit_log.verify_integrity()
+            payload = {"valid": ok, "errors": errors, "events_count": len(audit_log.read_all())}
+            print(json.dumps(payload, indent=2) if args.json else f"Audit log valid={ok} (errors={len(errors)})")
+            return 0 if ok else 1
+
+        if args.action == "reclaim-stale":
+            reclaimed = job_queue.reclaim_stale_jobs()
+            payload = {"reclaimed_count": len(reclaimed), "job_ids": [j.job_id for j in reclaimed]}
+            print(json.dumps(payload, indent=2) if args.json else f"Reclaimed {len(reclaimed)} stale job(s).")
+            return 0
+
+        if args.action == "recommendations":
+            intel_summary = VentureIntelligenceEngine(state_store.state_dir).summary()
+            scorecards = compute_agent_scorecards(
+                state_store.load_recent_sprints(limit=50),
+                state_store.load_ventures(),
+                OutcomeStore(state_store.state_dir).load_all(),
+                state_store.load_ledger(),
+            )
+            recs = generate_performance_recommendations(scorecards, intel_summary)
+            payload = {"recommendations": [r.model_dump(mode="json") for r in recs]}
+            print(json.dumps(payload, indent=2) if args.json else f"Recommendations: {len(recs)} advisory item(s).")
+            return 0
+
+        # status
+        jobs = job_queue.load_jobs()
+        counts_by_status: dict[str, int] = {}
+        for j in jobs:
+            counts_by_status[j.status.value] = counts_by_status.get(j.status.value, 0) + 1
+        audit_ok, audit_errors = audit_log.verify_integrity()
+        interrupted = recovery_mgr.detect_interrupted_sprints()
+        pending_gates = [g for g in gate_store.load_all() if g.status == "pending"]
+        payload = {
+            "dry_run": settings.dry_run,
+            "audit_ok": audit_ok,
+            "audit_errors": audit_errors,
+            "interrupted_sprints": [c.sprint_id for c in interrupted],
+            "jobs_by_status": counts_by_status,
+            "dead_letter_count": len(job_queue.load_dead_letters()),
+            "pending_approval_gates": len(pending_gates),
+        }
+        print(json.dumps(payload, indent=2) if args.json else f"Autonomy: dry_run={settings.dry_run}, audit_ok={audit_ok}, interrupted={len(interrupted)}")
+        return 0 if audit_ok else 1
 
     if args.command == "benchmark":
         if args.mock_llm:

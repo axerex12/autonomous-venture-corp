@@ -38,6 +38,10 @@ IMMUTABLE_EXACT_FILES = frozenset(
         "src/avc/locking.py",
         "src/avc/intelligence/outcomes.py",
         "src/avc/intelligence/evaluation.py",
+        "src/avc/autonomy/governance.py",
+        "src/avc/autonomy/audit.py",
+        "src/avc/autonomy/jobs.py",
+        "src/avc/autonomy/recovery.py",
     }
 )
 
@@ -75,6 +79,9 @@ FORBIDDEN_CONTENT_PATTERNS = (
     re.compile(r"validate_artifact_dir\s*="),
     re.compile(r"validate_bundle_zip\s*="),
     re.compile(r"build_public_dashboard_snapshot\s*="),
+    re.compile(r"GovernancePolicy\s*\.\s*evaluate\s*="),
+    re.compile(r"OperationalAuditLog\s*\.\s*(append|verify_integrity)\s*="),
+    re.compile(r"SprintProcessLock\s*\.\s*acquire\s*="),
 )
 
 

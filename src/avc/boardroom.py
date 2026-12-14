@@ -2047,6 +2047,7 @@ class BoardroomOrchestrator:
 
         self.state_store.save_sprint(sprint)
         self._record_venture_outcomes_snapshot()
+        self._record_sprint_autonomy_audit(sprint)
         self._export_dashboard()
         if self.settings.goatcounter_code:
             try:
@@ -2074,6 +2075,41 @@ class BoardroomOrchestrator:
                 store.upsert(rec)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Venture outcome snapshot skipped: %s", exc)
+
+    def _record_sprint_autonomy_audit(self, sprint: SprintMeeting) -> None:
+        """Persist sprint checkpoint completion and append a hash-chained operational audit event."""
+        try:
+            import os
+
+            from avc.autonomy.audit import OperationalAuditLog
+            from avc.autonomy.recovery import SprintRecoveryManager
+
+            mgr = SprintRecoveryManager(self.state_store.state_dir)
+            mgr.start_sprint(
+                sprint.sprint_id,
+                owner_id=f"pid:{os.getpid()}",
+                dry_run=self.settings.dry_run,
+            )
+            if sprint.status == "completed":
+                mgr.mark_completed(sprint.sprint_id, summary=sprint.outcome_summary[:300])
+            else:
+                mgr.mark_failed(sprint.sprint_id, sprint.outcome_summary[:300] or sprint.status)
+
+            audit = OperationalAuditLog(self.state_store.state_dir)
+            audit.append(
+                actor="boardroom",
+                action=f"sprint:{sprint.decision.action if sprint.decision else 'none'}",
+                outcome="succeeded" if sprint.status == "completed" else "failed",
+                dry_run=self.settings.dry_run,
+                target=sprint.sprint_id,
+                details={
+                    "status": sprint.status,
+                    "llm_calls_used": sprint.llm_calls_used,
+                    "outcome_summary": sprint.outcome_summary[:240],
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Sprint autonomy audit skipped: %s", exc)
 
     def _compute_sprint_metrics(
         self,

@@ -12,6 +12,9 @@ from typing import Any, Dict, List, Literal, Optional, Type
 
 from pydantic import BaseModel, Field
 
+from avc.autonomy.governance import ApprovalGateRecord
+from avc.autonomy.jobs import AutonomyJob, DeadLetterRecord
+from avc.autonomy.recovery import SprintCheckpoint
 from avc.intelligence.experiments import PricingExperiment
 from avc.intelligence.outcomes import VentureOutcomeRecord
 from avc.models import (
@@ -84,6 +87,10 @@ _LIST_MODEL_FILES: tuple[tuple[str, Type[BaseModel], bool], ...] = (
     ("self_improvements.json", SelfImprovementRecord, False),
     ("venture_outcomes.json", VentureOutcomeRecord, False),
     ("pricing_experiments.json", PricingExperiment, False),
+    ("sprint_checkpoints.json", SprintCheckpoint, False),
+    ("autonomy_jobs.json", AutonomyJob, False),
+    ("dead_letter_queue.json", DeadLetterRecord, False),
+    ("approval_gates.json", ApprovalGateRecord, False),
 )
 
 
