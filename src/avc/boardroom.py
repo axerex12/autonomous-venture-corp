@@ -160,6 +160,8 @@ def action_status_note(settings: Settings, treasury: Dict[str, int], open_reques
     if settings.dry_run:
         parts.append("this is a practice run: ventures are researched, specified and built in a sandbox, but "
                      "publishing and spending (reinvest_treasury) are skipped")
+    if settings.dry_run_sandbox is not None:
+        parts.append("request_deep_think is skipped too: no Colab worker reads this practice run's queue")
     if treasury.get("available_balance_cents", 0) <= 0:
         parts.append("the treasury is $0, so reinvest_treasury has nothing to spend")
     if open_requests:
@@ -2438,7 +2440,7 @@ class BoardroomOrchestrator:
                 moonshot_ratio_note = self._compute_moonshot_ratio_note(ventures)
                 research_spec_notes, _ = self._run_stage_specialists(
                     SpecialtyStage.RESEARCH,
-                    f"Portfolio: {portfolio_summary}\nSignals:\n{market_signals_text[:1500]}",
+                    f"Portfolio: {portfolio_summary}\nSignals:\n{market_signals_text}",  # the researcher's records too
                     company_config=company_config,
                     sprint=sprint,
                 )
@@ -2781,6 +2783,12 @@ class BoardroomOrchestrator:
                 pr_info = f" -> {rec.pr_url}" if rec.pr_url else f" (branch {rec.branch_name})"
                 return f"Self-improvement {rec.status}: {rec.title}{pr_info}"
             return f"Self-improvement {rec.status}: {rec.title} ({rec.error_summary[:180]})"
+
+        if decision.action == "request_deep_think" and self.settings.dry_run_sandbox is not None:
+            # the Colab worker reads the repo's state/gpu_queue.json, never the sandbox's: a job queued here never
+            # runs (12-14 12:00 watch sprint queued gpu_291e0468 expecting an answer)
+            self._dry_run_actions.append("Deep-think: queue a Colab GPU job for the owner's Colab worker")
+            return "Dry-run: deep-think skipped (no Colab worker reads a practice run's queue)."
 
         if decision.action == "request_deep_think":
             job = self.enqueue_deep_think_job(

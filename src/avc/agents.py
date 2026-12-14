@@ -570,12 +570,20 @@ class SpecialistExecutor:
                 f"{_specialist_brief(self.specialist)}\n"
                 "Provide concrete, domain-specific deliverables, code/copy guidance, or audit checks "
                 "for the team to incorporate right now, for this task context:\n\n"
+                + (RESEARCH_SPECIALIST_RULE if stage == SpecialtyStage.RESEARCH else "")
                 # venture fields, payloads and signals written by models or fetched: truncated by callers first
                 + fence_untrusted("task context", task_context)
             ),
             response_model=SpecialistExecutionContribution,
             fast=True,
         )
+
+
+# 2026-12-14: given 1,500 characters of signals, the watch research specialist "supplemented" from memory
+RESEARCH_SPECIALIST_RULE = (
+    "Work only from the fetched records in the task context. Never add problems, quotes, posts or numbers from "
+    "memory; a problem only one record states is one person.\n\n"
+)
 
 
 class CEOAgent:

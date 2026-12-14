@@ -142,3 +142,18 @@ def test_forum_posts_and_issue_comments_are_their_own_authors_records() -> None:
     assert by_author["erin"].title == "" and by_author["erin"].summary == "Same, I match invoices by hand."
     assert by_author["fay"].title == "Diff explainer?" and by_author["fay"].url == "https://forum.cursor.com/t/5/1"
     assert by_author["gil"].title == "" and by_author["gil"].summary == "Me neither."  # quoted post removed
+
+
+def test_a_site_that_answers_429_is_not_asked_again() -> None:
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        if request.url.host == "forum.cursor.com":
+            return httpx.Response(429, text="slow down")
+        return httpx.Response(200, json={"hits": [], "items": []})
+
+    _, errors = MarketResearchScraper(transport=httpx.MockTransport(handler)).corroborate(["one", "two", "three"])
+    assert asked.count("forum.cursor.com") == 1  # 3 queries, asked once
+    assert [e for e in errors if "forum.cursor.com" in e] == [
+        "forum.cursor.com 'one': 429 Too Many Requests; skipped forum.cursor.com for the rest of this search"]

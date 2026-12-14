@@ -928,13 +928,22 @@ class MarketResearchScraper:
         errors: List[str] = []
         with httpx.Client(timeout=self.timeout, transport=self.transport, headers={"User-Agent": self.user_agent},
                           follow_redirects=True) as client:
+            limited: set[str] = set()  # hosts that answered 429: asking again only digs the hole deeper
+
             def get(label: str, url: str, **params: str) -> Optional[httpx.Response]:
+                host = httpx.URL(url).host
+                if host in limited:
+                    return None
                 try:
                     resp = client.get(url, params=params or None)
                     resp.raise_for_status()
                     return resp
                 except Exception as exc:  # noqa: BLE001 - one dead search must not drop the others
-                    errors.append(f"{label}: {exc}")
+                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                        limited.add(host)  # forum.cursor.com, 12-14 12:00 watch sprint
+                        errors.append(f"{label}: 429 Too Many Requests; skipped {host} for the rest of this search")
+                    else:
+                        errors.append(f"{label}: {exc}")
                     return None
 
             for hn_id in [i for i in hn_ids if str(i).isdigit()][:MAX_WATCH_QUERIES]:

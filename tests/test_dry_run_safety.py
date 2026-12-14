@@ -305,3 +305,28 @@ def test_the_tally_counts_every_sprint_by_action_and_result() -> None:
     assert "5 in all): self_improve 2 (2 skipped); " in text
     assert "launch_venture 1 (1 postponed)" in text and "no decision 1 (1 local_llm_error)" in text
     assert "request_human_help 1 (1 done)" in text and "key" not in text  # no model text in the tally
+
+
+def test_a_sandboxed_practice_run_skips_deep_think_and_says_so(tmp_path: Path, no_network: list[str]) -> None:
+    # 12-14 12:00: the watch CEO queued a Colab job that no worker could ever see
+    seen: list[str] = []
+    store, _, _, orch = _dry_orch(tmp_path, MockLLMClient(force_action="request_deep_think"), sandboxed=True)
+    decide = orch.ceo.decide
+    orch.ceo.decide = lambda context: seen.append(context) or decide(context)
+    sprint = orch.run_sprint()
+    assert "deep-think skipped" in sprint.outcome_summary and store.load_gpu_queue() == []
+    assert any(a.startswith("Deep-think:") for a in sprint.dry_run_actions)
+    assert "request_deep_think is skipped too" in seen[0]
+
+
+def test_research_specialists_work_only_from_fetched_records() -> None:
+    from avc.agents import RESEARCH_SPECIALIST_RULE, SpecialistExecutor
+    from avc.models import SpecialistAgentConfig, SpecialtyStage
+    llm = MockLLMClient()
+    prompts: list[str] = []
+    structured = llm.generate_structured
+    llm.generate_structured = lambda **kw: prompts.append(kw["prompt"]) or structured(**kw)
+    spec = SpecialistAgentConfig(name="Miner", system_instruction="mine", focus="demand", specialty_stage=SpecialtyStage.RESEARCH)
+    SpecialistExecutor(spec, llm).execute_stage(SpecialtyStage.RESEARCH, "records")
+    SpecialistExecutor(spec, llm).execute_stage(SpecialtyStage.BUILD, "code")
+    assert RESEARCH_SPECIALIST_RULE in prompts[0] and RESEARCH_SPECIALIST_RULE not in prompts[1]
