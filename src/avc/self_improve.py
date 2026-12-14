@@ -33,6 +33,7 @@ IMMUTABLE_EXACT_FILES = frozenset(
         "src/avc/publishing.py",
         "src/avc/ventures/polar.py",
         "src/avc/ventures/digital_product.py",
+        "src/avc/orchestration/demand_gate.py",
     }
 )
 
