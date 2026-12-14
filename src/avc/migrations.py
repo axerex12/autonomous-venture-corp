@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Literal, Optional, Type
 
 from pydantic import BaseModel, Field
 
+from avc.intelligence.experiments import PricingExperiment
+from avc.intelligence.outcomes import VentureOutcomeRecord
 from avc.models import (
     CompanyConfig,
     CompanyPlaybook,
@@ -80,6 +82,8 @@ _LIST_MODEL_FILES: tuple[tuple[str, Type[BaseModel], bool], ...] = (
     ("watchlist.json", WatchEntry, False),
     ("gpu_queue.json", GPUJob, False),
     ("self_improvements.json", SelfImprovementRecord, False),
+    ("venture_outcomes.json", VentureOutcomeRecord, False),
+    ("pricing_experiments.json", PricingExperiment, False),
 )
 
 

@@ -2046,6 +2046,7 @@ class BoardroomOrchestrator:
         self.state_store.save_company_state(company)
 
         self.state_store.save_sprint(sprint)
+        self._record_venture_outcomes_snapshot()
         self._export_dashboard()
         if self.settings.goatcounter_code:
             try:
@@ -2055,6 +2056,24 @@ class BoardroomOrchestrator:
         self.telegram.send_sprint_digest(sprint, dry_run=self.settings.dry_run)
         logger.info("Finished sprint %s: %s", sprint_id, sprint.outcome_summary)
         return sprint
+
+    def _record_venture_outcomes_snapshot(self) -> None:
+        """Persist lifecycle VentureOutcomeRecord snapshots (strictly tagged simulated in dry-run)."""
+        try:
+            from avc.intelligence.outcomes import OutcomeStore
+
+            store = OutcomeStore(self.state_store.state_dir)
+            ventures = self.state_store.load_ventures()
+            ledger = self.state_store.load_ledger()
+            for venture in ventures:
+                rec = OutcomeStore.record_from_venture(
+                    venture,
+                    ledger=ledger,
+                    dry_run=self.settings.dry_run,
+                )
+                store.upsert(rec)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Venture outcome snapshot skipped: %s", exc)
 
     def _compute_sprint_metrics(
         self,

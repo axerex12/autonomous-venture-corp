@@ -369,3 +369,14 @@ class StateStore:
         from avc.migrations import migrate_state_dir
 
         return migrate_state_dir(self.state_dir, backup=backup)
+
+    # --- Venture Outcomes ---
+    def load_venture_outcomes(self):
+        from avc.intelligence.outcomes import OutcomeStore
+
+        return OutcomeStore(self.state_dir).load_all()
+
+    def save_venture_outcomes(self, records: Sequence[Any]) -> None:
+        from avc.intelligence.outcomes import OutcomeStore
+
+        OutcomeStore(self.state_dir).save_all(records)

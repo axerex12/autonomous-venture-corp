@@ -13,6 +13,9 @@ from typing import List, Optional
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.dryrun import isolate_dry_run_storage
+from avc.intelligence.agent_metrics import compute_agent_scorecards
+from avc.intelligence.learning import VentureIntelligenceEngine
+from avc.intelligence.outcomes import OutcomeStore
 from avc.llm import LocalLLMUnavailable, MockLLMClient, build_free_llm_pool
 from avc.llm_benchmark import run_llm_benchmark
 from avc.locking import SprintProcessLock
@@ -187,6 +190,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     p_migrate = sub.add_parser("migrate", help="Migrate state directory to the current schema version.")
     p_migrate.add_argument("--no-backup", action="store_true", help="Skip creating pre-migration backup files.")
+
+    p_intel = sub.add_parser("intelligence", help="Show Venture Intelligence Engine summary and agent scorecards.")
+    p_intel.add_argument("--json", action="store_true", help="Print intelligence summary as JSON.")
 
     args = parser.parse_args(argv)
 
@@ -372,6 +378,30 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps({"migrated": False, "error": str(exc)}, indent=2), file=sys.stderr)
             return 1
         print(res.model_dump_json(indent=2))
+        return 0
+
+    if args.command == "intelligence":
+        engine = VentureIntelligenceEngine(state_store.state_dir)
+        intel_summary = engine.summary()
+        scorecards = compute_agent_scorecards(
+            state_store.load_recent_sprints(limit=50),
+            state_store.load_ventures(),
+            OutcomeStore(state_store.state_dir).load_all(),
+            state_store.load_ledger(),
+        )
+        payload = {
+            "intelligence": intel_summary,
+            "agent_scorecards": scorecards.model_dump(mode="json"),
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(
+                f"Intelligence: real_outcomes={intel_summary['real_outcomes_count']}, "
+                f"simulated_excluded={intel_summary['simulated_excluded_count']}, "
+                f"calibrator_fitted={intel_summary['calibrator_fitted']}"
+            )
+            print(f"Agent Scorecards: sprints_analyzed={scorecards.sprints_analyzed}, self_graded={scorecards.self_graded}")
         return 0
 
     if args.command == "benchmark":
