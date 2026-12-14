@@ -95,6 +95,7 @@ def _check_pain_quotes(
             # author from AVC's record only (None = the source gave none); any author the model sent is dropped
             rejected.append({**claim.model_dump(), "author": record.author if record else None, "reason": reason})
             continue
+        assert record is not None and sentence is not None
         seen_sources.add(sid)
         seen_texts.add(normalize_quote(text))
         seen_authors.add(author)
@@ -425,9 +426,9 @@ def _owner_match_gate(record: Dict[str, Any], lookup: Optional[Callable[[str], O
         review: Dict[str, Any] = {"status": "synthetic_stand_in", "match_key": key}  # mock runs only
     else:
         found = lookup(key) if lookup is not None else None
-        status = found.get("status") if isinstance(found, dict) else ""
+        status = str(found.get("status") or "") if isinstance(found, dict) else ""
         review = {"status": {"resolved": "approved", "declined": "declined"}.get(status, "pending"), "match_key": key}
-        if review["status"] != "pending":
+        if review["status"] != "pending" and isinstance(found, dict):
             review.update(request_id=found.get("request_id", ""), resolved_at=found.get("resolved_at", ""))
     record["problem_match"]["owner_review"] = review
     if review["status"] == "declined":
@@ -571,7 +572,7 @@ def product_fit_gap(quotes: List[Dict[str, Any]], capabilities: Any, verdicts: A
     if unknown := sorted(set(by_source) - set(expected)):
         return f"product-fit verdict for a source that is not counted ({unknown[0]})"
     for quote in quotes:
-        sid, sentence = quote.get("source_id"), quote.get("quote")
+        sid, sentence = str(quote.get("source_id") or ""), quote.get("quote")
         got = by_source.get(sid, [])
         if len(got) != 1:
             return f"product-fit verdict for {sid} is {'missing' if not got else 'duplicated'}"
@@ -638,7 +639,8 @@ def verify_demand_evidence(
     # each sentence on its own first: does it state its own author's open problem? One fresh call per sentence.
     if qualify_source is None:
         return record, "source qualification unavailable (no judge)"
-    pending, qualified = record["verified"]["pain_quotes"], []
+    pending = record["verified"]["pain_quotes"]
+    qualified: List[Dict[str, Any]] = []
     for n, quote in enumerate(pending):
         if len(qualified) + len(pending) - n < 2:  # 2 can no longer qualify: no more calls
             record["unverified"]["pain_quotes"].append({**quote, "reason": "source qualification: not reached"})
@@ -793,6 +795,8 @@ def demand_approval_gap(
         if gap := source_eligibility_gap(q.get("qualification"), q):
             return f"approval evidence: {q['sentence_id']} {gap}"
     match = evidence.get("problem_match")
+    if not isinstance(match, dict):
+        return "approval evidence has no valid same-problem check"
     try:
         judgements = [ProblemMatchJudgement.model_validate(j) for j in match.get("judgements_unverified")]
     except (ValidationError, AttributeError, TypeError):
@@ -812,7 +816,7 @@ def demand_approval_gap(
     review = match.get("owner_review")
     if gap := _owner_review_gap(review, quotes, allow_synthetic=allow_synthetic):
         return f"approval evidence: {gap}"
-    if review.get("status") == "approved":  # the stored copy is not enough: the owner's answer must still be on record
+    if isinstance(review, dict) and review.get("status") == "approved":  # the stored copy is not enough: the owner's answer must still be on record
         live = owner_match_review(review["match_key"]) if owner_match_review is not None else None
         if not isinstance(live, dict) or live.get("status") != "resolved" or live.get("request_id") != review.get(
                 "request_id"):
