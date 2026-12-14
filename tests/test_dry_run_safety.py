@@ -259,12 +259,16 @@ def test_a_telegram_failure_never_stops_a_sprint_or_shows_the_token(tmp_path: Pa
 
 
 def test_the_public_dashboard_has_no_local_paths_and_no_dry_run_page_links(tmp_path: Path) -> None:
-    from avc.models import VentureRecord, VentureType
+    from avc.models import HumanRequest, HumanRequestStatus, VentureRecord, VentureType
     store = StateStore(tmp_path / "state", tmp_path / "docs")
+    store.save_human_requests([HumanRequest(request_id="req_1", title="key", why_needed="w", instructions="i",
+                                            status=HumanRequestStatus.RESOLVED, human_reply="AIzaOwnerSecret")])
     store.save_ventures([VentureRecord(venture_id="ven_1", title="t", venture_type=VentureType.DIGITAL_PRODUCT,
                                        artifact_dir=r"C:\Users\someone\x", bundle_path=r"C:\Users\someone\b.zip",
                                        published_url="https://example.github.io/p/", dry_run=True)])
     out = store.export_dashboard(dry_run=True, treasury_summary=TreasuryManager(store, []).summary())
     text = out.read_text(encoding="utf-8")
     assert "someone" not in text and "example.github.io" not in text
+    assert "AIzaOwnerSecret" not in text and '"status":"resolved"' in text.replace(" ", "")
+    assert store.load_human_requests()[0].human_reply == "AIzaOwnerSecret"  # the CEO still reads the reply
     assert store.load_ventures()[0].artifact_dir == r"C:\Users\someone\x"  # only the public copy is stripped

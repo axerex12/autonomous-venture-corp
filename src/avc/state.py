@@ -322,6 +322,8 @@ class StateStore:
         ventures = [v.model_copy(update={"artifact_dir": "", "bundle_path": "",
                                          "published_url": "" if v.dry_run else v.published_url}) for v in ventures]
         gpu_queue = [j.model_copy(update={"spec_path": "", "output_path": ""}) for j in gpu_queue]
+        # the owner's /resolve note can hold anything, a key included; the status still shows
+        human_requests = [r.model_copy(update={"human_reply": ""}) for r in human_requests]
         snapshot = DashboardSnapshot(
             dry_run=dry_run,
             company=company,
