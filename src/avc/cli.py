@@ -347,7 +347,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         except Exception as exc:  # noqa: BLE001
             reconciliation = {"healthy": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
         lock_status = SprintProcessLock.inspect(state_store.state_dir)
-        healthy = bool(validation.healthy and reconciliation.get("healthy", True) and not lock_status.stale)
+        healthy = bool(
+            validation.healthy
+            and reconciliation.get("ok", reconciliation.get("healthy", False))
+            and not lock_status.stale
+        )
         payload = {
             "healthy": healthy,
             "dry_run": settings.dry_run,

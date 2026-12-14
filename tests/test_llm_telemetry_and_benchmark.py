@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -133,7 +134,11 @@ def test_local_llm_isolation_preserved() -> None:
         build_local_llm(settings)
 
 
-def test_cli_benchmark_mock_llm_json(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_benchmark_mock_llm_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("AVC_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("AVC_DOCS_DIR", str(tmp_path / "docs"))
     rc = cli_main(["benchmark", "--mock-llm", "--json"])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)

@@ -133,6 +133,14 @@ def test_cli_health_and_migrate_on_isolated_state(
     assert bad_payload["healthy"] is False
     assert any(i["file"] == "ledger.json" and i["critical"] for i in bad_payload["issues"])
 
+    # Treasury reconciliation returning ok=False also fails health closed
+    (state_dir / "ledger.json").write_text("[]\n", encoding="utf-8")
+    monkeypatch.setattr("avc.treasury.TreasuryManager.reconcile", lambda self: {"ok": False, "issues": ["drift"]})
+    rc_drift = cli_main(["health"])
+    assert rc_drift == 1
+    drift_payload = json.loads(capsys.readouterr().out)
+    assert drift_payload["healthy"] is False
+
 
 def test_deployment_configs_have_healthcheck_lockfile_and_hardening() -> None:
     dockerfile = (REPO_ROOT / "deploy" / "Dockerfile").read_text(encoding="utf-8")
