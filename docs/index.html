@@ -3,56 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Autonomous Venture Corp — Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <title>Autonomous Venture Corp — Practice Studio</title>
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>Autonomous Venture Corp</h1>
-      <p class="subtitle">5-Agent Self-Funded Venture Engine (Free-Tier Gemini + Colab GPU Bursts)</p>
-    </div>
-    <div class="badges">
-      <span id="next-sprint-timer" class="badge" title="Hourly GitHub Actions schedule at the top of each hour UTC; runner queue may delay start">⏱ Next: --:--</span>
-      <span id="mode-badge" class="badge">LOADING</span>
-      <span id="status-badge" class="badge">...</span>
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <h1>Autonomous Venture Corp</h1>
+        <p class="subtitle">
+          A five-person AI team running a practice sprint every 3 hours on the owner's PC with a local model (Qwen4-35B-A3B in LM Studio).
+        </p>
+      </div>
+      <div class="header-badges">
+        <span id="mode-badge" class="badge">Loading</span>
+        <span id="status-badge" class="badge">Active</span>
+      </div>
     </div>
   </header>
 
-  <main class="grid">
-    <!-- Hero Office HQ + Synced Inspector -->
-    <section class="card full-width office-hq-card">
+  <main class="page-wrap">
+    <!-- Practice-run notice (in words, not only a badge) -->
+    <section id="practice-banner" class="practice-banner" aria-live="polite">
+      <strong>Practice run mode:</strong>
+      <span id="practice-banner-text">
+        Nothing is published, sold, or spent. Real-world actions (publishing, spending, self-improvement, deep-think) are skipped or recorded as practice only.
+      </span>
+    </section>
+
+    <!-- 1. Status Strip -->
+    <section class="status-strip" aria-label="Current Status">
+      <div class="stat-card">
+        <span class="stat-label">Run Mode</span>
+        <strong id="stat-mode" class="stat-value">Practice run</strong>
+        <span id="stat-mode-note" class="stat-note">Nothing published, sold, or spent</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Next Sprint</span>
+        <div class="stat-value-row">
+          <span id="next-sprint-timer" class="badge">Next Sprint: --:--:--</span>
+        </div>
+        <span class="stat-note">Every 3 hours (Europe/Helsinki)</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Model in Use</span>
+        <strong id="stat-model" class="stat-value">Qwen4-35B-A3B (local)</strong>
+        <span id="stat-gemini-note" class="stat-note">Free Gemini key: off</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Last Sprint Result</span>
+        <div class="stat-value-row">
+          <strong id="stat-last-status" class="stat-value">Waiting</strong>
+        </div>
+        <span id="stat-last-summary" class="stat-note">Waiting for snapshot...</span>
+      </div>
+    </section>
+
+    <!-- 2. The AI Office Replay -->
+    <section class="card office-card" aria-labelledby="heading-office">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-office">Office Replay</h2>
+          <p class="section-sub">Watch the team walk between desks, search posts, debate, and decide.</p>
+        </div>
+        <div class="toolbar-secondary">
+          <button type="button" class="btn btn-secondary" id="btn-voice" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2.5 6.2h2.8l3.5-3v9.6l-3.5-3H2.5V6.2z" />
+              <path d="M11.5 5.5l3 5m0-5l-3 5" />
+            </svg>
+            <span>Voice off</span>
+          </button>
+          <input id="voice-volume" type="range" min="0" max="1" step="0.05" value="0.35" title="Voice volume" aria-label="Voice volume" />
+          <button type="button" class="btn btn-secondary" id="btn-eco" aria-pressed="false" title="Pause canvas animation">
+            Pause animation
+          </button>
+          <button type="button" class="btn btn-secondary hidden" id="btn-demo-sprint">
+            Sample sprint
+          </button>
+        </div>
+      </div>
+
       <div class="office-toolbar">
         <div class="toolbar-group">
+          <label for="sprint-select" class="sr-only">Select Sprint</label>
           <select id="sprint-select" aria-label="Select Sprint"></select>
-          <button type="button" class="btn-icon" id="btn-prev" title="Previous Step">⏮</button>
-          <button type="button" class="btn" id="btn-play">▶ Play</button>
-          <button type="button" class="btn-icon" id="btn-next" title="Next Step">⏭</button>
-          <select id="speed-select" aria-label="Playback Speed">
-            <option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
+          <button type="button" class="btn-icon" id="btn-prev" title="Previous step" aria-label="Previous step">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M4 3.5v9M12 3.5L6.5 8 12 12.5V3.5z" />
+            </svg>
+          </button>
+          <button type="button" class="btn" id="btn-play">
+            <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M4.5 3.2l8 4.8-8 4.8V3.2z" />
+            </svg>
+            <span>Play</span>
+          </button>
+          <button type="button" class="btn-icon" id="btn-next" title="Next step" aria-label="Next step">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M12 3.5v9M4 3.5L9.5 8 4 12.5V3.5z" />
+            </svg>
+          </button>
+          <select id="speed-select" aria-label="Playback speed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
           </select>
-          <input id="step-scrubber" type="range" min="0" max="0" value="0" aria-label="Sprint Timeline Scrubber" />
           <span id="step-counter" class="meta-inline">0/0</span>
-        </div>
-        <div class="toolbar-group">
-          <button type="button" class="btn btn-secondary" id="btn-voice">🔇 Voice OFF</button>
-          <input id="voice-volume" type="range" min="0" max="1" step="0.05" value="0.35" title="Voice Volume" aria-label="Voice Volume" />
-          <button type="button" class="btn btn-secondary" id="btn-eco" title="Pause rendering to save CPU/GPU">⚡ Eco</button>
-          <button type="button" class="btn btn-secondary" id="btn-demo-sprint">✨ Demo Sprint</button>
         </div>
       </div>
 
       <div class="office-layout">
         <div class="office-stage-col">
           <div id="office-stage" class="office-stage">
+            <div id="office-pa" class="office-pa hidden" role="status" aria-live="polite"></div>
             <canvas id="office-canvas" width="480" height="270"></canvas>
             <div id="label-layer" class="label-layer"></div>
             <div id="bubble-layer" class="bubble-layer"></div>
           </div>
-          <div id="office-caption" class="office-caption">Click any person, the Strategy Whiteboard, or the GPU Rack to inspect.</div>
+
+          <div class="timeline-bar">
+            <input id="step-scrubber" type="range" min="0" max="0" value="0" aria-label="Sprint timeline scrubber" />
+            <div id="chapter-bar" class="chapter-bar" aria-label="Sprint stage chapters"></div>
+          </div>
+
+          <div id="office-caption" class="office-caption">Click any person, the strategy board, or the server rack to inspect.</div>
 
           <div id="character-card" class="character-card hidden">
             <div class="character-card-head">
@@ -61,8 +137,8 @@
                 <span id="char-title" class="meta-inline">Chief Executive</span>
               </div>
               <div class="btn-group">
-                <button type="button" class="btn btn-secondary" id="btn-hear-voice">🔊 Hear Voice</button>
-                <button type="button" class="btn-icon" id="btn-close-char" title="Close">✕</button>
+                <button type="button" class="btn btn-secondary" id="btn-hear-voice">Sample voice</button>
+                <button type="button" class="btn-icon" id="btn-close-char" title="Close" aria-label="Close character card">Close</button>
               </div>
             </div>
             <p id="char-bio" class="meta"></p>
@@ -70,11 +146,11 @@
           </div>
         </div>
 
-        <aside class="inspector-col">
-          <div class="inspector-tabs">
-            <button type="button" class="tab-btn active" data-tab="dialogue">💬 Dialogue</button>
-            <button type="button" class="tab-btn" data-tab="plans">📋 Plans &amp; Specs</button>
-            <button type="button" class="tab-btn" data-tab="trace">⚡ Trace</button>
+        <aside class="inspector-col" aria-label="Replay Transcript and Timing">
+          <div class="inspector-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="dialogue" role="tab" aria-selected="true">Transcript</button>
+            <button type="button" class="tab-btn" data-tab="plans" role="tab" aria-selected="false">Brief &amp; Plan</button>
+            <button type="button" class="tab-btn" data-tab="trace" role="tab" aria-selected="false">Timing</button>
           </div>
           <div id="tab-dialogue" class="tab-panel active"></div>
           <div id="tab-plans" class="tab-panel"></div>
@@ -83,89 +159,108 @@
       </div>
     </section>
 
-    <section class="card kpis">
-      <h2>Treasury &amp; Compute</h2>
-      <div class="kpi-row">
-        <div class="kpi">
-          <span class="label">Available Profit</span>
-          <strong id="kpi-balance">$0.00</strong>
+    <!-- 3. This Sprint in Plain Words -->
+    <section class="card" aria-labelledby="heading-sprint-plain">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-sprint-plain">This Sprint in Plain Words</h2>
+          <p id="sprint-plain-subtitle" class="section-sub">Synced with the selected sprint above.</p>
         </div>
-        <div class="kpi">
-          <span class="label">Total Earned</span>
-          <strong id="kpi-earned">$0.00</strong>
+        <span id="sprint-plain-badge" class="badge">Waiting</span>
+      </div>
+
+      <div class="how-starts-box">
+        <div class="how-starts-copy">
+          <strong>How a new venture starts:</strong>
+          <span>
+            Research must quote at least 2 different people with the same problem, word for word, from fetched posts. Independent checks confirm each post states a real need, that it is the same problem, and that the product fits. Then the owner approves in Telegram with <code>/resolve</code>.
+          </span>
         </div>
-        <div class="kpi">
-          <span class="label">Total Spent</span>
-          <strong id="kpi-spent">$0.00</strong>
-        </div>
-        <div class="kpi">
-          <span class="label">Colab CU Est.</span>
-          <strong id="kpi-cu">0.0 / 200</strong>
-        </div>
-        <div class="kpi">
-          <span class="label">LLM Calls Today</span>
-          <strong id="kpi-llm-calls">0 / 0 / 0</strong>
+        <div class="people-counter-box" aria-label="Verified people count">
+          <div class="people-dots" id="people-dots">
+            <span class="people-dot"></span>
+            <span class="people-dot"></span>
+          </div>
+          <strong id="people-count-label">Checking...</strong>
         </div>
       </div>
-      <p class="meta" id="meta-line">Waiting for first sprint snapshot...</p>
+
+      <div class="plain-grid">
+        <article class="inset-panel">
+          <h3>What research found</h3>
+          <p id="plain-research-summary" class="plain-body">No research brief recorded.</p>
+          <details id="plain-research-details" class="details-block hidden">
+            <summary>Read full research brief</summary>
+            <pre id="plain-research-full" class="pre-wrap"></pre>
+          </details>
+        </article>
+
+        <article class="inset-panel">
+          <h3>The CEO's choice and why</h3>
+          <div id="plain-decision-head" class="decision-headline">No decision recorded.</div>
+          <p id="plain-decision-rationale" class="plain-body"></p>
+        </article>
+
+        <article class="inset-panel">
+          <h3>What happened</h3>
+          <div id="plain-outcome-status" class="outcome-pill-row"></div>
+          <p id="plain-outcome-summary" class="plain-body">No outcome recorded.</p>
+          <div id="plain-dry-run-actions" class="meta"></div>
+        </article>
+      </div>
+
+      <div class="sprint-went-strip" aria-label="How this sprint went">
+        <div class="went-item">
+          <span class="went-label">LLM Calls &amp; Models</span>
+          <div id="went-models" class="went-val">None recorded</div>
+        </div>
+        <div class="went-item">
+          <span class="went-label">Provider Failures</span>
+          <div id="went-failures" class="went-val">None</div>
+        </div>
+        <div class="went-item">
+          <span class="went-label">Research Sources</span>
+          <div id="went-sources" class="went-val">Not recorded</div>
+        </div>
+        <div class="went-item">
+          <span class="went-label">Skipped (Practice Run)</span>
+          <div id="went-skipped" class="went-val">None</div>
+        </div>
+      </div>
+
+      <details id="plain-debate-details" class="details-block">
+        <summary id="plain-debate-summary">Boardroom debate turns (0)</summary>
+        <div id="boardroom-messages" class="list compact-list"></div>
+      </details>
     </section>
 
-    <section class="card">
-      <div class="card-header">
-        <h2>Colab GPU Burst Queue</h2>
-        <a id="colab-link" class="btn hidden" target="_blank" rel="noopener noreferrer">Launch Colab Worker</a>
-      </div>
-      <div id="gpu-queue-list" class="list"></div>
-    </section>
-
-    <section class="card full-width">
-      <div class="card-header">
-        <h2>Company Scaling &amp; Specialist Roster</h2>
-        <span id="scaling-tier-badge" class="badge">FREE</span>
-      </div>
-      <div class="kpi-row">
-        <div class="kpi">
-          <span class="label">Model Tier</span>
-          <strong id="scaling-model-tier">free</strong>
+    <!-- 4. Owner Requests -->
+    <section class="card" aria-labelledby="heading-requests">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-requests">Owner Requests</h2>
+          <p class="section-sub">Questions or approvals sent to the owner in Telegram.</p>
         </div>
-        <div class="kpi">
-          <span class="label">Max Active Ventures</span>
-          <strong id="scaling-max-ventures">3</strong>
-        </div>
-        <div class="kpi">
-          <span class="label">Gemini Prepaid</span>
-          <strong id="scaling-gemini-prepaid">$0.00</strong>
-        </div>
-        <div class="kpi">
-          <span class="label">Colab Prepaid</span>
-          <strong id="scaling-colab-prepaid">$0.00</strong>
-        </div>
-        <div class="kpi">
-          <span class="label">RunPod Credit</span>
-          <strong id="scaling-runpod-credit">$0.00</strong>
-        </div>
-      </div>
-      <h3 class="subhead">Active Specialist Agents</h3>
-      <div id="specialist-roster-list" class="list"></div>
-    </section>
-
-    <section class="card full-width">
-      <div class="card-header">
-        <h2>Action Needed from Owner (Agent Requests)</h2>
-        <span id="requests-badge" class="badge">0 OPEN</span>
+        <span id="requests-badge" class="badge">0 open</span>
       </div>
       <div id="human-requests-list" class="list"></div>
+      <details id="resolved-requests-details" class="details-block hidden">
+        <summary id="resolved-requests-summary">Past resolved or declined requests</summary>
+        <div id="human-requests-history" class="list compact-list"></div>
+      </details>
     </section>
 
-    <section class="card full-width">
-      <div class="card-header">
-        <h2>Venture Portfolio</h2>
-        <div class="btn-group">
-          <a class="btn" href="./products/">Browse Live Product Demos</a>
-          <a class="btn btn-secondary" href="./experiments/">Browse Experiments Lab</a>
+    <!-- 5. Ventures -->
+    <section class="card" aria-labelledby="heading-ventures">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-ventures">Ventures</h2>
+          <p class="section-sub">Each venture moves one phase per sprint: spec, build_core, build_polish, launch_page, post_launch.</p>
         </div>
+        <span id="ventures-count-badge" class="badge">0 ventures</span>
       </div>
-      <div class="table-wrap">
+      <div id="ventures-empty" class="empty-note hidden">No ventures in the portfolio yet.</div>
+      <div id="ventures-table-wrap" class="table-wrap hidden">
         <table>
           <thead>
             <tr>
@@ -184,27 +279,93 @@
       </div>
     </section>
 
-    <section class="card full-width">
-      <h2>Company Playbook &amp; Lessons Learned</h2>
+    <!-- 6. Playbook Lessons -->
+    <section class="card" aria-labelledby="heading-playbook">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-playbook">Playbook Lessons</h2>
+          <p class="section-sub">Patterns and takeaways carried forward between sprints.</p>
+        </div>
+      </div>
       <div id="playbook-patterns" class="playbook-grid"></div>
+      <h3 class="subhead">Recent Lessons</h3>
       <div id="playbook-lessons" class="list"></div>
     </section>
 
-    <section class="card full-width">
-      <h2>Latest Boardroom Transcript</h2>
-      <div id="boardroom-summary" class="boardroom-summary"></div>
-      <div id="boardroom-messages" class="list"></div>
+    <!-- 7. Treasury and Ledger (+ secondary Colab GPU Queue) -->
+    <section class="card" aria-labelledby="heading-treasury">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-treasury">Treasury and Ledger</h2>
+          <p id="treasury-note" class="section-sub">Starting budget is $0.00. Nothing is spent or earned during practice runs.</p>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <span class="label">Available Balance</span>
+          <strong id="kpi-balance">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Total Earned</span>
+          <strong id="kpi-earned">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Total Spent</span>
+          <strong id="kpi-spent">$0.00</strong>
+        </div>
+        <div class="kpi">
+          <span class="label">Sprints Recorded</span>
+          <strong id="kpi-sprints">0</strong>
+        </div>
+      </div>
+
+      <h3 class="subhead">Recent Ledger</h3>
+      <div id="ledger-list" class="list"></div>
+
+      <div class="secondary-subpanel">
+        <div class="card-head-row">
+          <div>
+            <h3 class="subhead no-top">Colab GPU Queue</h3>
+            <p id="gpu-queue-note" class="section-sub">In a practice run, no Colab worker ever reads this queue.</p>
+          </div>
+          <a id="colab-link" class="btn btn-secondary hidden" target="_blank" rel="noopener noreferrer">Open Colab Notebook</a>
+        </div>
+        <div id="gpu-queue-list" class="list compact-list"></div>
+      </div>
     </section>
 
-    <section class="card full-width">
-      <h2>Recent Treasury Ledger</h2>
-      <div id="ledger-list" class="list"></div>
+    <!-- 8. Team and Scorecards -->
+    <section class="card" aria-labelledby="heading-team">
+      <div class="card-head-row">
+        <div>
+          <h2 id="heading-team">Team and Scorecards</h2>
+          <p class="section-sub">Five core roles plus hired specialists.</p>
+        </div>
+        <span id="scaling-tier-badge" class="badge">Free tier</span>
+      </div>
+
+      <div id="core-team-grid" class="team-grid"></div>
+
+      <div class="config-strip">
+        <span>Model tier: <strong id="scaling-model-tier">free</strong></span>
+        <span>Max active ventures: <strong id="scaling-max-ventures">3</strong></span>
+        <span>Gemini free key: <strong id="scaling-gemini-free">off</strong></span>
+        <span>Colab CU est.: <strong id="kpi-cu">0.0 / 200</strong></span>
+      </div>
+
+      <h3 class="subhead">Active Specialists</h3>
+      <div id="specialist-roster-list" class="list"></div>
     </section>
   </main>
 
-  <script src="roster.js?v=8"></script>
-  <script src="okami_voice.js?v=8"></script>
-  <script src="office_canvas.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <footer class="site-footer">
+    <span id="meta-line">Waiting for snapshot...</span>
+  </footer>
+
+  <script src="roster.js?v=9"></script>
+  <script src="okami_voice.js?v=9"></script>
+  <script src="office_canvas.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

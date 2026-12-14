@@ -1,12 +1,122 @@
 function fmtMoney(cents) {
-  return `$${((cents || 0) / 100).toFixed(2)}`;
+  return `$${((Number(cents) || 0) / 100).toFixed(2)}`;
 }
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
+}
+
+function clear(node) {
+  if (node) node.replaceChildren();
+}
+
+function setText(id, text) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = text;
+}
+
+function safeHttpsUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  return /^https:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+function externalLink(label, rawUrl, className) {
+  const url = safeHttpsUrl(rawUrl);
+  if (!url) return null;
+  const a = el("a", className || "", label);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function formatDateShort(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+}
+
+function isDryRunSkipped(sprint) {
+  if (!sprint || typeof sprint.outcome_summary !== "string") return false;
+  return /^Dry-run:/i.test(sprint.outcome_summary.trim());
+}
+
+const ACTION_LABELS = {
+  launch_venture: "Launch new venture",
+  advance_venture: "Advance venture",
+  self_improve: "Self-improve codebase",
+  request_deep_think: "Request deep-think analysis",
+  request_human_help: "Ask owner for help",
+  hold_and_monitor: "Hold and monitor",
+  reinvest_treasury: "Reinvest treasury",
+  retire_venture: "Retire venture",
+  hire_specialist: "Hire specialist",
+  fire_specialist: "Fire specialist",
+};
+
+function humanizeAction(action) {
+  if (!action) return "No decision";
+  return ACTION_LABELS[action] || String(action).replace(/_/g, " ");
+}
+
+const SOURCE_LABELS = {
+  pain_search: "Ask HN",
+  pain_github: "GitHub issues",
+  pain_stackexchange: "Stack Exchange",
+  pain_lobsters: "Lobsters",
+  hacker_news: "HN front page",
+  github_trending: "GitHub trending",
+  product_hunt: "Product Hunt",
+  google_trends: "Google Trends",
+  second_person_search: "Second-person search",
+};
+
+function humanizeSourceName(key) {
+  return SOURCE_LABELS[key] || String(key).replace(/_/g, " ");
+}
+
+function extractPeopleProgress(sprint, humanRequests) {
+  if (!sprint || typeof sprint !== "object") {
+    return { found: null, needed: 2, label: "Not recorded in this sprint", unavailable: false };
+  }
+  const events = Array.isArray(sprint.events) ? sprint.events : [];
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const ev = events[i];
+    if (!ev) continue;
+    const text = String(ev.text || "");
+    const m = text.match(/has\s+(\d+)\s+verified\s+quote/i);
+    if (m) {
+      const n = Number(m[1]);
+      return { found: n, needed: 2, label: `${n} of 2 people found`, unavailable: false };
+    }
+    if (/demand research is unavailable/i.test(text)) {
+      return { found: 0, needed: 2, label: "Demand research unavailable", unavailable: true };
+    }
+  }
+  if (sprint.decision && sprint.decision.action === "launch_venture") {
+    return { found: 2, needed: 2, label: "2 of 2 people found", unavailable: false };
+  }
+  const hasMatchReq = (Array.isArray(humanRequests) ? humanRequests : []).some(
+    (r) => r && String(r.dedupe_key || "").startsWith("same_problem_match:")
+  );
+  if (hasMatchReq) {
+    return { found: 2, needed: 2, label: "2 of 2 people found", unavailable: false };
+  }
+  return { found: null, needed: 2, label: "Not recorded in this sprint", unavailable: false };
+}
+
+function firstCleanSentence(text, maxLen) {
+  const clean = String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[#*`>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return "";
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
 }
 
 let dashboardData = null;
@@ -14,21 +124,75 @@ let sprintsList = [];
 let activeSprint = null;
 let officeEngine = null;
 let selectedCharacterProfile = null;
+let activeChapters = [];
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function setButtonIcon(btn, iconName, labelText) {
+  clear(btn);
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  if (iconName === "play") {
+    svg.setAttribute("fill", "currentColor");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", "M4.5 3.2l8 4.8-8 4.8V3.2z");
+    svg.appendChild(p);
+  } else if (iconName === "pause") {
+    svg.setAttribute("fill", "currentColor");
+    const r1 = document.createElementNS(SVG_NS, "rect");
+    r1.setAttribute("x", "4");
+    r1.setAttribute("y", "3");
+    r1.setAttribute("width", "3");
+    r1.setAttribute("height", "10");
+    const r2 = document.createElementNS(SVG_NS, "rect");
+    r2.setAttribute("x", "9");
+    r2.setAttribute("y", "3");
+    r2.setAttribute("width", "3");
+    r2.setAttribute("height", "10");
+    svg.appendChild(r1);
+    svg.appendChild(r2);
+  } else if (iconName === "voice-on") {
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.5");
+    const p1 = document.createElementNS(SVG_NS, "path");
+    p1.setAttribute("d", "M2.5 6.2h2.8l3.5-3v9.6l-3.5-3H2.5V6.2z");
+    const p2 = document.createElementNS(SVG_NS, "path");
+    p2.setAttribute("d", "M11.2 5.2a3.5 3.5 0 010 5.6M13 3.6a5.8 5.8 0 010 8.8");
+    svg.appendChild(p1);
+    svg.appendChild(p2);
+  } else if (iconName === "voice-off") {
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.5");
+    const p1 = document.createElementNS(SVG_NS, "path");
+    p1.setAttribute("d", "M2.5 6.2h2.8l3.5-3v9.6l-3.5-3H2.5V6.2z");
+    const p2 = document.createElementNS(SVG_NS, "path");
+    p2.setAttribute("d", "M11.5 5.5l3 5m0-5l-3 5");
+    svg.appendChild(p1);
+    svg.appendChild(p2);
+  }
+  btn.appendChild(svg);
+  btn.appendChild(el("span", "", labelText));
+}
 
 async function loadDashboard() {
   try {
     const res = await fetch("./data/dashboard.json", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    dashboardData = data;
-    render(data);
-    initOfficeFromData(data);
+    dashboardData = data && typeof data === "object" ? data : {};
+    render(dashboardData);
+    initOfficeFromData(dashboardData);
   } catch (err) {
-    document.getElementById("meta-line").textContent =
-      "No dashboard.json snapshot found yet. Run `avc sprint --dry-run --mock-llm` to generate one.";
-    if (window.AVCRoster && officeEngine) {
-      const demo = window.AVCRoster.buildOfflineDemoSprint();
-      loadSprintIntoOffice(demo, []);
+    dashboardData = {};
+    render({});
+    initOfficeFromData({});
+    const metaEl = document.getElementById("meta-line");
+    if (metaEl) {
+      metaEl.textContent = "Could not load ./data/dashboard.json. Showing empty-state placeholders and sample preview.";
     }
   }
 }
@@ -39,6 +203,7 @@ function ensureOfficeEngine() {
   const labelLayer = document.getElementById("label-layer");
   const bubbleLayer = document.getElementById("bubble-layer");
   const captionEl = document.getElementById("office-caption");
+  const paEl = document.getElementById("office-pa");
   if (!canvas || !window.AVCOffice) return null;
 
   officeEngine = window.AVCOffice.create({
@@ -46,14 +211,21 @@ function ensureOfficeEngine() {
     labelLayer,
     bubbleLayer,
     captionEl,
-    onStepChange: (idx, ev, events) => {
+    paEl,
+    onSprintLoaded: (events, chapters) => {
+      activeChapters = chapters || [];
+      renderChapterBar(activeChapters, 0);
+    },
+    onStepChange: (idx, ev, events, chapters) => {
+      activeChapters = chapters || activeChapters;
       syncTransportUI(idx, events);
+      renderChapterBar(activeChapters, idx);
       renderDialogueTab(events, idx);
       renderTraceTab(events, idx);
     },
     onPlayStateChange: (playing) => {
       const btn = document.getElementById("btn-play");
-      if (btn) btn.textContent = playing ? "⏸ Pause" : "▶ Play";
+      if (btn) setButtonIcon(btn, playing ? "pause" : "play", playing ? "Pause" : "Play");
     },
     onSelectCharacter: (profile) => {
       openCharacterCard(profile);
@@ -78,16 +250,20 @@ function initOfficeFromData(data) {
 
   sprintsList = recent;
   const sel = document.getElementById("sprint-select");
+  const demoBtn = document.getElementById("btn-demo-sprint");
+
   if (sel) {
-    sel.innerHTML = "";
+    clear(sel);
     if (recent.length === 0) {
-      const opt = el("option", "", "No sprints yet (try Demo)");
+      const opt = el("option", "", "No sprints recorded yet");
       opt.value = "";
       sel.appendChild(opt);
     } else {
       recent.forEach((sp, idx) => {
-        const title = sp.decision && sp.decision.title ? ` — ${sp.decision.title}` : "";
-        const opt = el("option", "", `${sp.sprint_id}${title}`);
+        if (!sp) return;
+        const dTitle = sp.decision && (sp.decision.title || sp.decision.improve_title || humanizeAction(sp.decision.action));
+        const suffix = dTitle ? ` — ${dTitle}` : (sp.status ? ` — ${sp.status}` : "");
+        const opt = el("option", "", `${sp.sprint_id || "sprint"}${suffix}`);
         opt.value = String(idx);
         sel.appendChild(opt);
       });
@@ -95,20 +271,31 @@ function initOfficeFromData(data) {
   }
 
   if (recent.length > 0) {
-    loadSprintIntoOffice(recent[0], data.ventures || []);
-  } else if (window.AVCRoster) {
-    loadSprintIntoOffice(window.AVCRoster.buildOfflineDemoSprint(), []);
+    if (demoBtn) demoBtn.classList.add("hidden");
+    selectSprint(recent[0]);
+  } else {
+    if (demoBtn) demoBtn.classList.remove("hidden");
+    if (window.AVCRoster) {
+      selectSprint(window.AVCRoster.buildOfflineDemoSprint());
+    } else {
+      renderSprintPlainWords(null);
+    }
   }
 }
 
-function loadSprintIntoOffice(sprint, ventures) {
-  const engine = ensureOfficeEngine();
-  if (!engine || !sprint) return;
+function selectSprint(sprint) {
   activeSprint = sprint;
+  const engine = ensureOfficeEngine();
+  const ventures = (dashboardData && dashboardData.ventures) || [];
   const cfg = (dashboardData && dashboardData.company_config) || {};
   const gpuQ = (dashboardData && dashboardData.gpu_queue) || [];
-  engine.loadSprint(sprint, ventures || (dashboardData ? dashboardData.ventures : []), cfg, gpuQ);
-  renderPlansTab(sprint, ventures || (dashboardData ? dashboardData.ventures : []));
+  const isDryRun = dashboardData && dashboardData.dry_run !== undefined ? Boolean(dashboardData.dry_run) : true;
+
+  if (engine && sprint) {
+    engine.loadSprint(sprint, ventures, cfg, gpuQ, isDryRun);
+  }
+  renderPlansTab(sprint, ventures);
+  renderSprintPlainWords(sprint);
 }
 
 function syncTransportUI(idx, events) {
@@ -124,9 +311,31 @@ function syncTransportUI(idx, events) {
   }
 }
 
+function renderChapterBar(chapters, activeIdx) {
+  const bar = document.getElementById("chapter-bar");
+  if (!bar) return;
+  clear(bar);
+  if (!chapters || chapters.length === 0) return;
+
+  chapters.forEach((ch) => {
+    const isActive = activeIdx >= ch.firstIndex && activeIdx <= ch.lastIndex;
+    const btn = el("button", `chapter-btn${isActive ? " active" : ""}`, ch.label);
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      if (officeEngine) {
+        officeEngine.pause();
+        officeEngine.seekTo(ch.firstIndex);
+      }
+    });
+    bar.appendChild(btn);
+  });
+}
+
 function activateInspectorTab(tabName) {
   document.querySelectorAll(".tab-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.tab === tabName);
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
   });
   document.querySelectorAll(".tab-panel").forEach((p) => {
     p.classList.toggle("active", p.id === `tab-${tabName}`);
@@ -136,23 +345,44 @@ function activateInspectorTab(tabName) {
 function renderDialogueTab(events, activeIdx) {
   const panel = document.getElementById("tab-dialogue");
   if (!panel) return;
-  panel.innerHTML = "";
+  clear(panel);
   if (!events || events.length === 0) {
-    panel.appendChild(el("div", "meta", "No sprint events yet."));
+    panel.appendChild(el("div", "empty-note", "No sprint events yet."));
     return;
   }
 
+  const activeEv = events[activeIdx];
+  if (activeEv) {
+    const isSys = window.AVCRoster && window.AVCRoster.isSystemNoticeEvent(activeEv);
+    const fullBox = el("div", "active-event-full");
+    const who = isSys
+      ? "AVC System Check"
+      : (() => {
+          const p = window.AVCRoster.resolveCharacter(activeEv.actor_role, activeEv.specialist_name, null);
+          return `${p.name} (${p.title})`;
+        })();
+    fullBox.appendChild(el("div", "feed-head", `${who} — ${activeEv.title || activeEv.kind}`));
+    fullBox.appendChild(el("div", "", activeEv.text || activeEv.detail || activeEv.title || ""));
+    panel.appendChild(fullBox);
+  }
+
   events.forEach((ev, idx) => {
+    const isSys = window.AVCRoster && window.AVCRoster.isSystemNoticeEvent(ev);
     const profile = window.AVCRoster.resolveCharacter(ev.actor_role, ev.specialist_name, null);
-    const card = el("div", `feed-item${idx === activeIdx ? " active" : ""}`);
-    card.style.borderLeftColor = profile.look.accent || "#38bdf8";
+    const card = el(
+      "div",
+      `feed-item${idx === activeIdx ? " active" : ""}${isSys ? " system-notice" : ""}`
+    );
+    if (!isSys) {
+      card.style.borderLeftColor = profile.look.accent || "#355c7d";
+    }
 
     const head = el("div", "feed-head");
-    head.appendChild(el("span", "", `${profile.name} (${profile.title})`));
-    head.appendChild(el("span", "", `#${idx + 1} · ${ev.kind}`));
+    head.appendChild(el("span", "", isSys ? "AVC system check" : `${profile.name} (${profile.title})`));
+    head.appendChild(el("span", "", `#${idx + 1} · ${ev.kind || "event"}`));
     card.appendChild(head);
 
-    card.appendChild(el("div", "", ev.text || ev.title));
+    card.appendChild(el("div", "", firstCleanSentence(ev.text || ev.title || "", 150)));
     card.addEventListener("click", () => {
       if (officeEngine) {
         officeEngine.pause();
@@ -169,89 +399,83 @@ function renderDialogueTab(events, activeIdx) {
 function renderPlansTab(sprint, ventures) {
   const panel = document.getElementById("tab-plans");
   if (!panel) return;
-  panel.innerHTML = "";
+  clear(panel);
 
   if (!sprint) {
-    panel.appendChild(el("div", "meta", "Select a sprint to inspect plans & specs."));
+    panel.appendChild(el("div", "empty-note", "Select a sprint to inspect its brief and decision."));
     return;
   }
 
   if (sprint.decision) {
     const d = sprint.decision;
     const decBox = el("div", "item");
-    decBox.appendChild(el("div", "item-head", `CEO PLAN · ${d.action.toUpperCase()}`));
-    decBox.appendChild(el("strong", "", d.title || d.improve_title || d.action));
+    decBox.appendChild(el("div", "item-head", `CEO Choice — ${humanizeAction(d.action)}`));
+    decBox.appendChild(el("strong", "", d.title || d.improve_title || humanizeAction(d.action)));
     if (d.thesis) decBox.appendChild(el("div", "meta", `Thesis: ${d.thesis}`));
-    if (d.rationale) decBox.appendChild(el("div", "meta", `Rationale: ${d.rationale}`));
+    if (d.rationale) decBox.appendChild(el("div", "meta", `Why: ${d.rationale}`));
     panel.appendChild(decBox);
+  } else {
+    panel.appendChild(el("div", "empty-note", "No CEO decision was reached in this sprint."));
   }
 
   if (sprint.research_brief) {
     const resBox = el("div", "item");
-    resBox.appendChild(el("div", "item-head", "RESEARCH BRIEF"));
-    resBox.appendChild(el("div", "", sprint.research_brief.slice(0, 650) + (sprint.research_brief.length > 650 ? "..." : "")));
+    resBox.appendChild(el("div", "item-head", "Research Brief"));
+    resBox.appendChild(el("div", "", firstCleanSentence(sprint.research_brief, 550)));
     panel.appendChild(resBox);
-  }
-
-  // Venture Phase Kanban
-  const vList = ventures || [];
-  if (vList.length > 0) {
-    const phases = ["spec", "build_core", "build_polish", "launch_page", "published"];
-    const kanban = el("div", "kanban-row");
-    phases.forEach((ph) => {
-      const col = el("div", "kanban-col");
-      col.appendChild(el("h4", "", ph.replace("_", " ")));
-      vList
-        .filter((v) => (v.status === "published" ? "published" : v.phase) === ph)
-        .slice(-4)
-        .forEach((v) => {
-          col.appendChild(el("div", "kanban-pill", v.title));
-        });
-      kanban.appendChild(col);
-    });
-    panel.appendChild(kanban);
   }
 
   if (Array.isArray(sprint.market_signals) && sprint.market_signals.length > 0) {
     const sigBox = el("div", "item");
-    sigBox.appendChild(el("div", "item-head", `MARKET SIGNALS (${sprint.market_signals.length})`));
-    sprint.market_signals.slice(0, 5).forEach((s) => {
-      const row = el("div", "meta", `• [${s.source}] ${s.title}`);
-      sigBox.appendChild(row);
+    sigBox.appendChild(el("div", "item-head", `Fetched Signals (${sprint.market_signals.length})`));
+    sprint.market_signals.slice(0, 6).forEach((s) => {
+      if (!s) return;
+      sigBox.appendChild(el("div", "meta", `[${humanizeSourceName(s.source || "web")}] ${s.title || ""}`));
     });
     panel.appendChild(sigBox);
+  }
+
+  const vList = Array.isArray(ventures) ? ventures : [];
+  if (vList.length > 0) {
+    const vBox = el("div", "item");
+    vBox.appendChild(el("div", "item-head", `Active Portfolio (${vList.length})`));
+    vList.slice(-4).forEach((v) => {
+      vBox.appendChild(el("div", "meta", `${v.title || "Venture"} — ${v.phase || "spec"} (${v.status || "active"})`));
+    });
+    panel.appendChild(vBox);
   }
 }
 
 function renderTraceTab(events, activeIdx) {
   const panel = document.getElementById("tab-trace");
   if (!panel) return;
-  panel.innerHTML = "";
+  clear(panel);
   if (!events || events.length === 0) {
-    panel.appendChild(el("div", "meta", "No execution trace recorded."));
+    panel.appendChild(el("div", "empty-note", "No timing trace recorded."));
     return;
   }
 
-  const maxMs = Math.max(100, ...events.map((e) => e.duration_ms || 0));
+  const maxMs = Math.max(100, ...events.map((e) => Number(e.duration_ms || 0)));
   events.forEach((ev, idx) => {
+    const isSys = window.AVCRoster && window.AVCRoster.isSystemNoticeEvent(ev);
     const profile = window.AVCRoster.resolveCharacter(ev.actor_role, ev.specialist_name, null);
     const card = el("div", `feed-item${idx === activeIdx ? " active" : ""}`);
     const head = el("div", "feed-head");
-    head.appendChild(el("span", "", `${ev.kind} · ${profile.name}`));
+    head.appendChild(el("span", "", `${ev.kind || "step"} · ${isSys ? "AVC system" : profile.name}`));
     head.appendChild(el("span", "", `${ev.duration_ms || 0} ms${ev.model ? ` · ${ev.model}` : ""}`));
     card.appendChild(head);
-    card.appendChild(el("div", "", ev.title));
+    card.appendChild(el("div", "", ev.title || ev.kind || ""));
 
     const barWrap = el("div", "trace-bar-wrap");
     const bar = el("div", "trace-bar");
     const pct = ev.duration_ms > 0 ? Math.max(6, Math.round((ev.duration_ms / maxMs) * 100)) : 8;
     bar.style.width = `${pct}%`;
-    bar.style.background = profile.look.accent || "#38bdf8";
+    bar.style.background = isSys ? "#8a5f1a" : (profile.look.accent || "#355c7d");
     barWrap.appendChild(bar);
     card.appendChild(barWrap);
 
     if (ev.detail && idx === activeIdx) {
-      card.appendChild(el("div", "meta", ev.detail.slice(0, 320)));
+      card.appendChild(el("div", "meta", firstCleanSentence(ev.detail, 280)));
     }
     card.addEventListener("click", () => {
       if (officeEngine) {
@@ -263,21 +487,220 @@ function renderTraceTab(events, activeIdx) {
   });
 }
 
+function renderSprintPlainWords(sprint) {
+  const subtitle = document.getElementById("sprint-plain-subtitle");
+  const badge = document.getElementById("sprint-plain-badge");
+  const peopleDots = document.getElementById("people-dots");
+  const peopleLabel = document.getElementById("people-count-label");
+  const resSummary = document.getElementById("plain-research-summary");
+  const resDetails = document.getElementById("plain-research-details");
+  const resFull = document.getElementById("plain-research-full");
+  const decHead = document.getElementById("plain-decision-head");
+  const decRationale = document.getElementById("plain-decision-rationale");
+  const outStatus = document.getElementById("plain-outcome-status");
+  const outSummary = document.getElementById("plain-outcome-summary");
+  const dryRunActionsEl = document.getElementById("plain-dry-run-actions");
+  const wentModels = document.getElementById("went-models");
+  const wentFailures = document.getElementById("went-failures");
+  const wentSources = document.getElementById("went-sources");
+  const wentSkipped = document.getElementById("went-skipped");
+  const debateSummary = document.getElementById("plain-debate-summary");
+  const msgList = document.getElementById("boardroom-messages");
+
+  if (!sprint) {
+    if (subtitle) subtitle.textContent = "No sprint selected.";
+    if (badge) {
+      badge.textContent = "None";
+      badge.className = "badge";
+    }
+    if (peopleLabel) peopleLabel.textContent = "Not recorded";
+    if (resSummary) resSummary.textContent = "No research brief recorded.";
+    if (resDetails) resDetails.classList.add("hidden");
+    if (decHead) decHead.textContent = "No decision recorded.";
+    if (decRationale) decRationale.textContent = "";
+    if (outStatus) clear(outStatus);
+    if (outSummary) outSummary.textContent = "No outcome recorded.";
+    if (dryRunActionsEl) dryRunActionsEl.textContent = "";
+    if (wentModels) wentModels.textContent = "None recorded";
+    if (wentFailures) wentFailures.textContent = "None";
+    if (wentSources) wentSources.textContent = "Not recorded";
+    if (wentSkipped) wentSkipped.textContent = "None";
+    if (debateSummary) debateSummary.textContent = "Boardroom debate turns (0)";
+    if (msgList) clear(msgList);
+    return;
+  }
+
+  const skippedDryRun = isDryRunSkipped(sprint);
+  const statusText = skippedDryRun ? "Skipped (practice run)" : (sprint.status || "unknown");
+  if (subtitle) {
+    subtitle.textContent = `${sprint.sprint_id || "Sprint"} · Started ${formatDateShort(sprint.started_at)}`;
+  }
+  if (badge) {
+    badge.textContent = statusText;
+    badge.className = `badge ${
+      skippedDryRun
+        ? "warn"
+        : sprint.status === "completed"
+        ? "ok"
+        : sprint.status === "local_llm_error" || sprint.status === "error"
+        ? "err"
+        : "warn"
+    }`;
+  }
+
+  // People progress counter
+  const reqs = (dashboardData && dashboardData.human_requests) || [];
+  const people = extractPeopleProgress(sprint, reqs);
+  if (peopleDots) {
+    clear(peopleDots);
+    for (let i = 0; i < 2; i += 1) {
+      const filled = typeof people.found === "number" && i < people.found;
+      peopleDots.appendChild(el("span", `people-dot${filled ? " filled" : ""}`));
+    }
+  }
+  if (peopleLabel) {
+    peopleLabel.textContent = people.label;
+  }
+
+  // What research found
+  if (sprint.research_brief) {
+    if (resSummary) resSummary.textContent = firstCleanSentence(sprint.research_brief, 280);
+    if (resFull) resFull.textContent = sprint.research_brief;
+    if (resDetails) resDetails.classList.remove("hidden");
+  } else {
+    if (resSummary) resSummary.textContent = "No research brief recorded for this sprint.";
+    if (resDetails) resDetails.classList.add("hidden");
+  }
+
+  // CEO's choice and why
+  if (sprint.decision && typeof sprint.decision === "object") {
+    const d = sprint.decision;
+    const actionName = humanizeAction(d.action);
+    const titlePart = d.title || d.improve_title ? `: ${d.title || d.improve_title}` : "";
+    if (decHead) decHead.textContent = `${actionName}${titlePart}`;
+    if (decRationale) decRationale.textContent = d.rationale || d.thesis || "No rationale recorded.";
+  } else {
+    if (decHead) decHead.textContent = "No decision reached";
+    if (decRationale) {
+      decRationale.textContent =
+        sprint.status === "local_llm_error"
+          ? "The sprint stopped early because the local model returned an error."
+          : "No CEO decision was recorded for this sprint.";
+    }
+  }
+
+  // What happened
+  if (outStatus) {
+    clear(outStatus);
+    if (skippedDryRun) {
+      outStatus.appendChild(el("span", "badge warn", "Skipped (practice run)"));
+    } else if (sprint.status === "completed") {
+      outStatus.appendChild(el("span", "badge ok", "Completed"));
+    } else {
+      outStatus.appendChild(el("span", "badge err", sprint.status || "Stopped"));
+    }
+  }
+  if (outSummary) {
+    outSummary.textContent = sprint.outcome_summary || "No outcome summary recorded.";
+  }
+  const dryActions = Array.isArray(sprint.dry_run_actions) ? sprint.dry_run_actions : [];
+  if (dryRunActionsEl) {
+    dryRunActionsEl.textContent =
+      dryActions.length > 0 ? `Practice-run note: ${dryActions.join(" · ")}` : "";
+  }
+
+  // "How this sprint went" strip
+  if (wentModels) {
+    const usage = sprint.model_usage && typeof sprint.model_usage === "object"
+      ? Object.entries(sprint.model_usage).map(([m, c]) => `${m} (${c})`).join(", ")
+      : "";
+    const calls = sprint.llm_calls_used !== undefined ? `${sprint.llm_calls_used} calls` : "";
+    wentModels.textContent = [calls, usage].filter(Boolean).join(" · ") || "None recorded";
+  }
+
+  if (wentFailures) {
+    const fails = Array.isArray(sprint.provider_failures) ? sprint.provider_failures : [];
+    if (fails.length === 0) {
+      wentFailures.textContent = "None";
+    } else {
+      wentFailures.textContent = fails
+        .map((f) => `${f.provider || "model"}:${f.model || ""} (${f.error_type || "error"})`)
+        .join("; ");
+    }
+  }
+
+  if (wentSources) {
+    const srcObj = sprint.research_sources && typeof sprint.research_sources === "object"
+      ? sprint.research_sources
+      : null;
+    if (!srcObj || Object.keys(srcObj).length === 0) {
+      wentSources.textContent = "Not recorded";
+    } else {
+      const entries = Object.entries(srcObj);
+      const okCount = entries.filter(([, v]) => v === "ok").length;
+      const issues = entries
+        .filter(([, v]) => v !== "ok")
+        .map(([k, v]) => `${humanizeSourceName(k)}: ${String(v).split("\n")[0].slice(0, 48)}`);
+      const summary = `${okCount}/${entries.length} sources ok`;
+      wentSources.textContent = issues.length > 0 ? `${summary} (${issues.join("; ")})` : summary;
+    }
+  }
+
+  if (wentSkipped) {
+    if (dryActions.length > 0) {
+      wentSkipped.textContent = dryActions.join("; ");
+    } else if (skippedDryRun) {
+      wentSkipped.textContent = sprint.outcome_summary;
+    } else {
+      wentSkipped.textContent = "None";
+    }
+  }
+
+  // Debate turns (collapsible)
+  const msgs = Array.isArray(sprint.messages) ? sprint.messages : [];
+  if (debateSummary) {
+    debateSummary.textContent = `Boardroom debate turns (${msgs.length})`;
+  }
+  if (msgList) {
+    clear(msgList);
+    if (msgs.length === 0) {
+      msgList.appendChild(el("div", "empty-note", "No debate turns recorded in this sprint."));
+    } else {
+      msgs.forEach((m) => {
+        if (!m) return;
+        const box = el("div", "item");
+        const persona = window.AVCRoster
+          ? window.AVCRoster.resolveCharacter(m.role, m.specialist_name, null)
+          : null;
+        const who = persona
+          ? `${persona.name} (${m.specialist_name || persona.title})`
+          : (m.specialist_name || m.role || "Member");
+        box.appendChild(el("div", "item-head", `${who} — Round ${m.round_number || 1}`));
+        box.appendChild(el("div", "", m.proposal_or_critique || m.summary || ""));
+        msgList.appendChild(box);
+      });
+    }
+  }
+}
+
 function openCharacterCard(profile) {
   selectedCharacterProfile = profile;
   const card = document.getElementById("character-card");
   if (!card || !profile) return;
   document.getElementById("char-name").textContent = profile.name;
-  document.getElementById("char-title").textContent = `${profile.title} (${profile.gender === "M" ? "Boy" : "Girl"} Voice)`;
+  document.getElementById("char-title").textContent = profile.title;
   document.getElementById("char-bio").textContent = profile.bio || "";
 
   const latestBox = document.getElementById("char-latest");
   const events = officeEngine ? officeEngine.events : [];
   const match = events.slice().reverse().find((e) => {
+    if (window.AVCRoster && window.AVCRoster.isSystemNoticeEvent(e)) return false;
     if (profile.specialistKey) return e.specialist_name === profile.specialistKey;
     return e.actor_role === profile.role && !e.specialist_name;
   });
-  latestBox.textContent = match ? `Latest: "${match.text || match.title}"` : "Currently at workstation.";
+  latestBox.textContent = match
+    ? `Latest in this sprint: "${firstCleanSentence(match.text || match.title, 200)}"`
+    : "At workstation.";
   card.classList.remove("hidden");
 }
 
@@ -291,7 +714,7 @@ function setupControls() {
     sprintSel.addEventListener("change", () => {
       const idx = Number(sprintSel.value);
       if (!Number.isNaN(idx) && sprintsList[idx]) {
-        loadSprintIntoOffice(sprintsList[idx], dashboardData ? dashboardData.ventures : []);
+        selectSprint(sprintsList[idx]);
       }
     });
   }
@@ -322,8 +745,9 @@ function setupControls() {
   voiceBtn?.addEventListener("click", () => {
     if (!window.AVCOkamiVoice) return;
     const next = window.AVCOkamiVoice.setEnabled(!window.AVCOkamiVoice.isEnabled());
-    voiceBtn.textContent = next ? "🔊 Voice ON" : "🔇 Voice OFF";
+    setButtonIcon(voiceBtn, next ? "voice-on" : "voice-off", next ? "Voice on" : "Voice off");
     voiceBtn.classList.toggle("active", next);
+    voiceBtn.setAttribute("aria-pressed", next ? "true" : "false");
     if (next) window.AVCOkamiVoice.playSfx("click");
   });
 
@@ -336,14 +760,14 @@ function setupControls() {
     if (!officeEngine) return;
     const next = !officeEngine.ecoPaused;
     officeEngine.setEcoPaused(next);
-    ecoBtn.textContent = next ? "⚡ Eco ON (Paused)" : "⚡ Eco";
+    ecoBtn.textContent = next ? "Resume animation" : "Pause animation";
     ecoBtn.classList.toggle("active", next);
+    ecoBtn.setAttribute("aria-pressed", next ? "true" : "false");
   });
 
   document.getElementById("btn-demo-sprint")?.addEventListener("click", () => {
     if (window.AVCRoster) {
-      const demo = window.AVCRoster.buildOfflineDemoSprint();
-      loadSprintIntoOffice(demo, []);
+      selectSprint(window.AVCRoster.buildOfflineDemoSprint());
       officeEngine?.play();
     }
   });
@@ -353,272 +777,405 @@ function setupControls() {
   });
   document.getElementById("btn-hear-voice")?.addEventListener("click", () => {
     if (selectedCharacterProfile && window.AVCOkamiVoice) {
-      window.AVCOkamiVoice.previewVoice(selectedCharacterProfile.voice, `Hi, I am ${selectedCharacterProfile.name}!`);
+      window.AVCOkamiVoice.previewVoice(selectedCharacterProfile.voice, `Hi, I am ${selectedCharacterProfile.name}.`);
     }
   });
 }
 
-function render(data) {
-  const modeBadge = document.getElementById("mode-badge");
-  modeBadge.textContent = data.dry_run ? "DRY-RUN" : "LIVE";
-  modeBadge.className = `badge ${data.dry_run ? "warn" : "ok"}`;
-
-  const statusBadge = document.getElementById("status-badge");
-  statusBadge.textContent = data.company.paused ? "PAUSED" : "ACTIVE";
-  statusBadge.className = `badge ${data.company.paused ? "err" : "ok"}`;
-
-  const t = data.treasury || {};
-  document.getElementById("kpi-balance").textContent = fmtMoney(t.available_balance_cents);
-  document.getElementById("kpi-earned").textContent = fmtMoney(t.total_revenue_cents);
-  document.getElementById("kpi-spent").textContent = fmtMoney(t.total_expense_cents);
-  document.getElementById("kpi-cu").textContent =
-    `${(data.company.colab_cu_estimated_used || 0).toFixed(1)} / ${data.company.colab_cu_monthly_budget || 200}`;
-  const smartCalls = data.company.smart_model_calls_today || 0;
-  const fastCalls = data.company.fast_model_calls_today || 0;
-  const totalCalls = data.company.llm_calls_today || 0;
-  document.getElementById("kpi-llm-calls").textContent =
-    `${smartCalls} / ${fastCalls} / ${totalCalls}`;
-
-  document.getElementById("meta-line").textContent =
-    `Sprints: ${data.company.sprint_count} | Last Sprint: ${data.company.last_sprint_id || "none"} | Updated: ${data.generated_at}`;
-
-  const colabLink = document.getElementById("colab-link");
-  if (data.colab_notebook_url) {
-    colabLink.href = data.colab_notebook_url;
-    colabLink.classList.remove("hidden");
+function renderRequestCard(r) {
+  const box = el("div", "item");
+  const cat = String(r.category || "request").toUpperCase();
+  const st = String(r.status || "open").toUpperCase();
+  box.appendChild(el("div", "item-head", `${r.request_id || "request"} · ${cat} · ${st}`));
+  box.appendChild(el("strong", "", r.title || "Untitled request"));
+  if (r.why_needed) {
+    box.appendChild(el("div", "meta", `Why: ${r.why_needed}`));
+  }
+  if (r.instructions) {
+    box.appendChild(el("div", "meta", `Steps: ${r.instructions}`));
   }
 
-  // GPU Queue
-  const gpuList = document.getElementById("gpu-queue-list");
-  gpuList.innerHTML = "";
-  const jobs = data.gpu_queue || [];
-  if (jobs.length === 0) {
-    gpuList.appendChild(el("div", "item", "No Colab GPU jobs queued."));
-  } else {
-    jobs.slice().reverse().slice(0, 8).forEach((j) => {
-      const box = el("div", "item");
-      box.appendChild(el("div", "item-head", `${j.job_id} (${j.job_type}) — ${j.status.toUpperCase()}`));
-      box.appendChild(el("div", "", `Venture: ${j.venture_id} | Est CU: ${j.estimated_cu}`));
-      gpuList.appendChild(box);
-    });
-  }
-
-  // Company Scaling & Specialist Roster
-  const cfg = data.company_config || {};
-  const modelTier = cfg.model_tier || "free";
-  const scalingBadge = document.getElementById("scaling-tier-badge");
-  scalingBadge.textContent = modelTier.toUpperCase();
-  scalingBadge.className = `badge ${modelTier === "free" ? "" : "ok"}`;
-  document.getElementById("scaling-model-tier").textContent = modelTier;
-  document.getElementById("scaling-max-ventures").textContent =
-    cfg.max_active_ventures !== undefined && cfg.max_active_ventures !== null
-      ? String(cfg.max_active_ventures)
-      : "3";
-  document.getElementById("scaling-gemini-prepaid").textContent = fmtMoney(cfg.gemini_prepaid_cents);
-  document.getElementById("scaling-colab-prepaid").textContent = fmtMoney(cfg.colab_prepaid_cents);
-  document.getElementById("scaling-runpod-credit").textContent = fmtMoney(cfg.runpod_credit_cents);
-
-  const rosterList = document.getElementById("specialist-roster-list");
-  rosterList.innerHTML = "";
-  const activeSpecialists = (cfg.specialists || []).filter((s) => s && s.active !== false);
-  if (activeSpecialists.length === 0) {
-    rosterList.appendChild(
-      el("div", "item", "No active specialist agents hired yet (running core 5-agent boardroom).")
-    );
-  } else {
-    activeSpecialists.forEach((s) => {
-      const box = el("div", "item");
-      const stage = (s.specialty_stage || "general").toUpperCase();
-      const persona = window.AVCRoster ? window.AVCRoster.resolveCharacter("SPECIALIST", s.name, s.specialty_stage) : null;
-      const label = persona ? `${persona.name} — ${s.name}` : (s.name || "Specialist");
-      box.appendChild(el("div", "item-head", `${label} [${stage}]`));
-      box.appendChild(el("div", "", s.focus ? `Focus: ${s.focus}` : "Generalist specialist support"));
-      box.appendChild(
-        el(
-          "div",
-          "meta",
-          `Sprints: ${s.sprints_participated || 0} · Shipped: ${s.ventures_shipped || 0} · QA Rejected: ${s.ventures_qa_rejected || 0} · Revenue: ${fmtMoney(s.revenue_cents || 0)}`
-        )
-      );
-      rosterList.appendChild(box);
-    });
-  }
-
-  // Agent Requests (Action Needed from Owner)
-  const reqList = document.getElementById("human-requests-list");
-  const reqBadge = document.getElementById("requests-badge");
-  reqList.innerHTML = "";
-  const reqs = data.human_requests || [];
-  const openCount = reqs.filter((r) => r.status === "open").length;
-  reqBadge.textContent = `${openCount} OPEN`;
-  reqBadge.className = `badge ${openCount > 0 ? "warn" : "ok"}`;
-  if (reqs.length === 0) {
-    reqList.appendChild(el("div", "item", "No owner requests right now — agents are operating autonomously."));
-  } else {
-    reqs.slice().reverse().slice(0, 10).forEach((r) => {
-      const box = el("div", "item");
-      box.appendChild(
-        el("div", "item-head", `${r.request_id} [${r.category.toUpperCase()}] — ${r.status.toUpperCase()}`)
-      );
-      box.appendChild(el("div", "", `${r.title}: ${r.why_needed}`));
-      box.appendChild(el("div", "meta", `Steps: ${r.instructions}`));
-      // a same-problem match: show each person's own words and post, so the owner can judge them here. Only the
-      // demand gate creates these requests (verified sentences, fetched URLs); model-written requests never get links
-      const gateMatch = String(r.dedupe_key || "").startsWith("same_problem_match:");
-      const sentences = gateMatch && r.metadata && Array.isArray(r.metadata.sentences) ? r.metadata.sentences : [];
-      sentences.slice(0, 5).forEach((s) => {
-        const row = el("div", "meta", `"${String((s && s.quote) || "").slice(0, 300)}" `);
-        const sourceUrl = String((s && s.url) || "");
-        if (/^https:\/\//.test(sourceUrl)) {
-          const link = el("a", "", "open post");
-          link.href = sourceUrl;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          row.appendChild(link);
-        }
-        box.appendChild(row);
-      });
-      if (r.required_secrets && r.required_secrets.length > 0) {
-        box.appendChild(el("div", "meta", `Secrets: ${r.required_secrets.join(", ")}`));
-      }
-      if (r.status === "open") {
-        box.appendChild(
-          el("div", "meta", `Telegram: /resolve ${r.request_id} [note]  |  /decline ${r.request_id} [reason]`)
-        );
-      } else if (r.human_reply) {
-        box.appendChild(el("div", "meta", `Owner reply: ${r.human_reply}`));
-      }
-      reqList.appendChild(box);
-    });
-  }
-
-  // Ventures
-  const vBody = document.getElementById("ventures-body");
-  vBody.innerHTML = "";
-  (data.ventures || []).slice().reverse().forEach((v) => {
-    const tr = document.createElement("tr");
-    tr.appendChild(el("td", "", v.title));
-    tr.appendChild(el("td", "", v.venture_type));
-    tr.appendChild(el("td", "", v.phase || "-"));
-    tr.appendChild(el("td", "", v.status));
-    tr.appendChild(el("td", "", v.qa_score !== null && v.qa_score !== undefined ? `${v.qa_score}/100` : "-"));
-    tr.appendChild(el("td", "", fmtMoney(v.price_cents)));
-    tr.appendChild(el("td", "", fmtMoney(v.revenue_cents)));
-    const linkTd = document.createElement("td");
-    const links = [];
-    if (v.demo_url) {
-      const demoA = el("a", "", "Live Demo");
-      demoA.href = v.demo_url;
-      demoA.target = "_blank";
-      demoA.rel = "noopener noreferrer";
-      links.push(demoA);
+  // a same-problem match: show each person's own words and post, so the owner can judge them here. Only the
+  // demand gate creates these requests (verified sentences, fetched URLs); model-written requests never get links
+  const gateMatch = String(r.dedupe_key || "").startsWith("same_problem_match:");
+  const sentences = gateMatch && r.metadata && Array.isArray(r.metadata.sentences) ? r.metadata.sentences : [];
+  sentences.slice(0, 5).forEach((s) => {
+    const row = el("div", "quote-row", `"${String((s && s.quote) || "").slice(0, 300)}" `);
+    const link = externalLink("open post", s && s.url);
+    if (link) {
+      row.appendChild(link);
     }
-    if (v.published_url) {
-      const storeA = el("a", "", v.dry_run ? "Dry-Run Storefront" : "Storefront");
-      storeA.href = v.published_url;
-      storeA.target = "_blank";
-      storeA.rel = "noopener noreferrer";
-      links.push(storeA);
-    }
-    const checkoutUrl = v.metadata && v.metadata.checkout_url;
-    if (checkoutUrl && checkoutUrl !== v.published_url) {
-      const chkA = el("a", "", "Checkout");
-      chkA.href = checkoutUrl;
-      chkA.target = "_blank";
-      chkA.rel = "noopener noreferrer";
-      links.push(chkA);
-    }
-    if (links.length === 0) {
-      linkTd.textContent = "-";
-    } else {
-      links.forEach((a, idx) => {
-        if (idx > 0) linkTd.appendChild(document.createTextNode(" · "));
-        linkTd.appendChild(a);
-      });
-    }
-    tr.appendChild(linkTd);
-    vBody.appendChild(tr);
+    box.appendChild(row);
   });
 
-  // Playbook & Lessons Learned
-  const playbook = data.playbook || {};
+  if (Array.isArray(r.required_secrets) && r.required_secrets.length > 0) {
+    box.appendChild(el("div", "meta", `Needed secrets: ${r.required_secrets.join(", ")}`));
+  }
+  if (r.status === "open" && r.request_id) {
+    box.appendChild(
+      el("div", "meta", `Telegram: /resolve ${r.request_id} [note]  |  /decline ${r.request_id} [reason]`)
+    );
+  }
+  return box;
+}
+
+function render(data) {
+  const company = (data && data.company) || {};
+  const cfg = (data && data.company_config) || {};
+  const isDryRun = data && data.dry_run !== undefined ? Boolean(data.dry_run) : true;
+  const isPaused = Boolean(company.paused);
+
+  // Header badges & Practice-run banner
+  const modeBadge = document.getElementById("mode-badge");
+  if (modeBadge) {
+    modeBadge.textContent = isDryRun ? "Practice run" : "Live";
+    modeBadge.className = `badge ${isDryRun ? "warn" : "ok"}`;
+  }
+  const statusBadge = document.getElementById("status-badge");
+  if (statusBadge) {
+    statusBadge.textContent = isPaused ? "Paused" : "Active";
+    statusBadge.className = `badge ${isPaused ? "err" : "ok"}`;
+  }
+
+  const banner = document.getElementById("practice-banner");
+  const bannerText = document.getElementById("practice-banner-text");
+  if (banner && bannerText) {
+    if (isDryRun) {
+      banner.classList.remove("is-live");
+      bannerText.textContent =
+        "This dashboard shows practice runs on the owner's PC. Nothing is published, sold, or spent, and Colab GPU jobs never run.";
+    } else {
+      banner.classList.add("is-live");
+      bannerText.textContent = "Live mode is active.";
+    }
+  }
+
+  // 1. Status Strip
+  const statMode = document.getElementById("stat-mode");
+  const statModeNote = document.getElementById("stat-mode-note");
+  if (statMode) statMode.textContent = isDryRun ? "Practice run (dry-run)" : "Live";
+  if (statModeNote) {
+    statModeNote.textContent = isPaused
+      ? `Paused${company.pause_reason ? `: ${company.pause_reason}` : ""}`
+      : isDryRun
+      ? "Nothing published, sold, or spent"
+      : "Real actions enabled";
+  }
+
+  const statModel = document.getElementById("stat-model");
+  const statGemini = document.getElementById("stat-gemini-note");
+  const latest = data && data.latest_sprint;
+  const usageKeys = latest && latest.model_usage ? Object.keys(latest.model_usage) : [];
+  if (statModel) {
+    statModel.textContent = usageKeys.length > 0 ? usageKeys.join(", ") : "Qwen4-35B-A3B (LM Studio)";
+  }
+  if (statGemini) {
+    statGemini.textContent = cfg.use_gemini_free
+      ? "Free Gemini key: on (local takes over if it fails)"
+      : "Free Gemini key: off (local model only)";
+  }
+
+  const statLastStatus = document.getElementById("stat-last-status");
+  const statLastSummary = document.getElementById("stat-last-summary");
+  if (latest) {
+    const skipped = isDryRunSkipped(latest);
+    if (statLastStatus) {
+      statLastStatus.textContent = skipped ? "Skipped (practice run)" : (latest.status || "Completed");
+    }
+    if (statLastSummary) {
+      statLastSummary.textContent = firstCleanSentence(
+        `${latest.sprint_id || ""} — ${latest.outcome_summary || "No summary"}`,
+        110
+      );
+    }
+  } else {
+    if (statLastStatus) statLastStatus.textContent = "No sprints yet";
+    if (statLastSummary) statLastSummary.textContent = "Waiting for first sprint snapshot.";
+  }
+
+  // 4. Owner Requests
+  const reqList = document.getElementById("human-requests-list");
+  const reqHistory = document.getElementById("human-requests-history");
+  const reqDetails = document.getElementById("resolved-requests-details");
+  const reqHistorySummary = document.getElementById("resolved-requests-summary");
+  const reqBadge = document.getElementById("requests-badge");
+  const reqs = Array.isArray(data && data.human_requests) ? data.human_requests : [];
+  const openReqs = reqs.filter((r) => r && r.status === "open");
+  const pastReqs = reqs.filter((r) => r && r.status !== "open");
+
+  if (reqBadge) {
+    reqBadge.textContent = `${openReqs.length} open`;
+    reqBadge.className = `badge ${openReqs.length > 0 ? "warn" : "ok"}`;
+  }
+  if (reqList) {
+    clear(reqList);
+    if (openReqs.length === 0) {
+      reqList.appendChild(el("div", "empty-note", "No open owner requests right now."));
+    } else {
+      openReqs.slice().reverse().forEach((r) => reqList.appendChild(renderRequestCard(r)));
+    }
+  }
+  if (reqHistory && reqDetails && reqHistorySummary) {
+    clear(reqHistory);
+    if (pastReqs.length === 0) {
+      reqDetails.classList.add("hidden");
+    } else {
+      reqDetails.classList.remove("hidden");
+      reqHistorySummary.textContent = `Past resolved or declined requests (${pastReqs.length})`;
+      pastReqs.slice().reverse().slice(0, 10).forEach((r) => reqHistory.appendChild(renderRequestCard(r)));
+    }
+  }
+
+  // 5. Ventures
+  const ventures = Array.isArray(data && data.ventures) ? data.ventures : [];
+  const vBadge = document.getElementById("ventures-count-badge");
+  const vEmpty = document.getElementById("ventures-empty");
+  const vWrap = document.getElementById("ventures-table-wrap");
+  const vBody = document.getElementById("ventures-body");
+  if (vBadge) vBadge.textContent = `${ventures.length} ${ventures.length === 1 ? "venture" : "ventures"}`;
+  if (vBody) clear(vBody);
+  if (ventures.length === 0) {
+    if (vEmpty) vEmpty.classList.remove("hidden");
+    if (vWrap) vWrap.classList.add("hidden");
+  } else {
+    if (vEmpty) vEmpty.classList.add("hidden");
+    if (vWrap) vWrap.classList.remove("hidden");
+    ventures.slice().reverse().forEach((v) => {
+      if (!v) return;
+      const tr = document.createElement("tr");
+      tr.appendChild(el("td", "", v.title || "Untitled"));
+      tr.appendChild(el("td", "", v.venture_type || "-"));
+      tr.appendChild(el("td", "", v.phase || "-"));
+      tr.appendChild(el("td", "", v.status || "-"));
+      tr.appendChild(el("td", "", v.qa_score !== null && v.qa_score !== undefined ? `${v.qa_score}/100` : "-"));
+      tr.appendChild(el("td", "", fmtMoney(v.price_cents)));
+      tr.appendChild(el("td", "", fmtMoney(v.revenue_cents)));
+      const linkTd = document.createElement("td");
+      const links = [
+        externalLink("Demo", v.demo_url),
+        externalLink(v.dry_run ? "Practice Storefront" : "Storefront", v.published_url),
+        v.metadata && v.metadata.checkout_url !== v.published_url
+          ? externalLink("Checkout", v.metadata.checkout_url)
+          : null,
+      ].filter(Boolean);
+      if (links.length === 0) {
+        linkTd.textContent = "-";
+      } else {
+        links.forEach((a, idx) => {
+          if (idx > 0) linkTd.appendChild(document.createTextNode(" · "));
+          linkTd.appendChild(a);
+        });
+      }
+      tr.appendChild(linkTd);
+      vBody.appendChild(tr);
+    });
+  }
+
+  // 6. Playbook Lessons
+  const playbook = (data && data.playbook) || {};
   const patternsEl = document.getElementById("playbook-patterns");
   const lessonsEl = document.getElementById("playbook-lessons");
-  patternsEl.innerHTML = "";
-  lessonsEl.innerHTML = "";
-
-  const playbookSections = [
-    { title: "Winning Patterns", items: playbook.winning_patterns || [] },
-    { title: "Saturated Niches", items: playbook.saturated_niches || [] },
-    { title: "Rejected Patterns", items: playbook.rejected_patterns || [] },
-  ];
-  playbookSections.forEach((sec) => {
-    const box = el("div", "item");
-    box.appendChild(el("div", "item-head", sec.title));
-    if (sec.items.length === 0) {
-      box.appendChild(el("div", "meta", "None recorded yet."));
-    } else {
-      const ul = document.createElement("ul");
-      ul.className = "playbook-list";
-      sec.items.forEach((val) => {
-        const text = typeof val === "string" ? val : JSON.stringify(val);
-        ul.appendChild(el("li", "", text));
-      });
-      box.appendChild(ul);
-    }
-    patternsEl.appendChild(box);
-  });
-
-  const lessons = playbook.lessons || [];
-  if (lessons.length === 0) {
-    lessonsEl.appendChild(el("div", "item", "No lessons learned recorded yet."));
-  } else {
-    lessons.slice().reverse().slice(0, 10).forEach((lesson) => {
+  if (patternsEl) {
+    clear(patternsEl);
+    const sections = [
+      { title: "Winning Patterns", items: Array.isArray(playbook.winning_patterns) ? playbook.winning_patterns : [] },
+      { title: "Saturated Niches", items: Array.isArray(playbook.saturated_niches) ? playbook.saturated_niches : [] },
+      { title: "Rejected Patterns", items: Array.isArray(playbook.rejected_patterns) ? playbook.rejected_patterns : [] },
+    ];
+    sections.forEach((sec) => {
       const box = el("div", "item");
-      if (typeof lesson === "string") {
-        box.appendChild(el("div", "", lesson));
+      box.appendChild(el("div", "item-head", `${sec.title} (${sec.items.length})`));
+      if (sec.items.length === 0) {
+        box.appendChild(el("div", "meta", "None recorded yet."));
       } else {
-        const headParts = [lesson.category || lesson.role || "LESSON", lesson.created_at || lesson.sprint_id || ""].filter(Boolean);
-        box.appendChild(el("div", "item-head", headParts.join(" | ")));
-        box.appendChild(el("div", "", lesson.summary || lesson.lesson || lesson.text || JSON.stringify(lesson)));
+        const ul = el("ul", "playbook-list");
+        let expanded = false;
+        const renderItems = () => {
+          clear(ul);
+          const subset = expanded ? sec.items : sec.items.slice(0, 5);
+          subset.forEach((val) => {
+            const text = typeof val === "string" ? val : JSON.stringify(val);
+            ul.appendChild(el("li", "", firstCleanSentence(text, 220)));
+          });
+        };
+        renderItems();
+        box.appendChild(ul);
+        if (sec.items.length > 5) {
+          const toggleBtn = el("button", "btn btn-secondary show-more-btn", `Show all (${sec.items.length})`);
+          toggleBtn.type = "button";
+          toggleBtn.addEventListener("click", () => {
+            expanded = !expanded;
+            renderItems();
+            toggleBtn.textContent = expanded ? "Show fewer" : `Show all (${sec.items.length})`;
+          });
+          box.appendChild(toggleBtn);
+        }
       }
-      lessonsEl.appendChild(box);
+      patternsEl.appendChild(box);
     });
   }
 
-  // Boardroom
-  const summaryEl = document.getElementById("boardroom-summary");
-  const msgList = document.getElementById("boardroom-messages");
-  msgList.innerHTML = "";
-  const sprint = data.latest_sprint;
-  if (!sprint) {
-    summaryEl.textContent = "No boardroom transcript recorded yet.";
-  } else {
-    summaryEl.textContent = `[${sprint.sprint_id}] ${sprint.outcome_summary}`;
-    (sprint.messages || []).forEach((m) => {
-      const box = el("div", "item");
-      const persona = window.AVCRoster ? window.AVCRoster.resolveCharacter(m.role, m.specialist_name, null) : null;
-      const who = persona ? `${persona.name} (${m.specialist_name ? `${m.specialist_name} / ${m.role}` : m.role})` : (m.specialist_name ? `${m.specialist_name} (${m.role})` : m.role);
-      box.appendChild(el("div", "item-head", `${who} — Round ${m.round_number}`));
-      box.appendChild(el("div", "", m.proposal_or_critique));
-      msgList.appendChild(box);
-    });
+  if (lessonsEl) {
+    clear(lessonsEl);
+    const lessons = Array.isArray(playbook.lessons) ? playbook.lessons.slice().reverse() : [];
+    if (lessons.length === 0) {
+      lessonsEl.appendChild(el("div", "empty-note", "No lessons learned recorded yet."));
+    } else {
+      let showAllLessons = false;
+      const listWrap = el("div", "list");
+      const renderLessons = () => {
+        clear(listWrap);
+        const slice = showAllLessons ? lessons : lessons.slice(0, 5);
+        slice.forEach((lesson) => {
+          const box = el("div", "item");
+          if (typeof lesson === "string") {
+            box.appendChild(el("div", "", lesson));
+          } else if (lesson && typeof lesson === "object") {
+            const headParts = [lesson.category || lesson.role || "Lesson", formatDateShort(lesson.created_at || lesson.sprint_id)].filter(Boolean);
+            box.appendChild(el("div", "item-head", headParts.join(" · ")));
+            box.appendChild(el("div", "", lesson.lesson || lesson.summary || lesson.text || JSON.stringify(lesson)));
+          }
+          listWrap.appendChild(box);
+        });
+      };
+      renderLessons();
+      lessonsEl.appendChild(listWrap);
+      if (lessons.length > 5) {
+        const moreBtn = el("button", "btn btn-secondary show-more-btn", `Show all ${lessons.length} lessons`);
+        moreBtn.type = "button";
+        moreBtn.addEventListener("click", () => {
+          showAllLessons = !showAllLessons;
+          renderLessons();
+          moreBtn.textContent = showAllLessons ? "Show latest 5" : `Show all ${lessons.length} lessons`;
+        });
+        lessonsEl.appendChild(moreBtn);
+      }
+    }
   }
 
-  // Ledger
+  // 7. Treasury, Ledger & Secondary Colab GPU Queue
+  const t = (data && data.treasury) || {};
+  setText("kpi-balance", fmtMoney(t.available_balance_cents));
+  setText("kpi-earned", fmtMoney(t.total_revenue_cents));
+  setText("kpi-spent", fmtMoney(t.total_expense_cents));
+  setText("kpi-sprints", String(company.sprint_count ?? 0));
+
   const ledgerList = document.getElementById("ledger-list");
-  ledgerList.innerHTML = "";
-  const entries = data.recent_ledger || [];
-  if (entries.length === 0) {
-    ledgerList.appendChild(el("div", "item", "No ledger transactions yet ($0.00 starting budget)."));
-  } else {
-    entries.slice().reverse().forEach((e) => {
-      const box = el("div", "item");
-      const sign = e.entry_type === "revenue" ? "+" : "-";
-      box.appendChild(el("div", "item-head", `${e.entry_type.toUpperCase()} | ${e.vendor} | ${e.created_at}`));
-      box.appendChild(el("div", "", `${sign}${fmtMoney(e.amount_cents)} — ${e.description}`));
-      ledgerList.appendChild(box);
+  if (ledgerList) {
+    clear(ledgerList);
+    const entries = Array.isArray(data && data.recent_ledger) ? data.recent_ledger : [];
+    if (entries.length === 0) {
+      ledgerList.appendChild(el("div", "empty-note", "No ledger transactions yet ($0.00 starting budget)."));
+    } else {
+      entries.slice().reverse().forEach((e) => {
+        if (!e) return;
+        const box = el("div", "item");
+        const sign = e.entry_type === "revenue" ? "+" : "-";
+        box.appendChild(el("div", "item-head", `${String(e.entry_type || "entry").toUpperCase()} · ${e.vendor || "-"} · ${formatDateShort(e.created_at)}`));
+        box.appendChild(el("div", "", `${sign}${fmtMoney(e.amount_cents)} — ${e.description || ""}`));
+        ledgerList.appendChild(box);
+      });
+    }
+  }
+
+  const colabLink = document.getElementById("colab-link");
+  const gpuNote = document.getElementById("gpu-queue-note");
+  if (colabLink) {
+    const validColab = safeHttpsUrl(data && data.colab_notebook_url);
+    if (!isDryRun && validColab) {
+      colabLink.href = validColab;
+      colabLink.classList.remove("hidden");
+    } else {
+      colabLink.removeAttribute("href");
+      colabLink.classList.add("hidden");
+    }
+  }
+  if (gpuNote) {
+    gpuNote.textContent = isDryRun
+      ? "In a practice run, no Colab worker ever reads this queue."
+      : "Queued jobs can be picked up by the Colab GPU worker.";
+  }
+
+  const gpuList = document.getElementById("gpu-queue-list");
+  if (gpuList) {
+    clear(gpuList);
+    const jobs = Array.isArray(data && data.gpu_queue) ? data.gpu_queue : [];
+    if (jobs.length === 0) {
+      gpuList.appendChild(el("div", "empty-note", "No Colab GPU jobs queued."));
+    } else {
+      jobs.slice().reverse().slice(0, 8).forEach((j) => {
+        if (!j) return;
+        const box = el("div", "item");
+        const statusLabel = isDryRun ? "practice run: never runs" : String(j.status || "queued").toUpperCase();
+        box.appendChild(el("div", "item-head", `${j.job_id || "job"} (${j.job_type || "task"}) — ${statusLabel}`));
+        box.appendChild(el("div", "meta", `Target: ${j.venture_id || "-"} · Est. CU: ${j.estimated_cu ?? 0}`));
+        gpuList.appendChild(box);
+      });
+    }
+  }
+
+  // 8. Team and Scorecards
+  const coreGrid = document.getElementById("core-team-grid");
+  if (coreGrid && window.AVCRoster) {
+    clear(coreGrid);
+    window.AVCRoster.getAllCoreCharacters().forEach((c) => {
+      const card = el("div", "team-card");
+      const head = el("div", "team-card-head");
+      head.appendChild(el("strong", "", c.name));
+      head.appendChild(el("span", "team-role", c.title));
+      card.appendChild(head);
+      card.appendChild(el("p", "team-bio", c.bio));
+      coreGrid.appendChild(card);
     });
+  }
+
+  const modelTier = cfg.model_tier || "free";
+  const scalingBadge = document.getElementById("scaling-tier-badge");
+  if (scalingBadge) {
+    scalingBadge.textContent = modelTier === "free" ? "Free tier" : modelTier;
+    scalingBadge.className = `badge ${modelTier === "free" ? "" : "ok"}`;
+  }
+  setText("scaling-model-tier", modelTier);
+  setText(
+    "scaling-max-ventures",
+    cfg.max_active_ventures !== undefined && cfg.max_active_ventures !== null
+      ? String(cfg.max_active_ventures)
+      : "3"
+  );
+  setText("scaling-gemini-free", cfg.use_gemini_free ? "on" : "off");
+  setText("kpi-cu", `${(company.colab_cu_estimated_used || 0).toFixed(1)} / ${company.colab_cu_monthly_budget || 200}`);
+
+  const rosterList = document.getElementById("specialist-roster-list");
+  if (rosterList) {
+    clear(rosterList);
+    const activeSpecialists = (Array.isArray(cfg.specialists) ? cfg.specialists : []).filter((s) => s && s.active !== false);
+    if (activeSpecialists.length === 0) {
+      rosterList.appendChild(el("div", "empty-note", "No active specialists hired right now."));
+    } else {
+      activeSpecialists.forEach((s) => {
+        const box = el("div", "item");
+        const stage = String(s.specialty_stage || "general").replace(/_/g, " ");
+        const persona = window.AVCRoster
+          ? window.AVCRoster.resolveCharacter("SPECIALIST", s.name, s.specialty_stage)
+          : null;
+        const label = persona ? `${persona.name} — ${s.name}` : (s.name || "Specialist");
+        box.appendChild(el("div", "item-head", `${label} · ${stage}`));
+        box.appendChild(el("div", "", s.focus || "General specialist support."));
+        box.appendChild(
+          el(
+            "div",
+            "meta",
+            `Sprints: ${s.sprints_participated || 0} · Shipped: ${s.ventures_shipped || 0} · QA rejected: ${s.ventures_qa_rejected || 0} · Revenue: ${fmtMoney(s.revenue_cents || 0)}`
+          )
+        );
+        rosterList.appendChild(box);
+      });
+    }
+  }
+
+  const metaLine = document.getElementById("meta-line");
+  if (metaLine) {
+    metaLine.textContent = `Sprints: ${company.sprint_count ?? 0} · Last sprint: ${company.last_sprint_id || "none"} · Snapshot updated: ${formatDateShort(data && data.generated_at)}`;
   }
 }
 
@@ -646,7 +1203,6 @@ function startNextSprintTimer() {
   }
 
   // Practice runs: Windows task "AVC watch sprint" every 3 hours (00:00, 03:00 ... 21:00) on the PC's clock.
-  // The hourly GitHub schedule is gone (2026-12-14); a sprint may take up to 45 minutes.
   const SLOT_HOURS = 3;
   const SLOT_TIME_ZONE = "Europe/Helsinki";
   const RUN_WINDOW_MIN = 45;
@@ -664,7 +1220,7 @@ function startNextSprintTimer() {
   function updateTimer(force) {
     if (document.hidden && !force) return;
     if (dashboardData && dashboardData.company && dashboardData.company.paused) {
-      timerEl.textContent = "⏱ PAUSED";
+      timerEl.textContent = "Paused";
       timerEl.className = "badge warn";
       return;
     }
@@ -681,7 +1237,7 @@ function startNextSprintTimer() {
       minsSinceSlot >= 0 && minsSinceSlot < RUN_WINDOW_MIN && (!lastSprintMs || lastSprintMs < lastSlotMs);
 
     if (dueForCurrentSlot) {
-      timerEl.textContent = "⏱ Sprint Due / Running...";
+      timerEl.textContent = "Running";
       timerEl.className = "badge live";
       if (Date.now() - lastPollAt >= 30000) {
         lastPollAt = Date.now();
@@ -694,7 +1250,7 @@ function startNextSprintTimer() {
     const hh = Math.floor(remainingSec / 3600);
     const mm = String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0");
     const ss = String(remainingSec % 60).padStart(2, "0");
-    timerEl.textContent = `⏱ Next Sprint: ${hh}:${mm}:${ss}`;
+    timerEl.textContent = `Next Sprint: ${hh}:${mm}:${ss}`;
     timerEl.className = "badge";
   }
 
