@@ -35,7 +35,7 @@
 | 2.4 | LLM telemetry & fixed offline benchmark | 2.1 | `ProviderTelemetry` on OpenAI-compatible, Gemini, Mock, and `MultiProviderLLMClient`; `src/avc/llm_benchmark.py` + `avc benchmark --mock-llm`; local isolation preserved | `VERIFIED` |
 | 2.5 | Reproducible builds, lockfile & Python version docs | 2.4 | `requirements.lock` pinned for cross-platform runtime deps; `pyproject.toml` Python 3.11/3.12 classifiers; `deploy/Dockerfile` uses `requirements.lock` + `HEALTHCHECK`; `BUILD_AND_DEPLOY.md` written | `VERIFIED` |
 | 2.6 | Deployment reliability, sprint process locking & health checks | 2.3, 2.5 | `src/avc/locking.py` (`SprintProcessLock`), `avc health` & `avc migrate` CLI, `avc sprint` lock protection (`skipped_locked`), `docker-compose.yml` & `systemd` hardened, `locking.py` immutable, CI updated | `VERIFIED` |
-| 2.7 | Final verification, independent review & Mission 2 report | 2.1–2.6 | All Mission 2 + full pytest suite pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_2_REPORT.md` written | `IN_PROGRESS` |
+| 2.7 | Final verification, independent review & Mission 2 report | 2.1–2.6 | All Mission 2 + full pytest suite pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_2_REPORT.md` written | `VERIFIED` |
 
 ---
 

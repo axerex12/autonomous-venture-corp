@@ -62,3 +62,47 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **LLM failover & Groq truncation (`src/avc/llm.py`, `tests/test_multi_provider_llm.py`):** Added consecutive-failure demotion and rotation-out (`max_consecutive_failures=2`) in `MultiProviderLLMClient`, set `max_tokens=8192` on `groq`, and lowered `openrouter` `timeout_seconds` to `35.0`.
 - **Revenue sync deduplication (`src/avc/boardroom.py`, `tests/test_revenue_sync.py`):** Deduplicated `_sync_all_revenue()` by shared publisher instance ID so `PolarPublisher` / `StripePublisher` / `LemonSqueezyPublisher` is polled once per sprint instead of 5x.
 - **CI SHA pinning (`.github/workflows/ci.yml`, `tests/test_ci_workflow.py`):** Pinned `actions/checkout` (`fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09`, v5) and `actions/setup-python` (`ece7cb06caefa5fff74198d8649806c4678c61a1`, v6) via GitHub API and enforced SHA format in `test_ci_workflow.py`.
+
+---
+
+# Mission 2 — Architecture, State Hygiene, LLM Telemetry/Evaluation, Reproducible Builds & Deployment Reliability
+
+- **Branch:** `mission-2-architecture-reliability` (from `main` at `0140c8e`)
+
+## Task 2.1 — Standardized Integration Protocols (`f60d0b1`)
+- **Files:** `src/avc/interfaces.py`, `tests/test_interfaces.py`
+- **Decisions:** Added `@runtime_checkable` `Protocol` contracts (`LLMProviderProtocol`, `ResearchSourceProtocol`, `PublishingProviderProtocol`, `RevenueSyncProtocol`, `SandboxProviderProtocol`, `GPUWorkerProtocol`) matching production & mock surfaces.
+- **Tests executed:** `.venv\Scripts\pytest.exe -q tests/test_interfaces.py` -> `4 passed in 0.49s`.
+
+## Task 2.2 — Incremental Monolith Extraction & Buyer Radar Hardening (`634c57d`)
+- **Files:** `src/avc/orchestration/__init__.py`, `src/avc/orchestration/demand_gate.py`, `src/avc/orchestration/sprint_context.py`, `src/avc/boardroom.py`, `src/avc/marketing/buyer_radar.py`, `src/avc/self_improve.py`, `tests/test_orchestration_extraction.py`
+- **Decisions:** Extracted `demand_gate.py` and `sprint_context.py` from `boardroom.py` (3,759 -> 2,907 LOC) with full backward-compatible re-exports; added `src/avc/orchestration/demand_gate.py` to `IMMUTABLE_EXACT_FILES`; expanded `buyer_radar.py` `_STOPWORDS` with generic complaint terms and skipped `dry_run=True` / `dry-run` URLs in `_run_buyer_radar`.
+- **Tests executed:** `.venv\Scripts\pytest.exe -q tests/test_gate_integrity.py tests/test_product_fit.py tests/test_cross_source_problem.py tests/test_demand_qualification.py tests/test_marketing_engine.py tests/test_orchestration_extraction.py tests/test_v3_self_improve_and_deep_think.py` -> `282 passed` across the targeted suite.
+
+## Task 2.3 — State Schema Versioning, Migrations & Corruption Recovery (`4fc7725`)
+- **Files:** `src/avc/migrations.py`, `src/avc/state.py`, `src/avc/self_improve.py`, `tests/test_state_migrations.py`
+- **Decisions:** Implemented `CURRENT_STATE_SCHEMA_VERSION = 2`, `validate_state_dir`, lossless idempotent `migrate_state_dir` (auto-backup to `.backups/`), `quarantine_corrupted_file` (`.corrupted/`), and fail-closed `CorruptedLedgerError` on `ledger.json`. Added `src/avc/migrations.py` to `IMMUTABLE_EXACT_FILES`.
+- **Tests executed:** `.venv\Scripts\pytest.exe -q tests/test_state_migrations.py` -> `5 passed in 0.44s`.
+
+## Task 2.4 — LLM Telemetry & Fixed Offline Benchmark (`0d1ab97`, `cc82292`)
+- **Files:** `src/avc/llm.py`, `src/avc/llm_benchmark.py`, `src/avc/cli.py`, `tests/test_llm_telemetry_and_benchmark.py`
+- **Decisions:** Added `ProviderTelemetry` (calls, successes, failures, latency, prompt/completion/total tokens, estimated cost) across OpenAI-compatible, Gemini, Mock, and `MultiProviderLLMClient.provider_telemetry()`, resetting cleanly after `preflight_local_llm`. Added 4-case `run_llm_benchmark` and `avc benchmark --mock-llm --json`.
+- **Tests executed:** `.venv\Scripts\pytest.exe -q tests/test_llm_telemetry_and_benchmark.py` -> `5 passed`.
+
+## Task 2.5 — Reproducible Builds, Lockfile & Python Version Docs (`643aeb9`)
+- **Files:** `requirements.lock`, `pyproject.toml`, `deploy/Dockerfile`, `docs/engineering/BUILD_AND_DEPLOY.md`
+- **Decisions:** Pinned 33 cross-platform Python >=3.11 runtime dependencies in `requirements.lock`, added Python 3.11/3.12 classifiers in `pyproject.toml`, updated `deploy/Dockerfile` to install from `requirements.lock` with `AVC_DRY_RUN=true` and `HEALTHCHECK`, and documented workflows in `BUILD_AND_DEPLOY.md`.
+
+## Task 2.6 — Deployment Reliability, Sprint Process Locking & Health Checks (`94ce7a4`, `cc82292`)
+- **Files:** `src/avc/locking.py`, `src/avc/cli.py`, `src/avc/self_improve.py`, `deploy/docker-compose.yml`, `deploy/systemd/avc-sprint.service`, `.github/workflows/ci.yml`, `tests/test_deployment_and_locking.py`
+- **Decisions:** Implemented `SprintProcessLock` (cross-process `msvcrt.locking`/`fcntl.flock` + thread lock + PID/timestamp metadata), wrapped `avc sprint` (`status=skipped_locked`, exit `3`), added `avc health` (fixed `reconcile()["ok"]` check in `cc82292`) and `avc migrate`, hardened `docker-compose.yml` and `avc-sprint.service`, locked `src/avc/locking.py` in `self_improve.py`, and expanded `.github/workflows/ci.yml`.
+- **Tests executed:** `.venv\Scripts\pytest.exe -q tests/test_deployment_and_locking.py tests/test_ci_workflow.py tests/test_workflow_safety.py` -> `27 passed in 1.13s`; post-fix `.venv\Scripts\pytest.exe -q tests/test_deployment_and_locking.py tests/test_llm_telemetry_and_benchmark.py` -> `11 passed in 0.99s`.
+
+## Task 2.7 — Final Verification, Independent Review & Report
+- **Checks executed:**
+  - `.venv\Scripts\python.exe -m compileall -q src tests` -> exit `0`.
+  - Critical safety + Mission 2 suite -> `297 passed in 18.83s`.
+  - Isolated CLI smoke tests (`avc health`, `avc benchmark --mock-llm --json`, `avc sprint --dry-run --mock-llm`) -> exit `0`.
+  - Full `.venv\Scripts\pytest.exe -q` -> `1000 passed, 2 failed in 147.02s` (only the 2 pre-existing Windows-sandbox-only failures).
+- **Independent Review:** Audited `git diff main..HEAD` via `research` subagent (`20b06397-4b65-44f6-b273-529f5149e64f`), confirming zero safety regressions, Linux Python 3.11 CI readiness, clean `requirements.lock`, and clean working tree after restoring pytest-touched `state/` & `docs/data/dashboard.json`.
+- **Report:** Written to `docs/engineering/MISSION_2_REPORT.md`.
