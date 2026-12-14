@@ -51,8 +51,8 @@
 | 3.3 | Calibration, holdout evaluation & Venture Intelligence Engine (`calibration.py`, `evaluation.py`, `learning.py`) | 3.1 | Disjoint train/holdout split, Brier/MAE/FP/FN accuracy, `is_simulated=True` excluded from training & evaluation | `VERIFIED` |
 | 3.4 | Independent agent performance measurement (`agent_metrics.py`) | 3.1 | Role scorecards for `RESEARCHER`, `CEO`, `BUILDER`, `GROWTH`, `QA_CRITIC`; `self_graded=False`; simulated excluded from CEO/GROWTH | `VERIFIED` |
 | 3.5 | Calibrated product selection scoring (`scoring.py`) | 3.3 | 10-factor `OpportunityScoringInput` with anti-hallucination evidence cap (`<= 0.35` when unverified) and calibrator support | `VERIFIED` |
-| 3.6 | Controlled pricing experiments (`experiments.py`) | 3.1 | `PricingExperiment`, Wilson CIs, two-proportion z-test `p_value`, refuses winner on `is_simulated` or `visitors < min_sample_per_variant` | `IN_PROGRESS` |
-| 3.7 | Real conversion & marketing effectiveness analytics (`analytics.py`) | 3.1 | 8-stage funnel metrics (`None` when missing), SHA-256 PII anonymization, channel ranking by revenue/CAC/ROAS not content volume | `NOT_STARTED` |
+| 3.6 | Controlled pricing experiments (`experiments.py`) | 3.1 | `PricingExperiment`, Wilson CIs, two-proportion z-test `p_value`, refuses winner on `is_simulated` or `visitors < min_sample_per_variant` | `VERIFIED` |
+| 3.7 | Real conversion & marketing effectiveness analytics (`analytics.py`) | 3.1 | 8-stage funnel metrics (`None` when missing), SHA-256 PII anonymization, channel ranking by revenue/CAC/ROAS not content volume | `IN_PROGRESS` |
 | 3.8 | Integration, CLI, self-improve locks & CI coverage | 3.1–3.7 | `StateStore` & `migrations.py` support, `boardroom.py` outcome snapshot, `avc intelligence`, `outcomes.py`/`evaluation.py` locked, `ci.yml` updated | `NOT_STARTED` |
 | 3.9 | Final verification, independent review & Mission 3 report | 3.1–3.8 | All Mission 3 + full pytest pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_3_REPORT.md` written | `NOT_STARTED` |
 
