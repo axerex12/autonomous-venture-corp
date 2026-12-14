@@ -629,6 +629,22 @@ function startNextSprintTimer() {
     }
   }
 
+  // Practice runs: Windows task "AVC watch sprint" every 3 hours (00:00, 03:00 ... 21:00) on the PC's clock.
+  // The hourly GitHub schedule is gone (2026-12-14); a sprint may take up to 45 minutes.
+  const SLOT_HOURS = 3;
+  const SLOT_TIME_ZONE = "Europe/Helsinki";
+  const RUN_WINDOW_MIN = 45;
+  const pcHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: SLOT_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+
+  function sprintSlots(now) {
+    // the zone is a whole number of hours from UTC, so its minutes are UTC minutes
+    const pcHour = Number(pcHourFormat.format(now));
+    const intoSlotMs =
+      ((pcHour % SLOT_HOURS) * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) * 1000 + now.getUTCMilliseconds();
+    const lastSlotMs = now.getTime() - intoSlotMs;
+    return { lastSlotMs, nextSlotMs: lastSlotMs + SLOT_HOURS * 3600 * 1000 };
+  }
+
   function updateTimer(force) {
     if (document.hidden && !force) return;
     if (dashboardData && dashboardData.company && dashboardData.company.paused) {
@@ -637,19 +653,8 @@ function startNextSprintTimer() {
       return;
     }
 
-    const SCHEDULE_MINUTE = 0;
     const now = new Date();
-    const hourSlotMs = Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      now.getUTCHours(),
-      SCHEDULE_MINUTE,
-      0,
-      0
-    );
-    const lastSlotMs = now.getTime() >= hourSlotMs ? hourSlotMs : hourSlotMs - 3600 * 1000;
-    const nextSlotMs = lastSlotMs + 3600 * 1000;
+    const { lastSlotMs, nextSlotMs } = sprintSlots(now);
     const lastSprintMs =
       dashboardData && dashboardData.company && dashboardData.company.last_sprint_at
         ? Date.parse(dashboardData.company.last_sprint_at)
@@ -657,7 +662,7 @@ function startNextSprintTimer() {
 
     const minsSinceSlot = (now.getTime() - lastSlotMs) / 60000;
     const dueForCurrentSlot =
-      minsSinceSlot >= 0 && minsSinceSlot < 12 && (!lastSprintMs || lastSprintMs < lastSlotMs);
+      minsSinceSlot >= 0 && minsSinceSlot < RUN_WINDOW_MIN && (!lastSprintMs || lastSprintMs < lastSlotMs);
 
     if (dueForCurrentSlot) {
       timerEl.textContent = "⏱ Sprint Due / Running...";
@@ -670,9 +675,10 @@ function startNextSprintTimer() {
     }
 
     const remainingSec = Math.max(0, Math.floor((nextSlotMs - now.getTime()) / 1000));
-    const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+    const hh = Math.floor(remainingSec / 3600);
+    const mm = String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0");
     const ss = String(remainingSec % 60).padStart(2, "0");
-    timerEl.textContent = `⏱ Next Sprint: ${mm}:${ss}`;
+    timerEl.textContent = `⏱ Next Sprint: ${hh}:${mm}:${ss}`;
     timerEl.className = "badge";
   }
 
