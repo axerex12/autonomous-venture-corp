@@ -53,6 +53,7 @@ def _print_dry_run_report(settings: Settings, sprint, local_llm_preflight: Optio
         "status": sprint.status,
         "outcome_summary": sprint.outcome_summary,
         "would_have_happened": sprint.dry_run_actions,
+        "metrics": sprint.metrics.model_dump(mode="json") if getattr(sprint, "metrics", None) else None,
         "not_done": ["git commit", "git push", "GitHub Pages deploy", "payments or treasury spend"],
     }
     if local_llm_preflight:

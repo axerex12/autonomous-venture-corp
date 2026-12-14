@@ -18,3 +18,8 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **Files changed:** `.github/workflows/ci.yml`, `pyproject.toml`, `tests/test_ci_workflow.py`
 - **Decisions:** Added dedicated read-only `ci.yml` (`AVC_DRY_RUN=true`, zero live secrets, PR/push/dispatch triggers, no `schedule:`), `ci` optional dependency group in `pyproject.toml`, and `dependency-audit` (`pip-audit`) job. Action commit SHA pinning is `BLOCKED` in offline sandbox (no GitHub API access to verify SHAs; left `@v4`/`@v5` with comment).
 - **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_ci_workflow.py tests/test_workflow_safety.py tests/test_workflow_triggers.py` -> `23 passed in 0.33s`; local import & config validation passed.
+
+## Task 1.3 — Separate Execution Success from Business Success
+- **Files changed:** `src/avc/models.py`, `src/avc/boardroom.py`, `src/avc/cli.py`, `tests/test_sprint_metrics.py`
+- **Decisions:** Added `SprintMetrics` and optional `SprintMeeting.metrics`, computed deterministically in `BoardroomOrchestrator._compute_sprint_metrics` across all sprint exit paths (`completed`, `paused`, `error`, `deadline`, `skipped_budget`, `local_llm_error`) and included in `sprint_end` event metadata and `dry_run_report.json`. Dry-run publishes increment `products_simulated` and never `products_published_live` or `business_progress`.
+- **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_sprint_metrics.py tests/test_boardroom.py tests/test_dry_run_safety.py` -> `30 passed in 4.61s`.

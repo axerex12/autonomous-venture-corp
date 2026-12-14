@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ValidationError
@@ -72,6 +72,7 @@ from avc.models import (
     SpecialtyStage,
     SpendRequest,
     SprintMeeting,
+    SprintMetrics,
     WatchEntry,
     VenturePhase,
     VentureRecord,
@@ -2472,15 +2473,26 @@ class BoardroomOrchestrator:
             sprint.status = "paused"
             sprint.outcome_summary = f"Sprint skipped: {company.pause_reason or 'Company paused.'}"
             sprint.finished_at = utc_now()
+            sprint.metrics = self._compute_sprint_metrics(
+                sprint,
+                before_ventures={},
+                before_opps=0,
+                before_expense_cents=self.treasury.total_expense_cents(),
+                revenue_synced_cents=0,
+                pause_reason=company.pause_reason or "Company paused.",
+            )
             self.state_store.save_sprint(sprint)
             self._export_dashboard()
             return sprint
 
         # 2. Sync revenue from live publishers & consume any completed Colab deep-think bursts
-        self._sync_all_revenue()
+        before_expense_cents = self.treasury.total_expense_cents()
+        revenue_synced_cents = self._sync_all_revenue()
         deep_think_notes = self._consume_completed_deep_think_jobs()
 
         ventures = self.state_store.load_ventures()
+        before_ventures = {v.venture_id: (v.status, v.phase) for v in ventures}
+        before_opps = len(self.state_store.load_opportunities())
         self.playbook.bootstrap_from_ventures(ventures)
         saturated_niches = self.playbook.detect_saturated_niches(ventures)
         # stored lessons are model text (QA feedback, kill reasons, deep-think output): prompts get a fenced copy
@@ -2839,6 +2851,13 @@ class BoardroomOrchestrator:
                 + [f"Telegram: send {m.splitlines()[0][:100]!r}" for m in self.telegram.suppressed]
                 + ([] if self.settings.watch_mode else ["Telegram: send the sprint digest to the owner"])  # sent
             )
+        sprint.metrics = self._compute_sprint_metrics(
+            sprint,
+            before_ventures=before_ventures,
+            before_opps=before_opps,
+            before_expense_cents=before_expense_cents,
+            revenue_synced_cents=revenue_synced_cents,
+        )
         self._emit_event(
             sprint,
             actor_role="CEO",
@@ -2852,6 +2871,7 @@ class BoardroomOrchestrator:
                 "status": sprint.status,
                 "llm_calls_used": sprint.llm_calls_used,
                 "model_usage": sprint.model_usage,
+                "metrics": sprint.metrics.model_dump(mode="json"),
             },
         )
 
@@ -2871,6 +2891,144 @@ class BoardroomOrchestrator:
         self.telegram.send_sprint_digest(sprint, dry_run=self.settings.dry_run)
         logger.info("Finished sprint %s: %s", sprint_id, sprint.outcome_summary)
         return sprint
+
+    def _compute_sprint_metrics(
+        self,
+        sprint: SprintMeeting,
+        *,
+        before_ventures: Dict[str, Tuple[VentureStatus, VenturePhase]],
+        before_opps: int,
+        before_expense_cents: int,
+        revenue_synced_cents: int,
+        pause_reason: str = "",
+    ) -> SprintMetrics:
+        """Compute explicit execution vs commercial progress metrics for a sprint."""
+        sources = sprint.research_sources or {}
+        if not sources:
+            research_status: Literal["not_run", "ok", "partial", "empty", "unavailable"] = "not_run"
+            source_score = 0.0
+        else:
+            vals = [str(v).lower() for v in sources.values()]
+            ok_count = sum(1 for v in vals if v == "ok")
+            if ok_count == len(vals):
+                research_status = "ok"
+            elif all(v.startswith("unavailable") for v in vals):
+                research_status = "unavailable"
+            elif all(v == "empty" for v in vals):
+                research_status = "empty"
+            else:
+                research_status = "partial"
+            source_score = ok_count / max(1, len(vals))
+
+        evidence_count = len(sprint.evidence_records) + len(sprint.market_signals)
+        evidence_score = min(1.0, evidence_count / 10.0)
+        research_quality = round(0.5 * source_score + 0.5 * evidence_score, 3) if sources else 0.0
+
+        after_ventures = self.state_store.load_ventures()
+        after_opps = len(self.state_store.load_opportunities())
+        opps_discovered = max(0, after_opps - before_opps) + len(sprint.market_signals)
+        opps_qualified = 0
+
+        ventures_created = 0
+        ventures_advanced = 0
+        products_simulated = 0
+        products_published_live = 0
+
+        for v in after_ventures:
+            prev = before_ventures.get(v.venture_id)
+            if prev is None:
+                ventures_created += 1
+                if v.metadata.get("demand_approval"):
+                    opps_qualified += 1
+                if v.status == VentureStatus.PUBLISHED:
+                    if v.dry_run:
+                        products_simulated += 1
+                    else:
+                        products_published_live += 1
+            else:
+                prev_status, prev_phase = prev
+                if v.status != prev_status or v.phase != prev_phase:
+                    ventures_advanced += 1
+                if prev_status != VentureStatus.PUBLISHED and v.status == VentureStatus.PUBLISHED:
+                    if v.dry_run:
+                        products_simulated += 1
+                    else:
+                        products_published_live += 1
+
+        qa_passes = sum(1 for e in sprint.events if e.kind == "qa_pass")
+        qa_failures = sum(1 for e in sprint.events if e.kind == "qa_veto")
+        actual_expenses_cents = max(0, self.treasury.total_expense_cents() - before_expense_cents)
+        live_rev = 0 if self.settings.dry_run else max(0, int(revenue_synced_cents))
+
+        blocking_reasons: List[str] = []
+        if pause_reason:
+            blocking_reasons.append(pause_reason)
+        if self.settings.dry_run:
+            blocking_reasons.append("Dry-run mode active: live publishing and real revenue disabled.")
+        if sprint.status != "completed":
+            blocking_reasons.append(f"Sprint execution ended with status '{sprint.status}'.")
+        summary_lower = (sprint.outcome_summary or "").lower()
+        if "postponed" in summary_lower:
+            blocking_reasons.append("Demand gate postponed launch due to insufficient verified evidence.")
+        if "vetoed" in summary_lower or (qa_failures > 0 and qa_passes == 0):
+            blocking_reasons.append("QA gate rejected build.")
+        if "awaiting owner secrets" in summary_lower:
+            blocking_reasons.append("Missing external publishing credentials (awaiting owner).")
+        if sprint.decision and sprint.decision.action == "hold_and_monitor":
+            blocking_reasons.append("CEO chose hold_and_monitor.")
+
+        if self.settings.dry_run:
+            business_progress = False
+            if sprint.status != "completed":
+                business_outcome: Literal[
+                    "commercial_progress",
+                    "pipeline_progress_only",
+                    "simulated_only",
+                    "no_business_progress",
+                    "blocked",
+                ] = "blocked"
+            elif products_simulated > 0 or ventures_created > 0 or ventures_advanced > 0:
+                business_outcome = "simulated_only"
+            else:
+                business_outcome = "no_business_progress"
+        else:
+            business_progress = (
+                products_published_live > 0
+                or live_rev > 0
+                or ventures_created > 0
+                or ventures_advanced > 0
+            )
+            if sprint.status != "completed":
+                business_outcome = "blocked"
+            elif products_published_live > 0 or live_rev > 0:
+                business_outcome = "commercial_progress"
+            elif ventures_created > 0 or ventures_advanced > 0:
+                business_outcome = "pipeline_progress_only"
+            elif blocking_reasons:
+                business_outcome = "blocked"
+            else:
+                business_outcome = "no_business_progress"
+
+        return SprintMetrics(
+            execution_status=sprint.status,
+            dry_run=self.settings.dry_run,
+            research_status=research_status,
+            research_quality_score=research_quality,
+            opportunities_discovered=opps_discovered,
+            opportunities_qualified=opps_qualified,
+            ventures_created=ventures_created,
+            ventures_advanced=ventures_advanced,
+            qa_passes=qa_passes,
+            qa_failures=qa_failures,
+            products_simulated=products_simulated,
+            products_published_live=products_published_live,
+            revenue_generated_cents=live_rev,
+            simulated_revenue_cents=0,
+            actual_expenses_cents=actual_expenses_cents,
+            business_progress=business_progress,
+            business_outcome=business_outcome,
+            blocking_reasons=blocking_reasons,
+        )
 
     def _advance_single_phase(
         self,

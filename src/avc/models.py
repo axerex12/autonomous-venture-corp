@@ -274,6 +274,37 @@ class AgentEvent(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
+class SprintMetrics(BaseModel):
+    """Explicit separation between technical execution status and commercial business progress."""
+
+    execution_status: Literal[
+        "completed", "paused", "skipped_budget", "deadline", "error", "local_llm_error"
+    ] = "completed"
+    dry_run: bool = True
+    research_status: Literal["not_run", "ok", "partial", "empty", "unavailable"] = "not_run"
+    research_quality_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    opportunities_discovered: int = Field(default=0, ge=0)
+    opportunities_qualified: int = Field(default=0, ge=0)
+    ventures_created: int = Field(default=0, ge=0)
+    ventures_advanced: int = Field(default=0, ge=0)
+    qa_passes: int = Field(default=0, ge=0)
+    qa_failures: int = Field(default=0, ge=0)
+    products_simulated: int = Field(default=0, ge=0)
+    products_published_live: int = Field(default=0, ge=0)
+    revenue_generated_cents: int = Field(default=0, ge=0)
+    simulated_revenue_cents: int = Field(default=0, ge=0)
+    actual_expenses_cents: int = Field(default=0, ge=0)
+    business_progress: bool = False
+    business_outcome: Literal[
+        "commercial_progress",
+        "pipeline_progress_only",
+        "simulated_only",
+        "no_business_progress",
+        "blocked",
+    ] = "no_business_progress"
+    blocking_reasons: List[str] = Field(default_factory=list)
+
+
 class SprintMeeting(BaseModel):
     sprint_id: str
     started_at: datetime = Field(default_factory=utc_now)
@@ -297,6 +328,7 @@ class SprintMeeting(BaseModel):
     # dry-run only: external or public actions that were skipped and would have happened live
     dry_run_actions: List[str] = Field(default_factory=list)
     events: List[AgentEvent] = Field(default_factory=list)
+    metrics: Optional[SprintMetrics] = None
 
 
 class PainQuoteClaim(BaseModel):
