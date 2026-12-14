@@ -1725,6 +1725,8 @@ class OpenAICompatibleProvider:
         backoff_seconds: float = 2.0,
         timeout_seconds: float = 30.0,
         trust_env: bool = True,
+        max_prompt_chars: Optional[int] = None,
+        schema_repair_retries: int = 0,
     ) -> None:
         if not api_key:
             raise ValueError(f"API key is required for {name}.")
@@ -1743,6 +1745,8 @@ class OpenAICompatibleProvider:
         self.json_mode_fallback = True
         self.backoff_seconds = backoff_seconds
         self.timeout_seconds = timeout_seconds
+        self.max_prompt_chars = max_prompt_chars
+        self.schema_repair_retries = max(0, int(schema_repair_retries))
         self.deadline = Deadline()
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
@@ -1765,11 +1769,18 @@ class OpenAICompatibleProvider:
         json_mode: bool = False,
     ) -> str:
         self.rate_limiter.wait()
+        final_prompt = prompt
+        if self.max_prompt_chars and len(final_prompt) > self.max_prompt_chars:
+            marker = "\n...[trimmed to fit provider request limit]...\n"
+            budget = max(200, self.max_prompt_chars - len(marker))
+            head = budget * 2 // 3
+            tail = budget - head
+            final_prompt = final_prompt[:head] + marker + (final_prompt[-tail:] if tail > 0 else "")
         payload: Dict[str, Any] = {
             "model": model,
             "messages": [
                 {"role": "system", "content": system_instruction},
-                {"role": "user", "content": prompt},
+                {"role": "user", "content": final_prompt},
             ],
         }
         if self.max_tokens:
@@ -1890,7 +1901,24 @@ class OpenAICompatibleProvider:
             json_mode=True,
         )
         cleaned = _extract_json_text(raw)
-        return response_model.model_validate_json(cleaned)
+        try:
+            return response_model.model_validate_json(cleaned)
+        except ValidationError as exc:
+            if self.schema_repair_retries <= 0 or not self.deadline.can_wait(5.0):
+                raise
+            repair_prompt = (
+                "Your previous JSON response failed schema validation.\n"
+                f"Validation error:\n{str(exc)[:600]}\n\n"
+                f"Previous output:\n{cleaned[:2500]}\n\n"
+                "Return ONLY the corrected valid JSON object matching the JSON Schema."
+            )
+            repaired = self._post_chat(
+                model=target_model,
+                system_instruction=sys_msg,
+                prompt=repair_prompt,
+                json_mode=True,
+            )
+            return response_model.model_validate_json(_extract_json_text(repaired))
 
     def generate_grounded_text(
         self,
@@ -2620,6 +2648,7 @@ def build_free_llm_pool(
                 smart_model="gpt-oss-120b",
                 fast_model="gpt-oss-120b",
                 rpm_limit=20,
+                schema_repair_retries=1,
             )
         )
 
@@ -2632,6 +2661,8 @@ def build_free_llm_pool(
                 smart_model="openai/gpt-oss-120b",
                 fast_model="openai/gpt-oss-20b",
                 rpm_limit=20,
+                max_prompt_chars=18000,
+                schema_repair_retries=1,
             )
         )
 
@@ -2645,6 +2676,8 @@ def build_free_llm_pool(
                 fast_model="openrouter/free",
                 rpm_limit=15,
                 max_tokens=16000,
+                timeout_seconds=60.0,
+                schema_repair_retries=1,
                 extra_headers={
                     "HTTP-Referer": "https://github.com/axerex12/autonomous-venture-corp",
                     "X-Title": "Autonomous Venture Corp",
@@ -2662,6 +2695,7 @@ def build_free_llm_pool(
                 fast_model="meta-llama/Llama-3.3-70B-Instruct",
                 rpm_limit=10,
                 max_tokens=8192,  # Qwen2.5-72B model card: "generation 8192 tokens"
+                schema_repair_retries=1,
             )
         )
 
@@ -2679,6 +2713,7 @@ def build_free_llm_pool(
                 rpm_limit=15,
                 # Cloudflare's documented default is max_tokens=256 when omitted, far too small for code
                 max_tokens=16000,
+                schema_repair_retries=1,
             )
         )
 
@@ -2691,6 +2726,7 @@ def build_free_llm_pool(
                 smart_model="mistral-small-latest",
                 fast_model="open-mistral-7b",
                 rpm_limit=15,
+                schema_repair_retries=1,
             )
         )
 

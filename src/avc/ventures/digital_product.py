@@ -23,6 +23,7 @@ from avc.marketing import (
     build_launch_kit,
     build_technical_tutorial_markdown,
     deploy_seo_guides,
+    ping_indexnow,
 )
 from avc.models import (
     GPUJob,
@@ -753,6 +754,14 @@ class DigitalProductPlugin(VenturePlugin):
         )
         venture.metadata["launch_kit_path"] = str(launch_kit_path)
         venture.metadata["seo_guides"] = [str(p) for p in guide_paths]
+        indexnow_urls = [demo_url] + [
+            f"{demo_url.rstrip('/')}/guides/{p.name}" for p in guide_paths
+        ] if demo_url else []
+        venture.metadata["indexnow"] = ping_indexnow(
+            urls=indexnow_urls,
+            artifact_dir=artifact_dir,
+            dry_run=self.publisher.dry_run,
+        )
 
         tutorial_markdown = build_technical_tutorial_markdown(
             title=venture.title,

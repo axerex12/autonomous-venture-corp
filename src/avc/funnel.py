@@ -25,6 +25,7 @@ _EXCLUDED_ARTIFACT_JSON = frozenset(
         "lemonsqueezy_dryrun.json",
         "modal_dryrun.json",
         "hashnode_dryrun.json",
+        "indexnow_dryrun.json",
     }
 )
 
@@ -261,11 +262,16 @@ def _render_product_landing_html(
     )
     esc_email_endpoint = html.escape(email_capture_endpoint.strip(), quote=True)
     email_capture_block = ""
+    feedback_faq_note = ""
     if esc_email_endpoint:
+        feedback_faq_note = (
+            '\n        <p><strong>Feedback:</strong> Have a feature request or bug report? '
+            '<a href="#updates-feedback" style="color: var(--accent);">Send a note below</a>.</p>'
+        )
         email_capture_block = (
-            '\n    <section class="card" style="margin-top: 24px;">\n'
-            "      <h2>Get Product Updates &amp; Free Templates</h2>\n"
-            '      <p style="color: var(--muted); margin-top: 0;">Leave your email for release notes and companion templates.</p>\n'
+            '\n    <section id="updates-feedback" class="card" style="margin-top: 24px;">\n'
+            "      <h2>Updates, Free Templates &amp; Feature Requests</h2>\n"
+            '      <p style="color: var(--muted); margin-top: 0;">Leave your email for release notes, companion templates, or feature requests.</p>\n'
             f'      <form action="{esc_email_endpoint}" method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">\n'
             f'        <input type="hidden" name="venture_id" value="{esc_venture_id}" />\n'
             f'        <input type="hidden" name="product_title" value="{esc_title}" />\n'
@@ -503,7 +509,7 @@ def _render_product_landing_html(
       <section class="card">
         <h2>Delivery &amp; FAQ</h2>
         <p><strong>Instant delivery:</strong> Immediately after checkout you receive the complete offline <code>bundle.zip</code> download.</p>
-        <p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever with no account or recurring fees.</p>
+        <p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever with no account or recurring fees.</p>{feedback_faq_note}
       </section>
     </div>{email_capture_block}
   </div>
@@ -537,10 +543,16 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
         price_cents = int(prod.get("price_cents", 0) or 0)
         price_str = f"${price_cents / 100:.2f}"
         checkout = html.escape(str(prod.get("checkout_url", "#") or "#"), quote=True)
+        raw_thumb = str(prod.get("preview_image") or "").strip().lstrip("./")
+        thumb_html = (
+            f'        <img class="card-thumb" src="./{page_key}/{html.escape(raw_thumb, quote=True)}" alt="{title} preview" loading="lazy" />\n'
+            if raw_thumb
+            else ""
+        )
         badge_html = '<span class="vid">Instant Download</span>' if hide_internal_nav else f'<span class="vid">{vid}</span>'
         cards_html.append(
             f"""      <article class="card">
-        <div class="card-top">
+{thumb_html}        <div class="card-top">
           <span class="price-pill">{price_str}</span>
           {badge_html}
         </div>
@@ -560,7 +572,7 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Product Catalog — Offline Toolkits</title>
+  <title>Benchcraft Tools — Offline Software &amp; Toolkits</title>
   <style>
     :root {{
       --bg: #0b0f19;
@@ -608,6 +620,14 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
       flex-direction: column;
       gap: 12px;
     }}
+    .card-thumb {{
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }}
     .card-top {{
       display: flex;
       justify-content: space-between;
@@ -648,8 +668,8 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
 <body>
   <div class="container">
     {catalog_back_link}
-    <h1>Deployed Products</h1>
-    <p class="subtitle">Interactive toolkits and digital products with instant offline downloads.</p>
+    <h1>Benchcraft Tools</h1>
+    <p class="subtitle">Offline-first utilities, browser extensions, and workflow toolkits with instant ZIP downloads.</p>
     <div class="grid">
 {grid_content}
     </div>
@@ -707,6 +727,7 @@ def deploy_product_landing_page(
         "price_cents": price_cents,
         "checkout_url": checkout_url,
         "demo_path": "./demo/index.html",
+        "preview_image": preview_image,
         "updated_at": _utc_iso(),
     }
     meta_path = product_dir / "meta.json"
@@ -1214,6 +1235,14 @@ def _rebuild_experiments_catalog(experiments_dir: Path) -> Path:
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }}
+    .card-thumb {{
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
     }}
     .card-top {{
       display: flex;

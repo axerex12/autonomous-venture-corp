@@ -32,6 +32,7 @@ EXCLUDED_METADATA_JSONS = frozenset(
         "devto_dryrun.json",
         "bluesky_dryrun.json",
         "hashnode_dryrun.json",
+        "indexnow_dryrun.json",
     }
 )
 

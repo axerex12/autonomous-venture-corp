@@ -18,6 +18,7 @@ from avc.llm import (
     GeminiInteractionsClient,
     LocalLMStudioProvider,
     MultiProviderLLMClient,
+    OpenAICompatibleProvider,
     ProviderResponseError,
     build_free_llm_pool,
     llm_task_role,
@@ -396,3 +397,54 @@ def test_fetch_discourse_threads_logs_deadline_and_exception_type() -> None:
     with httpx.Client(transport=httpx.MockTransport(_timeout_handler)) as client:
         with pytest.raises(RuntimeError, match="ReadTimeout"):
             scraper.fetch_discourse_threads(client)
+
+
+def test_openai_compatible_prompt_trimming_and_schema_repair(tmp_path: Path) -> None:
+    seen_prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_prompts.append(body["messages"][1]["content"])
+        if len(seen_prompts) == 1:
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"wrong": "field"}'}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "repaired"}'}}]})
+
+    provider = OpenAICompatibleProvider(
+        name="groq",
+        endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+        api_key="test-key",
+        smart_model="openai/gpt-oss-120b",
+        fast_model="openai/gpt-oss-20b",
+        rpm_limit=1000,
+        max_prompt_chars=500,
+        schema_repair_retries=1,
+        transport=httpx.MockTransport(handler),
+    )
+    res = provider.generate_structured(
+        system_instruction="sys",
+        prompt="HEAD " + ("x" * 1000) + " TAIL",
+        response_model=_AnswerModel,
+        fast=False,
+    )
+    assert res.answer == "repaired"
+    assert len(seen_prompts) == 2
+    assert len(seen_prompts[0]) <= 500
+    assert "trimmed to fit provider request limit" in seen_prompts[0]
+    assert "TAIL" in seen_prompts[0]
+
+    # Verify build_free_llm_pool configures Groq cap and OpenRouter 60s timeout
+    settings = Settings(
+        AVC_ROOT_DIR=tmp_path,
+        AVC_STATE_DIR=tmp_path / "state",
+        AVC_DOCS_DIR=tmp_path / "docs",
+        GROQ_API_KEY="g-key",
+        OPENROUTER_API_KEY="or-key",
+    )
+    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    store.ensure_dirs()
+    pool = build_free_llm_pool(settings, {"model": "gemini-4-hydrogen", "fast_model": "gemini-3.1-flash-lite", "daily_call_budget": 100, "smart_model_daily_cap": 18}, store)
+    by_name = {p.name: p for p in pool.providers}
+    assert by_name["groq"].max_prompt_chars == 18000
+    assert by_name["groq"].schema_repair_retries == 1
+    assert by_name["openrouter"].timeout_seconds == 60.0
+    assert by_name["openrouter"].schema_repair_retries == 1

@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import html
+import json
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
 
 from avc.agents import GrowthKit, ProductSpec
 
@@ -204,3 +209,48 @@ def deploy_seo_guides(
         )
         written.append(path)
     return written
+
+
+def ping_indexnow(
+    *,
+    urls: list[str],
+    artifact_dir: Path,
+    dry_run: bool = True,
+    key: str = "avcindexnowkey",
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, Any]:
+    """Notify IndexNow (Bing/DuckDuckGo/Yandex) of new or updated HTTPS product & guide URLs."""
+    clean_urls = [u.strip() for u in urls if isinstance(u, str) and u.strip().startswith("https://")]
+    if not clean_urls:
+        return {"status": "skipped", "reason": "no_https_urls"}
+
+    host = urlparse(clean_urls[0]).netloc
+    payload = {
+        "host": host,
+        "key": key,
+        "urlList": clean_urls,
+    }
+    artifact_root = Path(artifact_dir)
+    artifact_root.mkdir(parents=True, exist_ok=True)
+
+    if dry_run:
+        audit_path = artifact_root / "indexnow_dryrun.json"
+        audit_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        return {
+            "status": "dry_run",
+            "host": host,
+            "url_count": len(clean_urls),
+            "audit_path": str(audit_path),
+        }
+
+    try:
+        with httpx.Client(timeout=15.0, transport=transport) as client:
+            resp = client.post("https://api.indexnow.org/indexnow", json=payload)
+            return {
+                "status": "submitted" if resp.status_code in (200, 202) else "error",
+                "http_status": resp.status_code,
+                "host": host,
+                "url_count": len(clean_urls),
+            }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc), "host": host, "url_count": len(clean_urls)}

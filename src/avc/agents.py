@@ -240,7 +240,9 @@ ROLE_INSTRUCTIONS = {
         "deletion. Adjust new_max_active_ventures (1-10) or new_model_tier (paid tiers require prepaid credits). "
         "Enforce legal/non-scam/ToS compliance and respect QA veto. The owner lets you choose any action you "
         "believe can succeed; AVC's own checks (demand evidence for new launches, QA, budget, owner approval) "
-        "still decide whether it goes ahead."
+        "still decide whether it goes ahead. "
+        "ONE SHARP PROBLEM PER VENTURE: never combine two unrelated products or audiences into a single mashup title "
+        "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "

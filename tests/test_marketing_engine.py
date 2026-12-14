@@ -17,6 +17,7 @@ from avc.marketing import (
     build_technical_tutorial_markdown,
     deploy_seo_guides,
     find_buyer_matches,
+    ping_indexnow,
 )
 from avc.models import (
     BoardroomDecision,
@@ -285,3 +286,56 @@ def test_boardroom_run_growth_experiment_updates_landing_and_price(tmp_path: Pat
     assert updated.metadata["seo_title"] == "Calculate True Freelance Rates in 60 Seconds — Offline Kit"
     assert len(updated.metadata["cro_history"]) == 1
     assert (tmp_path / "docs" / "products" / "freelance-runway" / "index.html").is_file()
+
+
+def test_ping_indexnow_and_benchcraft_catalog_branding(tmp_path: Path) -> None:
+    dry_res = ping_indexnow(
+        urls=["https://example.com/products/kit/", "https://example.com/products/kit/guides/how-to-guide.html"],
+        artifact_dir=tmp_path / "art",
+        dry_run=True,
+    )
+    assert dry_res["status"] == "dry_run"
+    assert dry_res["url_count"] == 2
+    assert (tmp_path / "art" / "indexnow_dryrun.json").is_file()
+
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200)
+
+    live_res = ping_indexnow(
+        urls=["https://example.com/products/kit/"],
+        artifact_dir=tmp_path / "art_live",
+        dry_run=False,
+        transport=httpx.MockTransport(handler),
+    )
+    assert live_res["status"] == "submitted"
+    assert len(seen) == 1
+    assert seen[0]["host"] == "example.com"
+
+    docs_dir = tmp_path / "docs"
+    art_dir = tmp_path / "art_prod"
+    art_dir.mkdir(parents=True)
+    (art_dir / "index.html").write_text("<html><body>App</body></html>", encoding="utf-8")
+    deploy_product_landing_page(
+        docs_dir=docs_dir,
+        venture_id="ven_brand",
+        title="Brand Tool",
+        tagline="Clean toolkit",
+        sales_copy="Works offline.",
+        seo_title="Brand Tool",
+        keywords=["tool"],
+        price_cents=1200,
+        checkout_url="https://polar.sh/c/brand",
+        artifact_dir=art_dir,
+        github_repo_slug="owner/repo",
+        slug="brand-tool",
+        preview_image="./preview_desktop.png",
+        email_capture_endpoint="https://formspree.io/f/test123",
+    )
+    catalog_html = (docs_dir / "products" / "index.html").read_text(encoding="utf-8")
+    assert "Benchcraft Tools" in catalog_html
+    assert "./brand-tool/preview_desktop.png" in catalog_html
+    landing_html = (docs_dir / "products" / "brand-tool" / "index.html").read_text(encoding="utf-8")
+    assert "#updates-feedback" in landing_html

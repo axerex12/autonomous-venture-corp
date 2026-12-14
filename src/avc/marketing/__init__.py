@@ -2,7 +2,11 @@
 
 from avc.marketing.buyer_radar import BuyerMatch, find_buyer_matches
 from avc.marketing.launch_kits import build_launch_kit
-from avc.marketing.seo_content import build_technical_tutorial_markdown, deploy_seo_guides
+from avc.marketing.seo_content import (
+    build_technical_tutorial_markdown,
+    deploy_seo_guides,
+    ping_indexnow,
+)
 
 __all__ = [
     "BuyerMatch",
@@ -10,4 +14,5 @@ __all__ = [
     "build_technical_tutorial_markdown",
     "deploy_seo_guides",
     "find_buyer_matches",
+    "ping_indexnow",
 ]
