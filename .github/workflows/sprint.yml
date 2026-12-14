@@ -82,6 +82,7 @@ jobs:
           AVC_MAX_REPAIR_PASSES: ${{ vars.AVC_MAX_REPAIR_PASSES || '2' }}
           AVC_ENABLE_LIVE_RESEARCH: ${{ vars.AVC_ENABLE_LIVE_RESEARCH || 'true' }}
           AVC_ENABLE_PLAYWRIGHT_CHECK: ${{ vars.AVC_ENABLE_PLAYWRIGHT_CHECK || 'true' }}
+          AVC_REQUIRE_PLAYWRIGHT_QA: ${{ env.AVC_DRY_RUN == 'false' && 'true' || vars.AVC_REQUIRE_PLAYWRIGHT_QA || 'false' }}
           AVC_USE_SEARCH_GROUNDING: ${{ vars.AVC_USE_SEARCH_GROUNDING || 'false' }}
           AVC_ENABLE_ITERATIVE_BUILDER: ${{ vars.AVC_ENABLE_ITERATIVE_BUILDER || 'true' }}
           AVC_PHASES_PER_SPRINT: ${{ vars.AVC_PHASES_PER_SPRINT || '2' }}

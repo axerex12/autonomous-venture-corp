@@ -76,16 +76,31 @@ class StripePublisher:
             "Authorization": f"Bearer {self.secret_key}",
         }
 
-    def _detect_existing_product(self, client: httpx.Client, venture_id: str) -> str:
+    def _detect_existing_product(self, client: httpx.Client, venture_id: str, *, max_pages: int = 20) -> str:
         """Look up an already-created Stripe product matching metadata.venture_id on recovery."""
         try:
-            resp = client.get(f"{self.BASE_URL}/products", headers=self._headers(), params={"limit": "50"})
-            if resp.status_code != 200:
-                return ""
-            for item in resp.json().get("data") or []:
-                if isinstance(item, dict) and str((item.get("metadata") or {}).get("venture_id") or "") == venture_id:
-                    if item.get("id"):
-                        return str(item["id"])
+            starting_after: Optional[str] = None
+            for _ in range(max_pages):
+                params: Dict[str, str] = {"limit": "50"}
+                if starting_after:
+                    params["starting_after"] = starting_after
+                resp = client.get(f"{self.BASE_URL}/products", headers=self._headers(), params=params)
+                if resp.status_code != 200:
+                    return ""
+                payload = resp.json()
+                items = payload.get("data") or []
+                if not items:
+                    break
+                for item in items:
+                    if isinstance(item, dict) and str((item.get("metadata") or {}).get("venture_id") or "") == venture_id:
+                        if item.get("id"):
+                            return str(item["id"])
+                if not (isinstance(payload, dict) and payload.get("has_more") is True):
+                    break
+                last_id = str(items[-1].get("id") or "") if isinstance(items[-1], dict) else ""
+                if not last_id or last_id == starting_after:
+                    break
+                starting_after = last_id
         except Exception:
             return ""
         return ""
@@ -296,7 +311,11 @@ class StripePublisher:
                     seen_sessions.add(session_id)
 
                     metadata = sess.get("metadata") or {}
-                    if session_id.startswith(("dry_", "sim_")) or metadata.get("simulated") is True:
+                    if (
+                        session_id.startswith(("dry_", "sim_"))
+                        or metadata.get("simulated") is True
+                        or sess.get("livemode") is False
+                    ):
                         report.simulated_orders_skipped += 1
                         continue
 

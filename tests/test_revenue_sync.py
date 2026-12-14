@@ -149,6 +149,45 @@ def test_stripe_sync_revenue_cursor_pagination() -> None:
     assert report.total_amount_by_currency == {"usd": 150000, "eur": 2000}
 
 
+def test_stripe_sync_excludes_livemode_false_test_sessions() -> None:
+    v = _venture("ven_s_test", "prod_s_test")
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "cs_test_mode",
+                        "status": "complete",
+                        "payment_status": "paid",
+                        "livemode": False,
+                        "amount_total": 9900,
+                        "currency": "usd",
+                        "metadata": {"venture_id": "ven_s_test"},
+                    },
+                    {
+                        "id": "cs_live_1",
+                        "status": "complete",
+                        "payment_status": "paid",
+                        "livemode": True,
+                        "amount_total": 1900,
+                        "currency": "usd",
+                        "metadata": {"venture_id": "ven_s_test"},
+                    },
+                ],
+                "has_more": False,
+            },
+        )
+
+    pub = StripePublisher(secret_key="sk_live_1", dry_run=False, transport=httpx.MockTransport(handler))
+    results, report = pub.sync_revenue_with_report([v])
+    assert len(results) == 1
+    assert results[0][3] == "stripe_cs_cs_live_1"
+    assert report.simulated_orders_skipped == 1
+    assert report.total_amount_by_currency == {"usd": 1900}
+
+
 def test_lemonsqueezy_sync_revenue_paginates_links_and_meta() -> None:
     v = _venture("ven_ls", "ls_prod_1")
 

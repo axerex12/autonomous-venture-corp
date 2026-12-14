@@ -1275,7 +1275,7 @@ class BoardroomOrchestrator:
             dry_run=settings.dry_run,
         )
         require_playwright = bool(
-            settings.require_playwright_qa or (not settings.dry_run and settings.enable_playwright_check)
+            settings.require_playwright_qa or settings.sandbox_backend != "none"
         )
         self.registry.register(
             DigitalProductPlugin(
@@ -2185,7 +2185,7 @@ class BoardroomOrchestrator:
         if isinstance(val_summary, dict):
             if val_summary.get("mandatory_passed") is False:
                 return "mandatory static/sandbox QA checks did not pass"
-            if not self.settings.dry_run and self.settings.enable_playwright_check:
+            if self.settings.require_playwright_qa or self.settings.sandbox_backend != "none":
                 for chk in val_summary.get("checks") or []:
                     if isinstance(chk, dict) and chk.get("name") == "playwright_render" and chk.get("outcome") != "PASSED":
                         return f"mandatory Playwright render check did not pass ({chk.get('outcome')})"

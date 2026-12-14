@@ -110,10 +110,23 @@ def _sanitize_company_config(cfg: CompanyConfig) -> CompanyConfig:
     )
 
 
+def _sanitize_nested(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return sanitize_public_text(obj)
+    if isinstance(obj, list):
+        return [_sanitize_nested(item) for item in obj]
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_nested(val) for k, val in obj.items()}
+    return obj
+
+
 def _sanitize_venture(v: VentureRecord) -> VentureRecord:
     public_meta: Dict[str, Any] = {}
     if not v.dry_run and isinstance(v.metadata.get("checkout_url"), str):
         public_meta["checkout_url"] = v.metadata["checkout_url"]
+    de = v.metadata.get("demand_evidence")
+    if isinstance(de, dict) and isinstance(de.get("product_fit"), dict):
+        public_meta["demand_evidence"] = {"product_fit": _sanitize_nested(de["product_fit"])}
     return v.model_copy(
         update={
             "thesis": sanitize_public_text(v.thesis, max_len=300),

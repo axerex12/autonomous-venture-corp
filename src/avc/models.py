@@ -86,6 +86,7 @@ class PublishCheckpoint(BaseModel):
     dry_run: bool = True
     file_id: str = ""
     benefit_id: str = ""
+    benefit_attached: bool = False
     product_id: str = ""
     price_id: str = ""
     checkout_id: str = ""

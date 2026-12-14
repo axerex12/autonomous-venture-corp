@@ -141,24 +141,37 @@ class PolarPublisher:
         benefit_resp.raise_for_status()
         return str(benefit_resp.json()["id"])
 
-    def _detect_existing_product(self, client: httpx.Client, venture_id: str) -> str:
+    def _detect_existing_product(self, client: httpx.Client, venture_id: str, *, max_pages: int = 20) -> str:
         """Look up an already-created Polar product matching metadata.venture_id on recovery."""
         try:
-            resp = client.get(
-                f"{self.base_url}/products/",
-                headers=self._headers(),
-                params={"limit": "50"},
-            )
-            if resp.status_code != 200:
-                return ""
-            payload = resp.json()
-            items = payload.get("items") if isinstance(payload, dict) and "items" in payload else payload.get("data", [])
-            for item in items or []:
-                if not isinstance(item, dict):
-                    continue
-                meta = item.get("metadata") or {}
-                if str(meta.get("venture_id") or "") == venture_id and item.get("id"):
-                    return str(item["id"])
+            for page in range(1, max_pages + 1):
+                resp = client.get(
+                    f"{self.base_url}/products/",
+                    headers=self._headers(),
+                    params={"limit": "50", "page": str(page)},
+                )
+                if resp.status_code != 200:
+                    return ""
+                payload = resp.json()
+                items = (
+                    payload.get("items")
+                    if isinstance(payload, dict) and "items" in payload
+                    else (payload.get("data", []) if isinstance(payload, dict) else [])
+                )
+                if not items:
+                    break
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    meta = item.get("metadata") or {}
+                    if str(meta.get("venture_id") or "") == venture_id and item.get("id"):
+                        return str(item["id"])
+                pagination = payload.get("pagination") if isinstance(payload, dict) else None
+                if isinstance(pagination, dict) and pagination.get("max_page") is not None:
+                    if page >= int(pagination["max_page"]):
+                        break
+                elif len(items) < 50:
+                    break
         except Exception:
             return ""
         return ""
@@ -267,18 +280,18 @@ class PolarPublisher:
                         product_id = str(prod_resp.json()["id"])
                     state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, product_id=product_id)
 
-                if checkpoint.benefit_id and checkpoint.state not in (
-                    PublishState.BENEFIT_ATTACHED,
-                    PublishState.CHECKOUT_CREATED,
-                    PublishState.PUBLISHED,
-                ):
+                if checkpoint.benefit_id and not checkpoint.benefit_attached:
                     attach_resp = client.post(
                         f"{self.base_url}/products/{checkpoint.product_id}/benefits",
                         headers=self._headers(),
                         json={"benefits": [checkpoint.benefit_id]},
                     )
                     attach_resp.raise_for_status()
-                    state_store.transition(checkpoint, PublishState.BENEFIT_ATTACHED)
+                    state_store.transition(
+                        checkpoint,
+                        PublishState.BENEFIT_ATTACHED,
+                        benefit_attached=True,
+                    )
 
                 if not checkpoint.checkout_url:
                     link_body = dict(checkout_payload)
@@ -332,6 +345,7 @@ class PolarPublisher:
             PublishState.NOT_STARTED,
             file_id="",
             benefit_id="",
+            benefit_attached=False,
             product_id="",
             checkout_id="",
             checkout_url="",

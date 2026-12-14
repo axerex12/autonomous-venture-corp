@@ -105,6 +105,64 @@ def test_polar_resumes_from_partial_failure_without_duplicating_steps(tmp_path: 
     assert calls == []
 
 
+def test_polar_skips_benefit_attach_when_checkout_link_fails_and_retries(tmp_path: Path) -> None:
+    venture = _make_venture(tmp_path, "ven_polar_attach_once")
+    calls: list[tuple[str, str]] = []
+    fail_checkout = {"on": True}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        if request.url.host == "uploads.polar.test":
+            return httpx.Response(200, headers={"ETag": '"etag1"'})
+        if request.method == "POST" and request.url.path == "/v1/files/":
+            return httpx.Response(
+                201,
+                json={
+                    "id": "file_1",
+                    "upload": {
+                        "id": "u1",
+                        "path": "bundle.zip",
+                        "parts": [
+                            {
+                                "number": 1,
+                                "chunk_start": 0,
+                                "chunk_end": Path(venture.bundle_path).stat().st_size,
+                                "url": "https://uploads.polar.test/p1",
+                                "headers": {},
+                            }
+                        ],
+                    },
+                },
+            )
+        if request.method == "POST" and request.url.path == "/v1/files/file_1/uploaded":
+            return httpx.Response(200, json={"id": "file_1"})
+        if request.method == "POST" and request.url.path == "/v1/benefits/":
+            return httpx.Response(201, json={"id": "ben_1"})
+        if request.method == "POST" and request.url.path == "/v1/products/":
+            return httpx.Response(201, json={"id": "prod_1"})
+        if request.method == "POST" and request.url.path == "/v1/products/prod_1/benefits":
+            return httpx.Response(200, json={"id": "prod_1"})
+        if request.method == "POST" and request.url.path == "/v1/checkout-links/":
+            if fail_checkout["on"]:
+                return httpx.Response(500, json={"error": "checkout failed"})
+            return httpx.Response(201, json={"id": "cl_1", "url": "https://buy.polar.sh/cl_1"})
+        return httpx.Response(404)
+
+    pub = PolarPublisher(access_token="polar_tok", dry_run=False, transport=httpx.MockTransport(handler))
+    with pytest.raises(httpx.HTTPStatusError):
+        pub.create_product(venture, sales_copy="Copy")
+
+    cp = PublishStateStore(venture.artifact_dir, venture.venture_id, "polar").load(dry_run=False)
+    assert cp.state == PublishState.RECOVERY_REQUIRED
+    assert cp.benefit_attached is True
+
+    calls.clear()
+    fail_checkout["on"] = False
+    ext_id, url = pub.create_product(venture, sales_copy="Copy")
+    assert (ext_id, url) == ("prod_1", "https://buy.polar.sh/cl_1")
+    assert ("POST", "/v1/products/prod_1/benefits") not in calls
+
+
 def test_polar_recovery_detects_existing_remote_product_and_avoids_duplicate(tmp_path: Path) -> None:
     venture = _make_venture(tmp_path, "ven_polar_dup")
     store = PublishStateStore(venture.artifact_dir, venture.venture_id, "polar")
