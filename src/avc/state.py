@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 from pydantic import BaseModel
 
 from avc.models import (
+    WatchEntry,
     CompanyConfig,
     CompanyPlaybook,
     CompanyState,
@@ -167,6 +168,17 @@ class StateStore:
                 return
         ventures.append(venture)
         self.save_ventures(ventures)
+
+    # --- Problems seen once, searched again later ---
+    @property
+    def watchlist_path(self) -> Path:
+        return self.state_dir / "watchlist.json"
+
+    def load_watchlist(self) -> List[WatchEntry]:
+        return self._read_list(self.watchlist_path, WatchEntry)
+
+    def save_watchlist(self, entries: List[WatchEntry]) -> None:
+        self._write_list(self.watchlist_path, entries)
 
     # --- Opportunity queue ---
     @property

@@ -8,7 +8,7 @@ import logging
 import re
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -62,6 +62,7 @@ from avc.models import (
     SpecialtyStage,
     SpendRequest,
     SprintMeeting,
+    WatchEntry,
     VenturePhase,
     VentureRecord,
     VentureStatus,
@@ -78,6 +79,8 @@ from avc.research import (
     MIN_QUOTE_CHARS,
     QUALIFYING_DEMAND_TYPES,
     MockMarketResearchScraper,
+    MAX_WATCH_QUERIES,
+    clean_watch_query,
     fence_untrusted,
     normalize_author,
     normalize_quote,
@@ -111,6 +114,53 @@ DRY_RUN_SELF_IMPROVE_NOTE = (
     "It changes no code, and no earlier self_improve in this practice run changed any code either. Choosing "
     "self_improve achieves nothing this sprint."
 )
+
+
+RECENT_SPRINTS_IN_CONTEXT = 6
+WATCH_DAYS = 7  # a problem seen once is searched again for a week
+WATCH_MAX_ENTRIES = 20
+SECOND_PASS_RECORDS = 30
+CEO_PROMPT_HEADROOM_TOKENS = 4096  # system instruction, chat template and the JSON schema
+
+
+def recent_sprints_text(sprints: List[SprintMeeting]) -> str:
+    """What the last sprints chose and what came of it, oldest first: facts only, never a conclusion. The watch
+    CEO repeated a skipped self_improve 5 times on 2026-12-13/14 because it never saw its own history."""
+    lines = [f"- {s.started_at:%m-%d %H:%M} UTC: {s.decision.action if s.decision else 'no decision'} "
+             f"({s.status}) -> {s.outcome_summary[:200]}" for s in sprints]
+    return "\n".join(lines) or "No earlier sprints."
+
+
+def action_status_note(settings: Settings, treasury: Dict[str, int], open_requests: int) -> str:
+    """AVC's own line on what each kind of action can achieve right now. Information only: every action stays
+    allowed, and every gate still runs."""
+    parts: List[str] = []
+    if settings.dry_run:
+        parts.append("this is a practice run: ventures are researched, specified and built in a sandbox, but "
+                     "publishing and spending (reinvest_treasury) are skipped")
+    if treasury.get("available_balance_cents", 0) <= 0:
+        parts.append("the treasury is $0, so reinvest_treasury has nothing to spend")
+    if open_requests:
+        parts.append(f"{open_requests} owner request(s) are still open; asking again does not make the owner "
+                     "answer sooner")
+    parts.append(f"a sprint has about {settings.sprint_deadline_seconds // 60} minutes, and a venture moves one "
+                 "phase per sprint (spec, build_core, build_polish, launch_page, post_launch)")
+    return "AVC action check (written by AVC, not a model): " + "; ".join(parts) + "."
+
+
+def fit_ceo_context(context: str, signals_part: str, settings: Settings) -> str:
+    """The CEO's prompt within the local model's context: over budget, the raw market signals go first (the
+    research brief already digests them). Two watch sprints (2026-12-13 15:00, 21:00) died at the CEO decision
+    with a prompt ~800 tokens too long."""
+    if settings.llm_backend != "local" or not signals_part:
+        return context
+    # UTF-8 bytes bound the tokens, as the local provider's own pre-send check counts them
+    budget = settings.local_llm_context_tokens - settings.local_llm_max_output_tokens - CEO_PROMPT_HEADROOM_TOKENS
+    if len(context.encode("utf-8")) <= budget:
+        return context
+    logger.info("CEO prompt over %d bytes: leaving the raw market signals out", budget)
+    return context.replace(signals_part, "\n\n(Raw market signals left out to fit the model's context; the "
+                                         "research brief above digests them.)", 1)
 
 
 def local_model_note(settings: Settings, config: CompanyConfig) -> str:
@@ -1343,6 +1393,64 @@ class BoardroomOrchestrator:
                     detail=note,
                 )
 
+    def _second_person_search(
+        self,
+        sprint: SprintMeeting,
+        research: LiveMarketDigest,
+        raw_notes: str,
+        brief: ResearchBrief,
+        rerun: Callable[[str], Tuple[str, ResearchBrief]],
+    ) -> Tuple[str, ResearchBrief]:
+        """When the brief has fewer than 2 verified people, search for a second person with the problems seen
+        once (this sprint's and the last WATCH_DAYS days'), then let the researcher look again. The better brief
+        wins: more verified people, else the first. The demand gate itself is unchanged and runs on any launch."""
+        allow = isinstance(self.llm, MockLLMClient)
+        people = lambda b: len(_check_pain_quotes(b, research, allow_synthetic=allow)[0])  # noqa: E731
+        first = people(brief)
+        if first >= 2 or self.scraper is None:
+            return raw_notes, brief
+        cutoff = utc_now() - timedelta(days=WATCH_DAYS)
+        older = [w for w in self.state_store.load_watchlist() if w.seen_at > cutoff]
+        known = research.evidence_sources()
+        own_ids = [sid[3:] for sid in dict.fromkeys(c.source_id.strip().strip("[]") for c in brief.pain_quotes)
+                   if sid.startswith("hn-") and sid in known]
+        queries = list(dict.fromkeys(q for q in map(clean_watch_query, brief.watch_queries) if q))[:MAX_WATCH_QUERIES]
+        if queries or own_ids:
+            self.state_store.save_watchlist((older + [WatchEntry(queries=queries, hn_ids=own_ids[:MAX_WATCH_QUERIES])])
+                                            [-WATCH_MAX_ENTRIES:])
+        # newest first: this sprint's problems, then the most recently seen earlier ones
+        queries = list(dict.fromkeys(queries + [q for w in reversed(older) for q in w.queries]))[:MAX_WATCH_QUERIES]
+        old_ids = list(dict.fromkeys(i for w in reversed(older) for i in w.hn_ids if f"hn-{i}" not in known))
+        if not queries and not old_ids:
+            return raw_notes, brief
+        records, errors = self.scraper.corroborate(queries, old_ids[:MAX_WATCH_QUERIES])
+        new = research.add_items(records)
+        sprint.research_sources["second_person_search"] = (
+            ("partial: " if records else "unavailable: ") + "; ".join(errors[:4]) if errors
+            else "ok" if new else "empty"
+        )
+        logger.info("Second-person search: %d queries, %d earlier posts, %d new records", len(queries),
+                    len(old_ids[:MAX_WATCH_QUERIES]), len(new))
+        self._emit_event(sprint, actor_role="RESEARCHER", kind="research_signals", bubble_type="thought",
+                         room="research_desk", mood="thinking", title="Searched for a second person",
+                         text=f"{len(new)} new posts for: {', '.join(queries) or 'earlier posts only'}")
+        if not new:
+            return raw_notes, brief
+        cited = [r for r in known.values() if re.search(rf"\b{re.escape(r.source_id)}\b", raw_notes)]
+        focus = LiveMarketDigest(items=cited + new, source_status=research.source_status).to_prompt_text(
+            max_items=SECOND_PASS_RECORDS)
+        try:
+            raw2, brief2 = rerun("Second-person search: AVC searched for the problems only one person wrote about. "
+                                 "Look for 2+ different people with the SAME problem among these records.\n\n" + focus)
+        except SprintDeadlineExceeded:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the first brief still stands
+            logger.warning("Second research pass failed (keeping the first brief): %s", exc)
+            return raw_notes, brief
+        if people(brief2) > first:
+            return f"{raw_notes}\n\n--- Second-person search ---\n{raw2}", brief2
+        return raw_notes, brief
+
     def _run_stage_specialists(
         self,
         stage: SpecialtyStage,
@@ -2329,6 +2437,19 @@ class BoardroomOrchestrator:
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
                 )
+                if research is not None and research.demand_research_available:
+                    raw_notes, brief = self._second_person_search(
+                        sprint, research, raw_notes, brief,
+                        lambda signals: self.researcher.gather_brief(
+                            portfolio_summary,
+                            treasury_summary,
+                            use_search=self.settings.use_search_grounding,
+                            market_signals_text=signals,
+                            playbook_text=playbook_text,
+                            moonshot_ratio_note=moonshot_ratio_note,
+                            evidence=research,
+                        ),
+                    )
                 dt_res = int((time.perf_counter() - t_res) * 1000)
                 sprint.research_brief = raw_notes
                 if research is not None:
@@ -2370,6 +2491,12 @@ class BoardroomOrchestrator:
                     f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
                     f"Company Playbook:\n{playbook_text}"
                 )
+                debate_context += "\n\nRecent sprints (AVC's record, oldest first):\n" + fence_untrusted(
+                    "recent sprint outcomes (model-written titles)",
+                    recent_sprints_text(self.state_store.load_recent_sprints(limit=RECENT_SPRINTS_IN_CONTEXT)),
+                )
+                open_requests = sum(r.status == HumanRequestStatus.OPEN for r in recent_requests)
+                debate_context += "\n\n" + action_status_note(self.settings, self.treasury.summary(), open_requests)
                 practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
                 if practice_note:  # AVC's own text, outside every fence
                     debate_context += "\n\n" + practice_note
@@ -2386,8 +2513,8 @@ class BoardroomOrchestrator:
                     debate_context += "\n\nColab Deep-Think Burst Insights:\n" + fence_untrusted(
                         "deep-think output", deep_think_notes
                     )
-                if market_signals_text:
-                    debate_context += "\n\n" + fence_untrusted("market signals", market_signals_text)
+                signals_part = "\n\n" + fence_untrusted("market signals", market_signals_text) if market_signals_text else ""
+                debate_context += signals_part
 
                 participants = list(self.debaters) + [
                     SpecialistDebateParticipant(spec, self.llm)
@@ -2430,7 +2557,8 @@ class BoardroomOrchestrator:
                 t_dec = time.perf_counter()
                 # repeated last: the CEO reads a long debate after the first copy, and must not lose it
                 closing = "\n\n".join(n for n in (practice_note, launch_note) if n)  # launch note stays last
-                decision = self.ceo.decide(debate_context + ("\n\n" + closing if closing else ""))
+                decision = self.ceo.decide(fit_ceo_context(
+                    debate_context + ("\n\n" + closing if closing else ""), signals_part, self.settings))
                 dt_dec = int((time.perf_counter() - t_dec) * 1000)
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)

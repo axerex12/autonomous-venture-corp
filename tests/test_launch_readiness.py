@@ -85,3 +85,16 @@ def test_qa_rejected_ventures_take_no_slot(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(orch.ceo, "decide", lambda context: seen.append(context) or decide(context))
     orch.run_sprint()
     assert "Portfolio (0/3 active;" in seen[0]  # three rejected ventures, every slot still free
+
+
+def test_an_over_long_ceo_prompt_drops_the_raw_signals_on_the_local_model() -> None:
+    from avc.boardroom import fit_ceo_context
+    from avc.config import Settings
+    signals = "\n\n<<SIGNALS " + "x" * 3000 + ">>"
+    context = "brief" + signals + "\n\ndebate\n\nAVC launch check: last"
+    local = Settings(AVC_LLM_BACKEND="local", AVC_LOCAL_LLM_CONTEXT_TOKENS=16384, AVC_LOCAL_LLM_MAX_OUTPUT_TOKENS=2048)  # budget 10240
+    assert fit_ceo_context(context, signals, local) == context  # fits: unchanged
+    long = context.replace("debate", "d" * 9000)
+    trimmed = fit_ceo_context(long, signals, local)
+    assert "SIGNALS" not in trimmed and "Raw market signals left out" in trimmed and trimmed.endswith("last")
+    assert fit_ceo_context(long, signals, Settings(AVC_LLM_BACKEND="cloud")) == long  # cloud: no local limit

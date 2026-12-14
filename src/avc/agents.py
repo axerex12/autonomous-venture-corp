@@ -46,6 +46,14 @@ class ResearchBrief(BaseModel):
         description="Existing paid products in this niche: name, their own pricing page URL, and the price shown there.",
     )
     differentiator: str = Field(default="", description="Why a buyer picks ours over those competitors.")
+    watch_queries: List[str] = Field(
+        default_factory=list,
+        description=(
+            "For problems only ONE person wrote about (the 'Watching (1 person)' list), up to 4 in all: 2-5 plain "
+            "words another person with that same problem would write, e.g. 'ipad sketch to wireframe'. AVC "
+            "searches for a second person with them."
+        ),
+    )
 
     @field_validator("pain_quotes", mode="before")
     @classmethod
@@ -307,7 +315,8 @@ class ResearcherAgent:
                 "Only unresolved_problem and recurring_workaround count, and AVC checks the post text too. "
                 "For competitors give the product's own "
                 "pricing page URL (not a review site or forum). Leave fields empty rather than invent them; "
-                "every quote and URL is checked.\n\n"
+                "every quote and URL is checked. Fill watch_queries for the problems only one person wrote "
+                "about, so AVC can search for a second person.\n\n"
                 f"{fence_untrusted('research notes written from web data', raw_notes)}"
                 + (
                     "\n\nFetched pain records, by sentence id:\n"

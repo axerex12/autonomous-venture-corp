@@ -597,6 +597,18 @@ _APP_JS = """(function () {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
+  function inputs() {
+    return { expenses: Number(document.getElementById("exp").value), hours: Number(document.getElementById("hrs").value) };
+  }
+  document.getElementById("exportCsv").addEventListener("click", function () {
+    const v = inputs();
+    saveState(v);
+    downloadFile("runway.csv", "expenses,hours\\n" + v.expenses + "," + v.hours + "\\n", "text/csv");
+  });
+  document.getElementById("exportJson").addEventListener("click", function () {
+    saveState(inputs());
+    downloadFile("runway.json", JSON.stringify(inputs(), null, 2), "application/json");
+  });
   window.AVCApp = { loadState, saveState, downloadFile };
 })();
 """

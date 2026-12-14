@@ -403,6 +403,13 @@ class CompetitorClaim(BaseModel):
     claimed_price: str = ""
 
 
+class WatchEntry(BaseModel):
+    """A sprint's problems that only one person wrote about: searched again for a second person in later sprints."""
+    queries: List[str] = Field(default_factory=list)  # model-written, cleaned by research.clean_watch_query
+    hn_ids: List[str] = Field(default_factory=list)  # the one person's HN post, fetched again as fresh evidence
+    seen_at: datetime = Field(default_factory=utc_now)
+
+
 class OpportunityRecord(BaseModel):
     """An opportunity the CEO picked but the evidence gate postponed; re-researched in later sprints."""
 

@@ -36,6 +36,24 @@ GITHUB_PAIN_QUERIES = ('"is there a tool"', '"would pay for"', '"looking for a t
 # Stack Exchange allows 300 requests a day per IP without a key: 2 a sprint, so even hourly sprints use 48.
 STACKEXCHANGE_SITES = ("softwarerecs", "webapps")  # softwarerecs: every question asks for a tool
 PAIN_SOURCES = ("pain_search", "pain_github", "pain_stackexchange", "pain_lobsters")
+# Second-person search (2026-12-14): 9 watch sprints each fetched up to ~300 pain posts yet never 2 people with one
+# problem; this searches for the problems seen once. Its records are ordinary pain_search records.
+MAX_WATCH_QUERIES = 4
+LOBSTERS_TIMEOUT_SECONDS = 4.0
+CORROBORATION_DAYS = 365
+# Public Discourse forums whose search answers JSON with no account (checked 2026-12-14; community.home-assistant.io
+# answers 403). One request thread gathers several people asking for the same thing.
+DISCOURSE_FORUMS = ("forum.obsidian.md", "forum.cursor.com", "community.openai.com")
+FORUM_POSTS_PER_QUERY = 2  # each costs one more request for the full post
+ISSUES_WITH_COMMENTS_PER_QUERY = 2  # GitHub allows 60 unauthenticated non-search requests an hour
+_DISCOURSE_QUOTE_RE = re.compile(r"(?is)\[quote\b[^\]]*\].*?\[/quote\]")
+_QUERY_WORD_RE = re.compile(r"[a-z0-9][a-z0-9+#.-]*")
+
+
+def clean_watch_query(raw: str) -> str:
+    """A model-written search phrase reduced to at most 6 plain lowercase words (it only ever goes into a URL
+    query string, URL-encoded); '' when nothing usable is left."""
+    return " ".join(_QUERY_WORD_RE.findall(str(raw).casefold())[:6])[:60]
 
 
 def _clean_text(raw: str | None, max_len: int = 240) -> str:
@@ -314,6 +332,19 @@ class LiveMarketDigest(BaseModel):
         return self.source_status.get("pain_search") in ("ok", "empty", "partial") or any(
             self.source_status.get(s) in ("ok", "partial") for s in PAIN_SOURCES)
 
+    def add_items(self, items: List[MarketSignalItem]) -> List[MarketSignalItem]:
+        """Merge more fetched records, one per post (a repeat only adds its query tag); returns the new ones."""
+        known = {i.source_id: i for i in self.items if i.source == "pain_search"}
+        added: List[MarketSignalItem] = []
+        for item in items:
+            if item.source_id in known:
+                known[item.source_id].tags += [t for t in item.tags if t not in known[item.source_id].tags]
+            elif item.source_id and item.url:
+                known[item.source_id] = item
+                added.append(item)
+        self.items += added
+        return added
+
     def evidence_sources(self) -> Dict[str, MarketSignalItem]:
         """source_id -> fetched pain_search record: the only records the demand gate accepts as evidence."""
         return {i.source_id: i for i in self.items if i.source == "pain_search" and i.source_id and i.url}
@@ -392,6 +423,87 @@ class LiveMarketDigest(BaseModel):
             lines.append(f"\nUnavailable sources: {failed_list}")
 
         return "\n".join(lines)
+
+
+def _github_issue_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem]:
+    return [
+        MarketSignalItem(
+            source="pain_search", title=_clean_text(i.get("title"), max_len=300), url=i["html_url"],
+            summary=_clean_markdown(i.get("body")),
+            score=_parse_int_score((i.get("reactions") or {}).get("total_count")),
+            tags=["github_issue", tag],
+            author=_hit_author({"author": (i.get("user") or {}).get("login")}),
+        )
+        for i in _json_list(resp, "items")
+        # bots file issues for nobody's need; a pull request is not a request for a tool
+        if isinstance(i, dict) and i.get("html_url") and (i.get("user") or {}).get("type") == "User"
+        and "pull_request" not in i
+    ]
+
+
+def _stackexchange_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem]:
+    return [
+        MarketSignalItem(
+            source="pain_search", title=_clean_text(q.get("title"), max_len=300), url=q["link"],
+            # quoted text is someone else's words: dropped before the tags, which would hide the quote
+            summary=_clean_text(_BLOCKQUOTE_RE.sub(" ", str(q.get("body") or "")), max_len=_NO_TRUNCATION),
+            score=_parse_int_score(q.get("score")),
+            tags=["stackexchange", tag],
+            # shortcut: display names are not unique, so two people may merge into one; that only ever
+            # costs an independent source. Use owner.user_id if that turns out to drop real matches.
+            author=_hit_author({"author": html.unescape(str((q.get("owner") or {}).get("display_name") or ""))}),
+        )
+        for q in _json_list(resp, "items")
+        if isinstance(q, dict) and str(q.get("link", "")).startswith("https://")
+    ]
+
+
+def _github_comment_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem]:
+    """Issue comments as their own records. No title: the issue title is the issue author's words."""
+    return [
+        MarketSignalItem(source="pain_search", title="", url=c["html_url"], summary=_clean_markdown(c.get("body")),
+                         tags=["github_comment", tag], author=_hit_author({"author": (c.get("user") or {}).get("login")}))
+        for c in _json_list(resp)
+        if isinstance(c, dict) and str(c.get("html_url", "")).startswith("https://github.com/")
+        and (c.get("user") or {}).get("type") == "User" and _clean_markdown(c.get("body"))
+    ]
+
+
+def _discourse_item(post: object, forum: str, titles: Dict[Any, Any], tag: str) -> List[MarketSignalItem]:
+    """One forum post as a pain record: its own markdown with quoted posts removed; the topic title only when this
+    post opened the topic (otherwise it is someone else's words)."""
+    if not isinstance(post, dict) or post.get("hidden") or post.get("deleted_at") or not post.get("username"):
+        return []
+    topic, number = post.get("topic_id"), post.get("post_number")
+    if not str(topic).isdigit() or not str(number).isdigit():
+        return []
+    text = _clean_markdown(_DISCOURSE_QUOTE_RE.sub(" ", str(post.get("raw") or "")))
+    title = _clean_text(str(titles.get(topic) or ""), max_len=300) if str(number) == "1" else ""
+    if not text:
+        return []
+    return [MarketSignalItem(source="pain_search", title=title, summary=text,
+                             url=f"https://{forum}/t/{topic}/{number}", tags=["forum", tag],
+                             author=_hit_author({"author": post.get("username")}))]
+
+
+def _hn_hits(hits: List[Any], tag: str) -> List[MarketSignalItem]:
+    """HN Algolia story and comment hits as pain records. A comment has no title: its story's title is someone
+    else's words, so it is never credited to the comment (as for thread replies)."""
+    items: List[MarketSignalItem] = []
+    for hit in hits:
+        if not isinstance(hit, dict) or not str(hit.get("objectID") or "").isdigit():
+            continue
+        comment = "comment" in (hit.get("_tags") or [])
+        title = "" if comment else _clean_text(hit.get("title"), max_len=300)
+        text = _clean_text(hit.get("comment_text") if comment else hit.get("story_text"), max_len=_NO_TRUNCATION)
+        if title or text:
+            items.append(MarketSignalItem(
+                source="pain_search", title=title, summary=text,
+                url=f"https://news.ycombinator.com/item?id={hit['objectID']}",
+                score=_parse_int_score(hit.get("points")), tags=["comment" if comment else "hn_story", tag],
+                author=_hit_author(hit),
+            ))
+    return items
 
 
 class MarketResearchScraper:
@@ -510,19 +622,7 @@ class MarketResearchScraper:
             resp = client.get("https://api.github.com/search/issues", params={
                 "q": f"{query} is:issue is:open created:>{since}", "sort": "reactions", "per_page": "10"})
             resp.raise_for_status()
-            return [
-                MarketSignalItem(
-                    source="pain_search", title=_clean_text(i.get("title"), max_len=300), url=i["html_url"],
-                    summary=_clean_markdown(i.get("body")),
-                    score=_parse_int_score((i.get("reactions") or {}).get("total_count")),
-                    tags=["github_issue", f"query:github {query}"],
-                    author=_hit_author({"author": (i.get("user") or {}).get("login")}),
-                )
-                for i in _json_list(resp, "items")
-                # bots file issues for nobody's need; a pull request is not a request for a tool
-                if isinstance(i, dict) and i.get("html_url") and (i.get("user") or {}).get("type") == "User"
-                and "pull_request" not in i
-            ]
+            return _github_issue_items(resp, f"query:github {query}")
 
         return self._each(GITHUB_PAIN_QUERIES, one, "pain_github")
 
@@ -541,26 +641,14 @@ class MarketResearchScraper:
             resp.raise_for_status()
             if isinstance(resp.json(), dict) and resp.json().get("backoff"):
                 backoff.append(_parse_int_score(resp.json()["backoff"]))
-            return [
-                MarketSignalItem(
-                    source="pain_search", title=_clean_text(q.get("title"), max_len=300), url=q["link"],
-                    # quoted text is someone else's words: dropped before the tags, which would hide the quote
-                    summary=_clean_text(_BLOCKQUOTE_RE.sub(" ", str(q.get("body") or "")), max_len=_NO_TRUNCATION),
-                    score=_parse_int_score(q.get("score")),
-                    tags=["stackexchange", f"query:stackexchange {site}"],
-                    # shortcut: display names are not unique, so two people may merge into one; that only ever
-                    # costs an independent source. Use owner.user_id if that turns out to drop real matches.
-                    author=_hit_author({"author": html.unescape(str((q.get("owner") or {}).get("display_name") or ""))}),
-                )
-                for q in _json_list(resp, "items")
-                if isinstance(q, dict) and str(q.get("link", "")).startswith("https://")
-            ]
+            return _stackexchange_items(resp, f"query:stackexchange {site}")
 
         return self._each(STACKEXCHANGE_SITES, one, "pain_stackexchange")
 
     def fetch_lobsters(self, client: httpx.Client) -> List[MarketSignalItem]:
         """Recent 'ask' posts on Lobsters, a small tech forum."""
-        resp = client.get("https://lobste.rs/t/ask.json")
+        # unreachable from the watch PC for days (2026-12-13/14): fail fast instead of waiting the full timeout
+        resp = client.get("https://lobste.rs/t/ask.json", timeout=LOBSTERS_TIMEOUT_SECONDS)
         resp.raise_for_status()
         items: List[MarketSignalItem] = []
         for story in _json_list(resp):
@@ -830,6 +918,63 @@ class MarketResearchScraper:
             )
         return items
 
+    def corroborate(self, queries: List[str], hn_ids: List[str] = ()) -> Tuple[List[MarketSignalItem], List[str]]:
+        """(records, errors) for the second-person search: each query on HN (posts AND comments), GitHub issues
+        and Stack Exchange, plus a fresh copy of each earlier HN post being watched. Every record is an ordinary
+        fetched pain_search record, so the demand gate checks it exactly like any other. Never raises."""
+        since_dt = datetime.now(timezone.utc) - timedelta(days=CORROBORATION_DAYS)
+        since, since_day = int(since_dt.timestamp()), since_dt.date().isoformat()
+        items: List[MarketSignalItem] = []
+        errors: List[str] = []
+        with httpx.Client(timeout=self.timeout, transport=self.transport, headers={"User-Agent": self.user_agent},
+                          follow_redirects=True) as client:
+            def get(label: str, url: str, **params: str) -> Optional[httpx.Response]:
+                try:
+                    resp = client.get(url, params=params or None)
+                    resp.raise_for_status()
+                    return resp
+                except Exception as exc:  # noqa: BLE001 - one dead search must not drop the others
+                    errors.append(f"{label}: {exc}")
+                    return None
+
+            for hn_id in [i for i in hn_ids if str(i).isdigit()][:MAX_WATCH_QUERIES]:
+                if (resp := get(f"hn item {hn_id}", f"https://hn.algolia.com/api/v1/items/{hn_id}")) is not None:
+                    hit = resp.json() if isinstance(resp.json(), dict) else {}
+                    items += _hn_hits([{**hit, "objectID": hit.get("id"), "story_text": hit.get("text"),
+                                        "comment_text": hit.get("text") if hit.get("type") == "comment" else None,
+                                        "_tags": [hit.get("type") or "story"]}], f"query:watch hn-{hn_id}")
+            for query in [q for q in (clean_watch_query(q) for q in queries) if q][:MAX_WATCH_QUERIES]:
+                tag = f"query:second person {query}"
+                if (resp := get(f"hn {query!r}", "https://hn.algolia.com/api/v1/search", query=query,
+                                tags="(story,comment)", hitsPerPage="8",
+                                numericFilters=f"created_at_i>{since}")) is not None:
+                    items += _hn_hits(_json_list(resp, "hits"), tag)
+                if (resp := get(f"github {query!r}", "https://api.github.com/search/issues",
+                                q=f"{query} is:issue created:>{since_day}", sort="reactions", per_page="5")) is not None:
+                    items += _github_issue_items(resp, tag)
+                    # "same here, I need this too" lives in the comments, each by its own author
+                    discussed = [i["comments_url"] for i in _json_list(resp, "items") if isinstance(i, dict)
+                                 and _parse_int_score(i.get("comments")) > 0
+                                 and str(i.get("comments_url", "")).startswith("https://api.github.com/repos/")]
+                    for url in discussed[:ISSUES_WITH_COMMENTS_PER_QUERY]:
+                        if (comments := get(f"github comments {url}", url, per_page="10")) is not None:
+                            items += _github_comment_items(comments, tag)
+                for site in STACKEXCHANGE_SITES:
+                    if (resp := get(f"stackexchange {site} {query!r}", "https://api.stackexchange.com/2.3/search/advanced",
+                                    q=query, site=site, order="desc", sort="relevance", pagesize="5",
+                                    filter="withbody")) is not None:
+                        items += _stackexchange_items(resp, tag)
+                for forum in DISCOURSE_FORUMS:
+                    if (resp := get(f"{forum} {query!r}", f"https://{forum}/search.json", q=query)) is None:
+                        continue
+                    found = resp.json() if isinstance(resp.json(), dict) else {}
+                    titles = {t.get("id"): t.get("title") for t in found.get("topics") or [] if isinstance(t, dict)}
+                    posts = [p for p in found.get("posts") or [] if isinstance(p, dict) and str(p.get("id", "")).isdigit()]
+                    for post in posts[:FORUM_POSTS_PER_QUERY]:
+                        if (full := get(f"{forum} post {post['id']}", f"https://{forum}/posts/{post['id']}.json")) is not None:
+                            items += _discourse_item(full.json(), forum, titles, tag)
+        return items, errors
+
     def gather_digest(self) -> LiveMarketDigest:
         """Run all scrapers in one HTTP client, isolating per-source failures."""
         # pain_search goes first so its demand evidence survives the prompt's item cap
@@ -910,6 +1055,9 @@ MOCK_PAIN_TEXTS = {
 
 class MockMarketResearchScraper(MarketResearchScraper):
     """Offline digest for --mock-llm runs. Every record is marked synthetic and labelled in its text."""
+
+    def corroborate(self, queries: List[str], hn_ids: List[str] = ()) -> Tuple[List[MarketSignalItem], List[str]]:
+        return [], []
 
     def gather_digest(self) -> LiveMarketDigest:
         items = [

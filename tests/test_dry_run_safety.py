@@ -173,6 +173,21 @@ def test_the_ceo_is_told_a_dry_run_skips_self_improve(tmp_path: Path, no_network
     assert "self_improve is skipped" in seen[0].rsplit("<<<END UNTRUSTED DATA", 1)[1]  # outside every fence
 
 
+def test_the_ceo_sees_its_recent_sprints_and_what_actions_can_do(tmp_path: Path, no_network: list[str]) -> None:
+    seen: list[str] = []
+    llm = MockLLMClient(decision_overrides={"action": "self_improve", "improve_title": "Add a scraper"})
+    _, _, _, orch = _dry_orch(tmp_path, llm)
+    decide = orch.ceo.decide
+    orch.ceo.decide = lambda context: seen.append(context) or decide(context)
+    orch.run_sprint()
+    orch.run_sprint()
+    assert "No earlier sprints." in seen[0]
+    history = seen[1].split("Recent sprints (AVC's record, oldest first):", 1)[1]
+    assert "self_improve (completed) -> Dry-run: self-improvement skipped" in history
+    note = seen[1].split("AVC action check (written by AVC, not a model): ", 1)[1].split("\n", 1)[0]
+    assert "practice run" in note and "treasury is $0" in note and "one phase per sprint" in note
+
+
 def test_dry_run_publish_is_reported_not_performed(tmp_path: Path, no_network: list[str]) -> None:
     store, _, _, orch = _dry_orch(tmp_path, MockLLMClient(preferred_venture_type="digital_product"))
     sprint = orch.run_sprint()

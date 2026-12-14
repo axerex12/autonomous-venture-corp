@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -93,6 +94,9 @@ class _ArtifactHTMLParser(HTMLParser):
         self.script_srcs: List[str] = []
         self.stylesheet_hrefs: List[str] = []
         self.tags_seen: set[str] = set()
+        self.ids: set[str] = set()
+        self.buttons: List[Dict[str, str]] = []
+        self.module_srcs: set[str] = set()
 
         self._in_script = False
         self._script_type = ""
@@ -104,11 +108,17 @@ class _ArtifactHTMLParser(HTMLParser):
         lower_tag = tag.lower()
         self.tags_seen.add(lower_tag)
         attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if attr_map.get("id", "").strip():
+            self.ids.add(attr_map["id"].strip())
+        if lower_tag == "button":
+            self.buttons.append(attr_map)
 
         if lower_tag == "script":
             src = attr_map.get("src", "").strip()
             if src:
                 self.script_srcs.append(src)
+                if attr_map.get("type", "").strip().lower() == "module":
+                    self.module_srcs.add(src)
             else:
                 self._in_script = True
                 self._script_type = attr_map.get("type", "").strip().lower()
@@ -437,6 +447,78 @@ def check_playwright_render(
     return errors, warnings, metrics
 
 
+# The checks below catch what QA kept rejecting by hand (13 of 25 playbook lessons, 2026-12-14): ESM in plain scripts,
+# controls with no handler, read-only "saving", stub Python, index-generated datasets, promised files that are missing.
+# shortcut: regex over source text, not a JS parser; they only flag patterns QA rejected. Use a real JS AST if
+# they start rejecting working builds.
+_ESM_RE = re.compile(r"(?m)^\s*(?:import\s+[\w{*'\"]|export\s+(?:default|const|let|var|function|class|async|\{))")
+_ID_LOOKUP_RE = re.compile(r"""getElementById\(\s*['"]([\w-]+)['"]\s*\)|querySelector(?:All)?\(\s*['"]#([\w-]+)['"]""")
+_INDEX_DATASET_RE = re.compile(r"Array\.from\(\s*\{\s*length\s*:\s*(\d+)")
+_GUIDE_PATH_RE = re.compile(r"`([\w.-]+(?:/[\w.-]+)+\.(?:js|json|py|html|css|ts|yaml|yml|toml|md))`")
+MIN_PY_MODULE_BYTES = 500
+
+
+def _is_stub_python(code: str) -> bool:
+    """No function or class, or every function body is only pass / ... / a docstring."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return False  # a syntax error is its own problem; the tests will show it
+    funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+    empty = lambda f: all(isinstance(b, ast.Pass) or (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant))  # noqa: E731
+                          for b in f.body)
+    return (not funcs and not classes) or (bool(funcs) and all(map(empty, funcs)))
+
+
+def check_build_gates(artifact_dir: Path, html_raw: str, parser: "_ArtifactHTMLParser",
+                      js_sources: Dict[str, str]) -> List[str]:
+    errors: List[str] = []
+    all_js = "\n".join(js_sources.values())
+    module_names = {Path(s).name for s in parser.module_srcs}
+    inline_modules = {f"index.html:<script#{n}>" for n, (kind, _) in enumerate(parser.inline_scripts, 1) if kind == "module"}
+    for name, code in js_sources.items():
+        if Path(name).name in module_names or name in inline_modules:
+            continue
+        if not name.startswith("index.html:") and name not in {s.lstrip("./") for s in parser.script_srcs}:
+            continue  # a .js file no page loads as a plain script
+        if _ESM_RE.search(code):
+            errors.append(f"{name} uses import/export but is loaded as a plain <script>: add type=\"module\" or "
+                          "remove the ES module syntax.")
+    # one listener on a parent (event delegation) can serve buttons the script never names
+    delegated = bool(re.search(r"""(?:document|body|window)\.addEventListener\(\s*['"]click|closest\(|\.target\.(?:id|matches|dataset)""", all_js))
+    for button in [] if delegated else parser.buttons:
+        bid = button.get("id", "").strip()
+        if bid and "onclick" not in button and not re.search(rf"""['"#]{re.escape(bid)}['"]""", all_js):
+            errors.append(f"<button id=\"{bid}\"> has no handler: no onclick and no script refers to it.")
+    for match in _ID_LOOKUP_RE.finditer(all_js):
+        wanted = match.group(1) or match.group(2)
+        if wanted not in parser.ids and not re.search(rf"""id\s*[=:]\s*\\?['"`]{re.escape(wanted)}""", all_js):
+            errors.append(f"Script looks up #{wanted}, but no element has that id.")
+    if "localStorage.getItem" in all_js and "localStorage.setItem" not in all_js:
+        errors.append("Script reads localStorage but never writes it: saving does not work.")
+    for name, code in js_sources.items():
+        if Path(name).name.lower().startswith("data"):
+            for match in _INDEX_DATASET_RE.finditer(code):
+                if int(match.group(1)) >= 10:
+                    errors.append(f"{name} generates its dataset with Array.from({{length: {match.group(1)}}}): "
+                                  "write real, distinct entries.")
+    for py in sorted(artifact_dir.rglob("*.py")):
+        rel = py.relative_to(artifact_dir).as_posix()
+        code = py.read_text(encoding="utf-8", errors="ignore")
+        if py.name.startswith("test_"):
+            if "assert" not in code:
+                errors.append(f"{rel} has no assert: it tests nothing.")
+        elif py.name != "__init__.py" and (len(code.encode()) < MIN_PY_MODULE_BYTES or _is_stub_python(code)):
+            errors.append(f"{rel} is a stub ({len(code.encode())} bytes, no real function bodies).")
+    for doc in ("guide.md", "README.md"):
+        if (artifact_dir / doc).is_file():
+            for ref in dict.fromkeys(_GUIDE_PATH_RE.findall((artifact_dir / doc).read_text(encoding="utf-8", errors="ignore"))):
+                if not (artifact_dir / ref).is_file():
+                    errors.append(f"{doc} mentions {ref}, which is not in the build.")
+    return errors
+
+
 def _collect_web_assets(artifact_dir: Path) -> List[Path]:
     """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs)."""
     assets: List[Path] = []
@@ -600,6 +682,7 @@ def validate_artifact_dir(
     if js_sources:
         errors.extend(check_js_syntax(js_sources))
         metrics["js_syntax_checked"] = True
+    errors.extend(check_build_gates(artifact_dir, html_raw, parser, js_sources))
 
     if enable_playwright:
         pw_errors, pw_warnings, pw_metrics = check_playwright_render(index_path)
