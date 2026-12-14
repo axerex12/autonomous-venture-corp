@@ -26,6 +26,8 @@ class VentureType(str, Enum):
     DIGITAL_PRODUCT = "digital_product"
     SHORT_VIDEO = "short_video"
     WILDCARD_EXPERIMENT = "wildcard_experiment"
+    ECOSYSTEM_PACK = "ecosystem_pack"
+    MICRO_SAAS = "micro_saas"
 
 
 class VentureStatus(str, Enum):
@@ -139,6 +141,7 @@ class BoardroomDecision(BaseModel):
         "update_company_config",
         "self_improve",
         "request_deep_think",
+        "run_growth_experiment",
         "kill_venture",
         "request_human_help",
         "hold_and_monitor",
@@ -182,11 +185,19 @@ class BoardroomDecision(BaseModel):
     rationale: str = ""
 
 
+class CapabilityVerification(BaseModel):
+    number: int = Field(ge=1)
+    capability: str = ""
+    implemented: bool
+    evidence: str = ""
+
+
 class QAReviewResult(BaseModel):
     approved: bool
     score: int = Field(ge=0, le=100)
     policy_violations: List[str] = Field(default_factory=list)
     blocking_issues: List[str] = Field(default_factory=list)
+    capability_checks: List[CapabilityVerification] = Field(default_factory=list)
     feedback: str = ""
 
 
@@ -429,6 +440,7 @@ class OpportunityRecord(BaseModel):
 class VentureRecord(BaseModel):
     venture_id: str
     title: str
+    slug: str = ""
     venture_type: VentureType
     status: VentureStatus = VentureStatus.PROPOSED
     phase: VenturePhase = VenturePhase.SPEC

@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     local_llm_gguf_path: str = Field(default="", validation_alias="AVC_LOCAL_LLM_GGUF_PATH")
     # LM Studio only: "off" asks for no hidden reasoning and refuses a reply that used any
     local_llm_reasoning: Literal["off", "on"] = Field(default="off", validation_alias="AVC_LOCAL_LLM_REASONING")
+    local_llm_judge_reasoning: Literal["off", "on"] = Field(
+        default="off", validation_alias="AVC_LOCAL_LLM_JUDGE_REASONING"
+    )
     local_llm_base_url: str = Field(default="http://127.0.0.1:11434/v1", validation_alias="AVC_LOCAL_LLM_BASE_URL")
     local_llm_model: str = Field(default="qwen2.5:14b", validation_alias="AVC_LOCAL_LLM_MODEL")
     local_llm_timeout_seconds: int = Field(default=300, ge=10, validation_alias="AVC_LOCAL_LLM_TIMEOUT_SECONDS")
@@ -124,8 +127,39 @@ class Settings(BaseSettings):
     hf_api_token: str = Field(default="", validation_alias="HF_API_TOKEN")
     cloudflare_api_token: str = Field(default="", validation_alias="CLOUDFLARE_API_TOKEN")
     cloudflare_account_id: str = Field(default="", validation_alias="CLOUDFLARE_ACCOUNT_ID")
+    # === Stripe (Legacy / Direct Digital Product Storefront) ===
     stripe_secret_key: str = Field(default="", validation_alias="STRIPE_SECRET_KEY")
     stripe_currency: str = Field(default="usd", validation_alias="AVC_STRIPE_CURRENCY")
+    # === Polar.sh (Primary Merchant-of-Record Storefront & File Fulfillment) ===
+    polar_access_token: str = Field(default="", validation_alias="POLAR_ACCESS_TOKEN")
+    polar_api_base_url: str = Field(default="https://api.polar.sh/v1", validation_alias="AVC_POLAR_API_BASE_URL")
+    polar_api_version: str = Field(default="2026-10", validation_alias="AVC_POLAR_API_VERSION")
+    polar_currency: str = Field(default="usd", validation_alias="AVC_POLAR_CURRENCY")
+    # === Storefront ===
+    # === Storefront ===
+    storefront_base_url: str = Field(default="", validation_alias="AVC_STOREFRONT_BASE_URL")
+    storefront_hide_internal_nav: bool = Field(default=True, validation_alias="AVC_STOREFRONT_HIDE_INTERNAL_NAV")
+    # Intelligence & routing flags
+    enable_cross_model_review: bool = Field(default=False, validation_alias="AVC_ENABLE_CROSS_MODEL_REVIEW")
+    skip_debate_when_unlaunchable: bool = Field(default=False, validation_alias="AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE")
+    reddit_client_id: str = Field(default="", validation_alias="REDDIT_CLIENT_ID")
+    reddit_client_secret: str = Field(default="", validation_alias="REDDIT_CLIENT_SECRET")
+    # Sandbox & Iterative Builder
+    sandbox_backend: Literal["none", "docker", "boat"] = Field(
+        default="none", validation_alias="AVC_SANDBOX_BACKEND"
+    )
+    sandbox_docker_image: str = Field(default="avc-sandbox:latest", validation_alias="AVC_SANDBOX_DOCKER_IMAGE")
+    boat_api_key: str = Field(default="", validation_alias="BOAT_API_KEY")
+    enable_iterative_builder: bool = Field(default=False, validation_alias="AVC_ENABLE_ITERATIVE_BUILDER")
+    builder_max_steps: int = Field(default=8, ge=1, le=20, validation_alias="AVC_BUILDER_MAX_STEPS")
+    phases_per_sprint: int = Field(default=1, ge=1, le=4, validation_alias="AVC_PHASES_PER_SPRINT")
+    # Modal serverless media worker
+    modal_endpoint_url: str = Field(default="", validation_alias="MODAL_ENDPOINT_URL")
+    modal_auth_token: str = Field(default="", validation_alias="MODAL_AUTH_TOKEN")
+    # Phase 5: Automated Marketing & Closed-Loop Growth
+    hashnode_api_token: str = Field(default="", validation_alias="HASHNODE_API_TOKEN")
+    hashnode_publication_id: str = Field(default="", validation_alias="HASHNODE_PUBLICATION_ID")
+    email_capture_endpoint: str = Field(default="", validation_alias="AVC_EMAIL_CAPTURE_ENDPOINT")
     lemonsqueezy_api_key: str = Field(default="", validation_alias="LEMONSQUEEZY_API_KEY")
     lemonsqueezy_store_id: str = Field(default="", validation_alias="LEMONSQUEEZY_STORE_ID")
     youtube_client_id: str = Field(default="", validation_alias="YOUTUBE_CLIENT_ID")
@@ -171,6 +205,7 @@ class Settings(BaseSettings):
         "local_llm_server",
         "local_llm_gguf_path",
         "local_llm_reasoning",
+        "local_llm_judge_reasoning",
         "local_llm_base_url",
         "local_llm_model",
         "local_llm_timeout_seconds",
@@ -202,13 +237,14 @@ class Settings(BaseSettings):
         return self.llm_backend == "local" and self.local_watch_mode
 
     def apply_local_backend_limits(self) -> None:
-        """Local backend: always a dry-run, never execute generated code, use the local time budget.
+        """Local backend: always a dry-run, never execute generated code on host, use the local time budget.
 
         Called after every CLI/env override, so --live or AVC_DRY_RUN=false cannot turn it off.
-        Generated-code execution (Playwright) needs its own isolation design before it may run locally.
+        Playwright is only allowed in local mode when isolated inside the --network=none Docker sandbox.
         """
         self.dry_run = True
-        self.enable_playwright_check = False
+        if self.sandbox_backend != "docker":
+            self.enable_playwright_check = False
         self.sprint_deadline_seconds = self.local_sprint_deadline_seconds
 
     @property

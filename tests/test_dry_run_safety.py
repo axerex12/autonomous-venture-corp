@@ -330,3 +330,23 @@ def test_research_specialists_work_only_from_fetched_records() -> None:
     SpecialistExecutor(spec, llm).execute_stage(SpecialtyStage.RESEARCH, "records")
     SpecialistExecutor(spec, llm).execute_stage(SpecialtyStage.BUILD, "code")
     assert RESEARCH_SPECIALIST_RULE in prompts[0] and RESEARCH_SPECIALIST_RULE not in prompts[1]
+
+
+def test_dry_run_with_polar_token_makes_zero_network_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_network: list[str]
+) -> None:
+    root = _production(tmp_path)
+    monkeypatch.chdir(root)
+    for var in ("AVC_STATE_DIR", "AVC_DOCS_DIR", "AVC_DRY_RUN_DIR", "AVC_DRY_RUN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AVC_ROOT_DIR", str(root))
+    monkeypatch.setenv("AVC_MULTI_SPRINT_MODE", "false")
+    monkeypatch.setenv("AVC_ENABLE_PLAYWRIGHT_CHECK", "false")
+    monkeypatch.setenv("POLAR_ACCESS_TOKEN", "polar_fake_token")
+
+    assert cli.main(["sprint", "--mock-llm"]) == 0
+    assert no_network == []
+    sandbox = next((root / ".avc-dryrun").glob("*"))
+    polar_audits = list((sandbox / "state" / "artifacts").rglob("polar_dryrun.json"))
+    assert len(polar_audits) >= 1
+    assert list((root / "state").rglob("polar_dryrun.json")) == []

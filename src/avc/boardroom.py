@@ -32,7 +32,14 @@ from avc.agents import (
     judge_source_qualification,
 )
 from avc.config import Settings
-from avc.funnel import PromoPublisher, fetch_goatcounter_visits, inject_analytics
+from avc.funnel import (
+    PromoPublisher,
+    deploy_product_landing_page,
+    fetch_goatcounter_visits,
+    inject_analytics,
+    slugify_title,
+)
+from avc.marketing import find_buyer_matches
 from avc.llm import (
     BudgetExceededError,
     Deadline,
@@ -40,8 +47,11 @@ from avc.llm import (
     LocalLLMInvalidOutput,
     LocalLLMUnavailable,
     MockLLMClient,
+    MultiProviderLLMClient,
     SprintDeadlineExceeded,
+    llm_visual_attachments,
 )
+from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
     AgentEvent,
     AgentRole,
@@ -69,6 +79,7 @@ from avc.models import (
     VentureType,
     utc_now,
 )
+from avc.modal_client import ModalMediaClient
 from avc.playbook import PlaybookManager
 from avc.research import (
     CompetitorEvidence,
@@ -93,7 +104,10 @@ from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
 from avc.ventures import (
     DigitalProductPlugin,
+    EcosystemPackPlugin,
     LemonSqueezyPublisher,
+    MicroSaaSPlugin,
+    PolarPublisher,
     ShortVideoPlugin,
     StripePublisher,
     VenturePlugin,
@@ -1111,7 +1125,15 @@ def product_fingerprint(venture: VentureRecord, artifacts_root: Path) -> str:
     }
     digest.update(json.dumps(fields, sort_keys=True, default=str).encode("utf-8", "surrogatepass"))
     root = artifacts_root / venture.venture_id
-    files = [(f.relative_to(root).as_posix(), f) for f in sorted(root.rglob("*")) if f.is_file()] if root.is_dir() else []
+    files = (
+        [
+            (f.relative_to(root).as_posix(), f)
+            for f in sorted(root.rglob("*"))
+            if f.is_file() and not f.relative_to(root).as_posix().startswith(".avc_previews/")
+        ]
+        if root.is_dir()
+        else []
+    )
     if venture.bundle_path and Path(venture.bundle_path).is_file():
         files.append(("<bundle>", Path(venture.bundle_path)))
     for name, path in files:
@@ -1164,18 +1186,25 @@ class BoardroomOrchestrator:
         elif isinstance(llm, MockLLMClient):
             self.scraper = MockMarketResearchScraper()
         elif settings.enable_live_research:
-            self.scraper = MarketResearchScraper()
+            self.scraper = MarketResearchScraper(
+                reddit_client_id=settings.reddit_client_id,
+                reddit_client_secret=settings.reddit_client_secret,
+            )
         else:
             self.scraper = None
 
         self.competitor_verifier: CompetitorVerifier = (
-            MockCompetitorVerifier() if isinstance(llm, MockLLMClient) else CompetitorVerifier()
+            MockCompetitorVerifier()
+            if isinstance(llm, MockLLMClient)
+            else CompetitorVerifier(enable_playwright_fallback=settings.enable_playwright_check)
         )
         self.playbook = playbook or PlaybookManager(state_store)
         self.scaler = CompanyScaler(state_store)
         self.promo_publisher = promo_publisher or PromoPublisher(
             dry_run=settings.dry_run,
             devto_api_key=settings.devto_api_key,
+            hashnode_api_token=settings.hashnode_api_token,
+            hashnode_publication_id=settings.hashnode_publication_id,
             bluesky_handle=settings.bluesky_handle,
             bluesky_app_password=settings.bluesky_app_password,
         )
@@ -1183,6 +1212,7 @@ class BoardroomOrchestrator:
         builder = BuilderAgent(llm)
         growth = GrowthAgent(llm)
         self.builder = builder
+        self.growth = growth
         self.self_improve_engine = self_improve_engine or SelfImprovementEngine(
             repo_root=settings.root_dir,
             state_store=state_store,
@@ -1205,12 +1235,20 @@ class BoardroomOrchestrator:
             DebateParticipant(AgentRole.CEO, llm),
         ]
 
-        if (
+        if settings.polar_access_token:
+            digital_publisher: PolarPublisher | StripePublisher | LemonSqueezyPublisher = PolarPublisher(
+                access_token=settings.polar_access_token,
+                dry_run=settings.dry_run,
+                currency=settings.polar_currency,
+                base_url=settings.polar_api_base_url,
+                api_version=settings.polar_api_version,
+            )
+        elif (
             not settings.stripe_secret_key
             and settings.lemonsqueezy_api_key
             and settings.lemonsqueezy_store_id
         ):
-            digital_publisher: StripePublisher | LemonSqueezyPublisher = LemonSqueezyPublisher(
+            digital_publisher = LemonSqueezyPublisher(
                 api_key=settings.lemonsqueezy_api_key,
                 store_id=settings.lemonsqueezy_store_id,
                 dry_run=settings.dry_run,
@@ -1223,6 +1261,18 @@ class BoardroomOrchestrator:
             )
 
         self.registry = VentureRegistry()
+        self.sandbox = build_sandbox(settings)
+        self.modal_client = ModalMediaClient(
+            endpoint_url=settings.modal_endpoint_url,
+            auth_token=settings.modal_auth_token,
+            dry_run=settings.dry_run,
+        )
+        yt_publisher = YouTubePublisher(
+            client_id=settings.youtube_client_id,
+            client_secret=settings.youtube_client_secret,
+            refresh_token=settings.youtube_refresh_token,
+            dry_run=settings.dry_run,
+        )
         self.registry.register(
             DigitalProductPlugin(
                 state_store=state_store,
@@ -1232,6 +1282,14 @@ class BoardroomOrchestrator:
                 enable_playwright=settings.enable_playwright_check,
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
+                storefront_base_url=settings.storefront_base_url,
+                hide_internal_nav=settings.storefront_hide_internal_nav,
+                sandbox=self.sandbox,
+                enable_iterative_builder=settings.enable_iterative_builder,
+                builder_max_steps=settings.builder_max_steps,
+                modal_client=self.modal_client,
+                youtube_publisher=yt_publisher,
+                email_capture_endpoint=settings.email_capture_endpoint,
             )
         )
         self.registry.register(
@@ -1239,12 +1297,7 @@ class BoardroomOrchestrator:
                 state_store=state_store,
                 builder=builder,
                 growth=growth,
-                publisher=YouTubePublisher(
-                    client_id=settings.youtube_client_id,
-                    client_secret=settings.youtube_client_secret,
-                    refresh_token=settings.youtube_refresh_token,
-                    dry_run=settings.dry_run,
-                ),
+                publisher=yt_publisher,
                 checkout_publisher=digital_publisher,
             )
         )
@@ -1258,6 +1311,33 @@ class BoardroomOrchestrator:
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
                 checkout_publisher=digital_publisher,
+                sandbox=self.sandbox,
+                enable_iterative_builder=settings.enable_iterative_builder,
+                builder_max_steps=settings.builder_max_steps,
+            )
+        )
+        self.registry.register(
+            EcosystemPackPlugin(
+                state_store=state_store,
+                builder=builder,
+                growth=growth,
+                publisher=digital_publisher,
+                github_repo_slug=settings.github_repo_slug,
+                promo_publisher=self.promo_publisher,
+                storefront_base_url=settings.storefront_base_url,
+                hide_internal_nav=settings.storefront_hide_internal_nav,
+            )
+        )
+        self.registry.register(
+            MicroSaaSPlugin(
+                state_store=state_store,
+                builder=builder,
+                growth=growth,
+                publisher=digital_publisher,
+                github_repo_slug=settings.github_repo_slug,
+                promo_publisher=self.promo_publisher,
+                storefront_base_url=settings.storefront_base_url,
+                hide_internal_nav=settings.storefront_hide_internal_nav,
             )
         )
 
@@ -1302,11 +1382,12 @@ class BoardroomOrchestrator:
 
     def _missing_publish_secrets(self, venture_type: VentureType) -> List[str]:
         missing: List[str] = []
-        if venture_type == VentureType.DIGITAL_PRODUCT:
+        if venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.ECOSYSTEM_PACK, VentureType.MICRO_SAAS):
+            has_polar = bool(self.settings.polar_access_token)
             has_stripe = bool(self.settings.stripe_secret_key)
             has_ls = bool(self.settings.lemonsqueezy_api_key and self.settings.lemonsqueezy_store_id)
-            if not has_stripe and not has_ls:
-                missing.append("STRIPE_SECRET_KEY")
+            if not has_polar and not has_stripe and not has_ls:
+                missing.append("POLAR_ACCESS_TOKEN")
         elif venture_type == VentureType.SHORT_VIDEO:
             if not self.settings.youtube_client_id:
                 missing.append("YOUTUBE_CLIENT_ID")
@@ -1742,13 +1823,38 @@ class BoardroomOrchestrator:
         if changed:
             self.state_store.save_human_requests(requests)
 
-    def _qa_passes(self, qa: QAReviewResult) -> bool:
-        return (
+    @staticmethod
+    def _cited_capability_numbers(venture: VentureRecord) -> List[int]:
+        fit = (venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}
+        verdicts = fit.get("verdicts") if isinstance(fit, dict) else None
+        if not isinstance(verdicts, list):
+            return []
+        nums: set[int] = set()
+        for v in verdicts:
+            if not isinstance(v, dict):
+                continue
+            for c in v.get("citations") or []:
+                if isinstance(c, dict) and type(c.get("number")) is int and c["number"] >= 1:
+                    nums.add(c["number"])
+        return sorted(nums)
+
+    def _qa_passes(self, qa: QAReviewResult, venture: Optional[VentureRecord] = None) -> bool:
+        if not (
             qa.approved
             and qa.score >= self.settings.qa_min_score
             and not qa.policy_violations
             and not qa.blocking_issues
-        )
+        ):
+            return False
+        if venture is not None:
+            cited = self._cited_capability_numbers(venture)
+            if cited:
+                by_num = {c.number: c for c in qa.capability_checks}
+                for num in cited:
+                    chk = by_num.get(num)
+                    if chk is None or not chk.implemented or not chk.evidence.strip():
+                        return False
+        return True
 
     def _export_dashboard(self) -> None:
         self.state_store.export_dashboard(
@@ -1761,7 +1867,9 @@ class BoardroomOrchestrator:
         artifact_files: List[dict] = []
         file_previews: Dict[str, str] = {}
         total_preview_chars = 0
-        max_total_preview = 16000
+        is_small_local = self.settings.llm_backend == "local" and self.settings.local_llm_context_tokens <= 65536
+        max_total_preview = 20000 if is_small_local else 48000
+        per_file_cap = 6000 if is_small_local else 16000
         preview_suffixes = {".html", ".js", ".css", ".md", ".json"}
 
         if venture.artifact_dir and Path(venture.artifact_dir).exists():
@@ -1769,6 +1877,8 @@ class BoardroomOrchestrator:
             for item in sorted(root.rglob("*")):
                 if item.is_file() and item.name != "bundle.zip":
                     rel = item.relative_to(root).as_posix()
+                    if rel.startswith(".avc_previews/"):
+                        continue
                     artifact_files.append(
                         {
                             "path": rel,
@@ -1781,8 +1891,12 @@ class BoardroomOrchestrator:
                         and item.name not in ("spec.json", "growth_kit.json")
                     ):
                         content = item.read_text(encoding="utf-8", errors="ignore")
-                        budget = min(4000, max_total_preview - total_preview_chars)
-                        snippet = content[:budget]
+                        budget = min(per_file_cap, max_total_preview - total_preview_chars)
+                        if len(content) > budget:
+                            marker = f"\n/* [PREVIEW TRUNCATED AT {budget} OF {len(content)} CHARS — NOT AN UNFINISHED FILE] */"
+                            snippet = content[: max(0, budget - len(marker))] + marker
+                        else:
+                            snippet = content
                         file_previews[rel] = snippet
                         total_preview_chars += len(snippet)
 
@@ -1926,19 +2040,30 @@ class BoardroomOrchestrator:
                 venture_id=venture.venture_id,
             )
             t_qa = time.perf_counter()
-            qa_result = self.qa_critic.review(qa_payload)
+            screenshots: List[Path] = []
+            if venture.artifact_dir:
+                previews = Path(venture.artifact_dir) / PREVIEW_DIR_NAME
+                for shot_name in ("preview_desktop.png", "preview_mobile.png"):
+                    shot = previews / shot_name
+                    if shot.is_file():
+                        screenshots.append(shot)
+            with llm_visual_attachments(self.llm, screenshots):
+                qa_result = self.qa_critic.review(qa_payload)
             dt_qa = int((time.perf_counter() - t_qa) * 1000)
             last_qa = qa_result
             sprint.qa_result = qa_result
             venture.qa_score = qa_result.score
             venture.qa_feedback = qa_result.feedback
 
-            if self._qa_passes(qa_result):
+            if self._qa_passes(qa_result, venture):
+                cited = self._cited_capability_numbers(venture)
                 # binds the approval to the exact product reviewed; any later change voids it (_qa_approval_gap)
                 venture.metadata["qa_approval"] = {
                     "product_sha256": product_fingerprint(venture, self.state_store.artifacts_dir),
                     "score": qa_result.score,
                     "approved_at": utc_now().isoformat(),
+                    "capabilities_verified": cited,
+                    "capabilities_status": "verified_in_built_product" if cited else "none_cited",
                 }
                 self._emit_event(
                     sprint,
@@ -1955,6 +2080,18 @@ class BoardroomOrchestrator:
                     metadata={"score": qa_result.score},
                 )
                 return True, venture, qa_result
+
+            if qa_result.approved and not qa_result.blocking_issues:
+                cited = self._cited_capability_numbers(venture)
+                by_num = {c.number: c for c in qa_result.capability_checks}
+                missing_caps = [
+                    n for n in cited
+                    if n not in by_num or not by_num[n].implemented or not by_num[n].evidence.strip()
+                ]
+                if missing_caps:
+                    qa_result.blocking_issues.append(
+                        f"Missing verified implementation for cited promised capabilities: {missing_caps}"
+                    )
 
             self._emit_event(
                 sprint,
@@ -2033,6 +2170,9 @@ class BoardroomOrchestrator:
             return f"its QA approval score {record['score']} is below {self.settings.qa_min_score}"
         if record.get("product_sha256") != product_fingerprint(venture, self.state_store.artifacts_dir):
             return "the product changed after its QA approval"
+        cited = self._cited_capability_numbers(venture)
+        if cited and not set(cited) <= set(record.get("capabilities_verified") or []):
+            return "QA approval does not verify all promised capabilities"
         return ""
 
     def _publish_or_request_secrets(
@@ -2233,8 +2373,11 @@ class BoardroomOrchestrator:
             visits = clicks = None
             if visits_by_path is not None:
                 clicks = visits_by_path.get(f"checkout-{v.venture_id}", 0)
+                slug_token = f"/products/{v.slug}" if v.slug else ""
                 visits = sum(
-                    n for path, n in visits_by_path.items() if v.venture_id in path and not path.startswith("checkout-")
+                    n for path, n in visits_by_path.items()
+                    if (v.venture_id in path or (slug_token and slug_token in path))
+                    and not path.startswith("checkout-")
                 )
             if v.revenue_cents == 0 and (days_live is None or days_live < st.traction_review_days):
                 continue
@@ -2437,6 +2580,10 @@ class BoardroomOrchestrator:
                             for name, status in digest.source_status.items()
                         }
                         sprint.evidence_records = _stored_records(digest)
+                        try:
+                            self._run_buyer_radar(digest.items, ventures)
+                        except Exception as radar_exc:
+                            logger.debug("Buyer radar check failed (non-fatal): %s", radar_exc)
                         self._emit_event(
                             sprint,
                             actor_role="RESEARCHER",
@@ -2568,35 +2715,37 @@ class BoardroomOrchestrator:
                     if spec.active
                 ]
                 messages: List[BoardroomMessage] = []
-                for rnd in range(1, self.settings.max_debate_rounds + 1):
-                    for participant in participants:
-                        t_msg = time.perf_counter()
-                        msg = participant.speak(round_number=rnd, context=debate_context)
-                        dt_msg = int((time.perf_counter() - t_msg) * 1000)
-                        messages.append(msg)
-                        logger.info("Boardroom R%d [%s]: %s", rnd, msg.speaker_label, msg.summary)
-                        # a debater may repeat text from a fence: its turn is model text, fenced again
-                        debate_context += "\n" + fence_untrusted(
-                            "debate turn", f"[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
-                        )
-                        self._emit_event(
-                            sprint,
-                            actor_role="SPECIALIST" if msg.specialist_name else msg.role.value,
-                            specialist_name=msg.specialist_name,
-                            kind="debate_turn",
-                            bubble_type="speech",
-                            room="boardroom",
-                            mood="talking",
-                            title=f"Boardroom Round {rnd}: {msg.speaker_label}",
-                            text=msg.proposal_or_critique,
-                            detail=f"Summary: {msg.summary}\nRecommended: {msg.recommended_action}",
-                            duration_ms=dt_msg,
-                            metadata={
-                                "round": rnd,
-                                "summary": msg.summary,
-                                "recommended_action": msg.recommended_action,
-                            },
-                        )
+                skip_debate = bool(self.settings.skip_debate_when_unlaunchable and launch_note and not active_ventures)
+                if not skip_debate:
+                    for rnd in range(1, self.settings.max_debate_rounds + 1):
+                        for participant in participants:
+                            t_msg = time.perf_counter()
+                            msg = participant.speak(round_number=rnd, context=debate_context)
+                            dt_msg = int((time.perf_counter() - t_msg) * 1000)
+                            messages.append(msg)
+                            logger.info("Boardroom R%d [%s]: %s", rnd, msg.speaker_label, msg.summary)
+                            # a debater may repeat text from a fence: its turn is model text, fenced again
+                            debate_context += "\n" + fence_untrusted(
+                                "debate turn", f"[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
+                            )
+                            self._emit_event(
+                                sprint,
+                                actor_role="SPECIALIST" if msg.specialist_name else msg.role.value,
+                                specialist_name=msg.specialist_name,
+                                kind="debate_turn",
+                                bubble_type="speech",
+                                room="boardroom",
+                                mood="talking",
+                                title=f"Boardroom Round {rnd}: {msg.speaker_label}",
+                                text=msg.proposal_or_critique,
+                                detail=f"Summary: {msg.summary}\nRecommended: {msg.recommended_action}",
+                                duration_ms=dt_msg,
+                                metadata={
+                                    "round": rnd,
+                                    "summary": msg.summary,
+                                    "recommended_action": msg.recommended_action,
+                                },
+                            )
                 sprint.messages = messages
 
                 logger.info("CEO making final sprint decision...")
@@ -2710,6 +2859,231 @@ class BoardroomOrchestrator:
         logger.info("Finished sprint %s: %s", sprint_id, sprint.outcome_summary)
         return sprint
 
+    def _advance_single_phase(
+        self,
+        plugin: DigitalProductPlugin | WildcardExperimentPlugin,
+        venture: VentureRecord,
+        sprint: SprintMeeting,
+        playbook_text: str,
+    ) -> Tuple[bool, VentureRecord, str]:
+        if venture.phase == VenturePhase.BUILD_CORE:
+            build_notes, build_names = self._run_stage_specialists(
+                SpecialtyStage.BUILD,
+                f"Building core files for {venture.title}: {venture.thesis}",
+                sprint=sprint,
+            )
+            self._record_venture_contributors(venture, build_names)
+            eff_pb = _with_specialist_notes(playbook_text, build_notes)
+            eff_pb += _evidence_note(venture)
+            multi_providers = (
+                isinstance(self.llm, MultiProviderLLMClient)
+                and len(self.llm._all_unique_providers()) >= 2
+            )
+            if (self.settings.enable_cross_model_review or multi_providers) and not isinstance(
+                self.llm, MockLLMClient
+            ):
+                try:
+                    spec_obj = plugin._load_spec(venture, Path(venture.artifact_dir))
+                    promised_caps = list(
+                        ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get(
+                            "capabilities"
+                        )
+                        or spec_obj.promised_capabilities
+                        or []
+                    )
+                    note = self.qa_critic.review_spec(spec_obj, promised_caps, venture.thesis)
+                    if note.gaps or note.implementation_guidance:
+                        eff_pb += "\n\n" + fence_untrusted(
+                            "cross-model spec review",
+                            json.dumps(note.model_dump(), indent=1, ensure_ascii=False),
+                        )
+                except (BudgetExceededError, SprintDeadlineExceeded):
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Cross-model spec review skipped: %s", exc)
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="build_step",
+                bubble_type="thought",
+                room="builder_desk",
+                mood="thinking",
+                title=f"Building Core: {venture.title}",
+                text=f"Coding index.html, styles.css, app.js, and data.js for {venture.title}...",
+                venture_id=venture.venture_id,
+            )
+            t_b = time.perf_counter()
+            venture = plugin.run_build_core_phase(venture, playbook_text=eff_pb)
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="build_step",
+                bubble_type="action",
+                room="builder_desk",
+                mood="neutral",
+                title=f"Core Build Complete: {venture.title}",
+                text=f"Core files written; advancing to {venture.phase.value}.",
+                duration_ms=int((time.perf_counter() - t_b) * 1000),
+                venture_id=venture.venture_id,
+            )
+            self.state_store.upsert_venture(venture)
+            passed, venture, _ = self._validate_and_qa_with_repairs(
+                plugin, venture, sprint, run_qa_critic=False
+            )
+            if not passed:
+                return False, venture, f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+            return True, venture, f"Built core files for {venture.title}; next phase: {venture.phase.value}."
+
+        if venture.phase == VenturePhase.BUILD_POLISH:
+            build_notes, build_names = self._run_stage_specialists(
+                SpecialtyStage.BUILD,
+                f"Polishing {venture.title}: {venture.thesis}",
+                sprint=sprint,
+            )
+            if build_names:
+                self._record_venture_contributors(venture, build_names)
+                venture.metadata["specialist_build_notes"] = build_notes
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="build_step",
+                bubble_type="thought",
+                room="builder_desk",
+                mood="thinking",
+                title=f"Polishing & Docs: {venture.title}",
+                text=f"Writing guide.md, README.md, and running polish checks for {venture.title}...",
+                venture_id=venture.venture_id,
+            )
+            t_b = time.perf_counter()
+            venture = plugin.run_build_polish_phase(venture)
+            self._emit_event(
+                sprint,
+                actor_role="BUILDER",
+                kind="build_step",
+                bubble_type="action",
+                room="builder_desk",
+                mood="neutral",
+                title=f"Polish Complete: {venture.title}",
+                text=f"Package bundled; advancing to {venture.phase.value}.",
+                duration_ms=int((time.perf_counter() - t_b) * 1000),
+                venture_id=venture.venture_id,
+            )
+            self.state_store.upsert_venture(venture)
+            passed, venture, _ = self._validate_and_qa_with_repairs(
+                plugin, venture, sprint, run_qa_critic=False
+            )
+            if not passed:
+                return False, venture, f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+            return True, venture, f"Polished and packaged {venture.title}; next phase: {venture.phase.value}."
+
+        if venture.phase == VenturePhase.LAUNCH_PAGE:
+            growth_notes, growth_names = self._run_stage_specialists(
+                SpecialtyStage.GROWTH,
+                f"Preparing launch & conversion copy for {venture.title}: {venture.thesis}",
+                sprint=sprint,
+            )
+            if growth_names:
+                self._record_venture_contributors(venture, growth_names)
+                venture.metadata["specialist_growth_notes"] = growth_notes
+            self._emit_event(
+                sprint,
+                actor_role="GROWTH",
+                kind="build_step",
+                bubble_type="thought",
+                room="growth_desk",
+                mood="thinking",
+                title=f"Launch Prep: {venture.title}",
+                text=f"Crafting SEO title, landing copy, and social posts for {venture.title}...",
+                venture_id=venture.venture_id,
+            )
+            t_g = time.perf_counter()
+            prepared = self._try_provider_step(
+                lambda: plugin.run_launch_prep_phase(venture), venture, "Launch prep (growth kit)"
+            )
+            if prepared is None:
+                return (
+                    False,
+                    venture,
+                    f"Launch prep deferred for {venture.title}: every AI provider failed; "
+                    "it stays in launch_page and retries next sprint.",
+                )
+            venture = prepared
+            self._emit_event(
+                sprint,
+                actor_role="GROWTH",
+                kind="build_step",
+                bubble_type="action",
+                room="growth_desk",
+                mood="neutral",
+                title=f"Launch Kit Ready: {venture.title}",
+                text=f"Growth kit attached; submitting {venture.title} for QA review.",
+                duration_ms=int((time.perf_counter() - t_g) * 1000),
+                venture_id=venture.venture_id,
+            )
+            self.state_store.upsert_venture(venture)
+            passed, venture, qa_result = self._validate_and_qa_with_repairs(
+                plugin, venture, sprint, run_qa_critic=True
+            )
+            if not passed:
+                if qa_result is not None:
+                    return (
+                        False,
+                        venture,
+                        f"QA VETOED {venture.title} (score={qa_result.score}): "
+                        f"{qa_result.blocking_issues or qa_result.feedback}",
+                    )
+                return False, venture, f"Static validation failed for {venture.title}: {venture.qa_feedback}"
+            return True, venture, self._publish_or_request_secrets(plugin, venture, sprint=sprint)
+
+        return False, venture, f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
+
+    def _run_buyer_radar(self, signals: list[Any], ventures: list[VentureRecord]) -> int:
+        """Match fresh market signals to published products and surface high-intent leads."""
+        if not signals or not ventures:
+            return 0
+        published = [
+            v for v in ventures if v.status == VentureStatus.PUBLISHED and (v.demo_url or v.published_url)
+        ]
+        if not published:
+            return 0
+        created_count = 0
+        seen_signal_keys: set[str] = set()
+        for venture in published[-3:]:
+            landing = venture.demo_url or venture.published_url
+            matches = find_buyer_matches(
+                signals=signals,
+                title=venture.title,
+                thesis=venture.thesis,
+                landing_url=landing,
+                keywords=list(venture.metadata.get("keywords") or []),
+                max_matches=2,
+            )
+            for match in matches:
+                if match.score < 3:
+                    continue
+                sig_key = (match.url or match.title[:60]).strip().lower()
+                if sig_key in seen_signal_keys:
+                    continue
+                seen_signal_keys.add(sig_key)
+                dedupe_key = f"buyer_radar:{venture.venture_id}:{match.url or match.title[:48]}"
+                req, created = self.state_store.create_or_get_open_request(
+                    dedupe_key=dedupe_key,
+                    category=HumanRequestCategory.OTHER,
+                    title=f"Buyer Lead for {venture.title}: {match.title[:70]}",
+                    why_needed=(
+                        f"Matched on {match.source} (score={match.score}, keywords={', '.join(match.matched_keywords)})."
+                    ),
+                    instructions=(
+                        f"Thread: {match.url or '(no URL)'}\n\n"
+                        f"Suggested helpful reply:\n{match.suggested_reply}"
+                    ),
+                    venture_id=venture.venture_id,
+                )
+                if created:
+                    created_count += 1
+                    self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return created_count
+
     def _execute_decision(
         self,
         decision: BoardroomDecision,
@@ -2721,6 +3095,65 @@ class BoardroomOrchestrator:
     ) -> str:
         if decision.action == "hold_and_monitor":
             return f"Held position: {decision.rationale}"
+
+        if decision.action == "run_growth_experiment":
+            if not decision.target_venture_id:
+                return "Skipped run_growth_experiment: no target_venture_id given."
+            ventures = self.state_store.load_ventures()
+            target_v = next((v for v in ventures if v.venture_id == decision.target_venture_id), None)
+            if target_v is None:
+                return f"Target venture {decision.target_venture_id} not found for growth experiment."
+            current_headline = str(target_v.metadata.get("seo_title") or target_v.title)
+            visits = int(target_v.metadata.get("visits", 0) or 0)
+            proposal = self.growth.propose_cro_experiment(
+                title=target_v.title,
+                thesis=target_v.thesis,
+                current_headline=current_headline,
+                current_price_cents=target_v.price_cents,
+                visits=visits,
+                revenue_cents=target_v.revenue_cents,
+            )
+            target_v.metadata["seo_title"] = proposal.new_headline
+            target_v.metadata["sales_copy"] = proposal.new_sales_copy
+            target_v.price_cents = max(100, int(proposal.new_price_cents))
+            cro_history = list(target_v.metadata.get("cro_history") or [])
+            cro_history.append(
+                {
+                    "timestamp": utc_now().isoformat(),
+                    "new_headline": proposal.new_headline,
+                    "new_price_cents": target_v.price_cents,
+                    "rationale": proposal.rationale,
+                }
+            )
+            target_v.metadata["cro_history"] = cro_history[-10:]
+            target_v.updated_at = utc_now()
+            artifact_dir = Path(target_v.artifact_dir)
+            if artifact_dir.is_dir() and target_v.published_url:
+                page_key = target_v.slug or slugify_title(target_v.title, fallback=target_v.venture_id)
+                deploy_product_landing_page(
+                    docs_dir=self.state_store.docs_dir,
+                    venture_id=target_v.venture_id,
+                    title=target_v.title,
+                    tagline=str(target_v.metadata.get("tagline") or target_v.thesis),
+                    sales_copy=proposal.new_sales_copy,
+                    seo_title=proposal.new_headline,
+                    keywords=list(target_v.metadata.get("keywords") or []),
+                    price_cents=target_v.price_cents,
+                    checkout_url=target_v.published_url,
+                    artifact_dir=artifact_dir,
+                    github_repo_slug=self.settings.github_repo_slug,
+                    features=list(target_v.metadata.get("features") or []),
+                    slug=page_key,
+                    storefront_base_url=self.settings.storefront_base_url,
+                    demo_limits=list(target_v.metadata.get("demo_limits") or []),
+                    hide_internal_nav=self.settings.storefront_hide_internal_nav,
+                    email_capture_endpoint=self.settings.email_capture_endpoint,
+                )
+            self.state_store.upsert_venture(target_v)
+            return (
+                f"Applied CRO experiment to {target_v.title}: "
+                f"headline='{proposal.new_headline}', price=${target_v.price_cents / 100:.2f}."
+            )
 
         if decision.action == "kill_venture" and decision.target_venture_id:
             ventures = self.state_store.load_ventures()
@@ -2894,146 +3327,24 @@ class BoardroomOrchestrator:
             if not isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
                 return f"Venture {venture.venture_id} does not support multi-sprint advancement."
 
-            if venture.phase == VenturePhase.BUILD_CORE:
-                build_notes, build_names = self._run_stage_specialists(
-                    SpecialtyStage.BUILD,
-                    f"Building core files for {venture.title}: {venture.thesis}",
-                    sprint=sprint,
-                )
-                self._record_venture_contributors(venture, build_names)
-                eff_pb = _with_specialist_notes(playbook_text, build_notes)
-                eff_pb += _evidence_note(venture)
-                self._emit_event(
-                    sprint,
-                    actor_role="BUILDER",
-                    kind="build_step",
-                    bubble_type="thought",
-                    room="builder_desk",
-                    mood="thinking",
-                    title=f"Building Core: {venture.title}",
-                    text=f"Coding index.html, styles.css, app.js, and data.js for {venture.title}...",
-                    venture_id=venture.venture_id,
-                )
-                t_b = time.perf_counter()
-                venture = plugin.run_build_core_phase(venture, playbook_text=eff_pb)
-                self._emit_event(
-                    sprint,
-                    actor_role="BUILDER",
-                    kind="build_step",
-                    bubble_type="action",
-                    room="builder_desk",
-                    mood="neutral",
-                    title=f"Core Build Complete: {venture.title}",
-                    text=f"Core files written; advancing to {venture.phase.value}.",
-                    duration_ms=int((time.perf_counter() - t_b) * 1000),
-                    venture_id=venture.venture_id,
-                )
-                self.state_store.upsert_venture(venture)
-                passed, venture, _ = self._validate_and_qa_with_repairs(
-                    plugin, venture, sprint, run_qa_critic=False
-                )
-                if not passed:
-                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
-                return f"Built core files for {venture.title}; next phase: {venture.phase.value}."
-
-            if venture.phase == VenturePhase.BUILD_POLISH:
-                build_notes, build_names = self._run_stage_specialists(
-                    SpecialtyStage.BUILD,
-                    f"Polishing {venture.title}: {venture.thesis}",
-                    sprint=sprint,
-                )
-                if build_names:
-                    self._record_venture_contributors(venture, build_names)
-                    venture.metadata["specialist_build_notes"] = build_notes
-                self._emit_event(
-                    sprint,
-                    actor_role="BUILDER",
-                    kind="build_step",
-                    bubble_type="thought",
-                    room="builder_desk",
-                    mood="thinking",
-                    title=f"Polishing & Docs: {venture.title}",
-                    text=f"Writing guide.md, README.md, and running polish checks for {venture.title}...",
-                    venture_id=venture.venture_id,
-                )
-                t_b = time.perf_counter()
-                venture = plugin.run_build_polish_phase(venture)
-                self._emit_event(
-                    sprint,
-                    actor_role="BUILDER",
-                    kind="build_step",
-                    bubble_type="action",
-                    room="builder_desk",
-                    mood="neutral",
-                    title=f"Polish Complete: {venture.title}",
-                    text=f"Package bundled; advancing to {venture.phase.value}.",
-                    duration_ms=int((time.perf_counter() - t_b) * 1000),
-                    venture_id=venture.venture_id,
-                )
-                self.state_store.upsert_venture(venture)
-                passed, venture, _ = self._validate_and_qa_with_repairs(
-                    plugin, venture, sprint, run_qa_critic=False
-                )
-                if not passed:
-                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
-                return f"Polished and packaged {venture.title}; next phase: {venture.phase.value}."
-
-            if venture.phase == VenturePhase.LAUNCH_PAGE:
-                growth_notes, growth_names = self._run_stage_specialists(
-                    SpecialtyStage.GROWTH,
-                    f"Preparing launch & conversion copy for {venture.title}: {venture.thesis}",
-                    sprint=sprint,
-                )
-                if growth_names:
-                    self._record_venture_contributors(venture, growth_names)
-                    venture.metadata["specialist_growth_notes"] = growth_notes
-                self._emit_event(
-                    sprint,
-                    actor_role="GROWTH",
-                    kind="build_step",
-                    bubble_type="thought",
-                    room="growth_desk",
-                    mood="thinking",
-                    title=f"Launch Prep: {venture.title}",
-                    text=f"Crafting SEO title, landing copy, and social posts for {venture.title}...",
-                    venture_id=venture.venture_id,
-                )
-                t_g = time.perf_counter()
-                prepared = self._try_provider_step(
-                    lambda: plugin.run_launch_prep_phase(venture), venture, "Launch prep (growth kit)"
-                )
-                if prepared is None:
-                    return (
-                        f"Launch prep deferred for {venture.title}: every AI provider failed; "
-                        "it stays in launch_page and retries next sprint."
-                    )
-                venture = prepared
-                self._emit_event(
-                    sprint,
-                    actor_role="GROWTH",
-                    kind="build_step",
-                    bubble_type="action",
-                    room="growth_desk",
-                    mood="neutral",
-                    title=f"Launch Kit Ready: {venture.title}",
-                    text=f"Growth kit attached; submitting {venture.title} for QA review.",
-                    duration_ms=int((time.perf_counter() - t_g) * 1000),
-                    venture_id=venture.venture_id,
-                )
-                self.state_store.upsert_venture(venture)
-                passed, venture, qa_result = self._validate_and_qa_with_repairs(
-                    plugin, venture, sprint, run_qa_critic=True
-                )
-                if not passed:
-                    if qa_result is not None:
-                        return (
-                            f"QA VETOED {venture.title} (score={qa_result.score}): "
-                            f"{qa_result.blocking_issues or qa_result.feedback}"
-                        )
-                    return f"Static validation failed for {venture.title}: {venture.qa_feedback}"
-                return self._publish_or_request_secrets(plugin, venture, sprint=sprint)
-
-            return f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
+            max_phases = max(1, int(self.settings.phases_per_sprint))
+            last_msg = f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
+            for step_idx in range(max_phases):
+                if venture.status != VentureStatus.BUILDING or venture.phase not in (
+                    VenturePhase.BUILD_CORE,
+                    VenturePhase.BUILD_POLISH,
+                    VenturePhase.LAUNCH_PAGE,
+                ):
+                    break
+                try:
+                    ok, venture, last_msg = self._advance_single_phase(plugin, venture, sprint, playbook_text)
+                except SprintDeadlineExceeded:
+                    if step_idx == 0:
+                        raise
+                    break
+                if not ok or venture.status != VentureStatus.BUILDING:
+                    break
+            return last_msg
 
         if decision.action == "iterate_venture" and decision.target_venture_id:
             ventures = self.state_store.load_ventures()

@@ -26,6 +26,7 @@ from avc.config import Settings
 from avc.llm import MockLLMClient
 from avc.models import (
     BoardroomDecision,
+    CapabilityVerification,
     CompetitorClaim,
     GPUJob,
     GPUJobStatus,
@@ -449,8 +450,14 @@ def test_live_mode_still_runs_self_improvement(tmp_path: Path) -> None:
 # --- H2: iterate never republishes a published venture ----------------------------------------------------
 
 def _approve(orch: BoardroomOrchestrator, venture: VentureRecord, score: int = 90) -> None:
-    venture.metadata["qa_approval"] = {"product_sha256": product_fingerprint(venture, orch.state_store.artifacts_dir),
-                                       "score": score, "approved_at": "t"}
+    cited = orch._cited_capability_numbers(venture)
+    venture.metadata["qa_approval"] = {
+        "product_sha256": product_fingerprint(venture, orch.state_store.artifacts_dir),
+        "score": score,
+        "approved_at": "t",
+        "capabilities_verified": cited,
+        "capabilities_status": "verified_in_built_product" if cited else "none_cited",
+    }
 
 
 def _iterate_spies(orch: BoardroomOrchestrator, monkeypatch) -> dict:
@@ -556,7 +563,12 @@ def _real_iterate(tmp_path: Path, monkeypatch, *reviews: QAReviewResult):
     return store, orch, result, log
 
 
-_PASS = QAReviewResult(approved=True, score=92, feedback="good")
+_PASS = QAReviewResult(
+    approved=True,
+    score=92,
+    capability_checks=[CapabilityVerification(number=1, capability="Matches", implemented=True, evidence="app.js")],
+    feedback="good",
+)
 _FAIL = QAReviewResult(approved=False, score=40, feedback="broken", blocking_issues=["filter unwired"])
 
 

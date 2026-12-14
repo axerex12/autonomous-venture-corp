@@ -17,10 +17,110 @@ _EXCLUDED_ARTIFACT_JSON = frozenset(
     {
         "growth_kit.json",
         "spec.json",
+        "launch_kit.json",
         "promo_posts.json",
         "promo_render_spec.json",
+        "polar_dryrun.json",
+        "stripe_dryrun.json",
+        "lemonsqueezy_dryrun.json",
+        "modal_dryrun.json",
+        "hashnode_dryrun.json",
     }
 )
+
+
+def slugify_title(title: str, fallback: str = "") -> str:
+    """Return a clean lowercase kebab-case URL slug (max 48 chars)."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", (title or "").lower()).strip("-")
+    if len(cleaned) > 48:
+        cleaned = cleaned[:48].rstrip("-")
+    return cleaned or (fallback or "product")
+
+
+def _js_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
+
+
+def _inject_demo_mode_shim(
+    html_text: str,
+    *,
+    checkout_url: str,
+    demo_limits: List[str],
+) -> str:
+    """Inject demo-mode flags, preview ribbon, and export gating into demo/index.html only."""
+    safe_checkout = checkout_url or "#"
+    limits_list = [str(x).strip() for x in (demo_limits or []) if str(x).strip()]
+    shim = (
+        "<script>\n"
+        f"window.AVC_DEMO_MODE = true;\n"
+        f"window.AVC_CHECKOUT_URL = {_js_json(safe_checkout)};\n"
+        f"window.AVC_DEMO_LIMITS = {_js_json(limits_list)};\n"
+        "(function () {\n"
+        "  if (window.__avcDemoShimLoaded) return;\n"
+        "  window.__avcDemoShimLoaded = true;\n"
+        "  function showUpgradePrompt() {\n"
+        "    if (document.getElementById('avc-demo-modal')) return;\n"
+        "    var overlay = document.createElement('div');\n"
+        "    overlay.id = 'avc-demo-modal';\n"
+        "    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';\n"
+        "    var box = document.createElement('div');\n"
+        "    box.style.cssText = 'max-width:420px;width:100%;background:#111827;border:1px solid #334155;border-radius:14px;padding:22px;color:#f8fafc;font-family:system-ui,sans-serif;box-shadow:0 20px 45px rgba(0,0,0,0.45);';\n"
+        "    var h = document.createElement('h3');\n"
+        "    h.textContent = 'Full Export Unlocked in Paid Kit';\n"
+        "    h.style.cssText = 'margin:0 0 8px;font-size:1.1rem;';\n"
+        "    var p = document.createElement('p');\n"
+        "    p.textContent = 'You are using the free interactive preview. Unlock full exports, all presets, and the offline bundle.';\n"
+        "    p.style.cssText = 'margin:0 0 16px;color:#cbd5e1;font-size:0.92rem;line-height:1.5;';\n"
+        "    var row = document.createElement('div');\n"
+        "    row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;';\n"
+        "    var buy = document.createElement('a');\n"
+        "    buy.href = window.AVC_CHECKOUT_URL || '#';\n"
+        "    buy.target = '_blank';\n"
+        "    buy.rel = 'noopener noreferrer';\n"
+        "    buy.textContent = 'Unlock Full Kit';\n"
+        "    buy.style.cssText = 'background:#38bdf8;color:#0b0f19;padding:9px 16px;border-radius:8px;font-weight:700;text-decoration:none;font-size:0.9rem;';\n"
+        "    var close = document.createElement('button');\n"
+        "    close.type = 'button';\n"
+        "    close.textContent = 'Continue Preview';\n"
+        "    close.style.cssText = 'background:#1e293b;color:#f8fafc;border:1px solid #334155;padding:9px 14px;border-radius:8px;cursor:pointer;font-size:0.9rem;';\n"
+        "    close.addEventListener('click', function () { overlay.remove(); });\n"
+        "    row.appendChild(buy); row.appendChild(close);\n"
+        "    box.appendChild(h); box.appendChild(p); box.appendChild(row);\n"
+        "    overlay.appendChild(box);\n"
+        "    document.body.appendChild(overlay);\n"
+        "  }\n"
+        "  var origClick = HTMLAnchorElement.prototype.click;\n"
+        "  HTMLAnchorElement.prototype.click = function () {\n"
+        "    if (window.AVC_DEMO_MODE && this && this.hasAttribute && this.hasAttribute('download')) {\n"
+        "      showUpgradePrompt();\n"
+        "      return;\n"
+        "    }\n"
+        "    return origClick.apply(this, arguments);\n"
+        "  };\n"
+        "  document.addEventListener('DOMContentLoaded', function () {\n"
+        "    if (!document.body || document.getElementById('avc-preview-ribbon')) return;\n"
+        "    var bar = document.createElement('div');\n"
+        "    bar.id = 'avc-preview-ribbon';\n"
+        "    bar.style.cssText = 'background:#0f172a;border-bottom:1px solid #334155;color:#e2e8f0;padding:8px 14px;font-family:system-ui,sans-serif;font-size:0.84rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;';\n"
+        "    var txt = document.createElement('span');\n"
+        "    txt.textContent = 'Interactive Preview Mode — Exports & full presets unlocked in Full Kit';\n"
+        "    var link = document.createElement('a');\n"
+        "    link.href = window.AVC_CHECKOUT_URL || '#';\n"
+        "    link.target = '_blank';\n"
+        "    link.rel = 'noopener noreferrer';\n"
+        "    link.textContent = 'Get Full Kit';\n"
+        "    link.style.cssText = 'background:#38bdf8;color:#0b0f19;padding:4px 10px;border-radius:6px;font-weight:700;text-decoration:none;';\n"
+        "    bar.appendChild(txt); bar.appendChild(link);\n"
+        "    document.body.insertBefore(bar, document.body.firstChild);\n"
+        "  });\n"
+        "})();\n"
+        "</script>\n"
+    )
+    if "</head>" in html_text:
+        return html_text.replace("</head>", shim + "</head>", 1)
+    if "<body" in html_text:
+        return shim + html_text
+    return shim + html_text
 
 
 def _utc_iso() -> str:
@@ -34,18 +134,33 @@ def _format_srt_timestamp(seconds: int) -> str:
     return f"{hrs:02d}:{mins:02d}:{secs:02d},000"
 
 
-def _compute_demo_url(github_repo_slug: str, venture_id: str) -> str:
+def _compute_demo_url(
+    github_repo_slug: str,
+    page_key: str,
+    *,
+    storefront_base_url: str = "",
+) -> str:
+    base = (storefront_base_url or "").strip().rstrip("/")
+    if base:
+        return f"{base}/products/{page_key}/"
     slug = github_repo_slug.strip().strip("/")
     if "/" in slug:
         owner, repo = slug.split("/", 1)
         owner = owner.strip()
         repo = repo.strip()
         if owner and repo:
-            return f"https://{owner}.github.io/{repo}/products/{venture_id}/"
-    return f"./products/{venture_id}/"
+            return f"https://{owner}.github.io/{repo}/products/{page_key}/"
+    return f"./products/{page_key}/"
 
 
-def _copy_demo_assets(artifact_dir: Path, demo_dir: Path) -> List[str]:
+def _copy_demo_assets(
+    artifact_dir: Path,
+    demo_dir: Path,
+    *,
+    checkout_url: str = "",
+    demo_limits: List[str] | None = None,
+    inject_demo_gate: bool = True,
+) -> List[str]:
     demo_dir.mkdir(parents=True, exist_ok=True)
     copied: List[str] = []
     if not artifact_dir.exists():
@@ -56,7 +171,19 @@ def _copy_demo_assets(artifact_dir: Path, demo_dir: Path) -> List[str]:
             continue
         name = item.name
         suffix = item.suffix.lower()
-        if name == "index.html" or suffix in {".css", ".js"}:
+        if name == "index.html":
+            if inject_demo_gate:
+                raw_html = item.read_text(encoding="utf-8", errors="ignore")
+                gated_html = _inject_demo_mode_shim(
+                    raw_html,
+                    checkout_url=checkout_url,
+                    demo_limits=list(demo_limits or []),
+                )
+                (demo_dir / name).write_text(gated_html, encoding="utf-8")
+            else:
+                shutil.copy2(item, demo_dir / name)
+            copied.append(name)
+        elif suffix in {".css", ".js", ".png", ".gif", ".webp", ".svg"}:
             shutil.copy2(item, demo_dir / name)
             copied.append(name)
         elif suffix == ".json":
@@ -78,6 +205,10 @@ def _render_product_landing_html(
     price_cents: int,
     checkout_url: str,
     features: List[str],
+    demo_limits: List[str] | None = None,
+    hide_internal_nav: bool = False,
+    preview_image: str = "",
+    email_capture_endpoint: str = "",
 ) -> str:
     esc_title = html.escape(title, quote=True)
     esc_seo_title = html.escape(seo_title or title, quote=True)
@@ -101,11 +232,48 @@ def _render_product_landing_html(
     if feature_items:
         features_block = (
             '      <section class="card features-card">\n'
-            "        <h2>What's Included</h2>\n"
+            "        <h2>What's Included in Full Kit</h2>\n"
             '        <ul class="feature-list">\n'
             f"{feature_items}"
             "        </ul>\n"
             "      </section>\n"
+        )
+
+    limits_clean = [html.escape(x.strip()) for x in (demo_limits or []) if x and x.strip()]
+    limits_items = "".join(f"          <li>{item}</li>\n" for item in limits_clean) or (
+        "          <li>Interactive browser preview with sample presets</li>\n"
+        "          <li>Full CSV/JSON export &amp; complete offline bundle unlocked on purchase</li>\n"
+    )
+
+    nav_links = '<a href="../index.html">&larr; All Products</a>'
+    if not hide_internal_nav:
+        nav_links += '\n        <a href="../../index.html">Company Dashboard</a>'
+    nav_badge = (
+        '<span class="id-pill">Instant ZIP Download &middot; Offline Full Version</span>'
+        if hide_internal_nav
+        else f'<span class="id-pill">{esc_venture_id}</span>'
+    )
+    preview_btn_label = "Try Interactive Preview" if hide_internal_nav else "Open Full-Screen Demo"
+    og_image_meta = (
+        f'\n  <meta property="og:image" content="{html.escape(preview_image, quote=True)}" />'
+        if preview_image
+        else ""
+    )
+    esc_email_endpoint = html.escape(email_capture_endpoint.strip(), quote=True)
+    email_capture_block = ""
+    if esc_email_endpoint:
+        email_capture_block = (
+            '\n    <section class="card" style="margin-top: 24px;">\n'
+            "      <h2>Get Product Updates &amp; Free Templates</h2>\n"
+            '      <p style="color: var(--muted); margin-top: 0;">Leave your email for release notes and companion templates.</p>\n'
+            f'      <form action="{esc_email_endpoint}" method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">\n'
+            f'        <input type="hidden" name="venture_id" value="{esc_venture_id}" />\n'
+            f'        <input type="hidden" name="product_title" value="{esc_title}" />\n'
+            '        <input type="email" name="email" required placeholder="you@example.com" aria-label="Email address" '
+            'style="flex:1 1 240px;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);" />\n'
+            '        <button type="submit" class="btn btn-primary">Send Updates</button>\n'
+            "      </form>\n"
+            "    </section>"
         )
 
     return f"""<!DOCTYPE html>
@@ -118,7 +286,7 @@ def _render_product_landing_html(
   <meta name="keywords" content="{esc_keywords}" />
   <meta property="og:title" content="{esc_seo_title}" />
   <meta property="og:description" content="{esc_tagline}" />
-  <meta property="og:type" content="product" />
+  <meta property="og:type" content="product" />{og_image_meta}
   <style>
     :root {{
       --bg: #0b0f19;
@@ -296,45 +464,55 @@ def _render_product_landing_html(
   <div class="container">
     <nav class="topbar">
       <div class="nav-links">
-        <a href="../index.html">&larr; All Products</a>
-        <a href="../../index.html">Company Dashboard</a>
+        {nav_links}
       </div>
-      <span class="id-pill">{esc_venture_id}</span>
+      {nav_badge}
     </nav>
 
     <header class="hero">
       <div class="pill-row">
-        <span class="price-pill">{price_str}</span>
+        <span class="price-pill">{price_str} &middot; One-Time</span>
       </div>
       <h1>{esc_title}</h1>
       <p class="tagline">{esc_tagline}</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{esc_venture_id}">Buy Full Kit ({price_str})</a>
-        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">Open Full-Screen Demo</a>
+        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">{preview_btn_label}</a>
       </div>
     </header>
 
     <section class="demo-section">
       <div class="demo-header">
-        <h2>Interactive Live Demo</h2>
-        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">Open Full-Screen Demo</a>
+        <h2>Interactive Preview</h2>
+        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">{preview_btn_label}</a>
       </div>
       <iframe class="demo-frame" src="./demo/index.html" title="{esc_title} Interactive Demo" loading="lazy"></iframe>
     </section>
 
     <div class="grid">
-{features_block}      <section class="card sales-card">
+{features_block}      <section class="card">
+        <h2>Free Preview vs. Full Kit</h2>
+        <ul class="feature-list">
+          <li class="feature-item"><span class="check">&#10003;</span> <strong>Full Kit ({price_str}):</strong> Complete offline HTML/JS/CSS bundle, all presets &amp; templates, unlimited CSV/JSON exports, and <code>guide.md</code> playbook.</li>
+{limits_items}        </ul>
+      </section>
+      <section class="card sales-card">
         <h2>About This Toolkit</h2>
         {sales_html}
       </section>
-    </div>
+      <section class="card">
+        <h2>Delivery &amp; FAQ</h2>
+        <p><strong>Instant delivery:</strong> Immediately after checkout you receive the complete offline <code>bundle.zip</code> download.</p>
+        <p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever with no account or recurring fees.</p>
+      </section>
+    </div>{email_capture_block}
   </div>
 </body>
 </html>
 """
 
 
-def _rebuild_products_catalog(products_dir: Path) -> Path:
+def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = False) -> Path:
     products: List[Dict[str, Any]] = []
     if products_dir.exists():
         for entry in sorted(products_dir.iterdir()):
@@ -343,6 +521,7 @@ def _rebuild_products_catalog(products_dir: Path) -> Path:
                 try:
                     data = json.loads(meta_file.read_text(encoding="utf-8"))
                     if isinstance(data, dict):
+                        data.setdefault("_dir_name", entry.name)
                         products.append(data)
                 except (OSError, json.JSONDecodeError):
                     continue
@@ -352,33 +531,36 @@ def _rebuild_products_catalog(products_dir: Path) -> Path:
     cards_html = []
     for prod in products:
         vid = html.escape(str(prod.get("venture_id", "")), quote=True)
+        page_key = html.escape(str(prod.get("slug") or prod.get("_dir_name") or vid), quote=True)
         title = html.escape(str(prod.get("title", vid)), quote=True)
         tagline = html.escape(str(prod.get("tagline", "")), quote=True)
         price_cents = int(prod.get("price_cents", 0) or 0)
         price_str = f"${price_cents / 100:.2f}"
         checkout = html.escape(str(prod.get("checkout_url", "#") or "#"), quote=True)
+        badge_html = '<span class="vid">Instant Download</span>' if hide_internal_nav else f'<span class="vid">{vid}</span>'
         cards_html.append(
             f"""      <article class="card">
         <div class="card-top">
           <span class="price-pill">{price_str}</span>
-          <span class="vid">{vid}</span>
+          {badge_html}
         </div>
         <h2>{title}</h2>
         <p>{tagline}</p>
         <div class="actions">
-          <a class="btn btn-primary" href="./{vid}/index.html">View Product &amp; Demo</a>
+          <a class="btn btn-primary" href="./{page_key}/index.html">View Product &amp; Preview</a>
           <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{vid}">Buy Full Kit</a>
         </div>
       </article>"""
         )
 
     grid_content = "\n".join(cards_html) if cards_html else '      <p class="empty">No products deployed yet.</p>'
+    catalog_back_link = "" if hide_internal_nav else '<a class="back-link" href="../index.html">&larr; Company Dashboard</a>'
     catalog_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Product Catalog — Autonomous Venture Corp</title>
+  <title>Product Catalog — Offline Toolkits</title>
   <style>
     :root {{
       --bg: #0b0f19;
@@ -465,9 +647,9 @@ def _rebuild_products_catalog(products_dir: Path) -> Path:
 </head>
 <body>
   <div class="container">
-    <a class="back-link" href="../index.html">&larr; Company Dashboard</a>
+    {catalog_back_link}
     <h1>Deployed Products</h1>
-    <p class="subtitle">Interactive toolkits and digital products built by Autonomous Venture Corp.</p>
+    <p class="subtitle">Interactive toolkits and digital products with instant offline downloads.</p>
     <div class="grid">
 {grid_content}
     </div>
@@ -494,18 +676,32 @@ def deploy_product_landing_page(
     artifact_dir: Path,
     github_repo_slug: str = "",
     features: List[str] | None = None,
+    slug: str = "",
+    storefront_base_url: str = "",
+    demo_limits: List[str] | None = None,
+    hide_internal_nav: bool = False,
+    preview_image: str = "",
+    email_capture_endpoint: str = "",
 ) -> tuple[Path, str]:
-    """Deploy a product's interactive demo + SEO landing page under docs/products/<venture_id>/."""
+    """Deploy a product's gated interactive preview + SEO landing page under docs/products/<slug_or_id>/."""
     docs_root = Path(docs_dir)
     artifact_root = Path(artifact_dir)
+    page_key = (slug or venture_id).strip() or venture_id
     products_dir = docs_root / "products"
-    product_dir = products_dir / venture_id
+    product_dir = products_dir / page_key
     demo_dir = product_dir / "demo"
 
-    _copy_demo_assets(artifact_root, demo_dir)
+    _copy_demo_assets(
+        artifact_root,
+        demo_dir,
+        checkout_url=checkout_url,
+        demo_limits=demo_limits,
+        inject_demo_gate=True,
+    )
 
     meta = {
         "venture_id": venture_id,
+        "slug": page_key,
         "title": title,
         "tagline": tagline,
         "price_cents": price_cents,
@@ -526,13 +722,17 @@ def deploy_product_landing_page(
         price_cents=price_cents,
         checkout_url=checkout_url,
         features=features or [],
+        demo_limits=demo_limits,
+        hide_internal_nav=hide_internal_nav,
+        preview_image=preview_image,
+        email_capture_endpoint=email_capture_endpoint,
     )
     landing_page_path = product_dir / "index.html"
     landing_page_path.write_text(landing_html, encoding="utf-8")
 
-    _rebuild_products_catalog(products_dir)
-    rebuild_seo_sitemap(docs_dir, github_repo_slug)
-    demo_url = _compute_demo_url(github_repo_slug, venture_id)
+    _rebuild_products_catalog(products_dir, hide_internal_nav=hide_internal_nav)
+    rebuild_seo_sitemap(docs_dir, github_repo_slug, storefront_base_url=storefront_base_url)
+    demo_url = _compute_demo_url(github_repo_slug, page_key, storefront_base_url=storefront_base_url)
     return landing_page_path, demo_url
 
 
@@ -610,18 +810,26 @@ def fetch_goatcounter_visits(
     raise RuntimeError(f"GoatCounter pagination exceeded {max_pages} pages; refusing partial data")
 
 
-def rebuild_seo_sitemap(docs_dir: Path, github_repo_slug: str) -> Optional[Path]:
+def rebuild_seo_sitemap(
+    docs_dir: Path,
+    github_repo_slug: str,
+    *,
+    storefront_base_url: str = "",
+) -> Optional[Path]:
     """Generate docs/sitemap.xml and docs/robots.txt for free Google/Bing indexing."""
-    slug = github_repo_slug.strip().strip("/")
-    if "/" not in slug:
-        return None
-    owner, repo = slug.split("/", 1)
-    owner = owner.strip()
-    repo = repo.strip()
-    if not owner or not repo:
-        return None
-
-    base_url = f"https://{owner}.github.io/{repo}"
+    custom_base = (storefront_base_url or "").strip().rstrip("/")
+    if custom_base:
+        base_url = custom_base
+    else:
+        slug = github_repo_slug.strip().strip("/")
+        if "/" not in slug:
+            return None
+        owner, repo = slug.split("/", 1)
+        owner = owner.strip()
+        repo = repo.strip()
+        if not owner or not repo:
+            return None
+        base_url = f"https://{owner}.github.io/{repo}"
     urls: List[str] = [
         f"{base_url}/",
         f"{base_url}/products/",
@@ -632,6 +840,9 @@ def rebuild_seo_sitemap(docs_dir: Path, github_repo_slug: str) -> Optional[Path]
             for entry in sorted(folder.iterdir()):
                 if entry.is_dir() and (entry / "index.html").is_file():
                     urls.append(f"{base_url}/{sub}/{entry.name}/")
+                    if sub == "products" and (entry / "guides").is_dir():
+                        for guide_file in sorted((entry / "guides").glob("*.html")):
+                            urls.append(f"{base_url}/products/{entry.name}/guides/{guide_file.name}")
 
     xml_entries = "\n".join(f"  <url><loc>{html.escape(u, quote=True)}</loc></url>" for u in urls)
     sitemap_xml = (
@@ -1120,9 +1331,10 @@ def deploy_experiment_page(
 
 
 class PromoPublisher:
-    """Multi-platform promotional publisher (Dev.to, Bluesky, and Colab Shorts specs)."""
+    """Multi-platform promotional publisher (Dev.to, Hashnode, Bluesky, and Colab Shorts specs)."""
 
     DEVTO_API_URL = "https://dev.to/api/articles"
+    HASHNODE_API_URL = "https://gql.hashnode.com/"
     BLUESKY_BASE_URL = "https://bsky.social"
 
     def __init__(
@@ -1130,12 +1342,16 @@ class PromoPublisher:
         *,
         dry_run: bool = True,
         devto_api_key: str = "",
+        hashnode_api_token: str = "",
+        hashnode_publication_id: str = "",
         bluesky_handle: str = "",
         bluesky_app_password: str = "",
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.dry_run = dry_run
         self.devto_api_key = devto_api_key
+        self.hashnode_api_token = hashnode_api_token
+        self.hashnode_publication_id = hashnode_publication_id
         self.bluesky_handle = bluesky_handle
         self.bluesky_app_password = bluesky_app_password
         self.transport = transport
@@ -1211,6 +1427,69 @@ class PromoPublisher:
             "dry_run": False,
             "id": data.get("id"),
             "url": str(data.get("url", "")),
+            "response": data,
+        }
+
+    def publish_hashnode(
+        self,
+        *,
+        title: str,
+        body_markdown: str,
+        tags: List[str],
+        canonical_url: str,
+        artifact_dir: Path,
+    ) -> dict:
+        """Publish an article to Hashnode via GraphQL or write hashnode_dryrun.json when dry_run=True."""
+        artifact_root = Path(artifact_dir)
+        artifact_root.mkdir(parents=True, exist_ok=True)
+        clean_tags = [{"slug": t, "name": t} for t in self._sanitize_devto_tags(tags)]
+        input_payload: Dict[str, Any] = {
+            "title": title,
+            "contentMarkdown": body_markdown,
+            "publicationId": self.hashnode_publication_id,
+            "tags": clean_tags,
+        }
+        if canonical_url:
+            input_payload["originalArticleURL"] = canonical_url
+
+        if self.dry_run:
+            audit_path = artifact_root / "hashnode_dryrun.json"
+            audit_path.write_text(json.dumps({"input": input_payload}, indent=2) + "\n", encoding="utf-8")
+            slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "post"
+            return {
+                "platform": "hashnode",
+                "status": "dry_run",
+                "dry_run": True,
+                "url": f"https://hashnode.com/dry-run/{slug}",
+                "audit_path": str(audit_path),
+            }
+
+        if not self.hashnode_api_token or not self.hashnode_publication_id:
+            raise ValueError("HASHNODE_API_TOKEN and HASHNODE_PUBLICATION_ID are required when dry_run=False.")
+
+        mutation = (
+            "mutation PublishPost($input: PublishPostInput!) { "
+            "publishPost(input: $input) { post { id url slug } } }"
+        )
+        with self._client() as client:
+            resp = client.post(
+                self.HASHNODE_API_URL,
+                headers={
+                    "Authorization": self.hashnode_api_token,
+                    "Content-Type": "application/json",
+                },
+                json={"query": mutation, "variables": {"input": input_payload}},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        post = ((data.get("data") or {}).get("publishPost") or {}).get("post") or {}
+        return {
+            "platform": "hashnode",
+            "status": "published",
+            "dry_run": False,
+            "id": post.get("id"),
+            "url": str(post.get("url", "")),
             "response": data,
         }
 
@@ -1386,13 +1665,14 @@ class PromoPublisher:
         demo_url: str,
         checkout_url: str,
         artifact_dir: Path,
+        body_markdown: str = "",
     ) -> dict:
-        """Run Dev.to, Bluesky, and promo Shorts spec generation, capturing per-platform errors."""
+        """Run Dev.to, optional Hashnode, Bluesky, and promo Shorts spec generation."""
         artifact_root = Path(artifact_dir)
         artifact_root.mkdir(parents=True, exist_ok=True)
         errors: Dict[str, str] = {}
 
-        body_markdown = (
+        resolved_markdown = (body_markdown or "").strip() or (
             f"# {title}\n\n"
             f"> {tagline}\n\n"
             f"{sales_copy.strip()}\n\n"
@@ -1404,7 +1684,7 @@ class PromoPublisher:
         try:
             devto_res = self.publish_devto(
                 title=title,
-                body_markdown=body_markdown,
+                body_markdown=resolved_markdown,
                 tags=keywords,
                 canonical_url=demo_url if demo_url.startswith("http") else "",
                 artifact_dir=artifact_root,
@@ -1412,6 +1692,20 @@ class PromoPublisher:
         except Exception as exc:
             errors["devto"] = str(exc)
             devto_res = {"platform": "devto", "status": "error", "error": str(exc)}
+
+        hashnode_res: dict | None = None
+        if self.dry_run or (self.hashnode_api_token and self.hashnode_publication_id):
+            try:
+                hashnode_res = self.publish_hashnode(
+                    title=title,
+                    body_markdown=resolved_markdown,
+                    tags=keywords,
+                    canonical_url=demo_url if demo_url.startswith("http") else "",
+                    artifact_dir=artifact_root,
+                )
+            except Exception as exc:
+                errors["hashnode"] = str(exc)
+                hashnode_res = {"platform": "hashnode", "status": "error", "error": str(exc)}
 
         try:
             bluesky_res = self.publish_bluesky(
@@ -1442,6 +1736,7 @@ class PromoPublisher:
             "demo_url": demo_url,
             "checkout_url": checkout_url,
             "devto": devto_res,
+            "hashnode": hashnode_res,
             "bluesky": bluesky_res,
             "promo_short": short_res,
             "errors": errors,

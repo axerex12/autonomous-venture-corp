@@ -1,0 +1,277 @@
+"""Polar.sh Merchant-of-Record publisher with downloadable bundle.zip fulfillment."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+
+from avc.models import VentureRecord, VentureType
+
+
+class PolarPublisher:
+    """Polar.sh Products + Downloadable File Benefits + Checkout Links client."""
+
+    def __init__(
+        self,
+        *,
+        access_token: str,
+        dry_run: bool = True,
+        currency: str = "usd",
+        base_url: str = "https://api.polar.sh/v1",
+        api_version: str = "2026-10",
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.access_token = access_token.strip()
+        self.dry_run = dry_run
+        self.currency = (currency or "usd").strip().lower()
+        self.base_url = (base_url or "https://api.polar.sh/v1").rstrip("/")
+        self.api_version = (api_version or "2026-10").strip()
+        self.transport = transport
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+            "Content-Type": "application/json",
+            "Polar-Version": self.api_version,
+        }
+
+    @staticmethod
+    def _resolve_deliverable(venture: VentureRecord) -> Optional[Path]:
+        if venture.bundle_path:
+            bp = Path(venture.bundle_path)
+            if bp.is_file() and bp.stat().st_size > 0:
+                return bp
+        if venture.artifact_dir:
+            fallback = Path(venture.artifact_dir) / "bundle.zip"
+            if fallback.is_file() and fallback.stat().st_size > 0:
+                return fallback
+        return None
+
+    def _upload_file_and_create_benefit(
+        self,
+        client: httpx.Client,
+        venture: VentureRecord,
+        file_path: Path,
+    ) -> str:
+        data = file_path.read_bytes()
+        size = len(data)
+        sha256_b64 = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+
+        create_resp = client.post(
+            f"{self.base_url}/files/",
+            headers=self._headers(),
+            json={
+                "name": file_path.name,
+                "mime_type": "application/zip" if file_path.suffix.lower() == ".zip" else "application/octet-stream",
+                "size": size,
+                "service": "downloadable",
+                "checksum_sha256_base64": sha256_b64,
+                "upload": {
+                    "parts": [
+                        {
+                            "number": 1,
+                            "chunk_start": 0,
+                            "chunk_end": size,
+                            "checksum_sha256_base64": sha256_b64,
+                        }
+                    ]
+                },
+            },
+        )
+        create_resp.raise_for_status()
+        file_payload = create_resp.json()
+        file_id = str(file_payload["id"])
+        upload_obj = file_payload.get("upload") or {}
+        parts = upload_obj.get("parts") or []
+
+        uploaded_parts: List[Dict[str, Any]] = []
+        for part in parts:
+            start = int(part.get("chunk_start", 0))
+            end = int(part.get("chunk_end", size))
+            chunk = data[start:end]
+            chunk_sha = base64.b64encode(hashlib.sha256(chunk).digest()).decode("ascii")
+            put_headers = dict(part.get("headers") or {})
+            put_resp = client.put(str(part["url"]), headers=put_headers, content=chunk)
+            put_resp.raise_for_status()
+            etag = str(put_resp.headers.get("ETag") or put_resp.headers.get("etag") or "").strip('"')
+            uploaded_parts.append(
+                {
+                    "number": int(part.get("number", 1)),
+                    "checksum_etag": etag,
+                    "checksum_sha256_base64": chunk_sha,
+                }
+            )
+
+        complete_body: Dict[str, Any] = {"parts": uploaded_parts}
+        if upload_obj.get("id") is not None:
+            complete_body["id"] = upload_obj["id"]
+        if upload_obj.get("path") is not None:
+            complete_body["path"] = upload_obj["path"]
+
+        done_resp = client.post(
+            f"{self.base_url}/files/{file_id}/uploaded",
+            headers=self._headers(),
+            json=complete_body,
+        )
+        done_resp.raise_for_status()
+
+        benefit_desc = f"Full Kit download for {venture.title}"[:42]
+        benefit_resp = client.post(
+            f"{self.base_url}/benefits/",
+            headers=self._headers(),
+            json={
+                "type": "downloadables",
+                "description": benefit_desc,
+                "properties": {"files": [file_id]},
+            },
+        )
+        benefit_resp.raise_for_status()
+        return str(benefit_resp.json()["id"])
+
+    def create_product(
+        self,
+        venture: VentureRecord,
+        sales_copy: str,
+        *,
+        redirect_url: str = "",
+    ) -> Tuple[str, str]:
+        """Create Polar product, attach downloadable bundle.zip benefit, and return (product_id, checkout_url)."""
+        unit_amount = max(50, int(venture.price_cents or 1200))
+        deliverable = self._resolve_deliverable(venture)
+        clean_redirect = (redirect_url or "").strip()
+
+        checkout_payload: Dict[str, Any] = {
+            "payment_processor": "stripe",
+            "label": f"Buy {venture.title}"[:100],
+        }
+        if clean_redirect.startswith("https://"):
+            checkout_payload["success_url"] = clean_redirect
+
+        product_payload: Dict[str, Any] = {
+            "name": venture.title,
+            "description": sales_copy[:2000],
+            "metadata": {"venture_id": venture.venture_id},
+            "prices": [
+                {
+                    "amount_type": "fixed",
+                    "price_amount": unit_amount,
+                    "price_currency": self.currency,
+                }
+            ],
+        }
+
+        if self.dry_run:
+            artifact_dir = Path(venture.artifact_dir)
+            artifact_dir.mkdir(parents=True, exist_ok=True)
+            audit_payload = {
+                "file": (
+                    {
+                        "name": deliverable.name,
+                        "size": deliverable.stat().st_size,
+                        "mime_type": "application/zip",
+                    }
+                    if deliverable is not None
+                    else None
+                ),
+                "benefit": {
+                    "type": "downloadables",
+                    "description": f"Full Kit download for {venture.title}"[:42],
+                },
+                "product": product_payload,
+                "checkout_link": checkout_payload,
+            }
+            audit_path = artifact_dir / "polar_dryrun.json"
+            audit_path.write_text(json.dumps(audit_payload, indent=2) + "\n", encoding="utf-8")
+            return f"polar_dry_{venture.venture_id}", f"https://buy.polar.sh/dry-run/{venture.venture_id}"
+
+        if not self.access_token:
+            raise ValueError("POLAR_ACCESS_TOKEN is required when dry_run=False.")
+        if venture.venture_type == VentureType.DIGITAL_PRODUCT and deliverable is None:
+            raise ValueError(
+                f"Refusing live Polar publish for {venture.venture_id}: missing non-empty bundle.zip deliverable."
+            )
+
+        with httpx.Client(timeout=60.0, transport=self.transport) as client:
+            benefit_id = ""
+            if deliverable is not None:
+                benefit_id = self._upload_file_and_create_benefit(client, venture, deliverable)
+
+            prod_resp = client.post(
+                f"{self.base_url}/products/",
+                headers=self._headers(),
+                json=product_payload,
+            )
+            prod_resp.raise_for_status()
+            product_id = str(prod_resp.json()["id"])
+
+            if benefit_id:
+                attach_resp = client.post(
+                    f"{self.base_url}/products/{product_id}/benefits",
+                    headers=self._headers(),
+                    json={"benefits": [benefit_id]},
+                )
+                attach_resp.raise_for_status()
+
+            link_body = dict(checkout_payload)
+            link_body["products"] = [product_id]
+            link_resp = client.post(
+                f"{self.base_url}/checkout-links/",
+                headers=self._headers(),
+                json=link_body,
+            )
+            link_resp.raise_for_status()
+            checkout_url = str(link_resp.json()["url"])
+            return product_id, checkout_url
+
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        """Poll paid Polar orders for revenue syncing."""
+        if self.dry_run or not self.access_token:
+            return []
+
+        by_ext = {v.external_id: v for v in ventures if v.external_id}
+        by_id = {v.venture_id: v for v in ventures}
+
+        with httpx.Client(timeout=30.0, transport=self.transport) as client:
+            resp = client.get(
+                f"{self.base_url}/orders/",
+                headers=self._headers(),
+                params={"status": "paid", "limit": "50"},
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            orders = payload.get("items") if isinstance(payload, dict) and "items" in payload else payload.get("data", [])
+
+        results: List[tuple[str, int, str, str]] = []
+        for order in orders or []:
+            if not isinstance(order, dict):
+                continue
+            status = str(order.get("status") or "paid").lower()
+            if status not in ("paid", "completed"):
+                continue
+            order_id = str(order.get("id") or "")
+            prod_id = str(order.get("product_id") or (order.get("product") or {}).get("id") or "")
+            metadata = order.get("metadata") or {}
+            venture_id = str(metadata.get("venture_id") or "")
+            venture = by_ext.get(prod_id) or by_id.get(venture_id)
+            amount = int(
+                order.get("net_amount")
+                or order.get("subtotal_amount")
+                or order.get("total_amount")
+                or order.get("amount")
+                or 0
+            )
+            if venture and amount > 0 and order_id:
+                results.append(
+                    (
+                        venture.venture_id,
+                        amount,
+                        f"Polar order {order_id} for {venture.title}",
+                        f"polar_order_{order_id}",
+                    )
+                )
+        return results

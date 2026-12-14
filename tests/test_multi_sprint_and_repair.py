@@ -143,7 +143,8 @@ def test_full_4_sprint_deep_project_lifecycle(tmp_path: Path) -> None:
     assert v4.status == VentureStatus.PUBLISHED
     assert v4.phase == VenturePhase.POST_LAUNCH
     assert v4.phase_sprint_count == 4
-    assert v4.demo_url.endswith(f"/products/{v4.venture_id}/")
+    assert v4.slug
+    assert v4.demo_url.endswith(f"/products/{v4.slug}/")
 
     # Verify multi-file bundle.zip contents
     with zipfile.ZipFile(v4.bundle_path, "r") as zf:
@@ -152,8 +153,8 @@ def test_full_4_sprint_deep_project_lifecycle(tmp_path: Path) -> None:
 
     # Verify deployed landing page, live demo, catalog, promo_posts.json, and promo GPUJob
     docs_dir = tmp_path / "docs"
-    assert (docs_dir / "products" / v4.venture_id / "index.html").exists()
-    assert (docs_dir / "products" / v4.venture_id / "demo" / "index.html").exists()
+    assert (docs_dir / "products" / v4.slug / "index.html").exists()
+    assert (docs_dir / "products" / v4.slug / "demo" / "index.html").exists()
     assert (docs_dir / "products" / "index.html").exists()
     assert (Path(v4.artifact_dir) / "promo_posts.json").exists()
 

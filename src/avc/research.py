@@ -786,10 +786,14 @@ class MarketResearchScraper:
         timeout: float = 10.0,
         transport: httpx.BaseTransport | None = None,
         user_agent: str = "autonomous-venture-corp/0.2 (+https://github.com/autonomous-venture-corp)",
+        reddit_client_id: str = "",
+        reddit_client_secret: str = "",
     ) -> None:
         self.timeout = timeout
         self.transport = transport
         self.user_agent = user_agent
+        self.reddit_client_id = reddit_client_id.strip()
+        self.reddit_client_secret = reddit_client_secret.strip()
         self.partial_errors: Dict[str, List[str]] = {}
         self._fetched_hn_threads: set[str] = set()
 
@@ -1484,6 +1488,65 @@ class MarketResearchScraper:
                             items += _discourse_item(full.json(), forum, titles, tag)
         return items, errors
 
+    def fetch_reddit_oauth(self, client: httpx.Client) -> List[MarketSignalItem]:
+        """Fetch recent buyer-intent posts from niche subreddits using free-tier Reddit OAuth."""
+        if not (self.reddit_client_id and self.reddit_client_secret):
+            return []
+        tok_resp = client.post(
+            "https://www.reddit.com/api/v1/access_token",
+            auth=(self.reddit_client_id, self.reddit_client_secret),
+            data={"grant_type": "client_credentials"},
+            headers={"User-Agent": self.user_agent},
+        )
+        tok_resp.raise_for_status()
+        access_token = str(tok_resp.json().get("access_token") or "")
+        if not access_token:
+            return []
+
+        search_resp = client.get(
+            "https://oauth.reddit.com/r/ObsidianMD+n8n+freelance+shopify+SaaS+excel/search",
+            params={
+                "q": '"is there a tool" OR "looking for a tool" OR "would pay for"',
+                "restrict_sr": "on",
+                "sort": "new",
+                "t": "month",
+                "limit": "25",
+            },
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "User-Agent": self.user_agent,
+            },
+        )
+        search_resp.raise_for_status()
+        children = ((search_resp.json().get("data") or {}).get("children") or [])
+        items: List[MarketSignalItem] = []
+        for child in children:
+            post = (child or {}).get("data") if isinstance(child, dict) else None
+            if not isinstance(post, dict):
+                continue
+            author = _hit_author({"author": post.get("author")})
+            if not author or author.lower() in {"[deleted]", "automoderator"}:
+                continue
+            permalink = str(post.get("permalink") or "")
+            if not permalink.startswith("/"):
+                continue
+            title = _clean_text(post.get("title"), max_len=300)
+            summary = _clean_markdown(post.get("selftext"))
+            if not (title or summary):
+                continue
+            items.append(
+                MarketSignalItem(
+                    source="pain_search",
+                    title=title,
+                    url=f"https://www.reddit.com{permalink}",
+                    summary=summary,
+                    score=_parse_int_score(post.get("score")),
+                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
+                    author=author,
+                )
+            )
+        return items
+
     def gather_digest(self) -> LiveMarketDigest:
         """Run all scrapers in one HTTP client, isolating per-source failures."""
         # pain_search goes first so its demand evidence survives the prompt's item cap
@@ -1493,12 +1556,14 @@ class MarketResearchScraper:
             ("pain_stackexchange", self.fetch_stackexchange),
             ("pain_lobsters", self.fetch_lobsters),
             ("hacker_news", self.fetch_hacker_news),
-            # Reddit's unauthenticated JSON answers 403 Blocked (verified 2026-12-10), so it is not a
-            # default source; fetch_reddit stays for a future authenticated client.
+            # Reddit's unauthenticated JSON answers 403 Blocked (verified 2026-12-10), so unauthenticated
+            # Reddit is skipped; when REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET are set, OAuth runs.
             ("github_trending", self.fetch_github_trending),
             ("product_hunt", self.fetch_product_hunt_rss),
             ("google_trends", self.fetch_google_trends_rss),
         ]
+        if self.reddit_client_id and self.reddit_client_secret:
+            sources.insert(4, ("pain_reddit", self.fetch_reddit_oauth))
 
         sources_succeeded: List[str] = []
         sources_failed: Dict[str, str] = {}
@@ -1649,12 +1714,40 @@ def _name_tokens(name: str) -> List[str]:
     return [t for t in re.findall(r"[a-z0-9]+", name.lower()) if len(t) >= 3]
 
 
+def _fetch_rendered_text_playwright(url: str) -> str:
+    """Best-effort headless Chromium text extraction for JS-rendered pricing pages."""
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
+    except ImportError:
+        return ""
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.goto(url, wait_until="networkidle", timeout=12000)
+                return str(page.evaluate("() => (document.body && document.body.innerText) || ''") or "")
+            finally:
+                browser.close()
+    except Exception:
+        return ""
+
+
 class CompetitorVerifier:
     """Fetches each claimed competitor page (read-only GET) and checks existence, identity and pricing."""
 
-    def __init__(self, *, transport: httpx.BaseTransport | None = None, timeout: float = 10.0) -> None:
+    def __init__(
+        self,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        timeout: float = 10.0,
+        enable_playwright_fallback: bool = False,
+        js_fetcher: Optional[Callable[[str], str]] = None,
+    ) -> None:
         self.transport = transport
         self.timeout = timeout
+        self.enable_playwright_fallback = enable_playwright_fallback
+        self.js_fetcher = js_fetcher
 
     def verify(self, claims: List["CompetitorClaim"]) -> List[CompetitorEvidence]:  # noqa: F821
         results: List[CompetitorEvidence] = []
@@ -1685,6 +1778,17 @@ class CompetitorVerifier:
         if not tokens or not any(t in host or t in page.lower() for t in tokens):
             return CompetitorEvidence(**base, status="not_identified", detail=f"name not found on {host}")
         prices = list(dict.fromkeys(m.group(0).strip() for m in _PRICE_RE.finditer(page)))[:5]
+        if not prices and (self.js_fetcher is not None or self.enable_playwright_fallback):
+            fetcher = self.js_fetcher or _fetch_rendered_text_playwright
+            rendered = fetcher(str(resp.url)) or ""
+            js_prices = list(dict.fromkeys(m.group(0).strip() for m in _PRICE_RE.finditer(rendered)))[:5]
+            if js_prices:
+                return CompetitorEvidence(
+                    **base,
+                    status="verified",
+                    detail=f"prices found on {host} (js-rendered)",
+                    price_evidence=js_prices,
+                )
         if not prices:
             return CompetitorEvidence(
                 **base, status="no_price_found",

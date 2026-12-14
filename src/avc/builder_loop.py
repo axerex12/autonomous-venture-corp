@@ -1,0 +1,199 @@
+"""Iterative tool-calling builder loop: write, patch, inspect, run_checks, and self-fix."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel
+
+from avc.agents import ROLE_INSTRUCTIONS, ProductSpec
+from avc.llm import LLMProtocol, llm_task_role
+from avc.models import AgentRole
+from avc.research import fence_untrusted
+from avc.sandbox import PREVIEW_DIR_NAME
+from avc.validator import validate_artifact_dir
+
+
+class BuilderToolAction(BaseModel):
+    """Single bounded tool action emitted by the builder model."""
+
+    action: Literal["write_file", "patch_file", "read_file", "list_files", "run_checks", "finish"]
+    path: str = ""
+    content: str = ""
+    target: str = ""
+    replacement: str = ""
+    summary: str = ""
+
+
+def _safe_workspace_path(artifact_dir: Path, raw_path: str) -> Optional[Path]:
+    clean = (raw_path or "").strip().lstrip("/\\")
+    if not clean:
+        return None
+    norm = clean.replace("\\", "/")
+    if norm == PREVIEW_DIR_NAME or norm.startswith(f"{PREVIEW_DIR_NAME}/"):
+        return None
+    root = artifact_dir.resolve()
+    target = (root / clean).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    if target == root:
+        return None
+    return target
+
+
+class IterativeBuilderLoop:
+    """Runs a bounded write -> validate -> patch loop inside the venture artifact workspace."""
+
+    def __init__(
+        self,
+        *,
+        llm: LLMProtocol,
+        max_steps: int = 8,
+        enable_playwright: bool = False,
+        sandbox: Optional[Any] = None,
+    ) -> None:
+        self.llm = llm
+        self.max_steps = max(1, int(max_steps))
+        self.enable_playwright = enable_playwright
+        self.sandbox = sandbox
+
+    def run(
+        self,
+        *,
+        artifact_dir: Path,
+        spec: ProductSpec,
+        thesis: str,
+        playbook_text: str = "",
+        require_persistence: bool = True,
+        require_export: bool = True,
+    ) -> Dict[str, Any]:
+        artifact_root = Path(artifact_dir)
+        artifact_root.mkdir(parents=True, exist_ok=True)
+        history: List[str] = []
+        files_written: List[str] = []
+        last_passed = False
+        last_errors: List[str] = []
+
+        def _list_rel() -> List[str]:
+            out: List[str] = []
+            for p in sorted(artifact_root.rglob("*")):
+                if not p.is_file():
+                    continue
+                rel = p.relative_to(artifact_root).as_posix()
+                if rel.startswith(f"{PREVIEW_DIR_NAME}/"):
+                    continue
+                out.append(rel)
+            return out
+
+        def _run_validation() -> Dict[str, Any]:
+            nonlocal last_passed, last_errors
+            res = validate_artifact_dir(
+                artifact_root,
+                require_persistence=require_persistence,
+                require_export=require_export,
+                require_docs=False,
+                enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
+            )
+            last_passed = res.passed
+            last_errors = list(res.errors)
+            return {"passed": res.passed, "errors": res.errors, "metrics": res.metrics}
+
+        with llm_task_role(self.llm, "builder"):
+            for step in range(1, self.max_steps + 1):
+                recent_log = "\n".join(history[-6:]) if history else "(no steps yet)"
+                current_files = _list_rel()
+                prompt = (
+                    f"Iterative Build Step {step}/{self.max_steps}.\n"
+                    "Build the complete application using tool actions (`write_file`, `patch_file`, `read_file`, "
+                    "`list_files`, `run_checks`, `finish`).\n"
+                    "Rules:\n"
+                    "- Create clean multi-file code: index.html, styles.css, data.js, app.js.\n"
+                    "- Implement ALL promised_capabilities in ProductSpec.\n"
+                    "- Honor `window.AVC_DEMO_MODE` for preview gating while keeping paid bundle unlocked.\n"
+                    "- Always call `run_checks` and verify passed=true before calling `finish`.\n\n"
+                    f"Thesis: {thesis}\n"
+                    f"ProductSpec:\n{spec.model_dump_json(indent=2)}\n"
+                    f"Current workspace files: {json.dumps(current_files)}\n"
+                    f"Recent tool observations:\n{recent_log}\n"
+                    + (f"\nPlaybook:\n{playbook_text}\n" if playbook_text else "")
+                )
+                act = self.llm.generate_structured(
+                    system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
+                    prompt=prompt,
+                    response_model=BuilderToolAction,
+                    fast=False,
+                )
+
+                if act.action == "write_file":
+                    target = _safe_workspace_path(artifact_root, act.path)
+                    if target is None:
+                        obs = f"Step {step} write_file({act.path!r}) -> REJECTED: unsafe or reserved path."
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text(act.content, encoding="utf-8")
+                        rel = target.relative_to(artifact_root).as_posix()
+                        if rel not in files_written:
+                            files_written.append(rel)
+                        last_passed = False
+                        obs = f"Step {step} write_file({rel}) -> wrote {len(act.content)} chars."
+                elif act.action == "patch_file":
+                    target = _safe_workspace_path(artifact_root, act.path)
+                    if target is None or not target.is_file():
+                        obs = f"Step {step} patch_file({act.path!r}) -> ERROR: file not found or unsafe path."
+                    else:
+                        existing = target.read_text(encoding="utf-8", errors="ignore")
+                        if not act.target or act.target not in existing:
+                            obs = f"Step {step} patch_file({act.path!r}) -> ERROR: target snippet not found."
+                        else:
+                            updated = existing.replace(act.target, act.replacement, 1)
+                            target.write_text(updated, encoding="utf-8")
+                            rel = target.relative_to(artifact_root).as_posix()
+                            if rel not in files_written:
+                                files_written.append(rel)
+                            last_passed = False
+                            obs = f"Step {step} patch_file({rel}) -> patched cleanly."
+                elif act.action == "read_file":
+                    target = _safe_workspace_path(artifact_root, act.path)
+                    if target is None or not target.is_file():
+                        obs = f"Step {step} read_file({act.path!r}) -> ERROR: file not found."
+                    else:
+                        text = target.read_text(encoding="utf-8", errors="ignore")[:8000]
+                        obs = f"Step {step} read_file({act.path}) ->\n{fence_untrusted('workspace file', text)}"
+                elif act.action == "list_files":
+                    obs = f"Step {step} list_files -> {json.dumps(_list_rel())}"
+                elif act.action == "run_checks":
+                    res = _run_validation()
+                    obs = f"Step {step} run_checks -> {json.dumps(res)}"
+                elif act.action == "finish":
+                    if not last_passed and step < self.max_steps:
+                        res = _run_validation()
+                        if not res["passed"]:
+                            obs = (
+                                f"Step {step} finish -> BLOCKED because run_checks failed: "
+                                f"{json.dumps(res['errors'])}"
+                            )
+                            history.append(obs)
+                            continue
+                    history.append(f"Step {step} finish -> {act.summary or 'completed'}")
+                    return {
+                        "steps_used": step,
+                        "files_written": files_written,
+                        "last_validation_passed": last_passed,
+                        "last_errors": last_errors,
+                    }
+                else:
+                    obs = f"Step {step} unknown action: {act.action}"
+
+                history.append(obs)
+
+        return {
+            "steps_used": self.max_steps,
+            "files_written": files_written,
+            "last_validation_passed": last_passed,
+            "last_errors": last_errors,
+        }

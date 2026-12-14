@@ -71,6 +71,8 @@ try {
   $env:AVC_LOCAL_LLM_BASE_URL = "http://127.0.0.1:1234/v1"
   $env:AVC_LOCAL_LLM_GGUF_PATH = Join-Path $env:USERPROFILE ".lmstudio\models\unsloth\Qwen4-35B-A3B-GGUF\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"  # shard 1 holds the tokenizer metadata
   $env:AVC_LOCAL_LLM_REASONING = "off"
+  $env:AVC_LOCAL_LLM_JUDGE_REASONING = "on"
+  $env:AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE = "true"
   $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "98304"  # 65536 was ~800 tokens short for the CEO decision (2026-12-13)
   $env:AVC_LOCAL_SPRINT_DEADLINE_SECONDS = "2700"  # ends well inside the task's 1-hour limit, so cleanup still runs
   $env:PYTHONIOENCODING = "utf-8"

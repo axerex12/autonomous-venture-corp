@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import ast
+import functools
 from html.parser import HTMLParser
+import http.server
 from pathlib import Path
 import re
 import shutil
+import socketserver
 import subprocess
 import tempfile
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import zipfile
@@ -19,10 +23,15 @@ EXCLUDED_METADATA_JSONS = frozenset(
     {
         "growth_kit.json",
         "spec.json",
+        "launch_kit.json",
         "lemonsqueezy_dryrun.json",
+        "polar_dryrun.json",
+        "stripe_dryrun.json",
+        "modal_dryrun.json",
         "promo_posts.json",
         "devto_dryrun.json",
         "bluesky_dryrun.json",
+        "hashnode_dryrun.json",
     }
 )
 
@@ -318,8 +327,18 @@ def check_js_syntax(js_sources: Dict[str, str]) -> List[str]:
 
 def check_playwright_render(
     index_html_path: Path,
+    *,
+    screenshot_dir: Optional[Path] = None,
+    sandbox: Optional[Any] = None,
 ) -> Tuple[List[str], List[str], Dict[str, Any]]:
-    """Render index.html in headless Chromium to catch runtime errors and empty renders."""
+    """Render index.html in headless Chromium (or isolated sandbox) to catch runtime errors, focus loss, and empty renders."""
+    if sandbox is not None:
+        res = sandbox.run_web_check(index_html_path.parent)
+        metrics = dict(res.metrics)
+        metrics["screenshots"] = list(res.screenshots)
+        metrics["sandbox_backend"] = getattr(sandbox, "name", "sandbox")
+        return list(res.errors), list(res.warnings), metrics
+
     errors: List[str] = []
     warnings: List[str] = []
     metrics: Dict[str, Any] = {"playwright_checked": False}
@@ -340,6 +359,19 @@ def check_playwright_render(
     console_errors: List[str] = []
     failed_local_requests: List[str] = []
 
+    class _QuietHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        daemon_threads = True
+
+    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format, *args) -> None:  # noqa: A002
+            pass
+
+    handler = functools.partial(_QuietHandler, directory=str(index_html_path.parent))
+    httpd = _QuietHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    srv_thread.start()
+
     try:
         with sync_playwright() as p:
             try:
@@ -352,6 +384,8 @@ def check_playwright_render(
 
             try:
                 page = browser.new_page()
+                if hasattr(page, "set_viewport_size"):
+                    page.set_viewport_size({"width": 1280, "height": 800})
                 page.on("pageerror", lambda err: page_errors.append(str(err)))
                 page.on(
                     "console",
@@ -365,12 +399,12 @@ def check_playwright_render(
                     "requestfailed",
                     lambda req: (
                         failed_local_requests.append(req.url)
-                        if req.url.startswith("file://")
+                        if req.url.startswith(("file://", f"http://127.0.0.1:{port}"))
                         else None
                     ),
                 )
 
-                page.goto(index_html_path.resolve().as_uri(), wait_until="load")
+                page.goto(f"http://127.0.0.1:{port}/{index_html_path.name}", wait_until="load")
                 body_text = page.evaluate(
                     "() => (document.body && document.body.innerText ? document.body.innerText.trim() : '')"
                 )
@@ -381,7 +415,13 @@ def check_playwright_render(
                 metrics["rendered_text_chars"] = len(body_text)
                 metrics["interactive_element_count"] = interactive_count
 
-                # Interactive smoke exercise: fill inputs, change selects, click buttons to catch runtime errors
+                if screenshot_dir is not None and hasattr(page, "screenshot"):
+                    Path(screenshot_dir).mkdir(parents=True, exist_ok=True)
+                    desktop_shot = Path(screenshot_dir) / "preview_desktop.png"
+                    page.screenshot(path=str(desktop_shot), full_page=True)
+                    metrics["screenshots"] = [str(desktop_shot)]
+
+                # Interactive smoke exercise: fill inputs (checking focus retention), change selects, click buttons
                 actions_run = 0
                 inputs = page.locator("input:visible")
                 for idx in range(min(2, inputs.count())):
@@ -389,7 +429,15 @@ def check_playwright_render(
                         inp = inputs.nth(idx)
                         itype = (inp.get_attribute("type") or "text").lower()
                         if itype in ("text", "search", "email", "url", ""):
-                            inp.fill("test", timeout=1200)
+                            if idx == 0:
+                                inp.focus()
+                                inp.fill("test", timeout=1200)
+                                connected = inp.evaluate("el => el.isConnected")
+                                if not connected:
+                                    metrics["focus_retained"] = False
+                                    errors.append("Input element detached/recreated during typing (focus loss bug).")
+                            else:
+                                inp.fill("test", timeout=1200)
                             actions_run += 1
                         elif itype == "number":
                             inp.fill("42", timeout=1200)
@@ -443,6 +491,9 @@ def check_playwright_render(
             f"Playwright render check failed to run ({exc}); skipped headless check."
         )
         metrics["playwright_checked"] = False
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
 
     return errors, warnings, metrics
 
@@ -505,6 +556,8 @@ def check_build_gates(artifact_dir: Path, html_raw: str, parser: "_ArtifactHTMLP
                                   "write real, distinct entries.")
     for py in sorted(artifact_dir.rglob("*.py")):
         rel = py.relative_to(artifact_dir).as_posix()
+        if rel.startswith(".avc_previews/"):
+            continue
         code = py.read_text(encoding="utf-8", errors="ignore")
         if py.name.startswith("test_"):
             if "assert" not in code:
@@ -520,10 +573,13 @@ def check_build_gates(artifact_dir: Path, html_raw: str, parser: "_ArtifactHTMLP
 
 
 def _collect_web_assets(artifact_dir: Path) -> List[Path]:
-    """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs)."""
+    """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs and previews)."""
     assets: List[Path] = []
     for path in sorted(artifact_dir.rglob("*")):
         if not path.is_file():
+            continue
+        rel = path.relative_to(artifact_dir).as_posix()
+        if rel.startswith(".avc_previews/"):
             continue
         name = path.name
         suffix = path.suffix.lower()
@@ -545,6 +601,7 @@ def validate_artifact_dir(
     min_guide_chars: int = 300,
     require_docs: bool = True,
     enable_playwright: bool = True,
+    sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate an unzipped venture artifact directory for richness, syntax, and renderability."""
     artifact_dir = Path(artifact_dir)
@@ -667,6 +724,7 @@ def validate_artifact_dir(
     metrics["has_interactivity"] = has_interactivity
     metrics["has_local_storage"] = has_local_storage
     metrics["has_export"] = has_export
+    metrics["has_demo_mode_hook"] = "AVC_DEMO_MODE" in all_js_text
 
     if not has_interactivity:
         errors.append(
@@ -685,7 +743,11 @@ def validate_artifact_dir(
     errors.extend(check_build_gates(artifact_dir, html_raw, parser, js_sources))
 
     if enable_playwright:
-        pw_errors, pw_warnings, pw_metrics = check_playwright_render(index_path)
+        pw_errors, pw_warnings, pw_metrics = check_playwright_render(
+            index_path,
+            screenshot_dir=artifact_dir / ".avc_previews",
+            sandbox=sandbox,
+        )
         errors.extend(pw_errors)
         warnings.extend(pw_warnings)
         metrics.update(pw_metrics)
@@ -706,6 +768,7 @@ def validate_bundle_zip(
     min_code_bytes: int = 1800,
     min_guide_chars: int = 300,
     enable_playwright: bool = True,
+    sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate a venture bundle.zip by verifying integrity, required files, and artifact dir."""
     bundle_path = Path(bundle_path)
@@ -739,6 +802,7 @@ def validate_bundle_zip(
                     min_guide_chars=min_guide_chars,
                     require_docs=True,
                     enable_playwright=enable_playwright,
+                    sandbox=sandbox,
                 )
     except zipfile.BadZipFile:
         return ValidationResult(

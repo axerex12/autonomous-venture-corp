@@ -3,15 +3,27 @@
 from __future__ import annotations
 
 import json
+import shutil
 import uuid
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
-from avc.funnel import PromoPublisher, deploy_product_landing_page
+from avc.agents import BuilderAgent, GrowthAgent, GrowthKit, ProductSpec
+from avc.funnel import (
+    PromoPublisher,
+    _compute_demo_url,
+    deploy_product_landing_page,
+    rebuild_seo_sitemap,
+    slugify_title,
+)
+from avc.marketing import (
+    build_launch_kit,
+    build_technical_tutorial_markdown,
+    deploy_seo_guides,
+)
 from avc.models import (
     GPUJob,
     GPUJobStatus,
@@ -28,6 +40,7 @@ from avc.validator import (
     validate_bundle_zip,
 )
 from avc.ventures.base import VenturePlugin
+from avc.ventures.polar import PolarPublisher
 
 
 class StripePublisher:
@@ -289,10 +302,18 @@ class DigitalProductPlugin(VenturePlugin):
         state_store: StateStore,
         builder: BuilderAgent,
         growth: GrowthAgent,
-        publisher: StripePublisher | LemonSqueezyPublisher,
+        publisher: PolarPublisher | StripePublisher | LemonSqueezyPublisher,
         enable_playwright: bool = True,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
+        storefront_base_url: str = "",
+        hide_internal_nav: bool = True,
+        sandbox: Optional[Any] = None,
+        enable_iterative_builder: bool = False,
+        builder_max_steps: int = 8,
+        modal_client: Optional[Any] = None,
+        youtube_publisher: Optional[Any] = None,
+        email_capture_endpoint: str = "",
     ) -> None:
         self.state_store = state_store
         self.builder = builder
@@ -301,6 +322,14 @@ class DigitalProductPlugin(VenturePlugin):
         self.enable_playwright = enable_playwright
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=publisher.dry_run)
+        self.storefront_base_url = storefront_base_url.strip().rstrip("/")
+        self.hide_internal_nav = hide_internal_nav
+        self.sandbox = sandbox
+        self.enable_iterative_builder = enable_iterative_builder
+        self.builder_max_steps = builder_max_steps
+        self.modal_client = modal_client
+        self.youtube_publisher = youtube_publisher
+        self.email_capture_endpoint = email_capture_endpoint.strip()
 
     @staticmethod
     def _write_files_safely(artifact_dir: Path, files: Dict[str, str]) -> None:
@@ -320,6 +349,8 @@ class DigitalProductPlugin(VenturePlugin):
             if not item.is_file():
                 continue
             rel = item.relative_to(artifact_dir).as_posix()
+            if rel.startswith(".avc_previews/"):
+                continue
             name = item.name
             suffix = item.suffix.lower()
             if suffix in {".html", ".css", ".js", ".md"}:
@@ -336,6 +367,9 @@ class DigitalProductPlugin(VenturePlugin):
                 if not item.is_file():
                     continue
                 if item == bundle_path:
+                    continue
+                rel = item.relative_to(artifact_dir).as_posix()
+                if rel.startswith(".avc_previews/"):
                     continue
                 name = item.name
                 suffix = item.suffix.lower()
@@ -410,19 +444,28 @@ class DigitalProductPlugin(VenturePlugin):
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
 
+        promised_caps = list(
+            ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get("capabilities") or []
+        )
         spec = self.builder.create_product_spec(
             title=venture.title,
             thesis=venture.thesis,
             price_cents=venture.price_cents or 1200,
             playbook_text=playbook_text,
+            promised_capabilities=promised_caps,
         )
+        if promised_caps:
+            spec.promised_capabilities = promised_caps
         (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
         venture.spec = spec.model_dump(mode="json")
         venture.title = spec.product_name
+        if not venture.slug:
+            venture.slug = slugify_title(spec.product_name, venture.venture_id)
         venture.price_cents = spec.price_cents
         venture.metadata["tagline"] = spec.tagline
         venture.metadata["features"] = list(spec.features)
+        venture.metadata["demo_limits"] = list(spec.demo_limits)
         venture.status = VentureStatus.BUILDING
         venture.phase = VenturePhase.BUILD_CORE
         venture.phase_sprint_count += 1
@@ -434,17 +477,37 @@ class DigitalProductPlugin(VenturePlugin):
         venture.artifact_dir = str(artifact_dir)
         spec = self._load_spec(venture, artifact_dir)
 
-        code = self.builder.build_core_files(
-            spec=spec,
-            thesis=venture.thesis,
-            playbook_text=playbook_text,
-        )
-        self._write_files_safely(artifact_dir, code.files)
+        if self.enable_iterative_builder:
+            from avc.builder_loop import IterativeBuilderLoop
+
+            loop_res = IterativeBuilderLoop(
+                llm=self.builder.llm,
+                max_steps=self.builder_max_steps,
+                enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
+            ).run(
+                artifact_dir=artifact_dir,
+                spec=spec,
+                thesis=venture.thesis,
+                playbook_text=playbook_text,
+                require_persistence=True,
+                require_export=True,
+            )
+            venture.metadata["builder_loop"] = loop_res
+
+        if not (artifact_dir / "index.html").is_file():
+            code = self.builder.build_core_files(
+                spec=spec,
+                thesis=venture.thesis,
+                playbook_text=playbook_text,
+            )
+            self._write_files_safely(artifact_dir, code.files)
 
         validation = validate_artifact_dir(
             artifact_dir,
             require_docs=False,
             enable_playwright=self.enable_playwright,
+            sandbox=self.sandbox,
         )
         venture.metadata["validation_metrics"] = validation.metrics
         venture.metadata["core_validation_errors"] = validation.errors
@@ -565,6 +628,7 @@ class DigitalProductPlugin(VenturePlugin):
             result = validate_bundle_zip(
                 Path(venture.bundle_path),
                 enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
             return result.passed, result.errors
@@ -578,6 +642,7 @@ class DigitalProductPlugin(VenturePlugin):
                 Path(venture.artifact_dir),
                 require_docs=require_docs,
                 enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
             return result.passed, result.errors
@@ -588,8 +653,23 @@ class DigitalProductPlugin(VenturePlugin):
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
 
+        page_key = venture.slug or slugify_title(venture.title, venture.venture_id)
+        venture.slug = page_key
+        expected_landing_url = _compute_demo_url(
+            self.github_repo_slug,
+            page_key,
+            storefront_base_url=self.storefront_base_url,
+        )
+
         sales_copy = str(venture.metadata.get("sales_copy") or venture.thesis)
-        ext_id, url = self.publisher.create_product(venture, sales_copy=sales_copy)
+        if isinstance(self.publisher, (PolarPublisher, StripePublisher)):
+            ext_id, url = self.publisher.create_product(
+                venture,
+                sales_copy=sales_copy,
+                redirect_url=expected_landing_url,
+            )
+        else:
+            ext_id, url = self.publisher.create_product(venture, sales_copy=sales_copy)
         venture.external_id = ext_id
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
@@ -602,6 +682,19 @@ class DigitalProductPlugin(VenturePlugin):
             or (venture.spec.get("features") if isinstance(venture.spec, dict) else [])
             or []
         )
+        demo_limits = list(
+            venture.metadata.get("demo_limits")
+            or (venture.spec.get("demo_limits") if isinstance(venture.spec, dict) else [])
+            or []
+        )
+
+        preview_image = ""
+        preview_src = artifact_dir / ".avc_previews" / "preview_desktop.png"
+        if preview_src.is_file():
+            dest_dir = self.state_store.docs_dir / "products" / page_key
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(preview_src, dest_dir / "preview_desktop.png")
+            preview_image = "./preview_desktop.png"
 
         _, demo_url = deploy_product_landing_page(
             docs_dir=self.state_store.docs_dir,
@@ -616,9 +709,60 @@ class DigitalProductPlugin(VenturePlugin):
             artifact_dir=artifact_dir,
             github_repo_slug=self.github_repo_slug,
             features=features,
+            slug=page_key,
+            storefront_base_url=self.storefront_base_url,
+            demo_limits=demo_limits,
+            hide_internal_nav=self.hide_internal_nav,
+            preview_image=preview_image,
+            email_capture_endpoint=self.email_capture_endpoint,
         )
         venture.demo_url = demo_url
 
+        spec_obj = ProductSpec.model_validate(venture.spec) if isinstance(venture.spec, dict) and venture.spec else None
+        growth_obj = GrowthKit(
+            seo_title=seo_title,
+            sales_copy=sales_copy,
+            social_posts=[],
+            keywords=keywords,
+        )
+        launch_kit_path = build_launch_kit(
+            artifact_dir,
+            title=venture.title,
+            thesis=venture.thesis,
+            checkout_url=url,
+            landing_url=demo_url,
+            growth_kit=growth_obj,
+            spec=spec_obj,
+            demo_limits=demo_limits,
+        )
+        guide_paths = deploy_seo_guides(
+            docs_dir=self.state_store.docs_dir,
+            slug=page_key,
+            title=venture.title,
+            thesis=venture.thesis,
+            landing_url=demo_url,
+            demo_url=f"{demo_url.rstrip('/')}/demo/" if demo_url else "",
+            checkout_url=url,
+            spec=spec_obj,
+            growth_kit=growth_obj,
+        )
+        rebuild_seo_sitemap(
+            self.state_store.docs_dir,
+            self.github_repo_slug,
+            storefront_base_url=self.storefront_base_url,
+        )
+        venture.metadata["launch_kit_path"] = str(launch_kit_path)
+        venture.metadata["seo_guides"] = [str(p) for p in guide_paths]
+
+        tutorial_markdown = build_technical_tutorial_markdown(
+            title=venture.title,
+            thesis=venture.thesis,
+            landing_url=demo_url,
+            demo_url=f"{demo_url.rstrip('/')}/demo/" if demo_url else "",
+            checkout_url=url,
+            spec=spec_obj,
+            growth_kit=growth_obj,
+        )
         promo_summary = self.promo_publisher.run_promo_campaign(
             venture_id=venture.venture_id,
             title=venture.title,
@@ -628,12 +772,42 @@ class DigitalProductPlugin(VenturePlugin):
             demo_url=demo_url,
             checkout_url=url,
             artifact_dir=artifact_dir,
+            body_markdown=tutorial_markdown,
         )
         venture.metadata["promo_posts"] = promo_summary
 
         promo_short_info = promo_summary.get("promo_short") or {}
         spec_path = str(promo_short_info.get("spec_path") or "")
-        if spec_path:
+        rendered_via_modal = False
+        if (
+            spec_path
+            and self.modal_client is not None
+            and getattr(self.modal_client, "is_configured", False)
+            and not self.publisher.dry_run
+        ):
+            out_mp4 = Path(str(promo_short_info.get("output_mp4") or (artifact_dir / "promo_short.mp4")))
+            demo_webm = artifact_dir / ".avc_previews" / "demo.webm"
+            try:
+                mres = self.modal_client.render_promo_video(
+                    venture_id=venture.venture_id,
+                    spec_path=Path(spec_path),
+                    output_mp4=out_mp4,
+                    demo_video_path=demo_webm if demo_webm.is_file() else None,
+                )
+                venture.metadata["modal_promo_render"] = mres
+                if out_mp4.is_file() and out_mp4.stat().st_size > 0:
+                    rendered_via_modal = True
+                    if (
+                        self.youtube_publisher is not None
+                        and not getattr(self.youtube_publisher, "dry_run", True)
+                        and getattr(self.youtube_publisher, "refresh_token", "")
+                    ):
+                        _, yt_url = self.youtube_publisher.upload_video(venture, out_mp4)
+                        venture.metadata["promo_youtube_url"] = yt_url
+            except Exception as exc:  # noqa: BLE001
+                venture.metadata["modal_promo_error"] = str(exc)[:300]
+
+        if spec_path and not rendered_via_modal:
             existing_jobs = self.state_store.load_gpu_queue()
             already_queued = any(
                 j.venture_id == venture.venture_id and j.spec_path == spec_path

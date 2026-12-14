@@ -8,7 +8,10 @@ import math
 import re
 import struct
 import time
+import base64
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
 
 import httpx
@@ -103,6 +106,59 @@ class LLMProtocol(Protocol):
         use_search: bool = True,
         fast: bool = False,
     ) -> str: ...
+
+
+@contextmanager
+def llm_task_role(llm: Any, role: str):
+    """Temporarily tag an LLM client with the active semantic role (e.g. judge, builder, qa_adversarial)."""
+    sentinel = object()
+    prev = getattr(llm, "_active_task_role", sentinel)
+    try:
+        setattr(llm, "_active_task_role", role)
+        set_ok = True
+    except Exception:
+        set_ok = False
+    try:
+        yield
+    finally:
+        if set_ok:
+            if prev is sentinel:
+                try:
+                    delattr(llm, "_active_task_role")
+                except Exception:
+                    pass
+            else:
+                try:
+                    setattr(llm, "_active_task_role", prev)
+                except Exception:
+                    pass
+
+
+@contextmanager
+def llm_visual_attachments(llm: Any, image_paths: List[Path]):
+    """Temporarily attach local PNG/JPG screenshots for multimodal QA inspection."""
+    sentinel = object()
+    prev = getattr(llm, "_active_images", sentinel)
+    valid = [Path(p) for p in (image_paths or []) if Path(p).is_file()][:2]
+    try:
+        setattr(llm, "_active_images", valid)
+        set_ok = True
+    except Exception:
+        set_ok = False
+    try:
+        yield
+    finally:
+        if set_ok:
+            if prev is sentinel:
+                try:
+                    delattr(llm, "_active_images")
+                except Exception:
+                    pass
+            else:
+                try:
+                    setattr(llm, "_active_images", prev)
+                except Exception:
+                    pass
 
 
 class RateLimiter:
@@ -350,18 +406,48 @@ class GeminiInteractionsClient:
         self._consume_budget(chosen_model)
 
         def _invoke(target_model: str) -> T:
-            interaction = self._client.interactions.create(
-                model=target_model,
-                system_instruction=system_instruction,
-                input=prompt,
-                store=False,
-                timeout=self.deadline.call_budget(30.0),
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": response_model.model_json_schema(),
-                },
-            )
+            images = list(getattr(self, "_active_images", []) or [])
+            input_payload: Any = prompt
+            if images:
+                parts: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
+                for img_path in images[:2]:
+                    try:
+                        if img_path.is_file() and img_path.stat().st_size <= 2 * 1024 * 1024:
+                            mime = "image/png" if img_path.suffix.lower() == ".png" else "image/jpeg"
+                            b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+                            parts.append({"type": "image", "data": b64, "mime_type": mime})
+                    except OSError:
+                        continue
+                if len(parts) > 1:
+                    input_payload = parts
+            try:
+                interaction = self._client.interactions.create(
+                    model=target_model,
+                    system_instruction=system_instruction,
+                    input=input_payload,
+                    store=False,
+                    timeout=self.deadline.call_budget(30.0),
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": response_model.model_json_schema(),
+                    },
+                )
+            except Exception:
+                if input_payload is prompt:
+                    raise
+                interaction = self._client.interactions.create(
+                    model=target_model,
+                    system_instruction=system_instruction,
+                    input=prompt,
+                    store=False,
+                    timeout=self.deadline.call_budget(30.0),
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": response_model.model_json_schema(),
+                    },
+                )
             return response_model.model_validate_json(interaction.output_text)
 
         return self._run_with_cascade(chosen_model, _invoke)
@@ -1360,11 +1446,132 @@ class MockLLMClient:
                 }
             )
 
+        if name == "CROExperimentProposal":
+            return response_model.model_validate(
+                {
+                    "new_headline": "Calculate True Freelance Rates in 60 Seconds — Offline Kit",
+                    "new_sales_copy": (
+                        "Try the interactive calculator free in your browser, then unlock unlimited CSV/JSON "
+                        "exports and tax-buffer presets with the full offline kit."
+                    ),
+                    "new_price_cents": 1400,
+                    "rationale": "Clarifies immediate 60-second value proposition and highlights free browser demo.",
+                }
+            )
+
+        if name == "EcosystemPackBlueprint":
+            return response_model.model_validate(
+                {
+                    "product_name": "TabGuard MV3 Extension",
+                    "tagline": "One-click tab & session archiver for Chrome",
+                    "target_ecosystem": "chrome_extension",
+                    "price_cents": 1900,
+                    "files": {
+                        "manifest.json": json.dumps(
+                            {
+                                "manifest_version": 3,
+                                "name": "TabGuard MV3 Extension",
+                                "version": "1.0.0",
+                                "permissions": ["tabs", "storage"],
+                                "action": {"default_popup": "popup.html"},
+                            },
+                            indent=2,
+                        ),
+                        "popup.html": "<!DOCTYPE html><html><body><h1>TabGuard</h1><button id='save'>Save</button><script src='popup.js'></script></body></html>",
+                        "popup.js": "document.getElementById('save').addEventListener('click', () => { console.log('saved'); });\n",
+                    },
+                    "guide_markdown": "# TabGuard MV3 Guide\n\n" + ("Load unpacked in chrome://extensions and click Save.\n" * 10),
+                    "readme_markdown": "# TabGuard MV3\n\nChrome extension package.",
+                    "install_steps": ["Open chrome://extensions", "Enable Developer Mode", "Load unpacked folder"],
+                }
+            )
+
+        if name == "MicroSaaSBlueprint":
+            return response_model.model_validate(
+                {
+                    "product_name": "WebhookRelay Edge",
+                    "tagline": "Serverless webhook verifier & transformer on Cloudflare Workers",
+                    "price_cents": 1500,
+                    "billing_interval": "month",
+                    "deploy_target": "cloudflare_worker",
+                    "files": {
+                        "worker.js": (
+                            "export default {\n"
+                            "  async fetch(request) {\n"
+                            "    return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } });\n"
+                            "  }\n"
+                            "};\n"
+                        ),
+                        "wrangler.toml": 'name = "webhookrelay-edge"\nmain = "worker.js"\ncompatibility_date = "2026-01-01"\n',
+                        "index.html": "<!DOCTYPE html><html><head><title>WebhookRelay</title></head><body><h1>WebhookRelay Edge</h1></body></html>",
+                    },
+                    "guide_markdown": "# WebhookRelay Edge Guide\n\n" + ("Deploy with wrangler deploy and set your signing secret.\n" * 10),
+                    "readme_markdown": "# WebhookRelay Edge\n\nCloudflare Worker micro-SaaS.",
+                }
+            )
+
+        if name == "BuilderToolAction":
+            m = re.search(r"Iterative Build Step (\d+)/", prompt)
+            step = int(m.group(1)) if m else 1
+            if step == 1:
+                return response_model.model_validate(
+                    {"action": "write_file", "path": "index.html", "content": _MULTI_INDEX_HTML}
+                )
+            if step == 2:
+                return response_model.model_validate(
+                    {"action": "write_file", "path": "styles.css", "content": _STYLES_CSS}
+                )
+            if step == 3:
+                return response_model.model_validate(
+                    {"action": "write_file", "path": "data.js", "content": _DATA_JS_TEMPLATES}
+                )
+            if step == 4:
+                return response_model.model_validate(
+                    {"action": "write_file", "path": "app.js", "content": _APP_JS}
+                )
+            if step == 5:
+                return response_model.model_validate({"action": "run_checks"})
+            return response_model.model_validate({"action": "finish", "summary": "Mock iterative build complete."})
+
+        if name == "SpecReviewNote":
+            return response_model.model_validate(
+                {
+                    "approved": True,
+                    "gaps": [],
+                    "implementation_guidance": "Implement all promised capabilities cleanly with addEventListener.",
+                }
+            )
+
         if name == "QAReviewResult":
+            auto_checks: List[Dict[str, Any]] = []
+            try:
+                match = re.search(r'"product_fit"\s*:\s*\{', prompt)
+                if match:
+                    start_brace = prompt.rfind("{", 0, match.start())
+                    # Best-effort extraction of product_fit capabilities & cited numbers
+                    caps_m = re.search(r'"capabilities"\s*:\s*(\[.*?\])', prompt[match.start():], re.DOTALL)
+                    caps = json.loads(caps_m.group(1)) if caps_m else []
+                    nums = sorted({int(n) for n in re.findall(r'"number"\s*:\s*(\d+)', prompt[match.start():])})
+                    for n in nums:
+                        cap_text = caps[n - 1] if 1 <= n <= len(caps) else f"Capability {n}"
+                        auto_checks.append(
+                            {
+                                "number": n,
+                                "capability": cap_text,
+                                "implemented": True,
+                                "evidence": f"Implemented in index.html / app.js for capability #{n}.",
+                            }
+                        )
+            except Exception:
+                auto_checks = []
+
             if self.qa_results_sequence:
                 idx = min(self._qa_index, len(self.qa_results_sequence) - 1)
                 self._qa_index += 1
-                return response_model.model_validate(self.qa_results_sequence[idx])
+                item = dict(self.qa_results_sequence[idx])
+                if item.get("approved") and "capability_checks" not in item and auto_checks:
+                    item["capability_checks"] = auto_checks
+                return response_model.model_validate(item)
             if self.qa_approve:
                 return response_model.model_validate(
                     {
@@ -1372,6 +1579,7 @@ class MockLLMClient:
                         "score": self.qa_score,
                         "policy_violations": [],
                         "blocking_issues": [],
+                        "capability_checks": auto_checks,
                         "feedback": "Deliverable is complete, self-contained, and compliant.",
                     }
                 )
@@ -1835,16 +2043,24 @@ class LocalLMStudioProvider(LocalOllamaProvider):
     """LM Studio on loopback: every Ollama guard, plus JSON-object mode through json_schema, hidden reasoning off unless
     configured, reasoning text never parsed, and each reply's reported prompt size checked against the byte bound."""
 
-    def __init__(self, *, reasoning: str = "off", **kwargs: Any) -> None:
+    def __init__(self, *, reasoning: str = "off", judge_reasoning: str = "off", **kwargs: Any) -> None:
         super().__init__(name="lmstudio", **kwargs)
         self.reasoning = reasoning
+        self.judge_reasoning = judge_reasoning
         self.reasoning_tokens = 0
+
+    def _effective_reasoning(self) -> str:
+        if self.reasoning == "on":
+            return "on"
+        if self.judge_reasoning == "on" and getattr(self, "_active_task_role", "") == "judge":
+            return "on"
+        return "off"
 
     def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
         payload = dict(payload)
         if "response_format" in payload:
             payload["response_format"] = LMSTUDIO_JSON_OBJECT
-        if self.reasoning == "off":
+        if self._effective_reasoning() == "off":
             payload["reasoning_effort"] = "none"
         resp = super()._post_with_retries(payload, json_mode=json_mode)
         self._check_reply(resp)
@@ -1865,7 +2081,7 @@ class LocalLMStudioProvider(LocalOllamaProvider):
         details = usage.get("completion_tokens_details")
         thought = details.get("reasoning_tokens") if isinstance(details, dict) else None
         thought = thought if type(thought) is int else 0
-        if self.reasoning == "off" and (thought or str(message.get("reasoning_content") or "").strip()):
+        if self._effective_reasoning() == "off" and (thought or str(message.get("reasoning_content") or "").strip()):
             raise ProviderResponseError(f"{where} used {thought} reasoning tokens although reasoning is off")
         self.reasoning_tokens += thought
         used = usage.get("prompt_tokens")
@@ -2109,9 +2325,11 @@ def preflight_local_llm(provider: LocalOllamaProvider, settings: "Settings", *, 
 
 def build_local_llm(settings: "Settings", *, transport: Optional[httpx.BaseTransport] = None) -> LocalOllamaProvider:
     """The local backend's only provider. Reads no cloud credential field and builds no cloud provider."""
-    if not settings.dry_run or settings.dry_run_sandbox is None or settings.enable_playwright_check:
+    if not settings.dry_run or settings.dry_run_sandbox is None or (
+        settings.enable_playwright_check and settings.sandbox_backend != "docker"
+    ):
         raise LocalLLMUnavailable(
-            "local LLM backend refused: it requires a sandboxed dry-run with the Playwright check off"
+            "local LLM backend refused: it requires a sandboxed dry-run with host Playwright off (or docker sandbox)"
         )
     options = dict(
         base_url=validate_loopback_base_url(settings.local_llm_base_url),
@@ -2122,7 +2340,11 @@ def build_local_llm(settings: "Settings", *, transport: Optional[httpx.BaseTrans
         transport=transport,
     )
     provider = (
-        LocalLMStudioProvider(reasoning=settings.local_llm_reasoning, **options)
+        LocalLMStudioProvider(
+            reasoning=settings.local_llm_reasoning,
+            judge_reasoning=settings.local_llm_judge_reasoning,
+            **options,
+        )
         if settings.local_llm_server == "lmstudio"
         else LocalOllamaProvider(**options)
     )
@@ -2149,6 +2371,9 @@ class MultiProviderLLMClient:
         self.model_usage: dict[str, int] = {}
         # every failed provider call this run: which provider, why, and whether it was taken out of rotation
         self.provider_failures: List[Dict[str, Any]] = []
+        self._active_task_role: str = ""
+        self._last_builder_provider: str = ""
+        self._active_images: List[Path] = []
 
     def set_deadline(self, deadline: Deadline) -> None:
         for p in self._all_unique_providers():
@@ -2191,14 +2416,34 @@ class MultiProviderLLMClient:
             }
         )
 
+    def _ordered_pool(self, *, fast: bool) -> List[LLMProtocol]:
+        pool = list(self.fast_providers if fast else self.providers)
+        if self._active_task_role == "qa_adversarial" and self._last_builder_provider:
+            other = [
+                p for p in pool
+                if getattr(p, "name", type(p).__name__) != self._last_builder_provider
+            ]
+            same = [
+                p for p in pool
+                if getattr(p, "name", type(p).__name__) == self._last_builder_provider
+            ]
+            if other:
+                return other + same
+        return pool
+
     def _call_across_pool(self, fn, *, fast: bool = False):
-        pool = self.fast_providers if fast else self.providers
+        pool = self._ordered_pool(fast=fast)
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:
                 continue
             try:
-                result = fn(provider)
+                with llm_task_role(provider, self._active_task_role), llm_visual_attachments(
+                    provider, self._active_images
+                ):
+                    result = fn(provider)
+                if self._active_task_role == "builder":
+                    self._last_builder_provider = getattr(provider, "name", type(provider).__name__)
                 self._sync_stats()
                 return result
             except SprintDeadlineExceeded:
