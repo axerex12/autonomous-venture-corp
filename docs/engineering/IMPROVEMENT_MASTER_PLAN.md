@@ -22,8 +22,24 @@
 
 ---
 
-## Deferred Missions (Out of Scope for Mission 1)
+## Mission 2 Tasks (Architecture, State Hygiene, LLM Telemetry/Evaluation, Reproducible Builds & Deployment Reliability)
 
-- **Mission 2 (Architecture & State Hygiene):** Split `boardroom.py`, `llm.py`, `funnel.py`, `research.py`, `agents.py`; state schema versioning & migrations; deployment & process locking.
+**Branch:** `mission-2-architecture-reliability`  
+**Base commit:** `0140c8e` (`main`)
+
+| ID | Task | Dependencies | Acceptance Criteria | Status |
+|---|---|---|---|---|
+| 2.1 | Standardized integration protocols (`src/avc/interfaces.py`) | Branch setup | Runtime-checkable `Protocol` interfaces for LLM, Research, Publishing, RevenueSync, Sandbox, and GPUWorker; conformance tests pass for all concrete & mock classes | `IN_PROGRESS` |
+| 2.2 | Incremental monolith extraction & Buyer Radar hardening | 2.1 | `sprint_context.py` and `demand_gate.py` extracted from `boardroom.py` with full re-exports; `demand_gate.py` added to `IMMUTABLE_EXACT_FILES`; Buyer Radar stopwords tightened & dry-run ventures skipped | `NOT_STARTED` |
+| 2.3 | State schema versioning, migrations & corruption recovery | Branch setup | `src/avc/migrations.py` with `CURRENT_STATE_SCHEMA_VERSION = 2`, atomic idempotent `migrate_state_dir`, `validate_state_dir`, `quarantine_corrupted_file`, fail-closed `CorruptedLedgerError`; `migrations.py` in `IMMUTABLE_EXACT_FILES` | `NOT_STARTED` |
+| 2.4 | LLM telemetry & fixed offline benchmark | 2.1 | `ProviderTelemetry` on OpenAI-compatible, Gemini, Mock, and `MultiProviderLLMClient`; `src/avc/llm_benchmark.py` + `avc benchmark --mock-llm`; local isolation preserved | `NOT_STARTED` |
+| 2.5 | Reproducible builds, lockfile & Python version docs | 2.4 | `requirements.lock` pinned for cross-platform runtime deps; `pyproject.toml` Python 3.11/3.12 classifiers; `deploy/Dockerfile` uses `requirements.lock` + `HEALTHCHECK`; `BUILD_AND_DEPLOY.md` written | `NOT_STARTED` |
+| 2.6 | Deployment reliability, sprint process locking & health checks | 2.3, 2.5 | `src/avc/locking.py` (`SprintProcessLock`), `avc health` & `avc migrate` CLI, `avc sprint` lock protection (`skipped_locked`), `docker-compose.yml` & `systemd` hardened, `locking.py` immutable, CI updated | `NOT_STARTED` |
+| 2.7 | Final verification, independent review & Mission 2 report | 2.1–2.6 | All Mission 2 + full pytest suite pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_2_REPORT.md` written | `NOT_STARTED` |
+
+---
+
+## Deferred Missions (Out of Scope for Mission 2)
+
 - **Mission 3 (Venture Intelligence & Commercial Effectiveness):** Persistent venture lifecycle outcome capture, research quality scoring, pricing experiments, conversion analytics.
 - **Mission 4 (Controlled Autonomy):** Interrupted sprint recovery, dead-letter queue, stale-job detection, operational audit logs, human approval gates.
