@@ -13,7 +13,6 @@ from typing import List, Optional
 from avc.autonomy import (
     ApprovalGateStore,
     AutonomousJobQueue,
-    JobStatus,
     OperationalAuditLog,
     SprintRecoveryManager,
     generate_performance_recommendations,
