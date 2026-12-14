@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -22,6 +23,12 @@ def test_ci_workflow_triggers_and_permissions() -> None:
     assert wf.get("permissions") == {"contents": "read"}
     assert "ci" in wf["jobs"]
     assert wf["jobs"]["ci"]["env"]["AVC_DRY_RUN"] == "true"
+
+    for job in wf["jobs"].values():
+        for step in job.get("steps", []):
+            uses = step.get("uses")
+            if uses:
+                assert re.match(r"^[^@]+@[0-9a-f]{40}$", uses), f"Action not pinned to SHA: {uses}"
 
 
 def test_ci_workflow_never_publishes_or_uses_live_secrets() -> None:

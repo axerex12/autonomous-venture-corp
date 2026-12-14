@@ -11,7 +11,7 @@
 | ID | Task | Status | Notes |
 |---|---|---|---|
 | 1.1 | Fix sandbox fail-open behavior & explicit QA outcomes | `VERIFIED` | `QAOutcome` (`PASSED`/`FAILED`/`SKIPPED`), `QACheckResult`, fail-closed `DockerSandbox`/`BoatSandbox`/`validator.py`, `sprint.yml` live Playwright check |
-| 1.2 | Implement dedicated CI workflow | `VERIFIED` (SHA pinning `BLOCKED` offline) | `.github/workflows/ci.yml` (read-only, `AVC_DRY_RUN=true`, zero secrets, PR/push/dispatch, `pip-audit` job) |
+| 1.2 | Implement dedicated CI workflow | `VERIFIED` | `.github/workflows/ci.yml` (read-only, `AVC_DRY_RUN=true`, zero secrets, PR/push/dispatch, `pip-audit`, actions pinned to verified commit SHAs) |
 | 1.3 | Separate execution success from business success | `VERIFIED` | `SprintMetrics` on `SprintMeeting`, `_compute_sprint_metrics()`, dry-run never counts as live commercial progress |
 | 1.4 | Improve public dashboard security & minimization | `VERIFIED` | `src/avc/dashboard_public.py` allowlisted serializer, secret/path/prompt scrubbing, payload trimmed, `docs/*.js` contract preserved |
 | 1.5 | Make treasury operations transactional | `VERIFIED` | `_CrossProcessLedgerLock` (`RLock` + `msvcrt`/`fcntl`), idempotency keys, `transaction_id`, vendor & per-sprint limits, `reconcile()` |
@@ -47,7 +47,6 @@
 
 ## 4. External Blockers & Known Limitations
 
-- **GitHub Action SHA Pinning (`BLOCKED` offline):** `actions/checkout@v4` and `actions/setup-python@v5` in `.github/workflows/ci.yml` were not pinned to commit SHAs because this sandbox has no GitHub API network access to verify immutable SHAs.
 - **Local `.venv` missing optional CI/QA tools:** `playwright`, `ruff`, `mypy`, and `pip-audit` are not installed in the local `.venv`; `.github/workflows/ci.yml` installs and executes them on GitHub Actions runners.
 
 ---

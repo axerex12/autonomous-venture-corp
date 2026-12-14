@@ -56,3 +56,9 @@ Records files changed, implementation decisions, tests executed, actual results,
   - `tests/test_recoverable_publishing.py tests/test_revenue_sync.py tests/test_polar_publisher.py tests/test_stripe_publisher.py`: `20 passed in 0.95s`.
   - Full suite `.venv\Scripts\python -m pytest -q --tb=short`: `973 passed, 2 failed in 143.75s` (only the 2 pre-existing Windows-sandbox-only failures).
 - **Report:** Written to `docs/engineering/MISSION_1_REPORT.md`.
+
+## Post-Mission-1 Sync & Run `49367384932` Hardening
+- **Rebased onto `origin/main` (`5540ed5`)** with zero conflicts.
+- **LLM failover & Groq truncation (`src/avc/llm.py`, `tests/test_multi_provider_llm.py`):** Added consecutive-failure demotion and rotation-out (`max_consecutive_failures=2`) in `MultiProviderLLMClient`, set `max_tokens=8192` on `groq`, and lowered `openrouter` `timeout_seconds` to `35.0`.
+- **Revenue sync deduplication (`src/avc/boardroom.py`, `tests/test_revenue_sync.py`):** Deduplicated `_sync_all_revenue()` by shared publisher instance ID so `PolarPublisher` / `StripePublisher` / `LemonSqueezyPublisher` is polled once per sprint instead of 5x.
+- **CI SHA pinning (`.github/workflows/ci.yml`, `tests/test_ci_workflow.py`):** Pinned `actions/checkout` (`fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09`, v5) and `actions/setup-python` (`ece7cb06caefa5fff74198d8649806c4678c61a1`, v6) via GitHub API and enforced SHA format in `test_ci_workflow.py`.
