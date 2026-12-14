@@ -108,6 +108,82 @@ class LLMProtocol(Protocol):
     ) -> str: ...
 
 
+# (input_usd_per_1m_tokens, output_usd_per_1m_tokens); free-tier / local models default to (0.0, 0.0)
+MODEL_COST_PER_1M_TOKENS: Dict[str, tuple[float, float]] = {}
+
+
+def _estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return max(1, len(text) // 4)
+
+
+def _estimate_cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float:
+    rates = MODEL_COST_PER_1M_TOKENS.get(model, (0.0, 0.0))
+    return (prompt_tokens * rates[0] + completion_tokens * rates[1]) / 1_000_000.0
+
+
+class ProviderTelemetry:
+    """Tracks per-provider call count, reliability, latency, token usage, and estimated cost."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.calls: int = 0
+        self.successes: int = 0
+        self.failures: int = 0
+        self.total_latency_ms: float = 0.0
+        self.prompt_tokens: int = 0
+        self.completion_tokens: int = 0
+        self.total_tokens: int = 0
+        self.estimated_cost_usd: float = 0.0
+
+    def record(
+        self,
+        latency_ms: float,
+        *,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        success: bool = True,
+        model: str = "",
+    ) -> None:
+        self.calls += 1
+        if success:
+            self.successes += 1
+        else:
+            self.failures += 1
+        self.total_latency_ms += max(0.0, float(latency_ms))
+        pt = max(0, int(prompt_tokens))
+        ct = max(0, int(completion_tokens))
+        self.prompt_tokens += pt
+        self.completion_tokens += ct
+        self.total_tokens += pt + ct
+        self.estimated_cost_usd += _estimate_cost_usd(model, pt, ct)
+
+    @property
+    def avg_latency_ms(self) -> float:
+        return round(self.total_latency_ms / self.calls, 2) if self.calls else 0.0
+
+    @property
+    def success_rate(self) -> float:
+        return round(self.successes / self.calls, 4) if self.calls else 0.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "calls": self.calls,
+            "successes": self.successes,
+            "failures": self.failures,
+            "success_rate": self.success_rate,
+            "avg_latency_ms": self.avg_latency_ms,
+            "total_latency_ms": round(self.total_latency_ms, 2),
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+            "estimated_cost_usd": round(self.estimated_cost_usd, 6),
+        }
+
+
 @contextmanager
 def llm_task_role(llm: Any, role: str):
     """Temporarily tag an LLM client with the active semantic role (e.g. judge, builder, qa_adversarial)."""
@@ -221,6 +297,7 @@ class GeminiInteractionsClient:
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
+        self.telemetry = ProviderTelemetry()
         self._smart_exhausted: bool = False
         self._fallback_exhausted: bool = False
         self._smart_transient_failures: int = 0
@@ -513,7 +590,27 @@ class GeminiInteractionsClient:
                 )
             return response_model.model_validate_json(interaction.output_text)
 
-        return self._run_with_cascade(chosen_model, _invoke)
+        t0 = time.perf_counter()
+        try:
+            result = self._run_with_cascade(chosen_model, _invoke)
+        except Exception:
+            self.telemetry.record(
+                (time.perf_counter() - t0) * 1000.0,
+                prompt_tokens=_estimate_tokens(system_instruction) + _estimate_tokens(prompt),
+                completion_tokens=0,
+                success=False,
+                model=chosen_model,
+            )
+            raise
+        out_text = result.model_dump_json() if isinstance(result, BaseModel) else str(result)
+        self.telemetry.record(
+            (time.perf_counter() - t0) * 1000.0,
+            prompt_tokens=_estimate_tokens(system_instruction) + _estimate_tokens(prompt),
+            completion_tokens=_estimate_tokens(out_text),
+            success=True,
+            model=chosen_model,
+        )
+        return result
 
     def generate_grounded_text(
         self,
@@ -540,7 +637,26 @@ class GeminiInteractionsClient:
             interaction = self._client.interactions.create(**kwargs)
             return interaction.output_text or ""
 
-        return self._run_with_cascade(chosen_model, _invoke)
+        t0 = time.perf_counter()
+        try:
+            text = self._run_with_cascade(chosen_model, _invoke)
+        except Exception:
+            self.telemetry.record(
+                (time.perf_counter() - t0) * 1000.0,
+                prompt_tokens=_estimate_tokens(system_instruction) + _estimate_tokens(prompt),
+                completion_tokens=0,
+                success=False,
+                model=chosen_model,
+            )
+            raise
+        self.telemetry.record(
+            (time.perf_counter() - t0) * 1000.0,
+            prompt_tokens=_estimate_tokens(system_instruction) + _estimate_tokens(prompt),
+            completion_tokens=_estimate_tokens(text),
+            success=True,
+            model=chosen_model,
+        )
+        return text
 
 
 _RICH_HTML_APP = """<!DOCTYPE html>
@@ -1040,14 +1156,29 @@ class MockLLMClient:
         self.self_improve_sequence = list(self_improve_sequence) if self_improve_sequence else None
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
+        self.telemetry = ProviderTelemetry()
         self._qa_index = 0
         self._html_build_count = 0
         self._self_improve_index = 0
 
-    def _record_usage(self, fast: bool) -> None:
+    def _record_usage(
+        self,
+        fast: bool,
+        *,
+        prompt_text: str = "",
+        output_text: str = "",
+        latency_ms: float = 0.5,
+    ) -> None:
         self.calls_made_in_run += 1
         model_name = "mock-fast" if fast else "mock-smart"
         self.model_usage[model_name] = self.model_usage.get(model_name, 0) + 1
+        self.telemetry.record(
+            latency_ms,
+            prompt_tokens=_estimate_tokens(prompt_text) if prompt_text else 32,
+            completion_tokens=_estimate_tokens(output_text) if output_text else 32,
+            success=True,
+            model=model_name,
+        )
 
     def generate_grounded_text(
         self,
@@ -1751,6 +1882,7 @@ class OpenAICompatibleProvider:
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
+        self.telemetry = ProviderTelemetry()
 
     def _headers(self) -> Dict[str, str]:
         headers = {
@@ -1788,27 +1920,50 @@ class OpenAICompatibleProvider:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
-        resp = self._post_with_retries(payload, json_mode=json_mode)
-        if not resp.content.strip():
-            raise ProviderResponseError(f"{self.name}:{model} returned an empty body (HTTP {resp.status_code})")
+        t0 = time.perf_counter()
         try:
-            data = resp.json()
-        except ValueError as exc:
-            raise ProviderResponseError(f"{self.name}:{model} returned a non-JSON body: {resp.text[:120]!r}") from exc
-        if not isinstance(data, dict):
-            raise ProviderResponseError(f"{self.name}:{model} returned JSON that is not an object")
+            resp = self._post_with_retries(payload, json_mode=json_mode)
+            if not resp.content.strip():
+                raise ProviderResponseError(f"{self.name}:{model} returned an empty body (HTTP {resp.status_code})")
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise ProviderResponseError(f"{self.name}:{model} returned a non-JSON body: {resp.text[:120]!r}") from exc
+            if not isinstance(data, dict):
+                raise ProviderResponseError(f"{self.name}:{model} returned JSON that is not an object")
 
-        choices = data.get("choices") or []
-        if not choices or not isinstance(choices[0], dict):
-            raise ProviderResponseError(f"{self.name}:{model} returned no choices")
-        if choices[0].get("finish_reason") == "length":
-            # a cut-off reply is incomplete JSON/code: never parse it
-            raise ProviderResponseError(
-                f"{self.name}:{model} reply was cut off at its output limit (max_tokens={self.max_tokens})"
+            choices = data.get("choices") or []
+            if not choices or not isinstance(choices[0], dict):
+                raise ProviderResponseError(f"{self.name}:{model} returned no choices")
+            if choices[0].get("finish_reason") == "length":
+                # a cut-off reply is incomplete JSON/code: never parse it
+                raise ProviderResponseError(
+                    f"{self.name}:{model} reply was cut off at its output limit (max_tokens={self.max_tokens})"
+                )
+            content = (choices[0].get("message") or {}).get("content") or ""
+            if not str(content).strip():
+                raise ProviderResponseError(f"{self.name}:{model} returned empty content")
+        except Exception:
+            self.telemetry.record(
+                (time.perf_counter() - t0) * 1000.0,
+                prompt_tokens=_estimate_tokens(system_instruction) + _estimate_tokens(final_prompt),
+                completion_tokens=0,
+                success=False,
+                model=model,
             )
-        content = (choices[0].get("message") or {}).get("content") or ""
-        if not str(content).strip():
-            raise ProviderResponseError(f"{self.name}:{model} returned empty content")
+            raise
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        pt = usage.get("prompt_tokens")
+        ct = usage.get("completion_tokens")
+        prompt_tokens = pt if type(pt) is int and pt >= 0 else (_estimate_tokens(system_instruction) + _estimate_tokens(final_prompt))
+        completion_tokens = ct if type(ct) is int and ct >= 0 else _estimate_tokens(str(content))
+        self.telemetry.record(
+            (time.perf_counter() - t0) * 1000.0,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            success=True,
+            model=model,
+        )
         self.calls_made_in_run += 1
         usage_key = f"{self.name}:{model}"
         self.model_usage[usage_key] = self.model_usage.get(usage_key, 0) + 1
@@ -2397,6 +2552,7 @@ def preflight_local_llm(provider: LocalOllamaProvider, settings: "Settings", *, 
     settings.sprint_deadline_seconds = int(remaining)
     provider.calls_made_in_run = 0  # the warm-up is not an agent task
     provider.model_usage = {}
+    provider.telemetry.reset()
     provider.preflight = {
         "model": model,
         "tokenizer": tokenizer,
@@ -2463,6 +2619,7 @@ class MultiProviderLLMClient:
         self._consecutive_failures: dict[int, int] = {}
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
+        self.telemetry = ProviderTelemetry()
         # every failed provider call this run: which provider, why, and whether it was taken out of rotation
         self.provider_failures: List[Dict[str, Any]] = []
         self._active_task_role: str = ""
@@ -2492,6 +2649,43 @@ class MultiProviderLLMClient:
             for k, v in p.model_usage.items():
                 merged[k] = merged.get(k, 0) + v
         self.model_usage = merged
+
+    def provider_telemetry(self) -> Dict[str, Any]:
+        """Aggregate per-provider call, latency, token, and cost telemetry across the pool."""
+        providers_map: Dict[str, Dict[str, Any]] = {}
+        tot_calls = tot_ok = tot_fail = tot_pt = tot_ct = tot_tokens = 0
+        tot_latency = 0.0
+        tot_cost = 0.0
+        for p in self._all_unique_providers():
+            pname = getattr(p, "name", type(p).__name__)
+            t = getattr(p, "telemetry", None)
+            if t is None:
+                continue
+            d = t.to_dict()
+            providers_map[pname] = d
+            tot_calls += d["calls"]
+            tot_ok += d["successes"]
+            tot_fail += d["failures"]
+            tot_latency += d["total_latency_ms"]
+            tot_pt += d["prompt_tokens"]
+            tot_ct += d["completion_tokens"]
+            tot_tokens += d["total_tokens"]
+            tot_cost += d["estimated_cost_usd"]
+        return {
+            "providers": providers_map,
+            "totals": {
+                "calls": tot_calls,
+                "successes": tot_ok,
+                "failures": tot_fail,
+                "success_rate": round(tot_ok / tot_calls, 4) if tot_calls else 0.0,
+                "avg_latency_ms": round(tot_latency / tot_calls, 2) if tot_calls else 0.0,
+                "total_latency_ms": round(tot_latency, 2),
+                "prompt_tokens": tot_pt,
+                "completion_tokens": tot_ct,
+                "total_tokens": tot_tokens,
+                "estimated_cost_usd": round(tot_cost, 6),
+            },
+        }
 
     def _mark_exhausted(self, provider: LLMProtocol) -> None:
         self._exhausted_ids.add(id(provider))

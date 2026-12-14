@@ -14,6 +14,7 @@ from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.dryrun import isolate_dry_run_storage
 from avc.llm import LocalLLMUnavailable, MockLLMClient, build_free_llm_pool
+from avc.llm_benchmark import run_llm_benchmark
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
@@ -176,6 +177,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("config", help="Print the current dynamic company scaling configuration.")
     sub.add_parser("research-preview", help="Fetch and print live market research signals.")
 
+    p_bench = sub.add_parser("benchmark", help="Run the fixed LLM evaluation benchmark suite.")
+    p_bench.add_argument("--mock-llm", action="store_true", help="Benchmark the deterministic offline mock LLM.")
+    p_bench.add_argument("--json", action="store_true", help="Print benchmark report as JSON.")
+
     args = parser.parse_args(argv)
 
     if args.command == "sprint":
@@ -318,6 +323,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         digest = scraper.gather_digest()
         print(digest.to_prompt_text())
         return 0
+
+    if args.command == "benchmark":
+        if args.mock_llm:
+            llm_client = MockLLMClient()
+        else:
+            scaler = CompanyScaler(state_store)
+            overrides = scaler.effective_model_overrides(settings)
+            llm_client = build_free_llm_pool(settings, overrides, state_store)
+        report = run_llm_benchmark(llm_client)
+        if args.json:
+            print(report.model_dump_json(indent=2))
+        else:
+            print(
+                f"Benchmark: {report.passed_cases}/{report.total_cases} passed "
+                f"(pass_rate={report.pass_rate:.0%}, avg_latency_ms={report.avg_latency_ms}, "
+                f"total_tokens={report.total_tokens}, est_cost_usd=${report.estimated_cost_usd:.6f})"
+            )
+            for item in report.results:
+                status = "PASS" if item.passed else "FAIL"
+                suffix = f" ({item.error})" if item.error else ""
+                print(f"  - [{status}] {item.case_id} ({item.latency_ms}ms){suffix}")
+        return 0 if report.passed_cases == report.total_cases else 1
 
     return 1
 
