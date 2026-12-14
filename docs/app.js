@@ -125,6 +125,7 @@ let activeSprint = null;
 let officeEngine = null;
 let selectedCharacterProfile = null;
 let activeChapters = [];
+let refreshSprintTimer = null;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -186,6 +187,7 @@ async function loadDashboard() {
     dashboardData = data && typeof data === "object" ? data : {};
     render(dashboardData);
     initOfficeFromData(dashboardData);
+    if (refreshSprintTimer) refreshSprintTimer();
   } catch (err) {
     dashboardData = {};
     render({});
@@ -1180,8 +1182,11 @@ function render(data) {
 }
 
 function startNextSprintTimer() {
+  const headerTimerEl = document.getElementById("header-sprint-timer");
   const timerEl = document.getElementById("next-sprint-timer");
-  if (!timerEl) return;
+  const stateEl = document.getElementById("next-sprint-state");
+  const slotNoteEl = document.getElementById("next-sprint-slot-note");
+  if (!timerEl && !headerTimerEl) return;
 
   let lastPollAt = 0;
 
@@ -1196,6 +1201,7 @@ function startNextSprintTimer() {
         dashboardData = fresh;
         render(fresh);
         initOfficeFromData(fresh);
+        updateTimer(true);
       }
     } catch (err) {
       // Ignore transient fetch errors while polling
@@ -1207,6 +1213,12 @@ function startNextSprintTimer() {
   const SLOT_TIME_ZONE = "Europe/Helsinki";
   const RUN_WINDOW_MIN = 45;
   const pcHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: SLOT_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+  const slotClockFormat = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SLOT_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
 
   function sprintSlots(now) {
     // the zone is a whole number of hours from UTC, so its minutes are UTC minutes
@@ -1220,13 +1232,22 @@ function startNextSprintTimer() {
   function updateTimer(force) {
     if (document.hidden && !force) return;
     if (dashboardData && dashboardData.company && dashboardData.company.paused) {
-      timerEl.textContent = "Paused";
-      timerEl.className = "badge warn";
+      if (headerTimerEl) {
+        headerTimerEl.textContent = "Paused";
+        headerTimerEl.className = "badge warn timer-badge";
+      }
+      if (timerEl) timerEl.textContent = "Paused";
+      if (stateEl) {
+        stateEl.textContent = "Paused";
+        stateEl.className = "badge warn";
+      }
+      if (slotNoteEl) slotNoteEl.textContent = "Sprints are paused";
       return;
     }
 
     const now = new Date();
     const { lastSlotMs, nextSlotMs } = sprintSlots(now);
+    const nextSlotLabel = slotClockFormat.format(new Date(nextSlotMs));
     const lastSprintMs =
       dashboardData && dashboardData.company && dashboardData.company.last_sprint_at
         ? Date.parse(dashboardData.company.last_sprint_at)
@@ -1237,8 +1258,18 @@ function startNextSprintTimer() {
       minsSinceSlot >= 0 && minsSinceSlot < RUN_WINDOW_MIN && (!lastSprintMs || lastSprintMs < lastSlotMs);
 
     if (dueForCurrentSlot) {
-      timerEl.textContent = "Running";
-      timerEl.className = "badge live";
+      if (headerTimerEl) {
+        headerTimerEl.textContent = "Sprint running";
+        headerTimerEl.className = "badge live timer-badge";
+      }
+      if (timerEl) timerEl.textContent = "Running";
+      if (stateEl) {
+        stateEl.textContent = "In progress";
+        stateEl.className = "badge live";
+      }
+      if (slotNoteEl) {
+        slotNoteEl.textContent = `Checking for sprint update · Next slot ${nextSlotLabel} Helsinki`;
+      }
       if (Date.now() - lastPollAt >= 30000) {
         lastPollAt = Date.now();
         pollForNewSprint();
@@ -1250,10 +1281,20 @@ function startNextSprintTimer() {
     const hh = Math.floor(remainingSec / 3600);
     const mm = String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0");
     const ss = String(remainingSec % 60).padStart(2, "0");
-    timerEl.textContent = `Next Sprint: ${hh}:${mm}:${ss}`;
-    timerEl.className = "badge";
+    const countdown = `${hh}:${mm}:${ss}`;
+
+    if (headerTimerEl) {
+      headerTimerEl.textContent = `Next sprint in ${countdown}`;
+      headerTimerEl.className = "badge timer-badge";
+    }
+    if (timerEl) timerEl.textContent = countdown;
+    if (stateEl) stateEl.className = "badge hidden";
+    if (slotNoteEl) {
+      slotNoteEl.textContent = `Next slot at ${nextSlotLabel} Helsinki (every 3 hours)`;
+    }
   }
 
+  refreshSprintTimer = () => updateTimer(true);
   updateTimer(true);
   setInterval(() => updateTimer(false), 1000);
   document.addEventListener("visibilitychange", () => {
