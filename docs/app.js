@@ -48,11 +48,16 @@ function isDryRunSkipped(sprint) {
 const ACTION_LABELS = {
   launch_venture: "Launch new venture",
   advance_venture: "Advance venture",
+  iterate_venture: "Iterate venture",
+  resume_gpu_venture: "Resume GPU venture",
+  run_growth_experiment: "Run CRO growth experiment",
+  update_company_config: "Update company config",
   self_improve: "Self-improve codebase",
   request_deep_think: "Request deep-think analysis",
   request_human_help: "Ask owner for help",
   hold_and_monitor: "Hold and monitor",
   reinvest_treasury: "Reinvest treasury",
+  kill_venture: "Retire venture",
   retire_venture: "Retire venture",
   hire_specialist: "Hire specialist",
   fire_specialist: "Fire specialist",
@@ -65,9 +70,12 @@ function humanizeAction(action) {
 
 const SOURCE_LABELS = {
   pain_search: "Ask HN",
+  pain_hn_threads: "HN threads",
   pain_github: "GitHub issues",
+  pain_reddit: "Reddit",
   pain_stackexchange: "Stack Exchange",
   pain_lobsters: "Lobsters",
+  pain_discourse: "Discourse forums",
   hacker_news: "HN front page",
   github_trending: "GitHub trending",
   product_hunt: "Product Hunt",
@@ -839,16 +847,27 @@ function render(data) {
     statusBadge.className = `badge ${isPaused ? "err" : "ok"}`;
   }
 
+  const subtitle = document.getElementById("site-subtitle");
+  if (subtitle) {
+    subtitle.textContent = isDryRun
+      ? "A five-role AI team running practice sprints on the owner's PC with Qwen4-35B-A3B and free Gemini fallback."
+      : "A five-role autonomous AI venture studio running every 3 hours on GitHub Actions using free cloud models (Gemini, Groq, OpenRouter, Cloudflare) and Polar.sh fulfillment.";
+  }
+
   const banner = document.getElementById("practice-banner");
+  const bannerLabel = document.getElementById("practice-banner-label");
   const bannerText = document.getElementById("practice-banner-text");
   if (banner && bannerText) {
     if (isDryRun) {
       banner.classList.remove("is-live");
+      if (bannerLabel) bannerLabel.textContent = "Practice run mode:";
       bannerText.textContent =
-        "This dashboard shows practice runs on the owner's PC. Nothing is published, sold, or spent, and Colab GPU jobs never run.";
+        "This dashboard shows practice runs. Nothing is published, sold, or spent, and Colab GPU jobs never run.";
     } else {
       banner.classList.add("is-live");
-      bannerText.textContent = "Live mode is active.";
+      if (bannerLabel) bannerLabel.textContent = "Live mode:";
+      bannerText.textContent =
+        "Autonomous live sprints are active on GitHub Actions: verified products publish to Polar.sh, Dev.to, Bluesky, and GitHub Pages.";
     }
   }
 
@@ -861,7 +880,7 @@ function render(data) {
       ? `Paused${company.pause_reason ? `: ${company.pause_reason}` : ""}`
       : isDryRun
       ? "Nothing published, sold, or spent"
-      : "Real actions enabled";
+      : "Polar.sh + Dev.to + Bluesky enabled";
   }
 
   const statModel = document.getElementById("stat-model");
@@ -869,12 +888,21 @@ function render(data) {
   const latest = data && data.latest_sprint;
   const usageKeys = latest && latest.model_usage ? Object.keys(latest.model_usage) : [];
   if (statModel) {
-    statModel.textContent = usageKeys.length > 0 ? usageKeys.join(", ") : "Qwen4-35B-A3B (LM Studio)";
+    statModel.textContent =
+      usageKeys.length > 0
+        ? usageKeys.join(", ")
+        : isDryRun
+        ? "Qwen4-35B-A3B (LM Studio)"
+        : "Gemini / Groq / OpenRouter";
   }
   if (statGemini) {
-    statGemini.textContent = cfg.use_gemini_free
-      ? "Free Gemini key: on (local takes over if it fails)"
-      : "Free Gemini key: off (local model only)";
+    if (!isDryRun) {
+      statGemini.textContent = "Cloud pool: Gemini → Groq → OpenRouter → Cloudflare";
+    } else {
+      statGemini.textContent = cfg.use_gemini_free
+        ? "Free Gemini key: on (local takes over if it fails)"
+        : "Free Gemini key: off (local model only)";
+    }
   }
 
   const statLastStatus = document.getElementById("stat-last-status");
@@ -1094,8 +1122,8 @@ function render(data) {
   }
   if (gpuNote) {
     gpuNote.textContent = isDryRun
-      ? "In a practice run, no Colab worker ever reads this queue."
-      : "Queued jobs can be picked up by the Colab GPU worker.";
+      ? "In a practice run, no Colab or Modal worker executes live media jobs."
+      : "Promo video jobs render via Modal serverless workers or Colab GPU bursts.";
   }
 
   const gpuList = document.getElementById("gpu-queue-list");
@@ -1208,10 +1236,9 @@ function startNextSprintTimer() {
     }
   }
 
-  // Practice runs: Windows task "AVC watch sprint" every 3 hours (00:00, 03:00 ... 21:00) on the PC's clock.
+  // Sprints run every 3 hours (00, 03, 06, 09, 12, 15, 18, 21 Europe/Helsinki).
   const SLOT_HOURS = 3;
   const SLOT_TIME_ZONE = "Europe/Helsinki";
-  const RUN_WINDOW_MIN = 45;
   const pcHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: SLOT_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
   const slotClockFormat = new Intl.DateTimeFormat("en-GB", {
     timeZone: SLOT_TIME_ZONE,
@@ -1253,9 +1280,11 @@ function startNextSprintTimer() {
         ? Date.parse(dashboardData.company.last_sprint_at)
         : 0;
 
+    const isLiveMode = dashboardData && dashboardData.dry_run === false;
+    const runWindowMin = isLiveMode ? 20 : 45;
     const minsSinceSlot = (now.getTime() - lastSlotMs) / 60000;
     const dueForCurrentSlot =
-      minsSinceSlot >= 0 && minsSinceSlot < RUN_WINDOW_MIN && (!lastSprintMs || lastSprintMs < lastSlotMs);
+      minsSinceSlot >= 0 && minsSinceSlot < runWindowMin && (!lastSprintMs || lastSprintMs < lastSlotMs);
 
     if (dueForCurrentSlot) {
       if (headerTimerEl) {

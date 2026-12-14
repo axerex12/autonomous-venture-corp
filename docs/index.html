@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Autonomous Venture Corp — Practice Studio</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <title>Autonomous Venture Corp — Command Center</title>
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
         <h1>Autonomous Venture Corp</h1>
-        <p class="subtitle">
-          A five-person AI team running a practice sprint every 3 hours on the owner's PC with a local model (Qwen4-35B-A3B in LM Studio).
+        <p id="site-subtitle" class="subtitle">
+          A five-role autonomous AI venture studio running every 3 hours on GitHub Actions using free cloud models (Gemini, Groq, OpenRouter, Cloudflare) and Polar.sh fulfillment.
         </p>
       </div>
       <div class="header-badges">
@@ -24,11 +24,11 @@
   </header>
 
   <main class="page-wrap">
-    <!-- Practice-run notice (in words, not only a badge) -->
+    <!-- Practice-run / Live-mode notice -->
     <section id="practice-banner" class="practice-banner" aria-live="polite">
-      <strong>Practice run mode:</strong>
+      <strong id="practice-banner-label">Run mode:</strong>
       <span id="practice-banner-text">
-        Nothing is published, sold, or spent. Real-world actions (publishing, spending, self-improvement, deep-think) are skipped or recorded as practice only.
+        Loading current sprint configuration...
       </span>
     </section>
 
@@ -36,8 +36,8 @@
     <section class="status-strip" aria-label="Current Status">
       <div class="stat-card">
         <span class="stat-label">Run Mode</span>
-        <strong id="stat-mode" class="stat-value">Practice run</strong>
-        <span id="stat-mode-note" class="stat-note">Nothing published, sold, or spent</span>
+        <strong id="stat-mode" class="stat-value">Loading</strong>
+        <span id="stat-mode-note" class="stat-note">Checking configuration...</span>
       </div>
       <div class="stat-card">
         <span class="stat-label">Next Sprint</span>
@@ -49,8 +49,8 @@
       </div>
       <div class="stat-card">
         <span class="stat-label">Model in Use</span>
-        <strong id="stat-model" class="stat-value">Qwen4-35B-A3B (local)</strong>
-        <span id="stat-gemini-note" class="stat-note">Free Gemini key: off</span>
+        <strong id="stat-model" class="stat-value">Gemini / Groq / OpenRouter</strong>
+        <span id="stat-gemini-note" class="stat-note">Multi-provider free pool</span>
       </div>
       <div class="stat-card">
         <span class="stat-label">Last Sprint Result</span>
@@ -257,7 +257,7 @@
       <div class="card-head-row">
         <div>
           <h2 id="heading-ventures">Ventures</h2>
-          <p class="section-sub">Each venture moves one phase per sprint: spec, build_core, build_polish, launch_page, post_launch.</p>
+          <p class="section-sub">Each venture advances through build phases (up to 2 per sprint in cloud mode): spec, build_core, build_polish, launch_page, post_launch.</p>
         </div>
         <span id="ventures-count-badge" class="badge">0 ventures</span>
       </div>
@@ -328,8 +328,8 @@
       <div class="secondary-subpanel">
         <div class="card-head-row">
           <div>
-            <h3 class="subhead no-top">Colab GPU Queue</h3>
-            <p id="gpu-queue-note" class="section-sub">In a practice run, no Colab worker ever reads this queue.</p>
+            <h3 class="subhead no-top">Colab GPU &amp; Media Queue</h3>
+            <p id="gpu-queue-note" class="section-sub">Media jobs render via Modal serverless workers or Colab GPU bursts in live mode.</p>
           </div>
           <a id="colab-link" class="btn btn-secondary hidden" target="_blank" rel="noopener noreferrer">Open Colab Notebook</a>
         </div>
@@ -365,9 +365,9 @@
     <span id="meta-line">Waiting for snapshot...</span>
   </footer>
 
-  <script src="roster.js?v=10"></script>
-  <script src="okami_voice.js?v=10"></script>
-  <script src="office_canvas.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="roster.js?v=11"></script>
+  <script src="okami_voice.js?v=11"></script>
+  <script src="office_canvas.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
