@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 from pydantic import BaseModel
 
+from avc.dashboard_public import build_public_dashboard_snapshot
 from avc.models import (
     WatchEntry,
     CompanyConfig,
@@ -317,8 +318,7 @@ class StateStore:
         gpu_queue = self.load_gpu_queue()
         human_requests = self.load_human_requests()
         ledger = self.load_ledger()
-        recent_sprints = self.load_recent_sprints(limit=12)
-        latest_sprint = recent_sprints[-1] if recent_sprints else None
+        recent_sprints = self.load_recent_sprints(limit=6)
         playbook = self.load_playbook()
         company_config = self.load_company_config()
 
@@ -329,22 +329,14 @@ class StateStore:
                 "/blob/main/colab/gpu_burst_worker.ipynb"
             )
 
-        # the dashboard is public: no paths from this machine (they name the user), and no link to a dry-run page
-        # that was never published
-        ventures = [v.model_copy(update={"artifact_dir": "", "bundle_path": "",
-                                         "published_url": "" if v.dry_run else v.published_url}) for v in ventures]
-        gpu_queue = [j.model_copy(update={"spec_path": "", "output_path": ""}) for j in gpu_queue]
-        # the owner's /resolve note can hold anything, a key included; the status still shows
-        human_requests = [r.model_copy(update={"human_reply": ""}) for r in human_requests]
-        snapshot = DashboardSnapshot(
+        snapshot = build_public_dashboard_snapshot(
             dry_run=dry_run,
             company=company,
-            treasury=treasury_summary,
+            treasury_summary=treasury_summary,
             ventures=ventures,
             gpu_queue=gpu_queue,
             human_requests=human_requests,
-            recent_ledger=ledger[-25:],
-            latest_sprint=latest_sprint,
+            ledger=ledger,
             recent_sprints=recent_sprints,
             playbook=playbook,
             company_config=company_config,

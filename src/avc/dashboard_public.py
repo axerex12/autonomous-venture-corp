@@ -1,0 +1,331 @@
+"""Allowlisted public dashboard serialization and sensitive-data scrubbing."""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional
+
+from avc.models import (
+    AgentEvent,
+    BoardroomDecision,
+    BoardroomMessage,
+    CompanyConfig,
+    CompanyPlaybook,
+    CompanyState,
+    DashboardSnapshot,
+    GPUJob,
+    HumanRequest,
+    LedgerEntry,
+    PlaybookLesson,
+    SpecialistAgentConfig,
+    SprintMeeting,
+    VentureRecord,
+)
+
+SENSITIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b")),
+    ("stripe_key", re.compile(r"\bsk_(?:live|test)_[0-9A-Za-z]{12,}\b")),
+    ("github_token", re.compile(r"\bgh[ps]_[0-9A-Za-z]{20,}\b")),
+    ("polar_token", re.compile(r"\bpolar_(?:oat|live|test)_[0-9A-Za-z_-]{10,}\b")),
+    ("groq_key", re.compile(r"\bgsk_[0-9A-Za-z]{20,}\b")),
+    ("hf_token", re.compile(r"\bhf_[0-9A-Za-z]{20,}\b")),
+    ("telegram_bot_token", re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")),
+    ("bearer_token", re.compile(r"Bearer\s+[A-Za-z0-9._-]{12,}", re.IGNORECASE)),
+    ("windows_user_path", re.compile(r"[A-Za-z]:\\Users\\[^\s\"'`,;]+")),
+    ("unix_user_path", re.compile(r"/(?:Users|home)/[^\s\"'`,;]+")),
+    ("dotenv_ref", re.compile(r"\.env\b", re.IGNORECASE)),
+)
+
+_SAFE_EVENT_METADATA_KEYS = frozenset(
+    {
+        "action",
+        "title",
+        "summary",
+        "status",
+        "score",
+        "published_url",
+        "llm_calls_used",
+        "model_usage",
+        "signals_count",
+        "metrics",
+    }
+)
+
+
+def sanitize_public_text(text: str, *, max_len: Optional[int] = None) -> str:
+    """Redact secret tokens and local filesystem paths from public text."""
+    if not text:
+        return ""
+    cleaned = str(text)
+    for label, pattern in SENSITIVE_PATTERNS:
+        replacement = "[REDACTED_PATH]" if "path" in label else "[REDACTED]"
+        cleaned = pattern.sub(replacement, cleaned)
+    if max_len is not None and len(cleaned) > max_len:
+        cleaned = cleaned[: max(0, max_len - 3)].rstrip() + "..."
+    return cleaned
+
+
+def find_sensitive_leaks(serialized_json: str) -> List[str]:
+    """Return labels of any sensitive patterns found in a serialized public JSON payload."""
+    hits: List[str] = []
+    for label, pattern in SENSITIVE_PATTERNS:
+        if pattern.search(serialized_json):
+            hits.append(label)
+    return hits
+
+
+def _sanitize_company(company: CompanyState) -> CompanyState:
+    return company.model_copy(
+        update={
+            "pause_reason": sanitize_public_text(company.pause_reason, max_len=200),
+            "telegram_update_offset": 0,
+        }
+    )
+
+
+def _sanitize_company_config(cfg: CompanyConfig) -> CompanyConfig:
+    public_specialists = [
+        SpecialistAgentConfig(
+            name=s.name,
+            system_instruction="",
+            focus=sanitize_public_text(s.focus, max_len=240),
+            specialty_stage=s.specialty_stage,
+            active=s.active,
+            sprints_participated=s.sprints_participated,
+            ventures_shipped=s.ventures_shipped,
+            ventures_qa_rejected=s.ventures_qa_rejected,
+            revenue_cents=s.revenue_cents,
+            last_active_sprint=s.last_active_sprint,
+            hired_at=s.hired_at,
+        )
+        for s in cfg.specialists
+    ]
+    return cfg.model_copy(
+        update={
+            "specialists": public_specialists,
+            "gemini_prepaid_cents": 0,
+            "colab_prepaid_cents": 0,
+            "runpod_credit_cents": 0,
+        }
+    )
+
+
+def _sanitize_venture(v: VentureRecord) -> VentureRecord:
+    public_meta: Dict[str, Any] = {}
+    if not v.dry_run and isinstance(v.metadata.get("checkout_url"), str):
+        public_meta["checkout_url"] = v.metadata["checkout_url"]
+    return v.model_copy(
+        update={
+            "thesis": sanitize_public_text(v.thesis, max_len=300),
+            "artifact_dir": "",
+            "bundle_path": "",
+            "external_id": "",
+            "published_url": "" if v.dry_run else v.published_url,
+            "demo_url": "" if v.dry_run else v.demo_url,
+            "spec": {},
+            "qa_feedback": "",
+            "metadata": public_meta,
+        }
+    )
+
+
+def _sanitize_gpu_job(job: GPUJob) -> GPUJob:
+    return job.model_copy(
+        update={
+            "spec_path": "",
+            "output_path": "",
+            "error_message": sanitize_public_text(job.error_message, max_len=240),
+        }
+    )
+
+
+def _sanitize_human_request(req: HumanRequest) -> HumanRequest:
+    public_meta: Dict[str, Any] = {}
+    if str(req.dedupe_key or "").startswith("same_problem_match:"):
+        raw_sentences = req.metadata.get("sentences")
+        if isinstance(raw_sentences, list):
+            safe_sentences = []
+            for item in raw_sentences[:5]:
+                if isinstance(item, dict):
+                    safe_sentences.append(
+                        {
+                            "quote": sanitize_public_text(str(item.get("quote") or ""), max_len=300),
+                            "url": str(item.get("url") or ""),
+                        }
+                    )
+            public_meta["sentences"] = safe_sentences
+    return req.model_copy(
+        update={
+            "title": sanitize_public_text(req.title, max_len=200),
+            "why_needed": sanitize_public_text(req.why_needed, max_len=400),
+            "instructions": sanitize_public_text(req.instructions, max_len=500),
+            "human_reply": "",
+            "metadata": public_meta,
+        }
+    )
+
+
+def _sanitize_ledger_entry(entry: LedgerEntry) -> LedgerEntry:
+    return entry.model_copy(
+        update={
+            "description": sanitize_public_text(entry.description, max_len=200),
+            "external_ref": None,
+            "idempotency_key": None,
+        }
+    )
+
+
+def _sanitize_decision(decision: Optional[BoardroomDecision]) -> Optional[BoardroomDecision]:
+    if decision is None:
+        return None
+    return decision.model_copy(
+        update={
+            "title": sanitize_public_text(decision.title, max_len=200),
+            "thesis": sanitize_public_text(decision.thesis, max_len=300),
+            "rationale": sanitize_public_text(decision.rationale, max_len=400),
+            "help_why": sanitize_public_text(decision.help_why, max_len=300),
+            "help_instructions": sanitize_public_text(decision.help_instructions, max_len=300),
+            "hire_specialist_instruction": "",
+            "deep_think_prompt": "",
+            "deep_think_context": "",
+            "improve_goal": sanitize_public_text(decision.improve_goal, max_len=240),
+        }
+    )
+
+
+def _sanitize_event(ev: AgentEvent) -> AgentEvent:
+    safe_meta: Dict[str, Any] = {}
+    for key in _SAFE_EVENT_METADATA_KEYS:
+        if key in ev.metadata:
+            val = ev.metadata[key]
+            if isinstance(val, str):
+                safe_meta[key] = sanitize_public_text(val, max_len=240)
+            else:
+                safe_meta[key] = val
+    return ev.model_copy(
+        update={
+            "title": sanitize_public_text(ev.title, max_len=160),
+            "text": sanitize_public_text(ev.text, max_len=320),
+            "detail": "",
+            "metadata": safe_meta,
+        }
+    )
+
+
+def _sanitize_sprint(sprint: SprintMeeting, *, is_latest: bool) -> SprintMeeting:
+    brief_limit = 1200 if is_latest else 400
+    safe_signals = [
+        {
+            "title": sanitize_public_text(str(s.get("title") or ""), max_len=160),
+            "url": str(s.get("url") or ""),
+            "source": str(s.get("source") or ""),
+        }
+        for s in (sprint.market_signals or [])[:6]
+        if isinstance(s, dict)
+    ]
+    safe_messages = (
+        [
+            BoardroomMessage(
+                role=m.role,
+                specialist_name=m.specialist_name,
+                round_number=m.round_number,
+                summary=sanitize_public_text(m.summary, max_len=400),
+                proposal_or_critique=sanitize_public_text(m.proposal_or_critique, max_len=400),
+                recommended_action=sanitize_public_text(m.recommended_action, max_len=240),
+            )
+            for m in sprint.messages
+        ]
+        if is_latest
+        else []
+    )
+    if is_latest:
+        safe_events = [_sanitize_event(ev) for ev in sprint.events]
+    else:
+        safe_events = [
+            _sanitize_event(ev)
+            for ev in sprint.events
+            if ev.kind in ("sprint_start", "decision", "publish", "sprint_end")
+        ]
+    safe_failures = [
+        {
+            "provider": str(f.get("provider") or ""),
+            "error_type": str(f.get("error_type") or ""),
+        }
+        for f in (sprint.provider_failures or [])[:10]
+        if isinstance(f, dict)
+    ]
+    return sprint.model_copy(
+        update={
+            "research_brief": sanitize_public_text(sprint.research_brief, max_len=brief_limit),
+            "messages": safe_messages,
+            "decision": _sanitize_decision(sprint.decision),
+            "outcome_summary": sanitize_public_text(sprint.outcome_summary, max_len=400),
+            "market_signals": safe_signals,
+            "evidence_records": [],
+            "provider_failures": safe_failures,
+            "dry_run_actions": [sanitize_public_text(a, max_len=200) for a in sprint.dry_run_actions[:20]],
+            "events": safe_events,
+        }
+    )
+
+
+def _sanitize_playbook(pb: CompanyPlaybook) -> CompanyPlaybook:
+    safe_lessons = [
+        PlaybookLesson(
+            lesson_id=les.lesson_id,
+            category=les.category,
+            venture_id=les.venture_id,
+            title=sanitize_public_text(les.title, max_len=160),
+            lesson=sanitize_public_text(les.lesson, max_len=300),
+            tags=list(les.tags[:8]),
+            created_at=les.created_at,
+        )
+        for les in pb.lessons[-25:]
+    ]
+    return CompanyPlaybook(
+        saturated_niches=[sanitize_public_text(x, max_len=160) for x in pb.saturated_niches],
+        rejected_patterns=[sanitize_public_text(x, max_len=160) for x in pb.rejected_patterns],
+        winning_patterns=[sanitize_public_text(x, max_len=160) for x in pb.winning_patterns],
+        lessons=safe_lessons,
+        updated_at=pb.updated_at,
+    )
+
+
+def build_public_dashboard_snapshot(
+    *,
+    dry_run: bool,
+    company: CompanyState,
+    treasury_summary: dict[str, int],
+    ventures: List[VentureRecord],
+    gpu_queue: List[GPUJob],
+    human_requests: List[HumanRequest],
+    ledger: List[LedgerEntry],
+    recent_sprints: List[SprintMeeting],
+    playbook: CompanyPlaybook,
+    company_config: CompanyConfig,
+    colab_notebook_url: str = "",
+    max_recent_sprints: int = 6,
+) -> DashboardSnapshot:
+    """Build a minimized, allowlisted public DashboardSnapshot safe for GitHub Pages."""
+    trimmed_sprints = recent_sprints[-max(1, max_recent_sprints):]
+    latest_id = trimmed_sprints[-1].sprint_id if trimmed_sprints else None
+    public_sprints = [
+        _sanitize_sprint(sp, is_latest=(sp.sprint_id == latest_id and idx == len(trimmed_sprints) - 1))
+        for idx, sp in enumerate(trimmed_sprints)
+    ]
+    public_latest = public_sprints[-1] if public_sprints else None
+
+    return DashboardSnapshot(
+        dry_run=dry_run,
+        company=_sanitize_company(company),
+        treasury=dict(treasury_summary),
+        ventures=[_sanitize_venture(v) for v in ventures],
+        gpu_queue=[_sanitize_gpu_job(j) for j in gpu_queue],
+        human_requests=[_sanitize_human_request(r) for r in human_requests],
+        recent_ledger=[_sanitize_ledger_entry(e) for e in ledger[-20:]],
+        latest_sprint=public_latest,
+        recent_sprints=public_sprints,
+        playbook=_sanitize_playbook(playbook),
+        company_config=_sanitize_company_config(company_config),
+        colab_notebook_url=colab_notebook_url,
+    )

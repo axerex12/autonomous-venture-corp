@@ -23,3 +23,8 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **Files changed:** `src/avc/models.py`, `src/avc/boardroom.py`, `src/avc/cli.py`, `tests/test_sprint_metrics.py`
 - **Decisions:** Added `SprintMetrics` and optional `SprintMeeting.metrics`, computed deterministically in `BoardroomOrchestrator._compute_sprint_metrics` across all sprint exit paths (`completed`, `paused`, `error`, `deadline`, `skipped_budget`, `local_llm_error`) and included in `sprint_end` event metadata and `dry_run_report.json`. Dry-run publishes increment `products_simulated` and never `products_published_live` or `business_progress`.
 - **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_sprint_metrics.py tests/test_boardroom.py tests/test_dry_run_safety.py` -> `30 passed in 4.61s`.
+
+## Task 1.4 — Public Dashboard Security & Minimization
+- **Files changed:** `src/avc/dashboard_public.py`, `src/avc/state.py`, `tests/test_public_dashboard_security.py`
+- **Decisions:** Created explicit public serialization boundary (`build_public_dashboard_snapshot`, `sanitize_public_text`, `find_sensitive_leaks`). Strips private prompts (`system_instruction`, `deep_think_prompt`, `deep_think_context`, `hire_specialist_instruction`), secrets, local OS paths, `evidence_records`, `human_reply`, unpublished venture `spec`/`metadata`, and `reinvestment` details; trims `recent_sprints` to 6 while preserving every field consumed by `docs/app.js`, `docs/office_canvas.js`, and `docs/roster.js`.
+- **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_public_dashboard_security.py tests/test_dashboard_export.py tests/test_dry_run_safety.py tests/test_office_telemetry_and_server.py` -> `27 passed in 4.94s`.
