@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
 
 
 def utc_now() -> datetime:
@@ -183,6 +183,19 @@ class BoardroomDecision(BaseModel):
     deep_think_prompt: str = ""
     deep_think_context: str = ""
     rationale: str = ""
+
+
+class QAOutcome(str, Enum):
+    PASSED = "PASSED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+
+
+class QACheckResult(BaseModel):
+    name: str
+    outcome: QAOutcome
+    mandatory: bool = True
+    detail: str = ""
 
 
 class CapabilityVerification(BaseModel):

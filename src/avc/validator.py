@@ -19,6 +19,8 @@ import zipfile
 
 from pydantic import BaseModel, Field
 
+from avc.models import QACheckResult, QAOutcome
+
 EXCLUDED_METADATA_JSONS = frozenset(
     {
         "growth_kit.json",
@@ -87,9 +89,12 @@ class ValidationResult(BaseModel):
     """Structured result of static + dynamic artifact validation."""
 
     passed: bool
+    outcome: QAOutcome = QAOutcome.PASSED
+    mandatory_passed: bool = True
     errors: List[str] = Field(default_factory=list)
     warnings: List[str] = Field(default_factory=list)
     metrics: Dict[str, Any] = Field(default_factory=dict)
+    checks: List[QACheckResult] = Field(default_factory=list)
 
 
 class _ArtifactHTMLParser(HTMLParser):
@@ -331,25 +336,54 @@ def check_playwright_render(
     *,
     screenshot_dir: Optional[Path] = None,
     sandbox: Optional[Any] = None,
+    require_playwright: Optional[bool] = None,
 ) -> Tuple[List[str], List[str], Dict[str, Any]]:
     """Render index.html in headless Chromium (or isolated sandbox) to catch runtime errors, focus loss, and empty renders."""
+    effective_mandatory = True if (require_playwright is True or (require_playwright is None and sandbox is not None)) else False
     if sandbox is not None:
-        res = sandbox.run_web_check(index_html_path.parent)
+        try:
+            res = sandbox.run_web_check(index_html_path.parent, mandatory=effective_mandatory)
+        except TypeError:
+            res = sandbox.run_web_check(index_html_path.parent)
         metrics = dict(res.metrics)
         metrics["screenshots"] = list(res.screenshots)
         metrics["sandbox_backend"] = getattr(sandbox, "name", "sandbox")
-        return list(res.errors), list(res.warnings), metrics
+        res_outcome = getattr(res, "outcome", QAOutcome.PASSED if res.passed else QAOutcome.FAILED)
+        if isinstance(res_outcome, str):
+            try:
+                res_outcome = QAOutcome(res_outcome)
+            except ValueError:
+                res_outcome = QAOutcome.PASSED if res.passed else QAOutcome.FAILED
+        errors = list(res.errors)
+        warnings = list(res.warnings)
+        if res_outcome == QAOutcome.FAILED or (effective_mandatory and res_outcome != QAOutcome.PASSED):
+            if not errors:
+                errors.append(
+                    f"Mandatory sandbox render check {res_outcome.value.lower()} ({metrics['sandbox_backend']})."
+                )
+            res_outcome = QAOutcome.FAILED
+        metrics["playwright_outcome"] = res_outcome.value
+        metrics["playwright_mandatory"] = effective_mandatory
+        return errors, warnings, metrics
 
     errors: List[str] = []
     warnings: List[str] = []
-    metrics: Dict[str, Any] = {"playwright_checked": False}
+    metrics: Dict[str, Any] = {
+        "playwright_checked": False,
+        "playwright_mandatory": effective_mandatory,
+        "playwright_outcome": QAOutcome.SKIPPED.value,
+    }
 
     try:
         from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
     except ImportError:
-        warnings.append(
-            "Playwright is not installed; skipped headless browser render check."
-        )
+        msg = "Playwright is not installed; headless browser render check did not run."
+        if effective_mandatory:
+            errors.append(f"Mandatory Playwright check failed: {msg}")
+            metrics["playwright_outcome"] = QAOutcome.FAILED.value
+        else:
+            warnings.append("Playwright is not installed; skipped headless browser render check.")
+            metrics["playwright_outcome"] = QAOutcome.SKIPPED.value
         return errors, warnings, metrics
 
     if not index_html_path.exists():
@@ -378,9 +412,13 @@ def check_playwright_render(
             try:
                 browser = p.chromium.launch(headless=True)
             except Exception as exc:  # noqa: BLE001
-                warnings.append(
-                    f"Playwright browser unavailable ({exc}); skipped headless render check."
-                )
+                msg = f"Playwright browser unavailable ({exc}); headless render check did not run."
+                if effective_mandatory:
+                    errors.append(f"Mandatory Playwright check failed: {msg}")
+                    metrics["playwright_outcome"] = QAOutcome.FAILED.value
+                else:
+                    warnings.append(f"Playwright browser unavailable ({exc}); skipped headless render check.")
+                    metrics["playwright_outcome"] = QAOutcome.SKIPPED.value
                 return errors, warnings, metrics
 
             try:
@@ -488,14 +526,20 @@ def check_playwright_render(
             finally:
                 browser.close()
     except Exception as exc:  # noqa: BLE001
-        warnings.append(
-            f"Playwright render check failed to run ({exc}); skipped headless check."
-        )
+        msg = f"Playwright render check failed to run ({exc})."
+        if effective_mandatory:
+            errors.append(f"Mandatory Playwright check failed: {msg}")
+            metrics["playwright_outcome"] = QAOutcome.FAILED.value
+        else:
+            warnings.append(f"Playwright render check failed to run ({exc}); skipped headless check.")
+            metrics["playwright_outcome"] = QAOutcome.SKIPPED.value
         metrics["playwright_checked"] = False
     finally:
         httpd.shutdown()
         httpd.server_close()
 
+    if metrics.get("playwright_checked"):
+        metrics["playwright_outcome"] = QAOutcome.FAILED.value if errors else QAOutcome.PASSED.value
     return errors, warnings, metrics
 
 
@@ -602,12 +646,14 @@ def validate_artifact_dir(
     min_guide_chars: int = 300,
     require_docs: bool = True,
     enable_playwright: bool = True,
+    require_playwright: Optional[bool] = None,
     sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate an unzipped venture artifact directory for richness, syntax, and renderability."""
     artifact_dir = Path(artifact_dir)
     errors: List[str] = []
     warnings: List[str] = []
+    checks: List[QACheckResult] = []
     metrics: Dict[str, Any] = {
         "total_code_bytes": 0,
         "file_count": 0,
@@ -620,31 +666,49 @@ def validate_artifact_dir(
     }
 
     if not artifact_dir.exists() or not artifact_dir.is_dir():
+        err = f"Artifact directory does not exist: {artifact_dir}"
         return ValidationResult(
             passed=False,
-            errors=[f"Artifact directory does not exist: {artifact_dir}"],
+            outcome=QAOutcome.FAILED,
+            mandatory_passed=False,
+            errors=[err],
             metrics=metrics,
+            checks=[QACheckResult(name="artifact_structure", outcome=QAOutcome.FAILED, mandatory=True, detail=err)],
         )
 
     index_path = artifact_dir / "index.html"
     if not index_path.exists():
+        err = "Missing required file: index.html"
         return ValidationResult(
             passed=False,
-            errors=["Missing required file: index.html"],
+            outcome=QAOutcome.FAILED,
+            mandatory_passed=False,
+            errors=[err],
             metrics=metrics,
+            checks=[QACheckResult(name="artifact_structure", outcome=QAOutcome.FAILED, mandatory=True, detail=err)],
         )
 
     html_raw = index_path.read_text(encoding="utf-8", errors="ignore")
     html_lower = html_raw.lower()
+    struct_errors: List[str] = []
     if "<html" not in html_lower and "<!doctype html" not in html_lower:
-        errors.append("index.html does not appear to be valid HTML (<html or <!doctype html missing).")
+        struct_errors.append("index.html does not appear to be valid HTML (<html or <!doctype html missing).")
 
     parser = _ArtifactHTMLParser()
     parser.feed(html_raw)
     parser.close()
 
     if "<body" not in html_lower and not (parser.tags_seen & REAL_HTML_ELEMENT_TAGS):
-        errors.append("index.html is missing <body> or real HTML elements.")
+        struct_errors.append("index.html is missing <body> or real HTML elements.")
+    errors.extend(struct_errors)
+    checks.append(
+        QACheckResult(
+            name="artifact_structure",
+            outcome=QAOutcome.FAILED if struct_errors else QAOutcome.PASSED,
+            mandatory=True,
+            detail="; ".join(struct_errors),
+        )
+    )
 
     assets = _collect_web_assets(artifact_dir)
     metrics["file_count"] = len(assets)
@@ -652,10 +716,20 @@ def validate_artifact_dir(
         len(p.read_bytes()) for p in assets if p.exists()
     )
 
+    size_errors: List[str] = []
     if metrics["total_code_bytes"] < min_code_bytes:
-        errors.append(
+        size_errors.append(
             f"Total web asset code size ({metrics['total_code_bytes']} bytes) is below minimum {min_code_bytes} bytes."
         )
+    errors.extend(size_errors)
+    checks.append(
+        QACheckResult(
+            name="code_size",
+            outcome=QAOutcome.FAILED if size_errors else QAOutcome.PASSED,
+            mandatory=True,
+            detail="; ".join(size_errors),
+        )
+    )
 
     guide_path = artifact_dir / "guide.md"
     if guide_path.exists():
@@ -665,35 +739,47 @@ def validate_artifact_dir(
         guide_text = ""
         metrics["guide_chars"] = 0
 
+    doc_errors: List[str] = []
     if require_docs:
         if not guide_path.exists():
-            errors.append("Missing required documentation file: guide.md")
+            doc_errors.append("Missing required documentation file: guide.md")
         elif metrics["guide_chars"] < min_guide_chars:
-            errors.append(
+            doc_errors.append(
                 f"guide.md length ({metrics['guide_chars']} chars) is below minimum {min_guide_chars} chars."
             )
+    errors.extend(doc_errors)
+    checks.append(
+        QACheckResult(
+            name="documentation",
+            outcome=(QAOutcome.FAILED if doc_errors else QAOutcome.PASSED) if require_docs else QAOutcome.SKIPPED,
+            mandatory=require_docs,
+            detail="; ".join(doc_errors),
+        )
+    )
 
     # Check unfinished markers in HTML visible text, comments, inline scripts/styles, and external JS/CSS
-    errors.extend(_find_unfinished_markers(parser.visible_text, "index.html visible text"))
+    marker_errors: List[str] = []
+    marker_errors.extend(_find_unfinished_markers(parser.visible_text, "index.html visible text"))
     for idx, comment in enumerate(parser.comments, start=1):
-        errors.extend(_find_unfinished_markers(comment, f"index.html comment #{idx}"))
+        marker_errors.extend(_find_unfinished_markers(comment, f"index.html comment #{idx}"))
     for idx, (_, script_code) in enumerate(parser.inline_scripts, start=1):
-        errors.extend(_find_unfinished_markers(script_code, f"index.html inline <script> #{idx}"))
+        marker_errors.extend(_find_unfinished_markers(script_code, f"index.html inline <script> #{idx}"))
     for idx, style_code in enumerate(parser.inline_styles, start=1):
-        errors.extend(_find_unfinished_markers(style_code, f"index.html inline <style> #{idx}"))
+        marker_errors.extend(_find_unfinished_markers(style_code, f"index.html inline <style> #{idx}"))
 
     # Verify local <script src="..."> and <link rel="stylesheet" href="..."> resolve
+    ref_errors: List[str] = []
     for src in parser.script_srcs:
         if not _is_external_ref(src):
             resolved = _resolve_local_ref(artifact_dir, src)
             if resolved is None or not resolved.is_file():
-                errors.append(f"Broken local script reference in index.html: {src}")
+                ref_errors.append(f"Broken local script reference in index.html: {src}")
 
     for href in parser.stylesheet_hrefs:
         if not _is_external_ref(href):
             resolved = _resolve_local_ref(artifact_dir, href)
             if resolved is None or not resolved.is_file():
-                errors.append(f"Broken local stylesheet reference in index.html: {href}")
+                ref_errors.append(f"Broken local stylesheet reference in index.html: {href}")
 
     # Collect JS sources (inline non-JSON scripts + external .js files)
     js_sources: Dict[str, str] = {}
@@ -709,9 +795,28 @@ def validate_artifact_dir(
         content = asset.read_text(encoding="utf-8", errors="ignore")
         if asset.suffix.lower() == ".js":
             js_sources[rel_name] = content
-            errors.extend(_find_unfinished_markers(content, rel_name))
+            marker_errors.extend(_find_unfinished_markers(content, rel_name))
         elif asset.suffix.lower() == ".css":
-            errors.extend(_find_unfinished_markers(content, rel_name))
+            marker_errors.extend(_find_unfinished_markers(content, rel_name))
+
+    errors.extend(marker_errors)
+    checks.append(
+        QACheckResult(
+            name="unfinished_markers",
+            outcome=QAOutcome.FAILED if marker_errors else QAOutcome.PASSED,
+            mandatory=True,
+            detail="; ".join(marker_errors),
+        )
+    )
+    errors.extend(ref_errors)
+    checks.append(
+        QACheckResult(
+            name="asset_references",
+            outcome=QAOutcome.FAILED if ref_errors else QAOutcome.PASSED,
+            mandatory=True,
+            detail="; ".join(ref_errors),
+        )
+    )
 
     all_js_text = "\n".join(js_sources.values())
     combined_html_js = f"{html_raw}\n{all_js_text}"
@@ -728,36 +833,117 @@ def validate_artifact_dir(
     metrics["has_demo_mode_hook"] = "AVC_DEMO_MODE" in all_js_text
 
     if not has_interactivity:
-        errors.append(
-            "No interactive JavaScript detected (expected addEventListener, onclick, function, or =>)."
-        )
-    if require_persistence and not has_local_storage:
-        errors.append("No localStorage persistence detected.")
-    if require_export and not has_export:
-        errors.append(
-            "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
-        )
+        err = "No interactive JavaScript detected (expected addEventListener, onclick, function, or =>)."
+        errors.append(err)
+        checks.append(QACheckResult(name="interactivity", outcome=QAOutcome.FAILED, mandatory=True, detail=err))
+    else:
+        checks.append(QACheckResult(name="interactivity", outcome=QAOutcome.PASSED, mandatory=True))
+
+    if require_persistence:
+        if not has_local_storage:
+            err = "No localStorage persistence detected."
+            errors.append(err)
+            checks.append(QACheckResult(name="persistence", outcome=QAOutcome.FAILED, mandatory=True, detail=err))
+        else:
+            checks.append(QACheckResult(name="persistence", outcome=QAOutcome.PASSED, mandatory=True))
+    else:
+        checks.append(QACheckResult(name="persistence", outcome=QAOutcome.SKIPPED, mandatory=False))
+
+    if require_export:
+        if not has_export:
+            err = "No client-side export mechanism detected (Blob, download, createObjectURL, text/csv, or application/json)."
+            errors.append(err)
+            checks.append(QACheckResult(name="export", outcome=QAOutcome.FAILED, mandatory=True, detail=err))
+        else:
+            checks.append(QACheckResult(name="export", outcome=QAOutcome.PASSED, mandatory=True))
+    else:
+        checks.append(QACheckResult(name="export", outcome=QAOutcome.SKIPPED, mandatory=False))
 
     if js_sources:
-        errors.extend(check_js_syntax(js_sources))
+        js_errors = check_js_syntax(js_sources)
+        errors.extend(js_errors)
         metrics["js_syntax_checked"] = True
-    errors.extend(check_build_gates(artifact_dir, html_raw, parser, js_sources))
+        checks.append(
+            QACheckResult(
+                name="js_syntax",
+                outcome=QAOutcome.FAILED if js_errors else QAOutcome.PASSED,
+                mandatory=True,
+                detail="; ".join(js_errors),
+            )
+        )
+    else:
+        checks.append(QACheckResult(name="js_syntax", outcome=QAOutcome.SKIPPED, mandatory=False))
 
+    gate_errors = check_build_gates(artifact_dir, html_raw, parser, js_sources)
+    errors.extend(gate_errors)
+    checks.append(
+        QACheckResult(
+            name="build_gates",
+            outcome=QAOutcome.FAILED if gate_errors else QAOutcome.PASSED,
+            mandatory=True,
+            detail="; ".join(gate_errors),
+        )
+    )
+
+    effective_pw_mandatory = (
+        True if (require_playwright is True or (require_playwright is None and sandbox is not None)) else False
+    )
     if enable_playwright:
         pw_errors, pw_warnings, pw_metrics = check_playwright_render(
             index_path,
             screenshot_dir=artifact_dir / ".avc_previews",
             sandbox=sandbox,
+            require_playwright=require_playwright,
         )
         errors.extend(pw_errors)
         warnings.extend(pw_warnings)
         metrics.update(pw_metrics)
+        pw_outcome_raw = str(pw_metrics.get("playwright_outcome") or "")
+        try:
+            pw_outcome = QAOutcome(pw_outcome_raw)
+        except ValueError:
+            pw_outcome = QAOutcome.FAILED if pw_errors else (QAOutcome.PASSED if pw_metrics.get("playwright_checked") else QAOutcome.SKIPPED)
+        if effective_pw_mandatory and pw_outcome != QAOutcome.PASSED:
+            pw_outcome = QAOutcome.FAILED
+            if not pw_errors:
+                err = "Mandatory Playwright render check did not pass."
+                errors.append(err)
+                pw_errors.append(err)
+        checks.append(
+            QACheckResult(
+                name="playwright_render",
+                outcome=pw_outcome,
+                mandatory=effective_pw_mandatory,
+                detail="; ".join(pw_errors or pw_warnings),
+            )
+        )
+    else:
+        if require_playwright is True:
+            err = "Mandatory Playwright render check was disabled."
+            errors.append(err)
+            checks.append(
+                QACheckResult(name="playwright_render", outcome=QAOutcome.FAILED, mandatory=True, detail=err)
+            )
+        else:
+            checks.append(
+                QACheckResult(
+                    name="playwright_render",
+                    outcome=QAOutcome.SKIPPED,
+                    mandatory=False,
+                    detail="Playwright check disabled.",
+                )
+            )
 
+    mandatory_passed = all(c.outcome == QAOutcome.PASSED for c in checks if c.mandatory)
+    passed = len(errors) == 0 and mandatory_passed
     return ValidationResult(
-        passed=len(errors) == 0,
+        passed=passed,
+        outcome=QAOutcome.PASSED if passed else QAOutcome.FAILED,
+        mandatory_passed=mandatory_passed,
         errors=errors,
         warnings=warnings,
         metrics=metrics,
+        checks=checks,
     )
 
 
@@ -769,23 +955,32 @@ def validate_bundle_zip(
     min_code_bytes: int = 1800,
     min_guide_chars: int = 300,
     enable_playwright: bool = True,
+    require_playwright: Optional[bool] = None,
     sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate a venture bundle.zip by verifying integrity, required files, and artifact dir."""
     bundle_path = Path(bundle_path)
     if not bundle_path.exists() or bundle_path.stat().st_size == 0:
+        err = f"Bundle file missing or empty: {bundle_path}"
         return ValidationResult(
             passed=False,
-            errors=[f"Bundle file missing or empty: {bundle_path}"],
+            outcome=QAOutcome.FAILED,
+            mandatory_passed=False,
+            errors=[err],
+            checks=[QACheckResult(name="bundle_zip", outcome=QAOutcome.FAILED, mandatory=True, detail=err)],
         )
 
     try:
         with zipfile.ZipFile(bundle_path, "r") as zf:
             bad_member = zf.testzip()
             if bad_member is not None:
+                err = f"Corrupted member in bundle.zip: {bad_member}"
                 return ValidationResult(
                     passed=False,
-                    errors=[f"Corrupted member in bundle.zip: {bad_member}"],
+                    outcome=QAOutcome.FAILED,
+                    mandatory_passed=False,
+                    errors=[err],
+                    checks=[QACheckResult(name="bundle_zip", outcome=QAOutcome.FAILED, mandatory=True, detail=err)],
                 )
             names = set(zf.namelist())
             missing_errors: List[str] = []
@@ -803,20 +998,37 @@ def validate_bundle_zip(
                     min_guide_chars=min_guide_chars,
                     require_docs=True,
                     enable_playwright=enable_playwright,
+                    require_playwright=require_playwright,
                     sandbox=sandbox,
                 )
     except zipfile.BadZipFile:
+        err = "bundle.zip is corrupted."
         return ValidationResult(
             passed=False,
-            errors=["bundle.zip is corrupted."],
+            outcome=QAOutcome.FAILED,
+            mandatory_passed=False,
+            errors=[err],
+            checks=[QACheckResult(name="bundle_zip", outcome=QAOutcome.FAILED, mandatory=True, detail=err)],
         )
 
     combined_errors = missing_errors + [
         err for err in result.errors if err not in missing_errors
     ]
+    bundle_check = QACheckResult(
+        name="bundle_zip",
+        outcome=QAOutcome.FAILED if missing_errors else QAOutcome.PASSED,
+        mandatory=True,
+        detail="; ".join(missing_errors),
+    )
+    checks = [bundle_check] + list(result.checks)
+    mandatory_passed = all(c.outcome == QAOutcome.PASSED for c in checks if c.mandatory)
+    passed = len(combined_errors) == 0 and mandatory_passed
     return ValidationResult(
-        passed=len(combined_errors) == 0,
+        passed=passed,
+        outcome=QAOutcome.PASSED if passed else QAOutcome.FAILED,
+        mandatory_passed=mandatory_passed,
         errors=combined_errors,
         warnings=result.warnings,
         metrics=result.metrics,
+        checks=checks,
     )

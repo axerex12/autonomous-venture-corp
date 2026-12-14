@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")
     enable_playwright_check: bool = Field(default=True, validation_alias="AVC_ENABLE_PLAYWRIGHT_CHECK")
+    require_playwright_qa: bool = Field(default=False, validation_alias="AVC_REQUIRE_PLAYWRIGHT_QA")
     # NoDecode: a comma list from env/.env reaches _parse_allowed_vendors instead of failing as JSON
     allowed_vendors: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),

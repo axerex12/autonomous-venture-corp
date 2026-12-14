@@ -305,6 +305,7 @@ class DigitalProductPlugin(VenturePlugin):
         growth: GrowthAgent,
         publisher: PolarPublisher | StripePublisher | LemonSqueezyPublisher,
         enable_playwright: bool = True,
+        require_playwright: Optional[bool] = None,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
         storefront_base_url: str = "",
@@ -321,6 +322,7 @@ class DigitalProductPlugin(VenturePlugin):
         self.growth = growth
         self.publisher = publisher
         self.enable_playwright = enable_playwright
+        self.require_playwright = require_playwright
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=publisher.dry_run)
         self.storefront_base_url = storefront_base_url.strip().rstrip("/")
@@ -629,9 +631,15 @@ class DigitalProductPlugin(VenturePlugin):
             result = validate_bundle_zip(
                 Path(venture.bundle_path),
                 enable_playwright=self.enable_playwright,
+                require_playwright=self.require_playwright,
                 sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
+            venture.metadata["validation_summary"] = {
+                "outcome": result.outcome.value,
+                "mandatory_passed": result.mandatory_passed,
+                "checks": [c.model_dump(mode="json") for c in result.checks],
+            }
             return result.passed, result.errors
 
         if venture.artifact_dir and Path(venture.artifact_dir).exists():
@@ -643,9 +651,15 @@ class DigitalProductPlugin(VenturePlugin):
                 Path(venture.artifact_dir),
                 require_docs=require_docs,
                 enable_playwright=self.enable_playwright,
+                require_playwright=self.require_playwright,
                 sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
+            venture.metadata["validation_summary"] = {
+                "outcome": result.outcome.value,
+                "mandatory_passed": result.mandatory_passed,
+                "checks": [c.model_dump(mode="json") for c in result.checks],
+            }
             return result.passed, result.errors
 
         return False, ["Missing bundle_path and artifact_dir."]

@@ -81,6 +81,7 @@ class WildcardExperimentPlugin(VenturePlugin):
         growth: GrowthAgent,
         dry_run: bool = True,
         enable_playwright: bool = True,
+        require_playwright: Optional[bool] = None,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
         checkout_publisher: Optional[PolarPublisher | StripePublisher | LemonSqueezyPublisher] = None,
@@ -93,6 +94,7 @@ class WildcardExperimentPlugin(VenturePlugin):
         self.growth = growth
         self.dry_run = dry_run
         self.enable_playwright = enable_playwright
+        self.require_playwright = require_playwright
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=dry_run)
         self.checkout_publisher = checkout_publisher
@@ -442,9 +444,15 @@ class WildcardExperimentPlugin(VenturePlugin):
                 require_export=False,
                 min_code_bytes=1800,
                 enable_playwright=self.enable_playwright,
+                require_playwright=self.require_playwright,
                 sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
+            venture.metadata["validation_summary"] = {
+                "outcome": result.outcome.value,
+                "mandatory_passed": result.mandatory_passed,
+                "checks": [c.model_dump(mode="json") for c in result.checks],
+            }
             return result.passed, result.errors
 
         if venture.artifact_dir and Path(venture.artifact_dir).exists():
@@ -459,9 +467,15 @@ class WildcardExperimentPlugin(VenturePlugin):
                 min_code_bytes=1800,
                 require_docs=require_docs,
                 enable_playwright=self.enable_playwright,
+                require_playwright=self.require_playwright,
                 sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
+            venture.metadata["validation_summary"] = {
+                "outcome": result.outcome.value,
+                "mandatory_passed": result.mandatory_passed,
+                "checks": [c.model_dump(mode="json") for c in result.checks],
+            }
             return result.passed, result.errors
 
         return False, ["Missing bundle_path and artifact_dir."]

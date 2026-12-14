@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from avc.models import QAOutcome
 
 if TYPE_CHECKING:
     from avc.config import Settings
@@ -21,6 +23,8 @@ class SandboxResult(BaseModel):
     """Structured result of running checks inside an isolated sandbox."""
 
     passed: bool
+    outcome: Optional[QAOutcome] = None
+    mandatory: bool = True
     exit_code: int = 0
     stdout: str = ""
     stderr: str = ""
@@ -29,6 +33,23 @@ class SandboxResult(BaseModel):
     metrics: Dict[str, Any] = Field(default_factory=dict)
     screenshots: List[str] = Field(default_factory=list)
     video_path: str = ""
+
+    @model_validator(mode="after")
+    def _enforce_fail_closed_outcome(self) -> "SandboxResult":
+        if self.outcome is None:
+            if self.passed and self.exit_code == 0 and not self.errors:
+                self.outcome = QAOutcome.PASSED
+            else:
+                self.outcome = QAOutcome.FAILED
+        if self.errors or self.exit_code != 0:
+            if self.outcome == QAOutcome.PASSED:
+                self.outcome = QAOutcome.FAILED
+            self.passed = False
+        elif self.outcome == QAOutcome.PASSED:
+            self.passed = True
+        else:
+            self.passed = False
+        return self
 
 
 class SandboxBackend(Protocol):
@@ -42,6 +63,7 @@ class SandboxBackend(Protocol):
         *,
         record_video: bool = False,
         timeout_seconds: int = 90,
+        mandatory: bool = True,
     ) -> SandboxResult: ...
 
 
@@ -63,9 +85,10 @@ report = {
 try:
     from playwright.sync_api import sync_playwright
 except ImportError as exc:
-    report["warnings"].append(f"Playwright unavailable in sandbox: {exc}")
-    (previews / "sandbox_report.json").write_text(json.dumps(report), encoding="utf-8")
-    raise SystemExit(0)
+    report["errors"].append(f"Playwright unavailable in sandbox: {exc}")
+    report["metrics"]["playwright_available"] = False
+    (previews / "sandbox_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    raise SystemExit(2)
 
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(workspace))
 class QuietServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -162,6 +185,10 @@ try:
             context.close()
         finally:
             browser.close()
+except Exception as exc:
+    report["errors"].append(f"Sandbox Playwright crash: {exc}")
+    (previews / "sandbox_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    raise SystemExit(1)
 finally:
     httpd.shutdown()
 
@@ -231,6 +258,7 @@ class DockerSandbox:
         *,
         record_video: bool = False,
         timeout_seconds: int = 90,
+        mandatory: bool = True,
     ) -> SandboxResult:
         artifact_root = Path(artifact_dir)
         previews_dir = artifact_root / PREVIEW_DIR_NAME
@@ -250,10 +278,21 @@ class DockerSandbox:
                 timeout=timeout_seconds or self.timeout_seconds,
             )
         except Exception as exc:
+            msg = f"Docker sandbox unavailable ({exc}); isolated render check did not run."
+            if mandatory:
+                return SandboxResult(
+                    passed=False,
+                    outcome=QAOutcome.FAILED,
+                    mandatory=True,
+                    exit_code=1,
+                    errors=[msg],
+                )
             return SandboxResult(
-                passed=True,
+                passed=False,
+                outcome=QAOutcome.SKIPPED,
+                mandatory=False,
                 exit_code=1,
-                warnings=[f"Docker sandbox unavailable ({exc}); skipped isolated render check."],
+                warnings=[msg],
             )
         finally:
             if script_path.exists():
@@ -263,18 +302,45 @@ class DockerSandbox:
                     pass
 
         if not report_path.is_file():
+            err_msg = (
+                f"Docker sandbox failed (exit={proc.returncode}): {proc.stderr[:300]}"
+                if proc.returncode != 0
+                else "Docker sandbox did not produce sandbox_report.json."
+            )
             return SandboxResult(
-                passed=proc.returncode == 0,
-                exit_code=proc.returncode,
+                passed=False,
+                outcome=QAOutcome.FAILED,
+                mandatory=mandatory,
+                exit_code=proc.returncode if proc.returncode != 0 else 1,
                 stdout=proc.stdout,
                 stderr=proc.stderr,
-                warnings=["Docker sandbox did not produce sandbox_report.json."] if proc.returncode == 0 else [],
-                errors=[f"Docker sandbox failed (exit={proc.returncode}): {proc.stderr[:300]}"]
-                if proc.returncode != 0
-                else [],
+                errors=[err_msg],
             )
 
-        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(report_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            return SandboxResult(
+                passed=False,
+                outcome=QAOutcome.FAILED,
+                mandatory=mandatory,
+                exit_code=proc.returncode if proc.returncode != 0 else 1,
+                stdout=proc.stdout,
+                stderr=proc.stderr,
+                errors=[f"Docker sandbox produced invalid sandbox_report.json: {exc}"],
+            )
+
+        if not isinstance(payload, dict):
+            return SandboxResult(
+                passed=False,
+                outcome=QAOutcome.FAILED,
+                mandatory=mandatory,
+                exit_code=proc.returncode if proc.returncode != 0 else 1,
+                stdout=proc.stdout,
+                stderr=proc.stderr,
+                errors=["Docker sandbox produced non-object sandbox_report.json."],
+            )
+
         errors = list(payload.get("errors") or [])
         warnings = list(payload.get("warnings") or [])
         metrics = dict(payload.get("metrics") or {})
@@ -285,8 +351,37 @@ class DockerSandbox:
             if local_shot.is_file():
                 screenshots.append(str(local_shot))
 
+        if proc.returncode != 0:
+            errors.append(
+                f"Docker sandbox exited with non-zero code {proc.returncode}"
+                + (f": {proc.stderr[:200]}" if proc.stderr else ".")
+            )
+
+        pw_checked = bool(metrics.get("playwright_checked", False))
+        if not pw_checked and not errors:
+            if mandatory:
+                errors.append("Mandatory Playwright render check did not execute in Docker sandbox.")
+            else:
+                warnings.append("Optional Playwright render check did not execute in Docker sandbox.")
+                return SandboxResult(
+                    passed=False,
+                    outcome=QAOutcome.SKIPPED,
+                    mandatory=False,
+                    exit_code=proc.returncode,
+                    stdout=proc.stdout,
+                    stderr=proc.stderr,
+                    errors=[],
+                    warnings=warnings,
+                    metrics=metrics,
+                    screenshots=screenshots,
+                    video_path=str(payload.get("video_path") or ""),
+                )
+
+        passed = proc.returncode == 0 and len(errors) == 0 and pw_checked
         return SandboxResult(
-            passed=len(errors) == 0,
+            passed=passed,
+            outcome=QAOutcome.PASSED if passed else QAOutcome.FAILED,
+            mandatory=mandatory,
             exit_code=proc.returncode,
             stdout=proc.stdout,
             stderr=proc.stderr,
@@ -325,6 +420,7 @@ class BoatSandbox:
         *,
         record_video: bool = False,
         timeout_seconds: int = 90,
+        mandatory: bool = True,
     ) -> SandboxResult:
         previews_dir = Path(artifact_dir) / PREVIEW_DIR_NAME
         previews_dir.mkdir(parents=True, exist_ok=True)
@@ -344,18 +440,42 @@ class BoatSandbox:
                 encoding="utf-8",
             )
             return SandboxResult(
-                passed=True,
+                passed=False,
+                outcome=QAOutcome.SKIPPED,
+                mandatory=mandatory,
                 warnings=["Boat sandbox dry-run: skipped remote VM execution."],
                 metrics={"playwright_checked": False, "boat_dry_run": True},
             )
         if not self.api_key:
+            msg = "BOAT_API_KEY not configured; Boat sandbox check did not run."
+            if mandatory:
+                return SandboxResult(
+                    passed=False,
+                    outcome=QAOutcome.FAILED,
+                    mandatory=True,
+                    exit_code=1,
+                    errors=[msg],
+                )
             return SandboxResult(
-                passed=True,
-                warnings=["BOAT_API_KEY not configured; skipped Boat sandbox check."],
+                passed=False,
+                outcome=QAOutcome.SKIPPED,
+                mandatory=False,
+                warnings=[msg],
+            )
+        stub_msg = "Boat live VM runner is unimplemented; remote execution did not run."
+        if mandatory:
+            return SandboxResult(
+                passed=False,
+                outcome=QAOutcome.FAILED,
+                mandatory=True,
+                exit_code=1,
+                errors=[stub_msg],
             )
         return SandboxResult(
-            passed=True,
-            warnings=["Boat live VM runner stub: no remote execution performed."],
+            passed=False,
+            outcome=QAOutcome.SKIPPED,
+            mandatory=False,
+            warnings=[stub_msg],
         )
 
 

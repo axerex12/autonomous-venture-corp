@@ -10,6 +10,7 @@ import zipfile
 
 import pytest
 
+from avc.models import QAOutcome
 from avc.validator import (
     ValidationResult,
     check_js_syntax,
@@ -320,11 +321,22 @@ def test_playwright_missing_returns_warning_without_failing(
     assert errors == []
     assert len(warnings) == 1
     assert metrics["playwright_checked"] is False
+    assert metrics["playwright_outcome"] == QAOutcome.SKIPPED.value
 
     res = validate_artifact_dir(app_dir, enable_playwright=True)
     assert res.passed is True
+    assert res.outcome == QAOutcome.PASSED
+    assert res.mandatory_passed is True
     assert res.metrics["playwright_checked"] is False
     assert len(res.warnings) == 1
+    pw_check = next(c for c in res.checks if c.name == "playwright_render")
+    assert pw_check.outcome == QAOutcome.SKIPPED and pw_check.mandatory is False
+
+    res_req = validate_artifact_dir(app_dir, enable_playwright=True, require_playwright=True)
+    assert res_req.passed is False
+    assert res_req.outcome == QAOutcome.FAILED
+    assert res_req.mandatory_passed is False
+    assert any("Mandatory Playwright" in e for e in res_req.errors)
 
 
 def test_playwright_mocked_runtime_checks(

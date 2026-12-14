@@ -53,9 +53,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Optional Playwright Setup (Headless Render QA)
+      - name: Playwright Setup (Headless Render QA)
         run: |
-          pip install playwright && playwright install chromium || true
+          if [ "${{ env.AVC_DRY_RUN }}" = "false" ]; then
+            pip install playwright
+            playwright install chromium
+          else
+            pip install playwright && playwright install chromium || echo "Playwright setup skipped in dry-run"
+          fi
 
       - name: Run Boardroom Sprint
         env:

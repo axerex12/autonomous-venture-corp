@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from avc.config import Settings
+from avc.models import QAOutcome
 from avc.sandbox import PREVIEW_DIR_NAME, BoatSandbox, DockerSandbox, build_sandbox
 
 
@@ -68,7 +69,8 @@ def test_docker_sandbox_run_web_check_parses_report_and_screenshots(tmp_path: Pa
 def test_boat_sandbox_dry_run_makes_zero_network_calls(tmp_path: Path) -> None:
     sb = BoatSandbox(api_key="boat_key", dry_run=True)
     res = sb.run_web_check(tmp_path, record_video=True)
-    assert res.passed is True
+    assert res.passed is False
+    assert res.outcome == QAOutcome.SKIPPED
     audit = json.loads((tmp_path / PREVIEW_DIR_NAME / "boat_dryrun.json").read_text(encoding="utf-8"))
     assert audit["record_video"] is True
 

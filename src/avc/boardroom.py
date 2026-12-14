@@ -1273,6 +1273,9 @@ class BoardroomOrchestrator:
             refresh_token=settings.youtube_refresh_token,
             dry_run=settings.dry_run,
         )
+        require_playwright = bool(
+            settings.require_playwright_qa or (not settings.dry_run and settings.enable_playwright_check)
+        )
         self.registry.register(
             DigitalProductPlugin(
                 state_store=state_store,
@@ -1280,6 +1283,7 @@ class BoardroomOrchestrator:
                 growth=growth,
                 publisher=digital_publisher,
                 enable_playwright=settings.enable_playwright_check,
+                require_playwright=require_playwright,
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
                 storefront_base_url=settings.storefront_base_url,
@@ -1308,6 +1312,7 @@ class BoardroomOrchestrator:
                 growth=growth,
                 dry_run=settings.dry_run,
                 enable_playwright=settings.enable_playwright_check,
+                require_playwright=require_playwright,
                 github_repo_slug=settings.github_repo_slug,
                 promo_publisher=self.promo_publisher,
                 checkout_publisher=digital_publisher,
@@ -2173,6 +2178,14 @@ class BoardroomOrchestrator:
         cited = self._cited_capability_numbers(venture)
         if cited and not set(cited) <= set(record.get("capabilities_verified") or []):
             return "QA approval does not verify all promised capabilities"
+        val_summary = venture.metadata.get("validation_summary")
+        if isinstance(val_summary, dict):
+            if val_summary.get("mandatory_passed") is False:
+                return "mandatory static/sandbox QA checks did not pass"
+            if not self.settings.dry_run and self.settings.enable_playwright_check:
+                for chk in val_summary.get("checks") or []:
+                    if isinstance(chk, dict) and chk.get("name") == "playwright_render" and chk.get("outcome") != "PASSED":
+                        return f"mandatory Playwright render check did not pass ({chk.get('outcome')})"
         return ""
 
     def _publish_or_request_secrets(
