@@ -34,8 +34,8 @@
 | 2.3 | State schema versioning, migrations & corruption recovery | Branch setup | `src/avc/migrations.py` with `CURRENT_STATE_SCHEMA_VERSION = 2`, atomic idempotent `migrate_state_dir`, `validate_state_dir`, `quarantine_corrupted_file`, fail-closed `CorruptedLedgerError`; `migrations.py` in `IMMUTABLE_EXACT_FILES` | `VERIFIED` |
 | 2.4 | LLM telemetry & fixed offline benchmark | 2.1 | `ProviderTelemetry` on OpenAI-compatible, Gemini, Mock, and `MultiProviderLLMClient`; `src/avc/llm_benchmark.py` + `avc benchmark --mock-llm`; local isolation preserved | `VERIFIED` |
 | 2.5 | Reproducible builds, lockfile & Python version docs | 2.4 | `requirements.lock` pinned for cross-platform runtime deps; `pyproject.toml` Python 3.11/3.12 classifiers; `deploy/Dockerfile` uses `requirements.lock` + `HEALTHCHECK`; `BUILD_AND_DEPLOY.md` written | `VERIFIED` |
-| 2.6 | Deployment reliability, sprint process locking & health checks | 2.3, 2.5 | `src/avc/locking.py` (`SprintProcessLock`), `avc health` & `avc migrate` CLI, `avc sprint` lock protection (`skipped_locked`), `docker-compose.yml` & `systemd` hardened, `locking.py` immutable, CI updated | `IN_PROGRESS` |
-| 2.7 | Final verification, independent review & Mission 2 report | 2.1–2.6 | All Mission 2 + full pytest suite pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_2_REPORT.md` written | `NOT_STARTED` |
+| 2.6 | Deployment reliability, sprint process locking & health checks | 2.3, 2.5 | `src/avc/locking.py` (`SprintProcessLock`), `avc health` & `avc migrate` CLI, `avc sprint` lock protection (`skipped_locked`), `docker-compose.yml` & `systemd` hardened, `locking.py` immutable, CI updated | `VERIFIED` |
+| 2.7 | Final verification, independent review & Mission 2 report | 2.1–2.6 | All Mission 2 + full pytest suite pass, `compileall` clean, CLI smoke tests pass, independent reviewer audit resolved, `MISSION_2_REPORT.md` written | `IN_PROGRESS` |
 
 ---
 

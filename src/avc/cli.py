@@ -15,6 +15,8 @@ from avc.config import Settings
 from avc.dryrun import isolate_dry_run_storage
 from avc.llm import LocalLLMUnavailable, MockLLMClient, build_free_llm_pool
 from avc.llm_benchmark import run_llm_benchmark
+from avc.locking import SprintProcessLock
+from avc.migrations import CorruptedLedgerError, migrate_state_dir, validate_state_dir
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
 from avc.research import MarketResearchScraper
@@ -181,6 +183,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_bench.add_argument("--mock-llm", action="store_true", help="Benchmark the deterministic offline mock LLM.")
     p_bench.add_argument("--json", action="store_true", help="Print benchmark report as JSON.")
 
+    sub.add_parser("health", help="Validate config, state files, treasury reconciliation, and sprint lock.")
+
+    p_migrate = sub.add_parser("migrate", help="Migrate state directory to the current schema version.")
+    p_migrate.add_argument("--no-backup", action="store_true", help="Skip creating pre-migration backup files.")
+
     args = parser.parse_args(argv)
 
     if args.command == "sprint":
@@ -191,7 +198,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         except LocalLLMUnavailable as exc:
             print(f"LOCAL LLM PRE-FLIGHT FAILED: {exc}", file=sys.stderr)
             return 2
-        sprint = orchestrator.run_sprint()
+        lock = SprintProcessLock(settings.resolved_state_dir)
+        if not lock.acquire(blocking=False):
+            print(
+                f"[sprint] status=skipped_locked | Another sprint is already running (lock: {lock.lock_path})"
+            )
+            return 3
+        try:
+            sprint = orchestrator.run_sprint()
+        finally:
+            lock.release()
         print(f"[{sprint.sprint_id}] status={sprint.status} | {sprint.outcome_summary}")
         if settings.dry_run:
             _print_dry_run_report(settings, sprint, getattr(orchestrator.llm, "preflight", None))
@@ -322,6 +338,36 @@ def main(argv: Optional[List[str]] = None) -> int:
         scraper = MarketResearchScraper()
         digest = scraper.gather_digest()
         print(digest.to_prompt_text())
+        return 0
+
+    if args.command == "health":
+        validation = validate_state_dir(state_store.state_dir)
+        try:
+            reconciliation = treasury.reconcile()
+        except Exception as exc:  # noqa: BLE001
+            reconciliation = {"healthy": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+        lock_status = SprintProcessLock.inspect(state_store.state_dir)
+        healthy = bool(validation.healthy and reconciliation.get("healthy", True) and not lock_status.stale)
+        payload = {
+            "healthy": healthy,
+            "dry_run": settings.dry_run,
+            "schema_version": validation.schema_version,
+            "target_schema_version": validation.target_version,
+            "files_checked": validation.files_checked,
+            "issues": [i.model_dump(mode="json") for i in validation.issues],
+            "treasury": reconciliation,
+            "sprint_lock": lock_status.model_dump(mode="json"),
+        }
+        print(json.dumps(payload, indent=2))
+        return 0 if healthy else 1
+
+    if args.command == "migrate":
+        try:
+            res = migrate_state_dir(state_store.state_dir, backup=not args.no_backup)
+        except (CorruptedLedgerError, ValueError) as exc:
+            print(json.dumps({"migrated": False, "error": str(exc)}, indent=2), file=sys.stderr)
+            return 1
+        print(res.model_dump_json(indent=2))
         return 0
 
     if args.command == "benchmark":

@@ -42,18 +42,18 @@ jobs:
 
       - name: Package import & config validation
         run: |
-          python -c "import avc, avc.cli, avc.config, avc.boardroom, avc.sandbox, avc.validator, avc.treasury, avc.state, avc.dryrun, avc.self_improve, avc.dashboard_public, avc.publishing; from avc.config import Settings; assert Settings(_env_file=None).dry_run is True"
+          python -c "import avc, avc.cli, avc.config, avc.boardroom, avc.sandbox, avc.validator, avc.treasury, avc.state, avc.dryrun, avc.self_improve, avc.dashboard_public, avc.publishing, avc.interfaces, avc.migrations, avc.locking, avc.llm_benchmark, avc.orchestration.demand_gate, avc.orchestration.sprint_context; from avc.config import Settings; assert Settings(_env_file=None).dry_run is True"
           python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/workflows').glob('*.y*ml')]"
 
       - name: Static analysis (ruff)
         run: ruff check --select E9,F63,F7,F82 src tests
 
       - name: Type checking (mypy core safety modules)
-        run: mypy --ignore-missing-imports src/avc/sandbox.py src/avc/treasury.py src/avc/state.py src/avc/dryrun.py src/avc/self_improve.py src/avc/dashboard_public.py src/avc/publishing.py src/avc/ventures/polar.py
+        run: mypy --ignore-missing-imports src/avc/sandbox.py src/avc/treasury.py src/avc/state.py src/avc/dryrun.py src/avc/self_improve.py src/avc/dashboard_public.py src/avc/publishing.py src/avc/ventures/polar.py src/avc/interfaces.py src/avc/migrations.py src/avc/locking.py src/avc/llm_benchmark.py src/avc/orchestration/demand_gate.py src/avc/orchestration/sprint_context.py
 
       - name: Critical safety regression tests
         run: |
-          pytest -q tests/test_dry_run_safety.py tests/test_workflow_safety.py tests/test_workflow_triggers.py tests/test_ci_workflow.py tests/test_sandbox_runner.py tests/test_sandbox_fail_closed.py tests/test_validator.py tests/test_treasury.py tests/test_treasury_concurrency.py tests/test_public_dashboard_security.py tests/test_sprint_metrics.py tests/test_recoverable_publishing.py tests/test_revenue_sync.py tests/test_gate_integrity.py tests/test_v3_self_improve_and_deep_think.py
+          pytest -q tests/test_dry_run_safety.py tests/test_workflow_safety.py tests/test_workflow_triggers.py tests/test_ci_workflow.py tests/test_sandbox_runner.py tests/test_sandbox_fail_closed.py tests/test_validator.py tests/test_treasury.py tests/test_treasury_concurrency.py tests/test_public_dashboard_security.py tests/test_sprint_metrics.py tests/test_recoverable_publishing.py tests/test_revenue_sync.py tests/test_gate_integrity.py tests/test_v3_self_improve_and_deep_think.py tests/test_interfaces.py tests/test_orchestration_extraction.py tests/test_state_migrations.py tests/test_llm_telemetry_and_benchmark.py tests/test_deployment_and_locking.py
 
       - name: Full test suite
         run: pytest -q
@@ -61,6 +61,8 @@ jobs:
       - name: Offline dry-run smoke test
         run: |
           TMP_DRY=$(mktemp -d)
+          AVC_STATE_DIR="$TMP_DRY/state" AVC_DOCS_DIR="$TMP_DRY/docs" avc health
+          AVC_STATE_DIR="$TMP_DRY/state" AVC_DOCS_DIR="$TMP_DRY/docs" avc benchmark --mock-llm --json
           AVC_DRY_RUN_DIR="$TMP_DRY" avc sprint --dry-run --mock-llm
           rm -rf "$TMP_DRY"
 
