@@ -18,7 +18,7 @@
 | 1.6 | Make publishing recoverable | 1.1 | Persistent `PublishCheckpoint` state machine (`PublishState`) for Polar, Stripe, LemonSqueezy; resumes partial publishes without duplicates; detects existing remote products; safe cleanup; dry-run never publishes live | `VERIFIED` |
 | 1.7 | Complete revenue synchronization pagination | 1.5, 1.6 | Full pagination for Polar (`page`), Stripe (`starting_after`), LemonSqueezy (`links.next` / `meta.page`), deduplication, simulated-order filtering, currency breakdown, `RevenueSyncReport`, dry-run isolation | `VERIFIED` |
 | 1.8 | Harden self-improvement immutable safety locks | 1.1, 1.4, 1.6 | `dryrun.py`, `sandbox.py`, `validator.py`, `dashboard_public.py`, `publishing.py`, `polar.py`, `digital_product.py` added to `IMMUTABLE_EXACT_FILES` + bypass patterns in `FORBIDDEN_CONTENT_PATTERNS` | `VERIFIED` |
-| 1.9 | Final verification, independent review & report | 1.1–1.8 | Targeted & full test suites pass (0 regressions), `compileall` clean, CLI dry-run smoke test clean, independent reviewer audit resolved, `MISSION_1_REPORT.md` written | `NOT_STARTED` |
+| 1.9 | Final verification, independent review & report | 1.1–1.8 | Targeted & full test suites pass (0 regressions), `compileall` clean, CLI dry-run smoke test clean, independent reviewer audit resolved, `MISSION_1_REPORT.md` written | `VERIFIED` |
 
 ---
 

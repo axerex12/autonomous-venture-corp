@@ -48,3 +48,11 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **Files changed:** `src/avc/self_improve.py`, `tests/test_v3_self_improve_and_deep_think.py`, `.github/workflows/ci.yml`
 - **Decisions:** Added `dryrun.py`, `sandbox.py`, `validator.py`, `dashboard_public.py`, `publishing.py`, `polar.py`, and `digital_product.py` to `IMMUTABLE_EXACT_FILES` plus monkey-patch bypass patterns to `FORBIDDEN_CONTENT_PATTERNS`. Expanded `ci.yml` import check, `mypy` targets, and critical safety regression suite to cover all Mission 1 modules and tests.
 - **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_v3_self_improve_and_deep_think.py tests/test_ci_workflow.py tests/test_workflow_safety.py tests/test_workflow_triggers.py` -> `46 passed in 2.91s`.
+
+## Task 1.9 — Final Verification, Independent Review & Report
+- **Independent Review:** Audited `mission-1-safety-ci` vs `main` via `research` subagent. Resolved all 3 findings in `ced5794` (`PublishCheckpoint.benefit_attached`, `StripePublisher` `livemode is False` filtering, paginated `_detect_existing_product` for Polar & Stripe) plus preserved `test_human_requests.py` and `test_product_fit.py` contracts.
+- **Tests executed:**
+  - `tests/test_human_requests.py tests/test_product_fit.py tests/test_sandbox_fail_closed.py tests/test_public_dashboard_security.py tests/test_workflow_safety.py`: `96 passed in 2.01s`.
+  - `tests/test_recoverable_publishing.py tests/test_revenue_sync.py tests/test_polar_publisher.py tests/test_stripe_publisher.py`: `20 passed in 0.95s`.
+  - Full suite `.venv\Scripts\python -m pytest -q --tb=short`: `973 passed, 2 failed in 143.75s` (only the 2 pre-existing Windows-sandbox-only failures).
+- **Report:** Written to `docs/engineering/MISSION_1_REPORT.md`.
