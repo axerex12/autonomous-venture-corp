@@ -14,6 +14,20 @@ def _make_happy_transport(captured_headers: list[httpx.Headers] | None = None) -
             captured_headers.append(request.headers)
 
         url = str(request.url)
+        if "hn.algolia.com" in url and "query=" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "hits": [
+                        {
+                            "title": "Ask HN: Is there a tool that tracks unpaid invoices?",
+                            "objectID": "201",
+                            "points": 12,
+                            "story_text": "I would pay for this today.",
+                        }
+                    ]
+                },
+            )
         if "hn.algolia.com" in url:
             return httpx.Response(
                 200,
@@ -145,6 +159,12 @@ def _make_happy_transport(captured_headers: list[httpx.Headers] | None = None) -
   </channel>
 </rss>"""
             return httpx.Response(200, text=rss_xml)
+        if "api.github.com/search/issues" in url:
+            return httpx.Response(200, json={"items": []})
+        if "api.stackexchange.com" in url:
+            return httpx.Response(200, json={"items": []})
+        if "lobste.rs" in url:
+            return httpx.Response(200, json=[])
 
         return httpx.Response(404, text="not found")
 
@@ -161,8 +181,11 @@ def test_gather_digest_all_five_sources_and_dedup() -> None:
     digest = scraper.gather_digest()
 
     assert digest.sources_succeeded == [
+        "pain_search",
+        "pain_github",
+        "pain_stackexchange",
+        "pain_lobsters",
         "hacker_news",
-        "reddit",
         "github_trending",
         "product_hunt",
         "google_trends",
@@ -173,9 +196,14 @@ def test_gather_digest_all_five_sources_and_dedup() -> None:
     titles = [item.title for item in digest.items]
     # Duplicate "Show HN: Offline-first invoice generator" from r/SideProject should be removed
     assert titles.count("Show HN: Offline-first invoice generator") == 1
-    assert len(digest.items) == 7
+    assert len(digest.items) == 6  # pain 1 + HN 2 + GitHub, Product Hunt, Trends; Reddit no longer a default source
 
-    hn_ask = next(i for i in digest.items if i.title.startswith("Ask HN:"))
+    pain = digest.items[0]
+    assert pain.source == "pain_search"
+    assert pain.url == "https://news.ycombinator.com/item?id=201"
+    assert pain.summary == "I would pay for this today."
+
+    hn_ask = next(i for i in digest.items if i.source == "hacker_news" and i.title.startswith("Ask HN:"))
     assert hn_ask.url == "https://news.ycombinator.com/item?id=102"
     assert hn_ask.score == 42
 
@@ -185,9 +213,7 @@ def test_gather_digest_all_five_sources_and_dedup() -> None:
     assert "show_hn" in hn_show.tags
     assert "author_dev" not in hn_show.tags
 
-    reddit_freelance = next(i for i in digest.items if "Proposal follow-up" in i.title)
-    assert reddit_freelance.url == "https://www.reddit.com/r/freelance/comments/xyz/proposal/"
-    assert reddit_freelance.tags == ["r/freelance"]
+    assert not any(i.source == "reddit" for i in digest.items)  # 403 Blocked unauthenticated
 
     gh = next(i for i in digest.items if i.source == "github_trending")
     assert gh.title == "acme/micro-crm"
@@ -259,8 +285,8 @@ def test_partial_source_failure_resilience() -> None:
     scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
     digest = scraper.gather_digest()
 
-    assert set(digest.sources_failed.keys()) == {"hacker_news", "reddit"}
-    assert digest.sources_succeeded == ["github_trending", "product_hunt", "google_trends"]
+    assert set(digest.sources_failed.keys()) == {"pain_search", "pain_stackexchange", "pain_lobsters", "hacker_news"}
+    assert digest.sources_succeeded == ["pain_github", "github_trending", "product_hunt", "google_trends"]
     assert len(digest.items) == 1
     assert digest.items[0].title == "ok/repo"
 
@@ -288,8 +314,10 @@ def test_empty_and_malformed_xml_json_handling() -> None:
     scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
     digest = scraper.gather_digest()
 
-    assert digest.sources_succeeded == ["hacker_news", "github_trending"]
-    assert set(digest.sources_failed.keys()) == {"reddit", "product_hunt", "google_trends"}
+    # pain_search answered with zero hits: "empty", which is not the same as unavailable
+    assert digest.sources_succeeded == ["pain_search", "pain_github", "hacker_news", "github_trending"]
+    assert digest.source_status["pain_search"] == "empty"
+    assert set(digest.sources_failed.keys()) == {"pain_stackexchange", "pain_lobsters", "product_hunt", "google_trends"}
     assert digest.items == []
 
 
@@ -336,3 +364,100 @@ def test_to_prompt_text_formatting_and_limits() -> None:
     assert "GH Repo 2" not in text
     assert "Unavailable sources: reddit" in text
     assert digest.to_prompt_text(max_items=0) == "No live market signals available."
+
+
+def test_fetch_reddit_still_parses_when_called_directly() -> None:
+    scraper = MarketResearchScraper(transport=_make_happy_transport())
+    with httpx.Client(transport=_make_happy_transport()) as client:
+        items = scraper.fetch_reddit(client)
+    reddit_freelance = next(i for i in items if "Proposal follow-up" in i.title)
+    assert reddit_freelance.url == "https://www.reddit.com/r/freelance/comments/xyz/proposal/"
+    assert reddit_freelance.tags == ["r/freelance"]
+
+
+def test_pain_search_adds_replies_from_busiest_threads_as_own_records() -> None:
+    # replies are where a second person says "same here": each becomes its own record, by its own author
+    import avc.research as research
+
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        gets.append(url)
+        if "/items/301" in url:
+            return httpx.Response(200, json={"id": 301, "type": "story", "children": [
+                {"id": 311, "type": "comment", "author": "bob", "text": "<p>Same here, my invoices go unpaid.</p>",
+                 "children": [{"id": 312, "type": "comment", "author": "cy", "text": "Me too.", "children": [
+                     {"id": 313, "type": "comment", "author": "dee", "text": "Too deep to keep."}]}]},
+                {"id": 314, "type": "comment", "author": "eve", "text": ""},
+            ]})
+        if "/items/" in url:
+            return httpx.Response(500)
+        if "query=" in url:
+            return httpx.Response(200, json={"hits": [
+                {"title": "Ask HN: Is there a tool that chases unpaid invoices?", "objectID": "301",
+                 "author": "al", "story_text": "I lose hours chasing invoices.", "num_comments": 40},
+                {"title": "Ask HN: Quiet thread", "objectID": "302", "author": "zed", "num_comments": 2},
+                {"title": "Ask HN: Is there a tool for broken builds?", "objectID": "303", "author": "yo",
+                 "num_comments": 9},
+                {"title": "Ask HN: What is your setup?", "objectID": "304", "author": "xi", "num_comments": 700,
+                 "story_text": "Curious how people work these days."},  # a survey: busiest, but never followed
+            ]})
+        return httpx.Response(404)
+
+    scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        items = scraper.fetch_pain_signals(client)
+    replies = [i for i in items if "comment" in i.tags]
+    assert [(r.source_id, r.author, r.title) for r in replies] == [("hn-311", "bob", ""), ("hn-312", "cy", "")]
+    assert replies[0].summary == "Same here, my invoices go unpaid."
+    assert all("query:thread hn-301" in r.tags for r in replies)
+    thread_gets = [u for u in gets if "/items/" in u]
+    assert len(thread_gets) == 2  # 302: too few comments; 303 failed; 304 survey
+    assert any("thread 303" in e for e in scraper.partial_errors["pain_search"])
+
+    digest = LiveMarketDigest(source_status={"pain_search": "ok"}, items=items)
+    assert {"hn-311", "hn-312"} <= set(digest.evidence_sources())
+    assert "(a reply under thread hn-301, by its own author) [hn-311#s1] Same here" in digest.to_prompt_text()
+
+
+def test_gather_digest_keeps_title_less_replies() -> None:
+    reply = MarketSignalItem(source="pain_search", title="", summary="Same problem here.",
+                             url="https://news.ycombinator.com/item?id=9", author="bob")
+    scraper = MarketResearchScraper(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+    scraper.fetch_pain_signals = lambda client: [reply, reply.model_copy()]  # type: ignore[method-assign]
+    digest = scraper.gather_digest()
+    assert [i.source_id for i in digest.items] == ["hn-9"]
+
+
+def test_reply_fetch_caps_threads_and_replies_and_drops_a_malformed_thread_only() -> None:
+    import avc.research as research
+
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        gets.append(url)
+        if "/items/500" in url:  # busiest: 100 replies, only THREAD_MAX_REPLIES kept
+            return httpx.Response(200, json={"id": 500, "children": [
+                {"id": 1000 + n, "type": "comment", "author": f"u{n}", "text": f"I need this too, case {n}."}
+                for n in range(100)]})
+        if "/items/501" in url:  # malformed: children is not a list
+            return httpx.Response(200, json={"id": 501, "children": [
+                {"id": 2000, "type": "comment", "author": "a", "text": "ok", "children": 7}]})
+        if "/items/" in url:
+            return httpx.Response(200, json={"id": 1, "children": []})
+        return httpx.Response(200, json={"hits": [
+            {"title": f"Ask HN: Is there a tool for thing {n}?", "objectID": str(500 + n), "author": f"op{n}",
+             "num_comments": 100 - n} for n in range(4)] + [
+            {"title": "Ask HN: Is there a tool for odd ids?", "objectID": "../x", "author": "odd", "num_comments": 999}]})
+
+    scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        items = scraper.fetch_pain_signals(client)
+    thread_gets = sorted({u.rsplit("/", 1)[1] for u in gets if "/items/" in u})
+    assert thread_gets == ["500", "501", "502"] and research.THREAD_FETCHES == 3  # 503 is 4th; "../x" never fetched
+    replies = [i for i in items if "comment" in i.tags]
+    assert len(replies) == research.THREAD_MAX_REPLIES == 80
+    assert any("thread 501" in e for e in scraper.partial_errors["pain_search"])
+    assert sum("ask_hn" in i.tags for i in items) == 5 * 5  # every post kept despite the malformed thread

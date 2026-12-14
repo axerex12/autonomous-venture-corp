@@ -309,8 +309,13 @@ def test_boardroom_specialist_hiring_and_reinvestment_e2e(tmp_path: Path, monkey
             "spend_purpose": "Upgrade to Gemini 2.5 Pro",
         }
     )
+    # Reinvestment is a financial action: dry-run refuses it, so this sprint runs live (tmp dirs, Telegram patched)
     orch2 = BoardroomOrchestrator(
-        settings=settings, state_store=store, llm=llm_reinvest, treasury=treasury, telegram=telegram
+        settings=settings.model_copy(update={"dry_run": False}),
+        state_store=store,
+        llm=llm_reinvest,
+        treasury=treasury,
+        telegram=telegram,
     )
     sent_alerts: list[str] = []
     with (

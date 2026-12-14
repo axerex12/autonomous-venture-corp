@@ -23,6 +23,7 @@ from avc.models import (
 from avc.state import StateStore
 from avc.ventures.base import VenturePlugin
 from avc.ventures.digital_product import LemonSqueezyPublisher, StripePublisher
+from avc.ventures.polar import PolarPublisher
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +136,7 @@ class ShortVideoPlugin(VenturePlugin):
         builder: BuilderAgent,
         growth: GrowthAgent,
         publisher: YouTubePublisher,
-        checkout_publisher: Optional[StripePublisher | LemonSqueezyPublisher] = None,
+        checkout_publisher: Optional[PolarPublisher | StripePublisher | LemonSqueezyPublisher] = None,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
@@ -149,6 +150,8 @@ class ShortVideoPlugin(VenturePlugin):
             return False
         if pub.dry_run:
             return True
+        if isinstance(pub, PolarPublisher):
+            return bool(pub.access_token)
         if isinstance(pub, StripePublisher):
             return bool(pub.secret_key)
         return bool(getattr(pub, "api_key", "") and getattr(pub, "store_id", ""))

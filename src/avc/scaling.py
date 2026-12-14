@@ -192,6 +192,9 @@ class CompanyScaler:
                     )
                     notes.append(f"Hired specialist {hire_name} [{stage.value}]")
 
+        if decision.new_use_gemini_free is not None and decision.new_use_gemini_free != config.use_gemini_free:
+            config.use_gemini_free = decision.new_use_gemini_free
+            notes.append(f"LLM choice: Gemini free tier {'on' if config.use_gemini_free else 'off'} from the next sprint")
         return notes
 
     def apply_inline_roster_changes(
@@ -202,6 +205,7 @@ class CompanyScaler:
             decision.fire_specialist_name.strip()
             or decision.retire_specialist_name.strip()
             or decision.hire_specialist_name.strip()
+            or decision.new_use_gemini_free is not None
         ):
             return self.load(), []
 

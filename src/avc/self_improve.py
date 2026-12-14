@@ -53,7 +53,9 @@ SECRET_AUTH_PATH_MARKERS = (
 
 FORBIDDEN_CONTENT_PATTERNS = (
     re.compile(r"\.env\b", re.IGNORECASE),
-    re.compile(r"GEMINI_API_KEY|STRIPE_SECRET_KEY|TELEGRAM_BOT_TOKEN|GITHUB_TOKEN|LEMONSQUEEZY_API_KEY"),
+    re.compile(
+        r"GEMINI_API_KEY|STRIPE_SECRET_KEY|TELEGRAM_BOT_TOKEN|GITHUB_TOKEN|LEMONSQUEEZY_API_KEY|POLAR_ACCESS_TOKEN|BOAT_API_KEY|MODAL_AUTH_TOKEN|HASHNODE_API_TOKEN"
+    ),
     re.compile(r"TreasuryManager\s*\.\s*(authorize_spend|balance_cents)\s*="),
     re.compile(r"TelegramController\s*\.\s*process_updates\s*="),
     re.compile(r"validate_proposed_files\s*="),

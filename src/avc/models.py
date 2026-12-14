@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 
 def utc_now() -> datetime:
@@ -26,6 +26,8 @@ class VentureType(str, Enum):
     DIGITAL_PRODUCT = "digital_product"
     SHORT_VIDEO = "short_video"
     WILDCARD_EXPERIMENT = "wildcard_experiment"
+    ECOSYSTEM_PACK = "ecosystem_pack"
+    MICRO_SAAS = "micro_saas"
 
 
 class VentureStatus(str, Enum):
@@ -109,6 +111,7 @@ class CompanyConfig(BaseModel):
     smart_model_daily_cap_override: Optional[int] = Field(default=None, ge=0, le=500)
     colab_cu_monthly_budget: float = Field(default=200.0, ge=50.0, le=2000.0)
     gemini_prepaid_cents: int = Field(default=0, ge=0)
+    use_gemini_free: bool = False  # local backend: the CEO's choice, from the next sprint (owner, 2026-12-14)
     colab_prepaid_cents: int = Field(default=0, ge=0)
     runpod_credit_cents: int = Field(default=0, ge=0)
     specialists: List[SpecialistAgentConfig] = Field(default_factory=list)
@@ -138,6 +141,7 @@ class BoardroomDecision(BaseModel):
         "update_company_config",
         "self_improve",
         "request_deep_think",
+        "run_growth_experiment",
         "kill_venture",
         "request_human_help",
         "hold_and_monitor",
@@ -146,6 +150,15 @@ class BoardroomDecision(BaseModel):
     target_venture_id: Optional[str] = None
     title: str = ""
     thesis: str = ""
+    # the demand gate checks each source's problem against ONLY these; a launch without concrete ones is postponed
+    product_capabilities: List[str] = Field(
+        default_factory=list,
+        description=(
+            "For launch_venture: 2-6 concrete things the product itself does, each one action on one thing "
+            "(e.g. 'finds the escalation email of a named manager at a company'). Vague claims such as "
+            "'helps users solve problems' do not count, and the product is judged on these alone."
+        ),
+    )
     price_cents: int = Field(default=900, ge=0)
     spend_vendor: Optional[str] = None
     spend_amount_cents: int = Field(default=0, ge=0)
@@ -163,6 +176,7 @@ class BoardroomDecision(BaseModel):
     fire_specialist_name: str = ""
     new_max_active_ventures: Optional[int] = None
     new_model_tier: Optional[ModelTier] = None
+    new_use_gemini_free: Optional[bool] = None
     improve_title: str = ""
     improve_goal: str = ""
     improve_target_files: List[str] = Field(default_factory=list)
@@ -171,11 +185,19 @@ class BoardroomDecision(BaseModel):
     rationale: str = ""
 
 
+class CapabilityVerification(BaseModel):
+    number: int = Field(ge=1)
+    capability: str = ""
+    implemented: bool
+    evidence: str = ""
+
+
 class QAReviewResult(BaseModel):
     approved: bool
     score: int = Field(ge=0, le=100)
     policy_violations: List[str] = Field(default_factory=list)
     blocking_issues: List[str] = Field(default_factory=list)
+    capability_checks: List[CapabilityVerification] = Field(default_factory=list)
     feedback: str = ""
 
 
@@ -243,7 +265,7 @@ class SprintMeeting(BaseModel):
     sprint_id: str
     started_at: datetime = Field(default_factory=utc_now)
     finished_at: Optional[datetime] = None
-    status: Literal["completed", "paused", "skipped_budget", "error"] = "completed"
+    status: Literal["completed", "paused", "skipped_budget", "deadline", "error", "local_llm_error"] = "completed"
     research_brief: str = ""
     messages: List[BoardroomMessage] = Field(default_factory=list)
     decision: Optional[BoardroomDecision] = None
@@ -251,14 +273,174 @@ class SprintMeeting(BaseModel):
     outcome_summary: str = ""
     llm_calls_used: int = 0
     market_signals: List[Dict[str, Any]] = Field(default_factory=list)
+    # source -> "ok" | "empty" | "partial: ..." | "unavailable: ..."; empty dict = research did not run
+    research_sources: Dict[str, str] = Field(default_factory=dict)
+    # every fetched pain_search record, full text, so launch evidence can be audited later
+    evidence_records: List[Dict[str, Any]] = Field(default_factory=list)
     repair_passes: int = 0
     model_usage: Dict[str, int] = Field(default_factory=dict)
+    # LLM provider calls that failed this sprint: provider, error type, message, taken out of rotation
+    provider_failures: List[Dict[str, Any]] = Field(default_factory=list)
+    # dry-run only: external or public actions that were skipped and would have happened live
+    dry_run_actions: List[str] = Field(default_factory=list)
     events: List[AgentEvent] = Field(default_factory=list)
+
+
+class PainQuoteClaim(BaseModel):
+    """A model-proposed pain sentence, by id only. AVC looks the sentence up in the fetched record and copies
+    its exact text itself; any text or URL the model adds is ignored."""
+
+    source_id: str = Field(default="", description="The id of a fetched pain_search record, e.g. hn-123. Never a URL.")
+    sentence_id: str = Field(default="", description="The id of one sentence of that record, e.g. hn-123#s2 (or hn-123#t for its title).")
+    why_unmet_need: str = Field(default="", description="One short line: what problem or wish of the author this sentence states.")
+    demand_type: str = Field(
+        default="",
+        description=(
+            "What the WHOLE post is: unresolved_problem (author has it now, no fix yet), recurring_workaround "
+            "(author repeats a slow manual fix), weak_wish, question_or_survey, announcement_or_solved (author built "
+            "or found the fix), promotion, personal_story. If unsure: weak_wish."
+        ),
+    )
+
+
+class ProblemVerdict(BaseModel):
+    """The cross-source judge's own reading of one author's original record. Never evidence by itself.
+    No per-author decision here: a judge that decided first stopped comparing (Stage 7H.4), so membership in the
+    shared need is answered last, in ProblemMatchJudgement.authors_with_shared_need."""
+
+    sentence_id: str = ""
+    evidence: str = Field(default="", description="Words copied exactly from this sentence that state the problem.")
+    actor: str = Field(default="", description="Who has the problem, by role (e.g. the account owner).")
+    task: str = Field(default="", description="What this author is trying to accomplish.")
+    desired_outcome: str = Field(default="", description="The result this author actually wants.")
+    obstacle: str = Field(default="", description="What prevents that result.")
+    manifestation: str = Field(default="", description="How the obstacle shows up in this author's case.")
+
+
+class ProblemMatchJudgement(BaseModel):
+    """Independent check that qualified sentences from different people state ONE specific unmet need. Fields are
+    in answer order: each author's problem, the differences and why they matter, the comparisons, the relation,
+    and only then which authors have the need. Task and wanted result decide; the obstacle and its manifestation
+    are supporting evidence, since different mechanisms can block the same need. Whether a product solves the
+    need is NOT asked here: the per-author product-fit judge decides that separately."""
+
+    authors: List[ProblemVerdict] = Field(default_factory=list)
+    manifestation_differences: str = Field(default="", description="How the authors' cases differ, if at all.")
+    differences_explanation: str = Field(
+        default="", description="Why those differences do or do not change what each author needs."
+    )
+    # the gate needs yes on same_task and same_desired_outcome, and same_specific_need (missing = unclear)
+    same_task: Literal["yes", "no", "unclear"] = "unclear"
+    same_desired_outcome: Literal["yes", "no", "unclear"] = "unclear"
+    same_obstacle: Literal["yes", "no", "unclear"] = "unclear"  # supporting only: kept for the audit
+    # required: a reply without it (or with another word) fails validation, and the gate postpones
+    relation: Literal["same_specific_need", "related_but_distinct", "different_problem", "insufficient_evidence"]
+    shared_problem: str = Field(
+        default="", description="The one specific unmet need the authors share (task and wanted result), or empty."
+    )
+    authors_with_shared_need: List[str] = Field(default_factory=list)
+
+
+class SourceQualification(BaseModel):
+    """One cited sentence, classified on its own by an independent call before any comparison. Facts about the whole
+    post come FIRST (a model that has already said "unresolved" stops reporting what contradicts it), then the
+    category, then the author's problem. Strict: extra keys or other category words fail validation, and that
+    source is not counted. AVC decides eligibility from all of it and checks the copied words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: StrictStr
+    built_or_offers_evidence: StrictStr = Field(
+        description="Words copied from the post where its author says they made, built, launched, sell or offer "
+        "something for this problem; empty if none."
+    )
+    solved_evidence: StrictStr = Field(
+        description="Words copied from the post saying the author's problem is solved or a fix already works; "
+        "empty if none."
+    )
+    affected: Literal[
+        "the_author", "people_or_users_in_general", "a_company_product_or_industry", "nobody_specific", "unclear"
+    ] = Field(description="Who the cited sentence itself says has the problem.")
+    specificity: Literal["concrete_task_blocked", "feeling_or_mood_only", "general_criticism", "unclear"] = Field(
+        description="Whether the sentence names something concrete the author is trying to do that fails or is "
+        "blocked, or only a feeling, mood or criticism."
+    )
+    kind: Literal[
+        "own_unresolved_problem", "already_solved", "announcement_or_pitch", "general_opinion",
+        "question_or_survey", "promotion", "quoted_from_someone_else", "ambiguous",
+    ]
+    experience_evidence: StrictStr = Field(
+        description="Words copied from the cited sentence showing the author has this problem now (3+ words)."
+    )
+    actor: StrictStr
+    task: StrictStr
+    obstacle: StrictStr
+    desired_outcome: StrictStr
+
+
+class CapabilityCitation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    number: StrictInt = Field(description="The listed capability's number.")
+    how_it_solves: StrictStr = Field(
+        description="One sentence of its own: what this capability does to the problem in the verified sentence."
+    )
+
+
+class ProductFitVerdict(BaseModel):
+    """One author's product-fit verdict from an independent call. Strict: extra keys, other verdict words or
+    non-integer capability numbers fail validation, and the gate then postpones."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: StrictStr
+    sentence_evidence: StrictStr = Field(
+        description="Words copied exactly from the verified sentence that state the problem (3+ words)."
+    )
+    author_problem: StrictStr = Field(description="The problem those words state, in one line.")
+    verdict: Literal["directly_solves", "partially_addresses", "does_not_solve", "uncertain"]
+    citations: List[CapabilityCitation] = Field(
+        default_factory=list,
+        description="Only for directly_solves: the minimum capabilities needed to remove that problem.",
+    )
+    explanation: StrictStr = Field(description="One sentence.")
+
+
+class CompetitorClaim(BaseModel):
+    """A model-generated competitor claim. Unverified until CompetitorVerifier checks its page."""
+
+    name: str
+    url: str = Field(default="", description="The competitor's own pricing or product page.")
+    claimed_price: str = ""
+
+
+class WatchEntry(BaseModel):
+    """A sprint's problems that only one person wrote about: searched again for a second person in later sprints."""
+    queries: List[str] = Field(default_factory=list)  # model-written, cleaned by research.clean_watch_query
+    hn_ids: List[str] = Field(default_factory=list)  # the one person's HN post, fetched again as fresh evidence
+    seen_at: datetime = Field(default_factory=utc_now)
+
+
+class OpportunityRecord(BaseModel):
+    """An opportunity the CEO picked but the evidence gate postponed; re-researched in later sprints."""
+
+    opportunity_id: str
+    title: str
+    venture_type: VentureType
+    thesis: str = ""
+    status: Literal["postponed", "launched", "expired"] = "postponed"
+    postponements: List[Dict[str, Any]] = Field(default_factory=list)  # [{at, sprint_id, reason}]
+    evidence: Dict[str, Any] = Field(default_factory=dict)  # latest verified/unverified/assumptions record
+    venture_id: Optional[str] = None  # set when it finally launches
+    outcome: str = ""  # latest traction class of the launched venture
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
 
 
 class VentureRecord(BaseModel):
     venture_id: str
     title: str
+    slug: str = ""
     venture_type: VentureType
     status: VentureStatus = VentureStatus.PROPOSED
     phase: VenturePhase = VenturePhase.SPEC
@@ -373,6 +555,8 @@ class PlaybookLesson(BaseModel):
         "qa_rejection",
         "saturated_niche",
         "win",
+        "launch",
+        "traction",
         "pricing",
         "distribution",
         "kill",

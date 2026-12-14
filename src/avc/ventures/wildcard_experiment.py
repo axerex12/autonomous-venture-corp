@@ -7,7 +7,7 @@ import logging
 import uuid
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
 from avc.funnel import PromoPublisher, _compute_experiment_url, deploy_experiment_page
@@ -32,6 +32,7 @@ from avc.ventures.digital_product import (
     StripePublisher,
     _safe_artifact_path,
 )
+from avc.ventures.polar import PolarPublisher
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,10 @@ class WildcardExperimentPlugin(VenturePlugin):
         enable_playwright: bool = True,
         github_repo_slug: str = "",
         promo_publisher: Optional[PromoPublisher] = None,
-        checkout_publisher: Optional[StripePublisher | LemonSqueezyPublisher] = None,
+        checkout_publisher: Optional[PolarPublisher | StripePublisher | LemonSqueezyPublisher] = None,
+        sandbox: Optional[Any] = None,
+        enable_iterative_builder: bool = False,
+        builder_max_steps: int = 8,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
@@ -92,6 +96,9 @@ class WildcardExperimentPlugin(VenturePlugin):
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=dry_run)
         self.checkout_publisher = checkout_publisher
+        self.sandbox = sandbox
+        self.enable_iterative_builder = enable_iterative_builder
+        self.builder_max_steps = builder_max_steps
 
     def _can_create_checkout(self) -> bool:
         pub = self.checkout_publisher
@@ -99,6 +106,8 @@ class WildcardExperimentPlugin(VenturePlugin):
             return False
         if pub.dry_run:
             return True
+        if isinstance(pub, PolarPublisher):
+            return bool(pub.access_token)
         if isinstance(pub, StripePublisher):
             return bool(pub.secret_key)
         return bool(getattr(pub, "api_key", "") and getattr(pub, "store_id", ""))
@@ -121,6 +130,8 @@ class WildcardExperimentPlugin(VenturePlugin):
             if not item.is_file():
                 continue
             rel = item.relative_to(artifact_dir).as_posix()
+            if rel.startswith(".avc_previews/"):
+                continue
             name = item.name
             suffix = item.suffix.lower()
             if suffix in _PACKAGEABLE_SUFFIXES:
@@ -139,6 +150,8 @@ class WildcardExperimentPlugin(VenturePlugin):
         with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for item in sorted(artifact_dir.rglob("*")):
                 if not item.is_file() or item == bundle_path:
+                    continue
+                if item.relative_to(artifact_dir).as_posix().startswith(".avc_previews/"):
                     continue
                 name = item.name
                 suffix = item.suffix.lower()
@@ -230,13 +243,19 @@ class WildcardExperimentPlugin(VenturePlugin):
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
 
+        promised_caps = list(
+            ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get("capabilities") or []
+        )
         spec = self.builder.create_product_spec(
             title=venture.title,
             thesis=venture.thesis,
             price_cents=max(venture.price_cents, 100),
             playbook_text=playbook_text,
             venture_type=self.venture_type,
+            promised_capabilities=promised_caps,
         )
+        if promised_caps:
+            spec.promised_capabilities = promised_caps
         (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
         venture.spec = spec.model_dump(mode="json")
@@ -255,13 +274,32 @@ class WildcardExperimentPlugin(VenturePlugin):
         venture.artifact_dir = str(artifact_dir)
         spec = self._load_spec(venture, artifact_dir)
 
-        code = self.builder.build_core_files(
-            spec=spec,
-            thesis=venture.thesis,
-            playbook_text=playbook_text,
-            venture_type=self.venture_type,
-        )
-        self._write_files_safely(artifact_dir, code.files)
+        if self.enable_iterative_builder:
+            from avc.builder_loop import IterativeBuilderLoop
+
+            loop_res = IterativeBuilderLoop(
+                llm=self.builder.llm,
+                max_steps=self.builder_max_steps,
+                enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
+            ).run(
+                artifact_dir=artifact_dir,
+                spec=spec,
+                thesis=venture.thesis,
+                playbook_text=playbook_text,
+                require_persistence=False,
+                require_export=False,
+            )
+            venture.metadata["builder_loop"] = loop_res
+
+        if not (artifact_dir / "index.html").is_file():
+            code = self.builder.build_core_files(
+                spec=spec,
+                thesis=venture.thesis,
+                playbook_text=playbook_text,
+                venture_type=self.venture_type,
+            )
+            self._write_files_safely(artifact_dir, code.files)
 
         validation = validate_artifact_dir(
             artifact_dir,
@@ -270,6 +308,7 @@ class WildcardExperimentPlugin(VenturePlugin):
             min_code_bytes=1800,
             require_docs=False,
             enable_playwright=self.enable_playwright,
+            sandbox=self.sandbox,
         )
         venture.metadata["validation_metrics"] = validation.metrics
         venture.metadata["core_validation_errors"] = validation.errors
@@ -403,6 +442,7 @@ class WildcardExperimentPlugin(VenturePlugin):
                 require_export=False,
                 min_code_bytes=1800,
                 enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
             return result.passed, result.errors
@@ -419,6 +459,7 @@ class WildcardExperimentPlugin(VenturePlugin):
                 min_code_bytes=1800,
                 require_docs=require_docs,
                 enable_playwright=self.enable_playwright,
+                sandbox=self.sandbox,
             )
             venture.metadata["validation_metrics"] = result.metrics
             return result.passed, result.errors
@@ -448,7 +489,7 @@ class WildcardExperimentPlugin(VenturePlugin):
                 if venture.price_cents <= 0:
                     venture.price_cents = 900
                 expected_live_url = _compute_experiment_url(self.github_repo_slug, venture.venture_id)
-                if isinstance(self.checkout_publisher, StripePublisher):
+                if isinstance(self.checkout_publisher, (PolarPublisher, StripePublisher)):
                     checkout_ext_id, checkout_url = self.checkout_publisher.create_product(
                         venture,
                         sales_copy,

@@ -143,7 +143,8 @@ def test_full_4_sprint_deep_project_lifecycle(tmp_path: Path) -> None:
     assert v4.status == VentureStatus.PUBLISHED
     assert v4.phase == VenturePhase.POST_LAUNCH
     assert v4.phase_sprint_count == 4
-    assert v4.demo_url.endswith(f"/products/{v4.venture_id}/")
+    assert v4.slug
+    assert v4.demo_url.endswith(f"/products/{v4.slug}/")
 
     # Verify multi-file bundle.zip contents
     with zipfile.ZipFile(v4.bundle_path, "r") as zf:
@@ -152,8 +153,8 @@ def test_full_4_sprint_deep_project_lifecycle(tmp_path: Path) -> None:
 
     # Verify deployed landing page, live demo, catalog, promo_posts.json, and promo GPUJob
     docs_dir = tmp_path / "docs"
-    assert (docs_dir / "products" / v4.venture_id / "index.html").exists()
-    assert (docs_dir / "products" / v4.venture_id / "demo" / "index.html").exists()
+    assert (docs_dir / "products" / v4.slug / "index.html").exists()
+    assert (docs_dir / "products" / v4.slug / "demo" / "index.html").exists()
     assert (docs_dir / "products" / "index.html").exists()
     assert (Path(v4.artifact_dir) / "promo_posts.json").exists()
 
@@ -263,3 +264,83 @@ def test_live_research_injection_into_researcher_and_sprint(tmp_path: Path) -> N
     assert llm.grounded_prompts
     assert "Live Market Signals" in llm.grounded_prompts[0]
     assert "Offline Invoice & Runway Estimator" in llm.grounded_prompts[0]
+
+
+# --- Stage 6D: QA judges the current product, not its previous verdict ------------------------------------
+OLD_FEEDBACK = "OLD-VERDICT-7f3a: lacks interactive elements and has placeholder content."
+OLD_ISSUE = "OLD-ISSUE-7f3a trivial functionality"
+OLD_STATIC = "OLD-STATIC-7f3a JS syntax error in app.js"
+
+
+class _QAPromptCapturingMockLLM(MockLLMClient):
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.qa_prompts: List[str] = []
+
+    def generate_structured(self, *, system_instruction, prompt, response_model, fast=False):
+        if response_model.__name__ == "QAReviewResult":
+            self.qa_prompts.append(prompt)
+        return super().generate_structured(
+            system_instruction=system_instruction, prompt=prompt, response_model=response_model, fast=fast
+        )
+
+
+def _payload_from_prompt(prompt: str) -> dict:
+    return json.JSONDecoder().raw_decode(prompt, prompt.index(">>>\n{") + 4)[0]  # payload follows its fence header
+
+
+def test_follow_up_qa_does_not_see_its_previous_verdict_but_history_keeps_it(tmp_path: Path) -> None:
+    llm = _QAPromptCapturingMockLLM(
+        qa_results_sequence=[
+            {"approved": False, "score": 30, "policy_violations": [], "blocking_issues": [OLD_ISSUE],
+             "feedback": OLD_FEEDBACK},
+            {"approved": True, "score": 91, "policy_violations": [], "blocking_issues": [], "feedback": "Fresh review."},
+        ]
+    )
+    store, orch, _ = _make_orchestrator(tmp_path, llm=llm, multi_sprint_mode=False, max_repair_passes=1)
+    sprint = orch.run_sprint()
+
+    assert sprint.repair_passes == 1 and sprint.qa_result is not None and sprint.qa_result.approved
+    first, second = llm.qa_prompts
+    assert "OLD-VERDICT-7f3a" not in second and "OLD-ISSUE-7f3a" not in second
+    v = store.load_ventures()[0]
+    (entry,) = v.metadata["repair_history"]  # persisted audit trail keeps the verdict that asked for the repair
+    assert entry["qa_feedback"] == OLD_FEEDBACK and entry["blocking_issues"] == [OLD_ISSUE]
+    payload = _payload_from_prompt(second)
+    assert payload["metadata"]["repair_history"] == [{"summary": entry["summary"], "timestamp": entry["timestamp"]}]
+    assert {"index.html", "app.js"} <= set(payload["file_previews"])
+    assert "Critically audit this deliverable" in second  # the QA instructions and criteria are unchanged
+
+
+def test_qa_payload_drops_prior_verdicts_only_and_keeps_spec_files_and_synthetic_warnings(tmp_path: Path) -> None:
+    import copy
+
+    from avc.models import VenturePhase, VentureRecord, VentureType
+
+    _, orch, _ = _make_orchestrator(tmp_path)
+    art = orch.state_store.venture_artifact_dir("ven_qa_anchor")
+    (art / "index.html").write_text("<!DOCTYPE html><html><body><h1>Calc</h1></body></html>", encoding="utf-8")
+    (art / "app.js").write_text("document.title = 'Calc';", encoding="utf-8")
+    (art / "spec.json").write_text('{"product_name": "Calc"}', encoding="utf-8")
+    evidence = {"synthetic_fixture": True, "note": "SYNTHETIC TEST FIXTURE. Not market evidence."}
+    metadata = {
+        "demand_evidence": evidence,
+        "tagline": "Calc rates offline",
+        "features": ["rate calculator", "CSV export"],
+        "repair_history": [{"summary": "Added CSV export", "static_errors": [OLD_STATIC], "qa_feedback": OLD_FEEDBACK,
+                            "blocking_issues": [OLD_ISSUE], "timestamp": "2026-12-10T17:00:00+00:00"}],
+    }
+    venture = VentureRecord(venture_id="ven_qa_anchor", title="Calc", venture_type=VentureType.DIGITAL_PRODUCT,
+                            phase=VenturePhase.LAUNCH_PAGE, artifact_dir=str(art), metadata=copy.deepcopy(metadata))
+
+    text = orch._build_qa_payload(venture)
+    payload = json.loads(text)
+    assert "7f3a" not in text
+    assert payload["metadata"]["demand_evidence"] == evidence
+    assert payload["metadata"]["features"] == metadata["features"]
+    assert payload["metadata"]["tagline"] == metadata["tagline"]
+    assert payload["metadata"]["repair_history"] == [{"summary": "Added CSV export",
+                                                      "timestamp": "2026-12-10T17:00:00+00:00"}]
+    assert "spec.json" in {f["path"] for f in payload["artifact_files"]}
+    assert "<h1>Calc</h1>" in payload["file_previews"]["index.html"]
+    assert venture.metadata == metadata  # the venture's own (persisted) metadata is not changed

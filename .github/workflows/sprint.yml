@@ -7,7 +7,7 @@ on:
       dry_run:
         description: "Run in safe dry-run mode (true) or live publish mode (false)"
         required: false
-        default: "false"
+        default: "true"
         type: choice
         options:
           - "true"
@@ -25,10 +25,19 @@ permissions:
   contents: write
   pull-requests: write
 
+# One sprint at a time: a scheduled and a dispatched run must never both commit to main.
+concurrency:
+  group: avc-sprint
+  cancel-in-progress: false
+
 jobs:
   run-sprint:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Execution mode for every step. Live needs an explicit "false" (dispatch input or repo variable);
+      # scheduled runs have no inputs. A mock-LLM run is always dry.
+      AVC_DRY_RUN: ${{ inputs.mock_llm == 'true' && 'true' || inputs.dry_run || vars.AVC_DRY_RUN || 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -58,8 +67,7 @@ jobs:
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           HF_API_TOKEN: ${{ secrets.HF_API_TOKEN }}
-          AVC_DRY_RUN: ${{ inputs.dry_run || vars.AVC_DRY_RUN || 'false' }}
-          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-4-hydrogen' }}
           AVC_FALLBACK_MODEL: ${{ vars.AVC_FALLBACK_MODEL || 'gemini-3.6-flash' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_MAX_DEBATE_ROUNDS: ${{ vars.AVC_MAX_DEBATE_ROUNDS || '2' }}
@@ -70,6 +78,15 @@ jobs:
           AVC_ENABLE_LIVE_RESEARCH: ${{ vars.AVC_ENABLE_LIVE_RESEARCH || 'true' }}
           AVC_ENABLE_PLAYWRIGHT_CHECK: ${{ vars.AVC_ENABLE_PLAYWRIGHT_CHECK || 'true' }}
           AVC_USE_SEARCH_GROUNDING: ${{ vars.AVC_USE_SEARCH_GROUNDING || 'false' }}
+          AVC_ENABLE_ITERATIVE_BUILDER: ${{ vars.AVC_ENABLE_ITERATIVE_BUILDER || 'true' }}
+          AVC_PHASES_PER_SPRINT: ${{ vars.AVC_PHASES_PER_SPRINT || '2' }}
+          AVC_ENABLE_CROSS_MODEL_REVIEW: ${{ vars.AVC_ENABLE_CROSS_MODEL_REVIEW || 'true' }}
+          AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE: ${{ vars.AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE || 'true' }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          POLAR_ACCESS_TOKEN: ${{ secrets.POLAR_ACCESS_TOKEN }}
+          AVC_POLAR_CURRENCY: ${{ vars.AVC_POLAR_CURRENCY || 'usd' }}
+          AVC_STOREFRONT_BASE_URL: ${{ vars.AVC_STOREFRONT_BASE_URL }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           AVC_STRIPE_CURRENCY: ${{ vars.AVC_STRIPE_CURRENCY || 'usd' }}
           LEMONSQUEEZY_API_KEY: ${{ secrets.LEMONSQUEEZY_API_KEY }}
@@ -77,11 +94,19 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          MODAL_ENDPOINT_URL: ${{ secrets.MODAL_ENDPOINT_URL }}
+          MODAL_AUTH_TOKEN: ${{ secrets.MODAL_AUTH_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          HASHNODE_API_TOKEN: ${{ secrets.HASHNODE_API_TOKEN }}
+          HASHNODE_PUBLICATION_ID: ${{ vars.HASHNODE_PUBLICATION_ID }}
+          AVC_EMAIL_CAPTURE_ENDPOINT: ${{ vars.AVC_EMAIL_CAPTURE_ENDPOINT }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          AVC_GOATCOUNTER_CODE: ${{ vars.AVC_GOATCOUNTER_CODE }}
+          GOATCOUNTER_API_TOKEN: ${{ secrets.GOATCOUNTER_API_TOKEN }}
+          AVC_GOATCOUNTER_VERIFIED: ${{ vars.AVC_GOATCOUNTER_VERIFIED || 'false' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           GITHUB_REPO_SLUG: ${{ github.repository }}
@@ -95,7 +120,15 @@ jobs:
             avc sprint
           fi
 
+      - name: Dry-run summary (nothing committed, pushed or deployed)
+        if: ${{ env.AVC_DRY_RUN != 'false' }}
+        run: |
+          echo "DRY-RUN: skipped the commit, the push to main and the GitHub Pages deploy it triggers." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Production state/ and docs/ were only read; outputs went to .avc-dryrun/ on this runner and are discarded." | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Commit & Push Updated State
+        # the only step that writes to the repo (and so triggers GitHub Pages): live mode only
+        if: ${{ env.AVC_DRY_RUN == 'false' }}
         run: |
           git config user.name "avc-bot"
           git config user.email "avc-bot@users.noreply.github.com"

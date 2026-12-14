@@ -294,7 +294,7 @@ def test_solve_first_prompts_live_logging_and_workflow_assets(tmp_path: Path, ca
     repo_root = Path(__file__).resolve().parents[1]
     wf = yaml.safe_load((repo_root / ".github" / "workflows" / "sprint.yml").read_text(encoding="utf-8"))
     assert wf["permissions"]["pull-requests"] == "write"
-    sprint_env = wf["jobs"]["run-sprint"]["steps"][-2]["env"]
+    sprint_env = next(s for s in wf["jobs"]["run-sprint"]["steps"] if s.get("name") == "Run Boardroom Sprint")["env"]
     assert sprint_env["PYTHONUNBUFFERED"] == "1"
     assert "GITHUB_TOKEN" in sprint_env
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=Autonomous Venture Corp Sprint Runner
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=avc
+WorkingDirectory=/opt/avc
+EnvironmentFile=/opt/avc/.env
+ExecStart=/usr/bin/flock -n /var/lock/avc-sprint.lock /opt/avc/.venv/bin/avc sprint
+TimeoutStartSec=2400
+StandardOutput=journal
+StandardError=journal

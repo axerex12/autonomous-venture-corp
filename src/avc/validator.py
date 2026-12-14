@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import ast
+import functools
 from html.parser import HTMLParser
+import http.server
 from pathlib import Path
 import re
 import shutil
+import socketserver
 import subprocess
 import tempfile
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import zipfile
@@ -18,10 +23,15 @@ EXCLUDED_METADATA_JSONS = frozenset(
     {
         "growth_kit.json",
         "spec.json",
+        "launch_kit.json",
         "lemonsqueezy_dryrun.json",
+        "polar_dryrun.json",
+        "stripe_dryrun.json",
+        "modal_dryrun.json",
         "promo_posts.json",
         "devto_dryrun.json",
         "bluesky_dryrun.json",
+        "hashnode_dryrun.json",
     }
 )
 
@@ -93,6 +103,9 @@ class _ArtifactHTMLParser(HTMLParser):
         self.script_srcs: List[str] = []
         self.stylesheet_hrefs: List[str] = []
         self.tags_seen: set[str] = set()
+        self.ids: set[str] = set()
+        self.buttons: List[Dict[str, str]] = []
+        self.module_srcs: set[str] = set()
 
         self._in_script = False
         self._script_type = ""
@@ -104,11 +117,17 @@ class _ArtifactHTMLParser(HTMLParser):
         lower_tag = tag.lower()
         self.tags_seen.add(lower_tag)
         attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if attr_map.get("id", "").strip():
+            self.ids.add(attr_map["id"].strip())
+        if lower_tag == "button":
+            self.buttons.append(attr_map)
 
         if lower_tag == "script":
             src = attr_map.get("src", "").strip()
             if src:
                 self.script_srcs.append(src)
+                if attr_map.get("type", "").strip().lower() == "module":
+                    self.module_srcs.add(src)
             else:
                 self._in_script = True
                 self._script_type = attr_map.get("type", "").strip().lower()
@@ -308,8 +327,18 @@ def check_js_syntax(js_sources: Dict[str, str]) -> List[str]:
 
 def check_playwright_render(
     index_html_path: Path,
+    *,
+    screenshot_dir: Optional[Path] = None,
+    sandbox: Optional[Any] = None,
 ) -> Tuple[List[str], List[str], Dict[str, Any]]:
-    """Render index.html in headless Chromium to catch runtime errors and empty renders."""
+    """Render index.html in headless Chromium (or isolated sandbox) to catch runtime errors, focus loss, and empty renders."""
+    if sandbox is not None:
+        res = sandbox.run_web_check(index_html_path.parent)
+        metrics = dict(res.metrics)
+        metrics["screenshots"] = list(res.screenshots)
+        metrics["sandbox_backend"] = getattr(sandbox, "name", "sandbox")
+        return list(res.errors), list(res.warnings), metrics
+
     errors: List[str] = []
     warnings: List[str] = []
     metrics: Dict[str, Any] = {"playwright_checked": False}
@@ -330,6 +359,19 @@ def check_playwright_render(
     console_errors: List[str] = []
     failed_local_requests: List[str] = []
 
+    class _QuietHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        daemon_threads = True
+
+    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format, *args) -> None:  # noqa: A002
+            pass
+
+    handler = functools.partial(_QuietHandler, directory=str(index_html_path.parent))
+    httpd = _QuietHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    srv_thread.start()
+
     try:
         with sync_playwright() as p:
             try:
@@ -342,6 +384,8 @@ def check_playwright_render(
 
             try:
                 page = browser.new_page()
+                if hasattr(page, "set_viewport_size"):
+                    page.set_viewport_size({"width": 1280, "height": 800})
                 page.on("pageerror", lambda err: page_errors.append(str(err)))
                 page.on(
                     "console",
@@ -355,12 +399,12 @@ def check_playwright_render(
                     "requestfailed",
                     lambda req: (
                         failed_local_requests.append(req.url)
-                        if req.url.startswith("file://")
+                        if req.url.startswith(("file://", f"http://127.0.0.1:{port}"))
                         else None
                     ),
                 )
 
-                page.goto(index_html_path.resolve().as_uri(), wait_until="load")
+                page.goto(f"http://127.0.0.1:{port}/{index_html_path.name}", wait_until="load")
                 body_text = page.evaluate(
                     "() => (document.body && document.body.innerText ? document.body.innerText.trim() : '')"
                 )
@@ -371,7 +415,13 @@ def check_playwright_render(
                 metrics["rendered_text_chars"] = len(body_text)
                 metrics["interactive_element_count"] = interactive_count
 
-                # Interactive smoke exercise: fill inputs, change selects, click buttons to catch runtime errors
+                if screenshot_dir is not None and hasattr(page, "screenshot"):
+                    Path(screenshot_dir).mkdir(parents=True, exist_ok=True)
+                    desktop_shot = Path(screenshot_dir) / "preview_desktop.png"
+                    page.screenshot(path=str(desktop_shot), full_page=True)
+                    metrics["screenshots"] = [str(desktop_shot)]
+
+                # Interactive smoke exercise: fill inputs (checking focus retention), change selects, click buttons
                 actions_run = 0
                 inputs = page.locator("input:visible")
                 for idx in range(min(2, inputs.count())):
@@ -379,7 +429,15 @@ def check_playwright_render(
                         inp = inputs.nth(idx)
                         itype = (inp.get_attribute("type") or "text").lower()
                         if itype in ("text", "search", "email", "url", ""):
-                            inp.fill("test", timeout=1200)
+                            if idx == 0:
+                                inp.focus()
+                                inp.fill("test", timeout=1200)
+                                connected = inp.evaluate("el => el.isConnected")
+                                if not connected:
+                                    metrics["focus_retained"] = False
+                                    errors.append("Input element detached/recreated during typing (focus loss bug).")
+                            else:
+                                inp.fill("test", timeout=1200)
                             actions_run += 1
                         elif itype == "number":
                             inp.fill("42", timeout=1200)
@@ -433,15 +491,95 @@ def check_playwright_render(
             f"Playwright render check failed to run ({exc}); skipped headless check."
         )
         metrics["playwright_checked"] = False
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
 
     return errors, warnings, metrics
 
 
+# The checks below catch what QA kept rejecting by hand (13 of 25 playbook lessons, 2026-12-14): ESM in plain scripts,
+# controls with no handler, read-only "saving", stub Python, index-generated datasets, promised files that are missing.
+# shortcut: regex over source text, not a JS parser; they only flag patterns QA rejected. Use a real JS AST if
+# they start rejecting working builds.
+_ESM_RE = re.compile(r"(?m)^\s*(?:import\s+[\w{*'\"]|export\s+(?:default|const|let|var|function|class|async|\{))")
+_ID_LOOKUP_RE = re.compile(r"""getElementById\(\s*['"]([\w-]+)['"]\s*\)|querySelector(?:All)?\(\s*['"]#([\w-]+)['"]""")
+_INDEX_DATASET_RE = re.compile(r"Array\.from\(\s*\{\s*length\s*:\s*(\d+)")
+_GUIDE_PATH_RE = re.compile(r"`([\w.-]+(?:/[\w.-]+)+\.(?:js|json|py|html|css|ts|yaml|yml|toml|md))`")
+MIN_PY_MODULE_BYTES = 500
+
+
+def _is_stub_python(code: str) -> bool:
+    """No function or class, or every function body is only pass / ... / a docstring."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return False  # a syntax error is its own problem; the tests will show it
+    funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+    empty = lambda f: all(isinstance(b, ast.Pass) or (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant))  # noqa: E731
+                          for b in f.body)
+    return (not funcs and not classes) or (bool(funcs) and all(map(empty, funcs)))
+
+
+def check_build_gates(artifact_dir: Path, html_raw: str, parser: "_ArtifactHTMLParser",
+                      js_sources: Dict[str, str]) -> List[str]:
+    errors: List[str] = []
+    all_js = "\n".join(js_sources.values())
+    module_names = {Path(s).name for s in parser.module_srcs}
+    inline_modules = {f"index.html:<script#{n}>" for n, (kind, _) in enumerate(parser.inline_scripts, 1) if kind == "module"}
+    for name, code in js_sources.items():
+        if Path(name).name in module_names or name in inline_modules:
+            continue
+        if not name.startswith("index.html:") and name not in {s.lstrip("./") for s in parser.script_srcs}:
+            continue  # a .js file no page loads as a plain script
+        if _ESM_RE.search(code):
+            errors.append(f"{name} uses import/export but is loaded as a plain <script>: add type=\"module\" or "
+                          "remove the ES module syntax.")
+    # one listener on a parent (event delegation) can serve buttons the script never names
+    delegated = bool(re.search(r"""(?:document|body|window)\.addEventListener\(\s*['"]click|closest\(|\.target\.(?:id|matches|dataset)""", all_js))
+    for button in [] if delegated else parser.buttons:
+        bid = button.get("id", "").strip()
+        if bid and "onclick" not in button and not re.search(rf"""['"#]{re.escape(bid)}['"]""", all_js):
+            errors.append(f"<button id=\"{bid}\"> has no handler: no onclick and no script refers to it.")
+    for match in _ID_LOOKUP_RE.finditer(all_js):
+        wanted = match.group(1) or match.group(2)
+        if wanted not in parser.ids and not re.search(rf"""id\s*[=:]\s*\\?['"`]{re.escape(wanted)}""", all_js):
+            errors.append(f"Script looks up #{wanted}, but no element has that id.")
+    if "localStorage.getItem" in all_js and "localStorage.setItem" not in all_js:
+        errors.append("Script reads localStorage but never writes it: saving does not work.")
+    for name, code in js_sources.items():
+        if Path(name).name.lower().startswith("data"):
+            for match in _INDEX_DATASET_RE.finditer(code):
+                if int(match.group(1)) >= 10:
+                    errors.append(f"{name} generates its dataset with Array.from({{length: {match.group(1)}}}): "
+                                  "write real, distinct entries.")
+    for py in sorted(artifact_dir.rglob("*.py")):
+        rel = py.relative_to(artifact_dir).as_posix()
+        if rel.startswith(".avc_previews/"):
+            continue
+        code = py.read_text(encoding="utf-8", errors="ignore")
+        if py.name.startswith("test_"):
+            if "assert" not in code:
+                errors.append(f"{rel} has no assert: it tests nothing.")
+        elif py.name != "__init__.py" and (len(code.encode()) < MIN_PY_MODULE_BYTES or _is_stub_python(code)):
+            errors.append(f"{rel} is a stub ({len(code.encode())} bytes, no real function bodies).")
+    for doc in ("guide.md", "README.md"):
+        if (artifact_dir / doc).is_file():
+            for ref in dict.fromkeys(_GUIDE_PATH_RE.findall((artifact_dir / doc).read_text(encoding="utf-8", errors="ignore"))):
+                if not (artifact_dir / ref).is_file():
+                    errors.append(f"{doc} mentions {ref}, which is not in the build.")
+    return errors
+
+
 def _collect_web_assets(artifact_dir: Path) -> List[Path]:
-    """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs)."""
+    """Collect local web assets (index.html, *.css, *.js, *.json excluding metadata JSONs and previews)."""
     assets: List[Path] = []
     for path in sorted(artifact_dir.rglob("*")):
         if not path.is_file():
+            continue
+        rel = path.relative_to(artifact_dir).as_posix()
+        if rel.startswith(".avc_previews/"):
             continue
         name = path.name
         suffix = path.suffix.lower()
@@ -463,6 +601,7 @@ def validate_artifact_dir(
     min_guide_chars: int = 300,
     require_docs: bool = True,
     enable_playwright: bool = True,
+    sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate an unzipped venture artifact directory for richness, syntax, and renderability."""
     artifact_dir = Path(artifact_dir)
@@ -585,6 +724,7 @@ def validate_artifact_dir(
     metrics["has_interactivity"] = has_interactivity
     metrics["has_local_storage"] = has_local_storage
     metrics["has_export"] = has_export
+    metrics["has_demo_mode_hook"] = "AVC_DEMO_MODE" in all_js_text
 
     if not has_interactivity:
         errors.append(
@@ -600,9 +740,14 @@ def validate_artifact_dir(
     if js_sources:
         errors.extend(check_js_syntax(js_sources))
         metrics["js_syntax_checked"] = True
+    errors.extend(check_build_gates(artifact_dir, html_raw, parser, js_sources))
 
     if enable_playwright:
-        pw_errors, pw_warnings, pw_metrics = check_playwright_render(index_path)
+        pw_errors, pw_warnings, pw_metrics = check_playwright_render(
+            index_path,
+            screenshot_dir=artifact_dir / ".avc_previews",
+            sandbox=sandbox,
+        )
         errors.extend(pw_errors)
         warnings.extend(pw_warnings)
         metrics.update(pw_metrics)
@@ -623,6 +768,7 @@ def validate_bundle_zip(
     min_code_bytes: int = 1800,
     min_guide_chars: int = 300,
     enable_playwright: bool = True,
+    sandbox: Optional[Any] = None,
 ) -> ValidationResult:
     """Validate a venture bundle.zip by verifying integrity, required files, and artifact dir."""
     bundle_path = Path(bundle_path)
@@ -656,6 +802,7 @@ def validate_bundle_zip(
                     min_guide_chars=min_guide_chars,
                     require_docs=True,
                     enable_playwright=enable_playwright,
+                    sandbox=sandbox,
                 )
     except zipfile.BadZipFile:
         return ValidationResult(

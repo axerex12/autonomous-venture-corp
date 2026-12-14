@@ -433,3 +433,44 @@ def test_validate_bundle_zip_success_and_failures(tmp_path: Path) -> None:
     corrupt_res = validate_bundle_zip(corrupt_zip, enable_playwright=False)
     assert corrupt_res.passed is False
     assert any("corrupted" in err.lower() for err in corrupt_res.errors)
+
+
+def _gate_errors(app_dir: Path) -> str:
+    from avc.validator import validate_artifact_dir as validate
+    return "\n".join(validate(app_dir, enable_playwright=False).errors)
+
+
+def test_the_valid_fixture_passes_every_build_gate(tmp_path: Path) -> None:
+    assert _gate_errors(_write_valid_artifact_dir(tmp_path / "ok")) == ""
+
+
+def test_build_gates_catch_what_qa_kept_rejecting(tmp_path: Path) -> None:
+    # 2026-12-14: patterns from the playbook's 13 QA rejections
+    app_dir = _write_valid_artifact_dir(
+        tmp_path / "bad", extra_html='<button id="ghost">Ghost</button>',
+        extra_js='const panel = document.getElementById("nowhere");')
+    (app_dir / "lib.js").write_text("export function f() { return 1; }\n", encoding="utf-8")
+    (app_dir / "index.html").write_text((app_dir / "index.html").read_text(encoding="utf-8").replace(
+        "</body>", '<script src="lib.js"></script></body>'), encoding="utf-8")
+    (app_dir / "data.js").write_text("const DAYS = Array.from({length: 30}, (_, i) => ({ title: 'Module ' + i }));",
+                                     encoding="utf-8")
+    (app_dir / "core.py").write_text("def score(text):\n    pass\n", encoding="utf-8")
+    (app_dir / "test_core.py").write_text("def test_score():\n    score('x')\n", encoding="utf-8")
+    (app_dir / "guide.md").write_text((app_dir / "guide.md").read_text(encoding="utf-8")
+                                      + "\nInstall the `extension/manifest.json` first.", encoding="utf-8")
+    errors = _gate_errors(app_dir)
+    for expected in ('<button id="ghost"> has no handler', "looks up #nowhere", "lib.js uses import/export",
+                     "data.js generates its dataset", "core.py is a stub", "test_core.py has no assert",
+                     "guide.md mentions extension/manifest.json"):
+        assert expected in errors, expected
+
+
+def test_read_only_saving_and_delegated_handlers(tmp_path: Path) -> None:
+    app_dir = _write_valid_artifact_dir(tmp_path / "ro")
+    js = (app_dir / "app.js").read_text(encoding="utf-8")
+    (app_dir / "app.js").write_text(js.replace("localStorage.setItem", "console.log"), encoding="utf-8")
+    assert "never writes it" in _gate_errors(app_dir)
+    # one parent listener that reads event.target serves buttons the script never names
+    app_dir = _write_valid_artifact_dir(tmp_path / "dlg", extra_html='<button id="ghost">Ghost</button>',
+                                        extra_js="document.addEventListener('click', (e) => console.log(e.target));")
+    assert "has no handler" not in _gate_errors(app_dir)

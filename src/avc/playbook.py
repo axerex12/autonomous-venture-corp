@@ -176,20 +176,20 @@ class PlaybookManager:
                 pb.rejected_patterns.append(f"Killed: {venture.title} — {rationale}")
                 existing_keys.add(("kill", venture.venture_id))
 
-            elif venture.status == VentureStatus.PUBLISHED and (
-                "win",
-                venture.venture_id,
-            ) not in existing_keys:
+            elif (
+                venture.status == VentureStatus.PUBLISHED
+                and ("win", venture.venture_id) not in existing_keys
+                and ("launch", venture.venture_id) not in existing_keys
+            ):
                 score_str = f"{venture.qa_score}/100" if venture.qa_score is not None else "passed"
                 self._add_lesson(
                     pb,
-                    category="win",
+                    category="launch",
                     venture=venture,
-                    lesson_text=f"Published '{venture.title}' (QA {score_str}).",
+                    lesson_text=f"Published '{venture.title}' (QA {score_str}); no sales yet.",
                     tags=["publish", venture.venture_type.value],
                 )
-                pb.winning_patterns.append(f"{venture.title} (QA {score_str})")
-                existing_keys.add(("win", venture.venture_id))
+                existing_keys.add(("launch", venture.venture_id))
 
             if venture.revenue_cents > 0 and (
                 "pricing",
@@ -228,12 +228,11 @@ class PlaybookManager:
         pb = self.load()
         self._add_lesson(
             pb,
-            category="win",
+            category="launch",
             venture=venture,
-            lesson_text=f"Published '{venture.title}' with QA score {qa_score}/100.",
+            lesson_text=f"Published '{venture.title}' with QA score {qa_score}/100; no sales yet.",
             tags=["publish", "qa_pass", venture.venture_type.value],
         )
-        pb.winning_patterns.append(f"{venture.title} (QA {qa_score}/100)")
         return self._trim_and_save(pb)
 
     def record_kill(self, venture: VentureRecord, rationale: str) -> CompanyPlaybook:
@@ -260,6 +259,17 @@ class PlaybookManager:
             tags=["revenue", venture.venture_type.value],
         )
         pb.winning_patterns.append(f"Revenue: {venture.title} (${dollars:.2f})")
+        return self._trim_and_save(pb)
+
+    def record_traction(self, venture: VentureRecord, label: str, why: str) -> CompanyPlaybook:
+        pb = self.load()
+        self._add_lesson(
+            pb,
+            category="traction",
+            venture=venture,
+            lesson_text=f"Traction review: {label} ({why}).",
+            tags=["traction", label, venture.venture_type.value],
+        )
         return self._trim_and_save(pb)
 
     def record_self_improve_lesson(

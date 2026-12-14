@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 from pydantic import BaseModel
 
 from avc.models import (
+    WatchEntry,
     CompanyConfig,
     CompanyPlaybook,
     CompanyState,
@@ -21,6 +22,7 @@ from avc.models import (
     HumanRequestCategory,
     HumanRequestStatus,
     LedgerEntry,
+    OpportunityRecord,
     SelfImprovementRecord,
     SprintMeeting,
     VentureRecord,
@@ -167,6 +169,34 @@ class StateStore:
         ventures.append(venture)
         self.save_ventures(ventures)
 
+    # --- Problems seen once, searched again later ---
+    @property
+    def watchlist_path(self) -> Path:
+        return self.state_dir / "watchlist.json"
+
+    def load_watchlist(self) -> List[WatchEntry]:
+        return self._read_list(self.watchlist_path, WatchEntry)
+
+    def save_watchlist(self, entries: List[WatchEntry]) -> None:
+        self._write_list(self.watchlist_path, entries)
+
+    # --- Opportunity queue ---
+    @property
+    def opportunities_path(self) -> Path:
+        return self.state_dir / "opportunities.json"
+
+    def load_opportunities(self) -> List[OpportunityRecord]:
+        return self._read_list(self.opportunities_path, OpportunityRecord)
+
+    def upsert_opportunity(self, opp: OpportunityRecord) -> None:
+        opps = self.load_opportunities()
+        idx = next((i for i, o in enumerate(opps) if o.opportunity_id == opp.opportunity_id), None)
+        if idx is None:
+            opps.append(opp)
+        else:
+            opps[idx] = opp
+        self._write_list(self.opportunities_path, opps)
+
     # --- GPU Queue ---
     @property
     def gpu_queue_path(self) -> Path:
@@ -299,6 +329,13 @@ class StateStore:
                 "/blob/main/colab/gpu_burst_worker.ipynb"
             )
 
+        # the dashboard is public: no paths from this machine (they name the user), and no link to a dry-run page
+        # that was never published
+        ventures = [v.model_copy(update={"artifact_dir": "", "bundle_path": "",
+                                         "published_url": "" if v.dry_run else v.published_url}) for v in ventures]
+        gpu_queue = [j.model_copy(update={"spec_path": "", "output_path": ""}) for j in gpu_queue]
+        # the owner's /resolve note can hold anything, a key included; the status still shows
+        human_requests = [r.model_copy(update={"human_reply": ""}) for r in human_requests]
         snapshot = DashboardSnapshot(
             dry_run=dry_run,
             company=company,
