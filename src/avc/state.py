@@ -353,3 +353,19 @@ class StateStore:
         out_path = self.docs_dir / "data" / "dashboard.json"
         self._write_model(out_path, snapshot)
         return out_path
+
+    # --- Schema Versioning & Validation ---
+    def schema_version(self) -> int:
+        from avc.migrations import get_state_schema_version
+
+        return get_state_schema_version(self.state_dir)
+
+    def validate_state(self):
+        from avc.migrations import validate_state_dir
+
+        return validate_state_dir(self.state_dir)
+
+    def migrate_state(self, *, backup: bool = True):
+        from avc.migrations import migrate_state_dir
+
+        return migrate_state_dir(self.state_dir, backup=backup)
