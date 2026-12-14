@@ -109,6 +109,7 @@ class CompanyConfig(BaseModel):
     smart_model_daily_cap_override: Optional[int] = Field(default=None, ge=0, le=500)
     colab_cu_monthly_budget: float = Field(default=200.0, ge=50.0, le=2000.0)
     gemini_prepaid_cents: int = Field(default=0, ge=0)
+    use_gemini_free: bool = False  # local backend: the CEO's choice, from the next sprint (owner, 2026-12-14)
     colab_prepaid_cents: int = Field(default=0, ge=0)
     runpod_credit_cents: int = Field(default=0, ge=0)
     specialists: List[SpecialistAgentConfig] = Field(default_factory=list)
@@ -172,6 +173,7 @@ class BoardroomDecision(BaseModel):
     fire_specialist_name: str = ""
     new_max_active_ventures: Optional[int] = None
     new_model_tier: Optional[ModelTier] = None
+    new_use_gemini_free: Optional[bool] = None
     improve_title: str = ""
     improve_goal: str = ""
     improve_target_files: List[str] = Field(default_factory=list)

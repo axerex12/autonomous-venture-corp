@@ -2256,8 +2256,22 @@ def build_free_llm_pool(
 ) -> LLMProtocol:
     """Build an ordered multi-provider pool trying best smart models first before fast fallbacks."""
     if settings.llm_backend == "local":
-        # before any cloud key is looked at: the local backend never builds or falls back to a cloud provider
-        return build_local_llm(settings)
+        local = build_local_llm(settings)
+        # the CEO may turn on the owner's free Gemini key (owner, 2026-12-14); off by default, and no key is read then
+        if state_store is None or not state_store.load_company_config().use_gemini_free or not settings.gemini_api_key:
+            return local
+        gemini = GeminiInteractionsClient(
+            api_key=settings.gemini_api_key,
+            model=overrides["model"],
+            fast_model=overrides["fast_model"],
+            rpm_limit=settings.rpm_limit,
+            daily_call_budget=overrides["daily_call_budget"],
+            state_store=state_store,
+            smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            allow_fast_fallback=True,
+            name="gemini",
+        )
+        return MultiProviderLLMClient([gemini, local])  # the local model answers whenever Gemini fails
     extra_providers: List[LLMProtocol] = []
 
     # Ordered best -> worst for smart coding, planning, and QA tasks

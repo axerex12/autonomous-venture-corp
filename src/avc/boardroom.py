@@ -113,6 +113,20 @@ DRY_RUN_SELF_IMPROVE_NOTE = (
 )
 
 
+def local_model_note(settings: Settings, config: CompanyConfig) -> str:
+    """AVC's own line for the CEO on the local backend: which model it runs on, and the Gemini choice. The CEO
+    asked for a Gemini key on 2026-12-14 believing a weak 'free tier' model caused its QA rejections."""
+    text = (f"AVC model check (written by AVC, not a model): you run on {settings.local_llm_model}, a local model "
+            "on this PC. ")
+    if not settings.gemini_api_key:
+        return text + "No cloud API key is set and none is used in this mode; do not ask the owner for one."
+    state = ("ON: Gemini answers first and the local model takes over when Gemini fails" if config.use_gemini_free
+             else "OFF: only the local model answers")
+    return text + ("The owner added a free-tier Gemini API key (no cost; it was unreliable before, with rate limits "
+                   f"and outages). Gemini is {state}. You choose: set new_use_gemini_free to true or false alongside "
+                   "any decision; it applies from the next sprint.")
+
+
 def launch_readiness_note(
     brief: ResearchBrief, research: Optional[LiveMarketDigest], *, allow_synthetic: bool
 ) -> str:
@@ -2359,6 +2373,8 @@ class BoardroomOrchestrator:
                 practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
                 if practice_note:  # AVC's own text, outside every fence
                     debate_context += "\n\n" + practice_note
+                if self.settings.llm_backend == "local":
+                    debate_context += "\n\n" + local_model_note(self.settings, company_config)
                 launch_note = launch_readiness_note(brief, research, allow_synthetic=isinstance(self.llm, MockLLMClient))
                 if launch_note:  # outside every fence: AVC's own check, not web or model text
                     debate_context += "\n\n" + launch_note

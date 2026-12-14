@@ -426,6 +426,30 @@ def test_lmstudio_builds_only_itself_and_never_touches_cloud(fake, tmp_path, mon
     assert loopback_only == []
 
 
+def test_the_ceo_turns_gemini_on_and_the_local_model_stays_the_fallback(fake, tmp_path, monkeypatch) -> None:
+    from avc.boardroom import local_model_note
+    from avc.models import BoardroomDecision
+    from avc.scaling import CompanyScaler
+    from avc.state import StateStore
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    overrides = {"model": "g-smart", "fast_model": "g-fast", "daily_call_budget": 100, "smart_model_daily_cap": 10}
+    settings = _settings(tmp_path, fake, GEMINI_API_KEY="owner-key")
+    off_note = local_model_note(settings, store.load_company_config())
+    assert MODEL in off_note and "Gemini is OFF" in off_note
+    assert isinstance(build_free_llm_pool(settings, overrides, store), LocalLMStudioProvider)  # off by default
+
+    _, notes = CompanyScaler(store).apply_inline_roster_changes(
+        BoardroomDecision(action="hold_and_monitor", new_use_gemini_free=True))
+    assert notes == ["LLM choice: Gemini free tier on from the next sprint"]
+    assert "Gemini is ON" in local_model_note(settings, store.load_company_config())
+    pool = build_free_llm_pool(settings, overrides, store)
+    assert pool.providers[0].name == "gemini" and isinstance(pool.providers[1], LocalLMStudioProvider)
+
+    no_key = _settings(tmp_path, fake, GEMINI_API_KEY="")
+    assert isinstance(build_free_llm_pool(no_key, overrides, store), LocalLMStudioProvider)  # no key: local only
+    assert "do not ask the owner for one" in local_model_note(no_key, store.load_company_config())
+
+
 @pytest.mark.parametrize("url", ["http://localhost:1234/v1", "http://192.168.1.5:1234/v1", "http://127.0.0.1/v1",
                                  "https://127.0.0.1:1234/v1", "http://127.0.0.1:1234/api/v1"])
 def test_non_loopback_or_odd_lmstudio_urls_are_rejected(monkeypatch, url) -> None:
