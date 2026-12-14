@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AVC_DRY_RUN: "true"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      # Note: Pinning actions/checkout and actions/setup-python to immutable commit SHAs
+      # requires verifying SHAs against GitHub API; tracked as BLOCKED offline.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install "ruff>=0.6.0" "mypy>=1.11.0" "types-PyYAML>=6.0.0"
+
+      - name: Compile check
+        run: python -m compileall -q src tests
+
+      - name: Package import & config validation
+        run: |
+          python -c "import avc, avc.cli, avc.config, avc.boardroom, avc.sandbox, avc.validator, avc.treasury, avc.state, avc.dryrun, avc.self_improve; from avc.config import Settings; assert Settings(_env_file=None).dry_run is True"
+          python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/workflows').glob('*.y*ml')]"
+
+      - name: Static analysis (ruff)
+        run: ruff check --select E9,F63,F7,F82 src tests
+
+      - name: Type checking (mypy core safety modules)
+        run: mypy --ignore-missing-imports src/avc/sandbox.py src/avc/treasury.py src/avc/state.py src/avc/dryrun.py src/avc/self_improve.py src/avc/ventures/polar.py
+
+      - name: Critical safety regression tests
+        run: |
+          pytest -q tests/test_dry_run_safety.py tests/test_workflow_safety.py tests/test_workflow_triggers.py tests/test_ci_workflow.py tests/test_sandbox_runner.py tests/test_sandbox_fail_closed.py tests/test_validator.py tests/test_treasury.py tests/test_gate_integrity.py tests/test_v3_self_improve_and_deep_think.py
+
+      - name: Full test suite
+        run: pytest -q
+
+      - name: Offline dry-run smoke test
+        run: |
+          TMP_DRY=$(mktemp -d)
+          AVC_DRY_RUN_DIR="$TMP_DRY" avc sprint --dry-run --mock-llm
+          rm -rf "$TMP_DRY"
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install package and pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install "pip-audit>=2.7.0"
+
+      - name: Run pip-audit
+        run: pip-audit --progress-spinner off
