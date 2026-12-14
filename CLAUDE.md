@@ -1,6 +1,6 @@
 # AVC (autonomous-venture-corp)
 
-Python 3.11 package in `src/avc/`, tests in `tests/`, CLI `avc` (`src/avc/cli.py`). Runs hourly on GitHub Actions (`.github/workflows/sprint.yml`).
+Python 3.11 package in `src/avc/`, tests in `tests/`, CLI `avc` (`src/avc/cli.py`). Runs as a practice (dry-run) sprint every 3 hours on this PC: Windows task "AVC watch sprint" runs `scripts/watch_sprint.ps1` with a local model in LM Studio. The cloud workflow (`.github/workflows/sprint.yml`) is disabled.
 
 ## Commands
 - Tests: `.venv/Scripts/python -m pytest -q` (one file: append `tests/test_x.py`)
@@ -9,7 +9,7 @@ Python 3.11 package in `src/avc/`, tests in `tests/`, CLI `avc` (`src/avc/cli.py
 ## Safety (never trade these for tokens)
 - `state/` and `docs/` are tracked and served by GitHub Pages: change them only when the task is about them.
 - Dry-run must never publish, send, spend treasury money, open a PR or push. A change near `dryrun.py`, the publishers or `sprint.yml` gets a test in `tests/test_dry_run_safety.py` or `tests/test_workflow_safety.py`.
-- Free-tier LLM providers only. No paid APIs or new API keys. Never read or print `.env`.
+- Free LLM providers and the local model by default. No paid API without the owner's yes; free keys are fine, but ask the owner before adding a new one. Never read or print `.env`.
 - No commit or push unless the user asks.
 
 ## Model and effort per task
