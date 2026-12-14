@@ -58,6 +58,17 @@
 
 ---
 
-## Deferred Missions (Out of Scope for Mission 3)
+## Mission 4 Tasks (Controlled Autonomy — Stage 5 & Final Report)
 
-- **Mission 4 (Controlled Autonomy):** Interrupted sprint recovery, dead-letter queue, stale-job detection, operational audit logs, human approval gates.
+**Branch:** `mission-4-controlled-autonomy`  
+**Base commit:** `f8aaf78` (`main`)
+
+| ID | Task | Dependencies | Acceptance Criteria | Status |
+|---|---|---|---|---|
+| 4.1 | Persistent sprint checkpointing & interrupted sprint recovery (`src/avc/autonomy/recovery.py`) | Branch setup | `SprintStage`, `SprintCheckpoint`, `SprintRecoveryManager`, stale heartbeat detection, idempotent `resume_sprint` refusing completed sprints | `IN_PROGRESS` |
+| 4.2 | Idempotent job queue, ownership, retries, resource limits, stale detection & DLQ (`jobs.py`) | Branch setup | `AutonomousJobQueue`, idempotency keys, `JobOwnershipError`, exponential backoff, `ResourceLimits` ($0 spend default), lease expiry reclaim, `DeadLetterRecord` & requeue | `NOT_STARTED` |
+| 4.3 | Human approval gates, permission boundaries & operational audit logs (`governance.py`, `audit.py`) | Branch setup | `GovernancePolicy` (safety & schedules always `DENY`; live actions `DENY` in dry-run & require approved `ApprovalGateRecord`), hash-chained `OperationalAuditLog` + secret scrubbing | `NOT_STARTED` |
+| 4.4 | Agent performance-based recommendations (`recommendations.py`) | 4.3 | `generate_performance_recommendations` from real scorecards & intelligence summary; advisory only | `NOT_STARTED` |
+| 4.5 | Integration, CLI (`avc autonomy`), self-improve locks, migrations & CI | 4.1–4.4 | `boardroom.py` checkpoint/audit hook, `avc autonomy` CLI, `migrations.py` support, `governance.py`/`audit.py`/`jobs.py`/`recovery.py` locked, `ci.yml` updated | `NOT_STARTED` |
+| 4.6 | Full verification & independent subagent review | 4.1–4.5 | `compileall`, safety + Mission 4 + full pytest pass, CLI smoke tests pass, independent reviewer sign-off | `NOT_STARTED` |
+| 4.7 | Mission 4 report & `FINAL_IMPLEMENTATION_REPORT.md` | 4.6 | `MISSION_4_REPORT.md` & 12-section `FINAL_IMPLEMENTATION_REPORT.md` written; zero live schedules/publishing activated | `NOT_STARTED` |
