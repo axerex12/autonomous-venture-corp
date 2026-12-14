@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -35,18 +36,64 @@ THREAD_MAX_REPLIES = 80  # shortcut: first 80 in thread order; rank by demand_si
 GITHUB_PAIN_QUERIES = ('"is there a tool"', '"would pay for"', '"looking for a tool"')
 # Stack Exchange allows 300 requests a day per IP without a key: 2 a sprint, so even hourly sprints use 48.
 STACKEXCHANGE_SITES = ("softwarerecs", "webapps")  # softwarerecs: every question asks for a tool
-PAIN_SOURCES = ("pain_search", "pain_github", "pain_stackexchange", "pain_lobsters")
+PAIN_SOURCES = (
+    "pain_search",
+    "pain_github",
+    "pain_stackexchange",
+    "pain_lobsters",
+    "pain_discourse",
+    "pain_hn_pileon",
+)
 # Second-person search (2026-12-14): 9 watch sprints each fetched up to ~300 pain posts yet never 2 people with one
 # problem; this searches for the problems seen once. Its records are ordinary pain_search records.
 MAX_WATCH_QUERIES = 4
 LOBSTERS_TIMEOUT_SECONDS = 4.0
 CORROBORATION_DAYS = 365
-# Public Discourse forums whose search answers JSON with no account (checked 2026-12-14; community.home-assistant.io
-# answers 403). One request thread gathers several people asking for the same thing.
-DISCOURSE_FORUMS = ("forum.obsidian.md", "forum.cursor.com", "community.openai.com")
+# Public Discourse forums whose search/category JSON answers with no account (checked 2026-12-14;
+# community.home-assistant.io answers 403). One request thread gathers several people asking for the same thing.
+DISCOURSE_FORUMS = (
+    "forum.obsidian.md",
+    "forum.cursor.com",
+    "community.openai.com",
+    "community.n8n.io",
+    "discuss.logseq.com",
+)
+DISCOURSE_PILEON_ENDPOINTS = (
+    ("forum.obsidian.md", "/c/feature-requests/8/l/top.json", "quarterly"),
+    ("forum.cursor.com", "/c/ideas/feature-requests/5/l/top.json", "quarterly"),
+    ("community.openai.com", "/c/chatgpt/feature-requests/24/l/top.json", "quarterly"),
+    ("community.n8n.io", "/c/feature-requests/5/l/top.json", "quarterly"),
+    ("discuss.logseq.com", "/c/feedback/feature-requests/7/l/top.json", "yearly"),
+)
+DISCOURSE_TOPICS_PER_FORUM = 3
+DISCOURSE_MIN_POSTS = 4
+DISCOURSE_MAX_POSTS_PER_TOPIC = 20
+DISCOURSE_TIMEOUT_SECONDS = 8.0
+GITHUB_PILEON_DAYS = 365
+GITHUB_MIN_COMMENTS = 5
+GITHUB_MAX_COMMENT_FETCHES = 10  # strictly < 12 cap; 3 searches + 1 trending = 4 < 6 search cap
+GITHUB_MAX_ISSUES_PER_REPO = 2
+GITHUB_COMMENTS_PER_ISSUE = 20
+HN_PILEON_DAYS = 365
+HN_PILEON_THREAD_FETCHES = 8
+PILEON_TIME_BUDGET_SECONDS = 50.0  # keeps extra pile-on work strictly under ~60 s
+PROMPT_MAX_RECORDS = 48
+MAX_RECORDS_PER_THREAD = 6
 FORUM_POSTS_PER_QUERY = 2  # each costs one more request for the full post
 ISSUES_WITH_COMMENTS_PER_QUERY = 2  # GitHub allows 60 unauthenticated non-search requests an hour
 _DISCOURSE_QUOTE_RE = re.compile(r"(?is)\[quote\b[^\]]*\].*?\[/quote\]")
+_DISCOURSE_ASIDE_QUOTE_RE = re.compile(r"(?is)<aside\b[^>]*class=[\"'][^\"']*\bquote\b[^\"']*[\"'][^>]*>.*?</aside>")
+_GITHUB_ISSUE_URL_RE = re.compile(r"github\.com/([^/]+/[^/]+)/issues/(\d+)", re.IGNORECASE)
+_STANDALONE_TOOL_RE = re.compile(
+    r"\b(?:tool|app|plugin|extension|add-?on|script|cli|workflow|workaround|export|import|sync|convert\w*|"
+    r"template|dashboard|tracker|automat\w*|integrat\w*|alternative|standalone|self-hosted|offline)\b",
+    re.IGNORECASE,
+)
+_VENDOR_INTERNAL_RE = re.compile(
+    r"\b(?:pricing|subscription|billing|usage limits?|rate limits?|max plan|ultra plan|account ban|refund|"
+    r"downgrade|outage|server down|bring back)\b",
+    re.IGNORECASE,
+)
 _QUERY_WORD_RE = re.compile(r"[a-z0-9][a-z0-9+#.-]*")
 
 
@@ -316,6 +363,77 @@ def demand_signal(item: "MarketSignalItem") -> int:
     return 2 * (not record_disqualifier(item)) + any(states_need(str(s["text"])) for s in item.sentences().values())
 
 
+def thread_tag_for_github(url: str) -> str:
+    """Canonical thread tag for a GitHub issue or issue comment URL, or ''."""
+    match = _GITHUB_ISSUE_URL_RE.search(url or "")
+    if not match:
+        return ""
+    return f"thread:github:{match.group(1).lower()}#{match.group(2)}"
+
+
+def thread_id_of(item: "MarketSignalItem") -> str:
+    """Thread identifier shared by an opener and its replies/comments, or '' for standalone posts."""
+    for tag in item.tags:
+        if tag.startswith("thread:"):
+            return tag
+    for tag in item.tags:
+        if tag.startswith("query:thread hn-"):
+            return "thread:hn:" + tag[len("query:thread hn-"):]
+    return ""
+
+
+def standalone_text_score(text: str) -> int:
+    """Ranking-only preference for requests a separate product can serve over vendor-internal complaints."""
+    return int(bool(_STANDALONE_TOOL_RE.search(text or ""))) - int(bool(_VENDOR_INTERNAL_RE.search(text or "")))
+
+
+def record_states_need(item: "MarketSignalItem") -> bool:
+    """True when the record passes record_disqualifier and has at least one sentence matching states_need."""
+    return not record_disqualifier(item) and any(states_need(str(s["text"])) for s in item.sentences().values())
+
+
+def thread_summary_stats(items: List["MarketSignalItem"]) -> Dict[str, Any]:
+    """Per-thread author/need counts for ranking and prompt grouping (one normalized author counts once)."""
+    distinct_authors = {normalize_author(r.author) for r in items if normalize_author(r.author)}
+    need_authors = {normalize_author(r.author) for r in items if normalize_author(r.author) and record_states_need(r)}
+    opener = next((r for r in items if r.title), items[0])
+    title = opener.title
+    sample_text = f"{title} " + " ".join(r.summary[:200] for r in items[:4])
+    return {
+        "distinct_authors": len(distinct_authors),
+        "need_authors": len(need_authors),
+        "opener": opener,
+        "title": title,
+        "standalone_score": standalone_text_score(sample_text),
+        "max_score": max((r.score for r in items), default=0),
+    }
+
+
+def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> List["MarketSignalItem"]:
+    """Site-interleaved round-robin over query queues, highest demand_signal first within each queue."""
+    if limit <= 0 or not records:
+        return []
+    queues: Dict[str, List[MarketSignalItem]] = {}
+    site: Dict[str, str] = {}
+    for record in records:
+        for query in [t for t in record.tags if t.startswith("query:")] or [""]:
+            queues.setdefault(query, []).append(record)
+            site.setdefault(query, record.tags[0] if record.tags else "")
+    rank = {q: sum(1 for p in list(queues)[:n] if site[p] == site[q]) for n, q in enumerate(queues)}
+    queues = {q: queues[q] for q in sorted(queues, key=lambda q: rank[q])}
+    for queue in queues.values():
+        queue.sort(key=demand_signal, reverse=True)
+    picked: Dict[str, MarketSignalItem] = {}
+    while len(picked) < limit and any(queues.values()):
+        for queue in queues.values():
+            while queue and queue[0].source_id in picked:
+                queue.pop(0)
+            if queue and len(picked) < limit:
+                record = queue.pop(0)
+                picked[record.source_id] = record
+    return sorted(picked.values(), key=demand_signal, reverse=True)
+
+
 class LiveMarketDigest(BaseModel):
     """Aggregated market signals from all configured public sources."""
 
@@ -349,49 +467,132 @@ class LiveMarketDigest(BaseModel):
         """source_id -> fetched pain_search record: the only records the demand gate accepts as evidence."""
         return {i.source_id: i for i in self.items if i.source == "pain_search" and i.source_id and i.url}
 
-    def evidence_prompt_text(self, cited_in: str = "", max_items: int = 8) -> str:
+    def evidence_prompt_text(self, cited_in: str = "", max_items: int = 8, max_chars: int = 0) -> str:
         """Sentence-indexed pain records for the step that cites them: the records whose id appears in
-        `cited_in` (the research notes) first, then other selected records, so the step can still reach
-        independent sources the notes skipped. Every record gets the same text budget, so one long post
-        cannot crowd out the rest. Ids only; the model never copies text."""
-        records = list(self.evidence_sources().values())
+        `cited_in` (the research notes) first, then distinct-author siblings from any cited thread, then
+        other selected records. Every record gets the same text budget; ids only, the model never copies text."""
+        by_id = self.evidence_sources()
+        records = list(by_id.values())
         cited = [r for r in records if re.search(rf"\b{re.escape(r.source_id)}\b", cited_in)]
-        chosen = list({r.source_id: r for r in cited + self.select_pain_records(max_items)}.values())
-        return "\n".join(r.indexed_text(PROMPT_CHARS_PER_RECORD) for r in chosen[:max_items])
+        by_thread: Dict[str, List[MarketSignalItem]] = {}
+        for r in records:
+            tid = thread_id_of(r)
+            if tid:
+                by_thread.setdefault(tid, []).append(r)
+        siblings: List[MarketSignalItem] = []
+        seen_threads: set[str] = set()
+        for r in cited:
+            tid = thread_id_of(r)
+            if not tid or tid in seen_threads:
+                continue
+            seen_threads.add(tid)
+            used_authors = {normalize_author(c.author) for c in cited if thread_id_of(c) == tid and normalize_author(c.author)}
+            candidates = sorted(
+                by_thread.get(tid, []),
+                key=lambda x: (not record_states_need(x), -demand_signal(x), -x.score),
+            )
+            added_from_thread = 0
+            for cand in candidates:
+                if cand.source_id == r.source_id:
+                    continue
+                author = normalize_author(cand.author)
+                if author and author in used_authors:
+                    continue
+                if author:
+                    used_authors.add(author)
+                siblings.append(cand)
+                added_from_thread += 1
+                if added_from_thread >= MAX_RECORDS_PER_THREAD - 1:
+                    break
+        chosen = list({r.source_id: r for r in cited + siblings + self.select_pain_records(max_items)}.values())[:max_items]
+        lines: List[str] = []
+        used_chars = 0
+        for rec in chosen:
+            line = rec.indexed_text(PROMPT_CHARS_PER_RECORD)
+            if max_chars > 0 and lines and used_chars + len(line) + 1 > max_chars:
+                break
+            lines.append(line)
+            used_chars += len(line) + 1
+        return "\n".join(lines)
 
     def select_pain_records(self, limit: int = 20) -> List[MarketSignalItem]:
-        """Up to `limit` pain records for the prompt: round-robin over the queries that found them, so every
-        query gets a fair share; inside a query the records with a stronger demand_signal go first (fetch
-        order breaks ties). Each record takes one slot, however many queries found it."""
-        queues: Dict[str, List[MarketSignalItem]] = {}
-        site: Dict[str, str] = {}  # query -> its site (first tag), so one site's many queries cannot fill every slot
-        for record in self.evidence_sources().values():
-            for query in [t for t in record.tags if t.startswith("query:")] or [""]:
-                queues.setdefault(query, []).append(record)
-                site.setdefault(query, record.tags[0] if record.tags else "")
-        # interleave sites: each site's 1st query, then each site's 2nd query, and so on
-        rank = {q: sum(1 for p in list(queues)[:n] if site[p] == site[q]) for n, q in enumerate(queues)}
-        queues = {q: queues[q] for q in sorted(queues, key=lambda q: rank[q])}  # stable within a rank
-        for queue in queues.values():
-            queue.sort(key=demand_signal, reverse=True)  # stable
-        picked: Dict[str, MarketSignalItem] = {}
-        while len(picked) < limit and any(queues.values()):
-            for queue in queues.values():
-                while queue and queue[0].source_id in picked:
-                    queue.pop(0)
-                if queue and len(picked) < limit:
-                    record = queue.pop(0)
-                    picked[record.source_id] = record
-        return sorted(picked.values(), key=demand_signal, reverse=True)
+        """Up to `limit` pain records: multi-author threads ranked by distinct need-stating authors first,
+        then remaining singletons by site-interleaved round-robin."""
+        if limit <= 0:
+            return []
+        records = list(self.evidence_sources().values())
+        by_thread: Dict[str, List[MarketSignalItem]] = {}
+        singletons: List[MarketSignalItem] = []
+        for r in records:
+            tid = thread_id_of(r)
+            if tid:
+                by_thread.setdefault(tid, []).append(r)
+            else:
+                singletons.append(r)
 
-    def to_prompt_text(self, max_items: int = 20) -> str:
-        """Render a clean, compact bulleted brief grouped by source."""
+        multi_threads: List[Tuple[Dict[str, Any], List[MarketSignalItem]]] = []
+        for group in by_thread.values():
+            stats = thread_summary_stats(group)
+            if stats["distinct_authors"] >= 2:
+                multi_threads.append((stats, group))
+            else:
+                singletons.extend(group)
+
+        if not multi_threads:
+            return _round_robin_pain_records(singletons, limit)
+
+        multi_threads.sort(
+            key=lambda pair: (
+                -int(pair[0]["need_authors"] >= 2),
+                -pair[0]["need_authors"],
+                -pair[0]["standalone_score"],
+                -pair[0]["distinct_authors"],
+                -pair[0]["max_score"],
+            )
+        )
+        thread_budget = limit if limit <= 8 else max(limit - 10, int(limit * 0.75))
+        picked_threads: List[MarketSignalItem] = []
+        picked_ids: set[str] = set()
+        for stats, group in multi_threads:
+            remaining = thread_budget - len(picked_threads)
+            if remaining < 2:
+                break
+            cap = min(MAX_RECORDS_PER_THREAD, remaining)
+            chosen: List[MarketSignalItem] = []
+            used_authors: set[str] = set()
+            opener = next((r for r in group if r.title), None)
+            if opener is not None:
+                chosen.append(opener)
+                op_author = normalize_author(opener.author)
+                if op_author:
+                    used_authors.add(op_author)
+            rest = [r for r in group if opener is None or r.source_id != opener.source_id]
+            rest.sort(key=lambda r: (not record_states_need(r), -demand_signal(r), -r.score))
+            for cand in rest:
+                if len(chosen) >= cap:
+                    break
+                author = normalize_author(cand.author)
+                if not author or author in used_authors:
+                    continue
+                used_authors.add(author)
+                chosen.append(cand)
+            if len(used_authors) >= 2:
+                for rec in chosen:
+                    picked_threads.append(rec)
+                    picked_ids.add(rec.source_id)
+
+        remaining_slots = limit - len(picked_threads)
+        singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
+        return picked_threads + _round_robin_pain_records(singleton_pool, remaining_slots)
+
+    def to_prompt_text(self, max_items: int = PROMPT_MAX_RECORDS, max_chars: int = 0) -> str:
+        """Render a clean, compact brief: multi-author threads grouped and ranked first, then single posts."""
         if max_items <= 0 or not self.items:
             return "No live market signals available."
 
         pain = self.select_pain_records(max_items)
         others = [i for i in self.items if i.source != "pain_search"]
-        selected = pain + others[: max_items - len(pain)]
+        selected = pain + others[: max(0, max_items - len(pain))]
         grouped: Dict[str, List[MarketSignalItem]] = {}
         for item in selected:
             grouped.setdefault(item.source, []).append(item)
@@ -399,14 +600,69 @@ class LiveMarketDigest(BaseModel):
         lines: List[str] = [
             f"Live Market Signals (fetched {self.fetched_at.isoformat()}):"
         ]
+        used_chars = len(lines[0])
+
+        def _append_block(block_lines: List[str], *, force: bool = False) -> bool:
+            nonlocal used_chars
+            block_len = sum(len(line) + 1 for line in block_lines)
+            if max_chars > 0 and not force and used_chars + block_len > max_chars:
+                return False
+            lines.extend(block_lines)
+            used_chars += block_len
+            return True
+
+        def _pain_line(item: MarketSignalItem, indent: str = "") -> str:
+            thread = next((t[6:] for t in item.tags if t.startswith("query:thread ")), "")
+            if thread:
+                where = f"(a reply under {thread}, by its own author) "
+            elif not item.title and indent:
+                where = "(reply, by its own author) "
+            else:
+                where = ""
+            return f"{indent}- {where}{item.indexed_text()} ({item.url})"
+
         for source, source_items in grouped.items():
-            lines.append(f"\n[{source}]")
-            for item in source_items:
-                if item.source == "pain_search":
-                    thread = next((t[6:] for t in item.tags if t.startswith("query:thread ")), "")
-                    where = f"(a reply under {thread}, by its own author) " if thread else ""
-                    lines.append(f"- {where}{item.indexed_text()} ({item.url})")
-                    continue
+            _append_block([f"\n[{source}]"], force=True)
+            if source == "pain_search":
+                by_thread: Dict[str, List[MarketSignalItem]] = {}
+                thread_order: List[str] = []
+                for item in source_items:
+                    tid = thread_id_of(item)
+                    if tid:
+                        if tid not in by_thread:
+                            thread_order.append(tid)
+                        by_thread.setdefault(tid, []).append(item)
+
+                multi_tids = [
+                    tid for tid in thread_order
+                    if thread_summary_stats(by_thread[tid])["distinct_authors"] >= 2
+                ]
+                multi_set = set(multi_tids)
+                rendered_any_thread = False
+                for tid in multi_tids:
+                    group = by_thread[tid]
+                    stats = thread_summary_stats(group)
+                    ordered = sorted(group, key=lambda r: (not bool(r.title), not record_states_need(r), -r.score))
+                    ids = ", ".join(r.source_id for r in ordered)
+                    title = stats["title"] or tid
+                    header = (
+                        f"Thread: {title}, {stats['distinct_authors']} people "
+                        f"({stats['need_authors']} stating a need): [{ids}]"
+                    )
+                    block = [header] + [_pain_line(r, indent="  ") for r in ordered]
+                    if not _append_block(block, force=not rendered_any_thread):
+                        break
+                    rendered_any_thread = True
+
+                singles = [r for r in source_items if thread_id_of(r) not in multi_set]
+                if singles and rendered_any_thread:
+                    _append_block(["Single posts:"])
+                for idx, item in enumerate(singles):
+                    if not _append_block([_pain_line(item)], force=(not rendered_any_thread and idx == 0)):
+                        break
+                continue
+
+            for idx, item in enumerate(source_items):
                 parts: List[str] = [f"- {item.title}"]
                 if item.score > 0:
                     parts.append(f"(score: {item.score})")
@@ -416,7 +672,8 @@ class LiveMarketDigest(BaseModel):
                     parts.append(f"— {_clean_text(item.summary, max_len=160)}")
                 if item.url:
                     parts.append(f"({item.url})")
-                lines.append(" ".join(parts))
+                if not _append_block([" ".join(parts)], force=(idx == 0 and used_chars < max_chars)):
+                    break
 
         if self.sources_failed:
             failed_list = ", ".join(sorted(self.sources_failed.keys()))
@@ -431,7 +688,7 @@ def _github_issue_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem
             source="pain_search", title=_clean_text(i.get("title"), max_len=300), url=i["html_url"],
             summary=_clean_markdown(i.get("body")),
             score=_parse_int_score((i.get("reactions") or {}).get("total_count")),
-            tags=["github_issue", tag],
+            tags=[t for t in ("github_issue", tag, thread_tag_for_github(i["html_url"])) if t],
             author=_hit_author({"author": (i.get("user") or {}).get("login")}),
         )
         for i in _json_list(resp, "items")
@@ -458,31 +715,45 @@ def _stackexchange_items(resp: httpx.Response, tag: str) -> List[MarketSignalIte
     ]
 
 
-def _github_comment_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem]:
+def _github_comment_items(resp: httpx.Response, tag: str, thread_tag: str = "") -> List[MarketSignalItem]:
     """Issue comments as their own records. No title: the issue title is the issue author's words."""
     return [
-        MarketSignalItem(source="pain_search", title="", url=c["html_url"], summary=_clean_markdown(c.get("body")),
-                         tags=["github_comment", tag], author=_hit_author({"author": (c.get("user") or {}).get("login")}))
+        MarketSignalItem(
+            source="pain_search",
+            title="",
+            url=c["html_url"],
+            summary=_clean_markdown(c.get("body")),
+            tags=[t for t in ("github_comment", tag, thread_tag or thread_tag_for_github(c["html_url"])) if t],
+            author=_hit_author({"author": (c.get("user") or {}).get("login")}),
+        )
         for c in _json_list(resp)
         if isinstance(c, dict) and str(c.get("html_url", "")).startswith("https://github.com/")
         and (c.get("user") or {}).get("type") == "User" and _clean_markdown(c.get("body"))
     ]
 
 
-def _discourse_item(post: object, forum: str, titles: Dict[Any, Any], tag: str) -> List[MarketSignalItem]:
-    """One forum post as a pain record: its own markdown with quoted posts removed; the topic title only when this
-    post opened the topic (otherwise it is someone else's words)."""
+def _discourse_item(
+    post: object, forum: str, titles: Dict[Any, Any], tag: str, thread_tag: str = ""
+) -> List[MarketSignalItem]:
+    """One forum post as a pain record: its own markdown/HTML with quoted posts removed; the topic title only
+    when this post opened the topic (otherwise it is someone else's words)."""
     if not isinstance(post, dict) or post.get("hidden") or post.get("deleted_at") or not post.get("username"):
         return []
     topic, number = post.get("topic_id"), post.get("post_number")
     if not str(topic).isdigit() or not str(number).isdigit():
         return []
-    text = _clean_markdown(_DISCOURSE_QUOTE_RE.sub(" ", str(post.get("raw") or "")))
+    raw = str(post.get("raw") or "")
+    if raw.strip():
+        text = _clean_markdown(_DISCOURSE_QUOTE_RE.sub(" ", raw))
+    else:
+        cooked = _DISCOURSE_QUOTE_RE.sub(" ", _BLOCKQUOTE_RE.sub(" ", _DISCOURSE_ASIDE_QUOTE_RE.sub(" ", str(post.get("cooked") or ""))))
+        text = _clean_text(cooked, max_len=_NO_TRUNCATION)
     title = _clean_text(str(titles.get(topic) or ""), max_len=300) if str(number) == "1" else ""
     if not text:
         return []
+    t_tag = thread_tag or f"thread:discourse:{forum}:{topic}"
     return [MarketSignalItem(source="pain_search", title=title, summary=text,
-                             url=f"https://{forum}/t/{topic}/{number}", tags=["forum", tag],
+                             url=f"https://{forum}/t/{topic}/{number}", tags=["forum", tag, t_tag],
                              author=_hit_author({"author": post.get("username")}))]
 
 
@@ -520,6 +791,7 @@ class MarketResearchScraper:
         self.transport = transport
         self.user_agent = user_agent
         self.partial_errors: Dict[str, List[str]] = {}
+        self._fetched_hn_threads: set[str] = set()
 
     def fetch_hacker_news(self, client: httpx.Client) -> List[MarketSignalItem]:
         """Fetch high-traction Ask HN and Show HN posts via the HN Algolia API."""
@@ -593,14 +865,15 @@ class MarketResearchScraper:
                 title = _clean_text(hit.get("title"), max_len=300)
                 if not title:
                     continue
+                oid = str(hit["objectID"])
                 item = MarketSignalItem(
                     source="pain_search",
                     title=title,
-                    url=f"https://news.ycombinator.com/item?id={hit['objectID']}",
+                    url=f"https://news.ycombinator.com/item?id={oid}",
                     # full text: this is audit evidence, never truncated
                     summary=_clean_text(hit.get("story_text"), max_len=_NO_TRUNCATION),
                     score=_parse_int_score(hit.get("points")),
-                    tags=["ask_hn", f"query:{query}"],
+                    tags=["ask_hn", f"query:{query}"] + ([f"thread:hn:{oid}"] if oid.isdigit() else []),
                     author=_hit_author(hit),
                 )
                 items.append(item)
@@ -614,17 +887,70 @@ class MarketResearchScraper:
         self.partial_errors["pain_search"] = errors
         return items
 
-    def fetch_github_issues(self, client: httpx.Client) -> List[MarketSignalItem]:
-        """Open GitHub issues from the last 60 days where someone asks for a tool, most-reacted first."""
-        since = (datetime.now(timezone.utc) - timedelta(days=60)).date().isoformat()
+    def fetch_github_issues(self, client: httpx.Client, deadline: float | None = None) -> List[MarketSignalItem]:
+        """Open GitHub issues from the last 365 days with several commenters, plus their comments."""
+        since = (datetime.now(timezone.utc) - timedelta(days=GITHUB_PILEON_DAYS)).date().isoformat()
+        discussed: List[Tuple[Dict[str, Any], str]] = []
 
         def one(query: str) -> List[MarketSignalItem]:
             resp = client.get("https://api.github.com/search/issues", params={
-                "q": f"{query} is:issue is:open created:>{since}", "sort": "reactions", "per_page": "10"})
+                "q": f"{query} is:issue is:open comments:>{GITHUB_MIN_COMMENTS - 1} created:>{since}",
+                "sort": "reactions", "per_page": "10",
+            })
             resp.raise_for_status()
+            for issue in _json_list(resp, "items"):
+                if (
+                    isinstance(issue, dict)
+                    and (issue.get("user") or {}).get("type") == "User"
+                    and "pull_request" not in issue
+                    and _parse_int_score(issue.get("comments")) > 0
+                    and str(issue.get("comments_url", "")).startswith("https://api.github.com/repos/")
+                    and str(issue.get("html_url", "")).startswith("https://github.com/")
+                ):
+                    discussed.append((issue, query))
             return _github_issue_items(resp, f"query:github {query}")
 
-        return self._each(GITHUB_PAIN_QUERIES, one, "pain_github")
+        items = self._each(GITHUB_PAIN_QUERIES, one, "pain_github")
+        # Deduplicate and rank candidate issues for comment fetching, capped per repo and overall.
+        unique_issues: Dict[str, Tuple[Dict[str, Any], str]] = {}
+        for issue, query in discussed:
+            unique_issues.setdefault(str(issue["comments_url"]), (issue, query))
+        ranked = sorted(
+            unique_issues.values(),
+            key=lambda pair: (
+                standalone_text_score(str(pair[0].get("title") or "")),
+                _parse_int_score(pair[0].get("comments")),
+                _parse_int_score((pair[0].get("reactions") or {}).get("total_count")),
+            ),
+            reverse=True,
+        )
+        per_repo: Dict[str, int] = {}
+        comment_fetches = 0
+        for issue, query in ranked:
+            if comment_fetches >= GITHUB_MAX_COMMENT_FETCHES:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                self.partial_errors.setdefault("pain_github", []).append("comment fetch time budget reached")
+                break
+            t_tag = thread_tag_for_github(str(issue["html_url"]))
+            repo_key = t_tag.split("#", 1)[0]
+            if per_repo.get(repo_key, 0) >= GITHUB_MAX_ISSUES_PER_REPO:
+                continue
+            per_repo[repo_key] = per_repo.get(repo_key, 0) + 1
+            comment_fetches += 1
+            c_url = str(issue["comments_url"])
+            try:
+                c_resp = client.get(c_url, params={"per_page": str(GITHUB_COMMENTS_PER_ISSUE)})
+                c_resp.raise_for_status()
+                items += _github_comment_items(c_resp, f"query:github {query}", thread_tag=t_tag)
+            except Exception as exc:  # noqa: BLE001
+                self.partial_errors.setdefault("pain_github", []).append(f"comments {c_url}: {exc}")
+                if isinstance(exc, httpx.HTTPStatusError) and (
+                    exc.response.status_code == 429
+                    or (exc.response.status_code == 403 and exc.response.headers.get("x-ratelimit-remaining") == "0")
+                ):
+                    break
+        return items
 
     def fetch_stackexchange(self, client: httpx.Client) -> List[MarketSignalItem]:
         """The most-voted questions of the last 60 days on Stack Exchange sites where people ask for software."""
@@ -689,6 +1015,7 @@ class MarketResearchScraper:
         picked = sorted((sid for sid, n in threads.items() if n >= THREAD_MIN_COMMENTS), key=lambda s: -threads[s])
         replies: List[MarketSignalItem] = []
         for story_id in picked[:THREAD_FETCHES]:
+            self._fetched_hn_threads.add(story_id)
             try:
                 resp = client.get(f"https://hn.algolia.com/api/v1/items/{story_id}")
                 resp.raise_for_status()
@@ -720,11 +1047,184 @@ class MarketResearchScraper:
                     source="pain_search", title="", summary=text,
                     url=f"https://news.ycombinator.com/item?id={node['id']}",
                     # its own query queue, so one busy thread cannot crowd the searches out of the prompt
-                    tags=["comment", f"query:thread hn-{story_id}"], author=_hit_author(node),
+                    tags=["comment", f"query:thread hn-{story_id}", f"thread:hn:{story_id}"],
+                    author=_hit_author(node),
                 ))
             if depth < THREAD_MAX_DEPTH:
                 stack += [(child, depth + 1) for child in reversed(children(node))]
         return replies
+
+    def fetch_discourse_threads(
+        self, client: httpx.Client, deadline: float | None = None
+    ) -> List[MarketSignalItem]:
+        """Open multi-participant feature-request threads from public Discourse forums."""
+        items: List[MarketSignalItem] = []
+        errors: List[str] = []
+        limited: set[str] = set()
+        forums_failed = 0
+        req_timeout = min(self.timeout, DISCOURSE_TIMEOUT_SECONDS)
+
+        def _get(host: str, url: str, **params: str) -> Optional[httpx.Response]:
+            if host in limited or (deadline is not None and time.monotonic() >= deadline):
+                return None
+            try:
+                resp = client.get(url, params=params or None, timeout=req_timeout)
+                resp.raise_for_status()
+                return resp
+            except Exception as exc:  # noqa: BLE001
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                    limited.add(host)
+                    errors.append(f"{host}: 429 Too Many Requests; skipped {host} for the rest of this search")
+                else:
+                    errors.append(f"{host}: {exc}")
+                return None
+
+        for host, path, period in DISCOURSE_PILEON_ENDPOINTS:
+            resp = _get(host, f"https://{host}{path}", period=period)
+            if resp is None:
+                forums_failed += 1
+                continue
+            try:
+                payload = resp.json()
+                topics = (payload.get("topic_list") or {}).get("topics") if isinstance(payload, dict) else None
+                if not isinstance(topics, list):
+                    raise ValueError("topic_list.topics is not a list")
+            except Exception as exc:  # noqa: BLE001
+                forums_failed += 1
+                errors.append(f"{host}: {exc}")
+                continue
+
+            candidates = [
+                t for t in topics
+                if isinstance(t, dict)
+                and not t.get("closed")
+                and not t.get("archived")
+                and not t.get("pinned")
+                and not t.get("pinned_globally")
+                and _parse_int_score(t.get("posts_count")) >= DISCOURSE_MIN_POSTS
+                and str(t.get("id", "")).isdigit()
+            ]
+            candidates.sort(
+                key=lambda t: (
+                    standalone_text_score(str(t.get("title") or "")),
+                    _parse_int_score(t.get("posts_count")),
+                    _parse_int_score(t.get("like_count")),
+                ),
+                reverse=True,
+            )
+            for topic in candidates[:DISCOURSE_TOPICS_PER_FORUM]:
+                tid = str(topic["id"])
+                t_resp = _get(host, f"https://{host}/t/{tid}.json", include_raw="true")
+                if t_resp is None:
+                    continue
+                try:
+                    t_payload = t_resp.json()
+                    if not isinstance(t_payload, dict):
+                        raise ValueError("topic response is not a JSON object")
+                    posts = (t_payload.get("post_stream") or {}).get("posts")
+                    if not isinstance(posts, list):
+                        raise ValueError("post_stream.posts is not a list")
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"{host} t/{tid}: {exc}")
+                    continue
+                topic_title = str(t_payload.get("title") or topic.get("title") or "")
+                titles = {tid: topic_title, int(tid): topic_title}
+                t_tag = f"thread:discourse:{host}:{tid}"
+                for post in posts[:DISCOURSE_MAX_POSTS_PER_TOPIC]:
+                    items += _discourse_item(post, host, titles, f"query:discourse {host}", thread_tag=t_tag)
+
+        self.partial_errors["pain_discourse"] = errors
+        if forums_failed == len(DISCOURSE_PILEON_ENDPOINTS):
+            raise RuntimeError("all discourse forums failed: " + "; ".join(errors))
+        return items
+
+    def fetch_hn_pileon_threads(
+        self,
+        client: httpx.Client,
+        seen_threads: set[str] | None = None,
+        deadline: float | None = None,
+    ) -> List[MarketSignalItem]:
+        """Ask HN threads of the last 365 days opened by a stated need with many replies, ranked by distinct
+        repliers stating a need."""
+        since_ts = int((datetime.now(timezone.utc) - timedelta(days=HN_PILEON_DAYS)).timestamp())
+        errors: List[str] = []
+        search_failures = 0
+        candidates: Dict[str, Tuple[int, MarketSignalItem]] = {}
+        already = set(seen_threads or ())
+
+        for query in PAIN_QUERIES:
+            if deadline is not None and time.monotonic() >= deadline:
+                errors.append("hn pile-on time budget reached")
+                break
+            url = (
+                "https://hn.algolia.com/api/v1/search?tags=ask_hn&hitsPerPage=15"
+                f"&numericFilters=created_at_i>{since_ts},num_comments>={THREAD_MIN_COMMENTS}&query={quote(query)}"
+            )
+            try:
+                resp = client.get(url)
+                resp.raise_for_status()
+                payload = resp.json()
+                if not isinstance(payload, dict):
+                    raise ValueError("response is not a JSON object")
+            except Exception as exc:  # noqa: BLE001
+                search_failures += 1
+                errors.append(f"{query!r}: {exc}")
+                continue
+            for hit in payload.get("hits") or []:
+                if not isinstance(hit, dict):
+                    continue
+                oid = str(hit.get("objectID") or "")
+                num_comments = _parse_int_score(hit.get("num_comments"))
+                if not oid.isdigit() or oid in already or num_comments < THREAD_MIN_COMMENTS:
+                    continue
+                title = _clean_text(hit.get("title"), max_len=300)
+                if not title:
+                    continue
+                opener = MarketSignalItem(
+                    source="pain_search",
+                    title=title,
+                    url=f"https://news.ycombinator.com/item?id={oid}",
+                    summary=_clean_text(hit.get("story_text"), max_len=_NO_TRUNCATION),
+                    score=_parse_int_score(hit.get("points")),
+                    tags=["ask_hn", f"query:hn_pileon {query}", f"thread:hn:{oid}"],
+                    author=_hit_author(hit),
+                )
+                if demand_signal(opener) == 3 and oid not in candidates:
+                    candidates[oid] = (num_comments, opener)
+
+        if search_failures == len(PAIN_QUERIES):
+            self.partial_errors["pain_hn_pileon"] = errors
+            raise RuntimeError("all hn pile-on queries failed: " + "; ".join(errors))
+
+        picked = sorted(
+            candidates.items(),
+            key=lambda pair: (standalone_text_score(pair[1][1].title), pair[1][0], pair[1][1].score),
+            reverse=True,
+        )[:HN_PILEON_THREAD_FETCHES]
+
+        thread_groups: List[Tuple[int, List[MarketSignalItem]]] = []
+        for story_id, (_, opener) in picked:
+            if deadline is not None and time.monotonic() >= deadline:
+                errors.append("hn pile-on thread fetch time budget reached")
+                break
+            try:
+                resp = client.get(f"https://hn.algolia.com/api/v1/items/{story_id}")
+                resp.raise_for_status()
+                replies = self._walk_replies(resp.json(), story_id)
+                group = [opener] + replies
+                stats = thread_summary_stats(group)
+                thread_groups.append((stats["need_authors"], group))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"thread {story_id}: {exc}")
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                    break
+
+        thread_groups.sort(key=lambda pair: (-pair[0], -len(pair[1])))
+        items: List[MarketSignalItem] = []
+        for _, group in thread_groups:
+            items.extend(group)
+        self.partial_errors["pain_hn_pileon"] = errors
+        return items
 
     def fetch_reddit(
         self,
@@ -1005,6 +1505,8 @@ class MarketResearchScraper:
         source_status: Dict[str, str] = {}
         raw_items: List[MarketSignalItem] = []
         self.partial_errors = {}
+        self._fetched_hn_threads = set()
+        deadline = time.monotonic() + PILEON_TIME_BUDGET_SECONDS
 
         with httpx.Client(
             timeout=self.timeout,
@@ -1023,6 +1525,24 @@ class MarketResearchScraper:
                         source_status[source_name] = "ok" if fetched else "empty"
                 except Exception as exc:  # noqa: BLE001
                     sources_failed[source_name] = str(exc)
+                    source_status[source_name] = "unavailable"
+
+            extra_sources: List[Tuple[str, Callable[[], List[MarketSignalItem]]]] = [
+                ("pain_discourse", lambda: self.fetch_discourse_threads(client, deadline=deadline)),
+                ("pain_hn_pileon", lambda: self.fetch_hn_pileon_threads(
+                    client, seen_threads=self._fetched_hn_threads, deadline=deadline
+                )),
+            ]
+            for source_name, fetcher in extra_sources:
+                try:
+                    fetched = fetcher()
+                    raw_items.extend(fetched)
+                    if self.partial_errors.get(source_name):
+                        source_status[source_name] = "partial"
+                    else:
+                        source_status[source_name] = "ok" if fetched else "empty"
+                except Exception as exc:  # noqa: BLE001
+                    self.partial_errors.setdefault(source_name, []).append(str(exc))
                     source_status[source_name] = "unavailable"
 
         deduped: Dict[str, MarketSignalItem] = {}

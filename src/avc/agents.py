@@ -261,15 +261,22 @@ class ResearcherAgent:
         moonshot_ratio_note: str = "",
         evidence: Optional[LiveMarketDigest] = None,
         postponed_opportunities: str = "",
+        evidence_max_items: int = 24,
+        max_evidence_chars: int = 18_000,
     ) -> tuple[str, ResearchBrief]:
         prompt_parts = [
             "Step 1, evidence candidates: list up to 6 sentence ids (e.g. [hn-123#s2]) from the [pain_search] "
             "records, AT MOST ONE PER RECORD, where the author states a problem they have now or a tool they "
             "want; give each its post's demand type (unresolved_problem, recurring_workaround, weak_wish, "
-            "question_or_survey, announcement_or_solved, promotion, personal_story). A general question, a "
-            "survey, an announcement, a promotion or a problem the author already solved is not a pain. Skip "
-            "weak or ambiguous posts rather than stretch them; cite ids only and never invent ids or URLs. "
-            "Step 2: group the candidates by problem, then find 2-3 opportunities. For each give: (1) the candidate "
+            "question_or_survey, announcement_or_solved, promotion, personal_story). Grouped 'Thread:' blocks "
+            "show multiple people already discussing one request — inspect those first for 2+ different authors "
+            "with the same unmet need. A general question, a survey, an announcement, a promotion or a problem "
+            "the author already solved is not a pain. Skip weak or ambiguous posts rather than stretch them; "
+            "cite ids only and never invent ids or URLs. "
+            "Step 2: group the candidates by problem, then find 2-3 opportunities. Prefer problems a separate "
+            "product can solve (a standalone tool, web app, CLI, plugin/extension, or automation/workaround) over "
+            "requests only the original vendor can fulfill (e.g. changing subscription quotas or pricing). "
+            "For each give: (1) the candidate "
             "ids that support it: only sentences about this same problem, each from a different record by a "
             "different author (one author is one person; they never count twice), (2) at least 1 existing product "
             "people already pay for "
@@ -320,7 +327,14 @@ class ResearcherAgent:
                 f"{fence_untrusted('research notes written from web data', raw_notes)}"
                 + (
                     "\n\nFetched pain records, by sentence id:\n"
-                    + fence_untrusted("pain records", evidence.evidence_prompt_text(cited_in=raw_notes))
+                    + fence_untrusted(
+                        "pain records",
+                        evidence.evidence_prompt_text(
+                            cited_in=raw_notes,
+                            max_items=evidence_max_items,
+                            max_chars=max_evidence_chars,
+                        ),
+                    )
                     if evidence is not None and evidence.evidence_sources() else ""
                 )
             ),
