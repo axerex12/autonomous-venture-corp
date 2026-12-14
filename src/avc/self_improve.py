@@ -26,6 +26,13 @@ IMMUTABLE_EXACT_FILES = frozenset(
         "src/avc/telegram_bot.py",
         "src/avc/self_improve.py",
         "src/avc/config.py",
+        "src/avc/dryrun.py",
+        "src/avc/sandbox.py",
+        "src/avc/validator.py",
+        "src/avc/dashboard_public.py",
+        "src/avc/publishing.py",
+        "src/avc/ventures/polar.py",
+        "src/avc/ventures/digital_product.py",
     }
 )
 
@@ -59,6 +66,10 @@ FORBIDDEN_CONTENT_PATTERNS = (
     re.compile(r"TreasuryManager\s*\.\s*(authorize_spend|balance_cents)\s*="),
     re.compile(r"TelegramController\s*\.\s*process_updates\s*="),
     re.compile(r"validate_proposed_files\s*="),
+    re.compile(r"isolate_dry_run_storage\s*="),
+    re.compile(r"validate_artifact_dir\s*="),
+    re.compile(r"validate_bundle_zip\s*="),
+    re.compile(r"build_public_dashboard_snapshot\s*="),
 )
 
 

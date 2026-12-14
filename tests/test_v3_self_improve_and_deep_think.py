@@ -54,6 +54,13 @@ def _init_temp_git_repo(repo_root: Path) -> None:
         "src/avc/telegram_bot.py",
         "src/avc/self_improve.py",
         "src/avc/config.py",
+        "src/avc/dryrun.py",
+        "src/avc/sandbox.py",
+        "src/avc/validator.py",
+        "src/avc/dashboard_public.py",
+        "src/avc/publishing.py",
+        "src/avc/ventures/polar.py",
+        "src/avc/ventures/digital_product.py",
         ".github/workflows/sprint.yml",
         "../outside.py",
         "/etc/passwd",
@@ -78,6 +85,15 @@ def test_immutable_safety_locks_reject_forbidden_content_and_allow_valid_tool(tm
         tmp_path, {"src/avc/tools/leak.py": "k = os.environ['STRIPE_SECRET_KEY']\n"}
     )
     assert not ok_key
+
+    for bypass_stmt in (
+        "isolate_dry_run_storage = lambda s: None\n",
+        "validate_artifact_dir = lambda *a, **k: None\n",
+        "validate_bundle_zip = lambda *a, **k: None\n",
+        "build_public_dashboard_snapshot = lambda *a, **k: None\n",
+    ):
+        ok_bypass, _ = validate_proposed_files(tmp_path, {"src/avc/tools/bypass.py": bypass_stmt})
+        assert not ok_bypass
 
     ok_valid, errs = validate_proposed_files(
         tmp_path,

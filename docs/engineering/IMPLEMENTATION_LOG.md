@@ -43,3 +43,8 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **Files changed:** `src/avc/models.py`, `src/avc/ventures/polar.py`, `src/avc/ventures/digital_product.py`, `src/avc/boardroom.py`, `tests/test_revenue_sync.py`
 - **Decisions:** Added `RevenueSyncReport` and `sync_revenue_with_report` across Polar (`page` pagination), Stripe (`starting_after` cursor pagination), and LemonSqueezy (`links.next` / `meta.page` pagination), with order deduplication, simulated/test-mode exclusion, currency breakdown, `max_pages` truncation flag, and `boardroom._sync_all_revenue` dry-run guard.
 - **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_revenue_sync.py tests/test_polar_publisher.py tests/test_stripe_publisher.py tests/test_recoverable_publishing.py` -> `18 passed in 0.97s`.
+
+## Task 1.8 — Harden Self-Improvement Immutable Safety Locks & Expand CI Coverage
+- **Files changed:** `src/avc/self_improve.py`, `tests/test_v3_self_improve_and_deep_think.py`, `.github/workflows/ci.yml`
+- **Decisions:** Added `dryrun.py`, `sandbox.py`, `validator.py`, `dashboard_public.py`, `publishing.py`, `polar.py`, and `digital_product.py` to `IMMUTABLE_EXACT_FILES` plus monkey-patch bypass patterns to `FORBIDDEN_CONTENT_PATTERNS`. Expanded `ci.yml` import check, `mypy` targets, and critical safety regression suite to cover all Mission 1 modules and tests.
+- **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_v3_self_improve_and_deep_think.py tests/test_ci_workflow.py tests/test_workflow_safety.py tests/test_workflow_triggers.py` -> `46 passed in 2.91s`.
