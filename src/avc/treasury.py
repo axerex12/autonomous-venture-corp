@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import random
+import sys
 import threading
 import time
 import uuid
@@ -46,14 +47,14 @@ class _CrossProcessLedgerLock:
         try:
             self.lock_path.parent.mkdir(parents=True, exist_ok=True)
             self._fd = os.open(str(self.lock_path), os.O_CREAT | os.O_RDWR, 0o600)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 if os.fstat(self._fd).st_size == 0:
                     os.write(self._fd, b"0")
                     os.lseek(self._fd, 0, os.SEEK_SET)
             deadline = time.monotonic() + self.timeout_seconds
             while True:
                 try:
-                    if os.name == "nt":
+                    if sys.platform == "win32":
                         import msvcrt
 
                         os.lseek(self._fd, 0, os.SEEK_SET)
@@ -81,7 +82,7 @@ class _CrossProcessLedgerLock:
         try:
             if self._fd is not None:
                 try:
-                    if os.name == "nt":
+                    if sys.platform == "win32":
                         import msvcrt
 
                         os.lseek(self._fd, 0, os.SEEK_SET)

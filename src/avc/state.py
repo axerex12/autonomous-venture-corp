@@ -8,7 +8,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, TypeVar
 
 from pydantic import BaseModel
 
@@ -88,7 +88,7 @@ class StateStore:
         items = json.loads(raw)
         return [item_cls.model_validate(item) for item in items]
 
-    def _write_list(self, path: Path, items: List[BaseModel]) -> None:
+    def _write_list(self, path: Path, items: Sequence[BaseModel]) -> None:
         payload = [item.model_dump(mode="json") for item in items]
         self._atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
 
