@@ -52,8 +52,11 @@ def _evaluate(expression: str, inputs: dict, variables: dict) -> str:
     return ""
 
 
-def test_cron_schedule_is_preserved() -> None:
-    assert _triggers(_workflow())["schedule"] == [{"cron": "49 * * * *"}]
+def test_no_workflow_runs_on_a_timer() -> None:
+    # GitHub's schedule fired the sprint LIVE on 2026-12-11..14; the owner removed it (2026-12-14), dispatch stays
+    assert "schedule" not in _triggers(_workflow()) and "workflow_dispatch" in _triggers(_workflow())
+    for wf in WORKFLOW.parent.glob("*.y*ml"):
+        assert "schedule:" not in wf.read_text(encoding="utf-8"), wf.name
 
 
 def test_manual_dispatch_defaults_to_dry_run() -> None:
