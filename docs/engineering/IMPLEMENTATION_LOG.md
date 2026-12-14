@@ -38,3 +38,8 @@ Records files changed, implementation decisions, tests executed, actual results,
 - **Files changed:** `src/avc/cli.py`, `src/avc/models.py`, `src/avc/publishing.py`, `src/avc/ventures/polar.py`, `src/avc/ventures/digital_product.py`, `tests/test_recoverable_publishing.py`
 - **Decisions:** Added `PublishState` / `PublishCheckpoint` and atomic `PublishStateStore`; integrated checkpointing, step skipping on resume, remote product detection on recovery, and `cleanup_partial_publish` into Polar, Stripe, and LemonSqueezy publishers while keeping dry-run 100% offline. Also wired `treasury_vendor_limits_cents` and `treasury_per_sprint_limit_cents` into `cli.py:_build_runtime`.
 - **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_recoverable_publishing.py tests/test_polar_publisher.py tests/test_stripe_publisher.py tests/test_treasury.py` -> `15 passed in 0.99s`.
+
+## Task 1.7 — Complete Revenue Synchronization Pagination & Reconciliation
+- **Files changed:** `src/avc/models.py`, `src/avc/ventures/polar.py`, `src/avc/ventures/digital_product.py`, `src/avc/boardroom.py`, `tests/test_revenue_sync.py`
+- **Decisions:** Added `RevenueSyncReport` and `sync_revenue_with_report` across Polar (`page` pagination), Stripe (`starting_after` cursor pagination), and LemonSqueezy (`links.next` / `meta.page` pagination), with order deduplication, simulated/test-mode exclusion, currency breakdown, `max_pages` truncation flag, and `boardroom._sync_all_revenue` dry-run guard.
+- **Tests executed:** `.venv\Scripts\python -m pytest -q tests/test_revenue_sync.py tests/test_polar_publisher.py tests/test_stripe_publisher.py tests/test_recoverable_publishing.py` -> `18 passed in 0.97s`.

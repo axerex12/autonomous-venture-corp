@@ -29,6 +29,7 @@ from avc.models import (
     GPUJob,
     GPUJobStatus,
     PublishState,
+    RevenueSyncReport,
     VenturePhase,
     VentureRecord,
     VentureStatus,
@@ -63,6 +64,7 @@ class StripePublisher:
         self.dry_run = dry_run
         self.currency = (currency or "usd").strip().lower()
         self.transport = transport
+        self.last_sync_report: Optional[RevenueSyncReport] = None
 
     def _client(self, *, timeout: float = 30.0) -> httpx.Client:
         if self.transport is not None:
@@ -245,39 +247,95 @@ class StripePublisher:
         )
         return {"action": "cleaned", "deactivated_product": deactivated}
 
-    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
-        """Poll paid Stripe Checkout Sessions for revenue syncing."""
+    def sync_revenue_with_report(
+        self,
+        ventures: List[VentureRecord],
+        *,
+        max_pages: int = 200,
+    ) -> Tuple[List[tuple[str, int, str, str]], RevenueSyncReport]:
+        """Poll paid Stripe Checkout Sessions with cursor pagination and reconciliation."""
+        report = RevenueSyncReport(provider="stripe")
         if self.dry_run or not self.secret_key:
-            return []
+            self.last_sync_report = report
+            return [], report
 
         by_id = {v.venture_id: v for v in ventures}
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.get(
-                f"{self.BASE_URL}/checkout/sessions",
-                headers=self._headers(),
-                params={"limit": "50"},
-            )
-            resp.raise_for_status()
-            sessions = resp.json().get("data", [])
-
+        seen_sessions: set[str] = set()
         results: List[tuple[str, int, str, str]] = []
-        for sess in sessions:
-            if sess.get("status") != "complete" or sess.get("payment_status") != "paid":
-                continue
-            session_id = str(sess.get("id", ""))
-            amount_total = int(sess.get("amount_total") or 0)
-            metadata = sess.get("metadata") or {}
-            venture_id = str(metadata.get("venture_id", ""))
-            venture = by_id.get(venture_id)
-            if venture and amount_total > 0 and session_id:
-                results.append(
-                    (
-                        venture.venture_id,
-                        amount_total,
-                        f"Stripe checkout {session_id} for {venture.title}",
-                        f"stripe_cs_{session_id}",
-                    )
+        starting_after: Optional[str] = None
+
+        with self._client(timeout=30.0) as client:
+            for page in range(1, max(1, max_pages) + 1):
+                params: Dict[str, str] = {"limit": "50"}
+                if starting_after:
+                    params["starting_after"] = starting_after
+                resp = client.get(
+                    f"{self.BASE_URL}/checkout/sessions",
+                    headers=self._headers(),
+                    params=params,
                 )
+                resp.raise_for_status()
+                report.pages_fetched += 1
+                payload = resp.json()
+                sessions = payload.get("data", []) if isinstance(payload, dict) else []
+                if not sessions:
+                    break
+
+                for sess in sessions:
+                    if not isinstance(sess, dict):
+                        continue
+                    report.orders_scanned += 1
+                    if sess.get("status") != "complete" or sess.get("payment_status") != "paid":
+                        continue
+                    session_id = str(sess.get("id") or "")
+                    if not session_id:
+                        continue
+                    if session_id in seen_sessions:
+                        report.duplicate_orders_skipped += 1
+                        continue
+                    seen_sessions.add(session_id)
+
+                    metadata = sess.get("metadata") or {}
+                    if session_id.startswith(("dry_", "sim_")) or metadata.get("simulated") is True:
+                        report.simulated_orders_skipped += 1
+                        continue
+
+                    amount_total = int(sess.get("amount_total") or 0)
+                    venture_id = str(metadata.get("venture_id", ""))
+                    venture = by_id.get(venture_id)
+                    if venture and amount_total > 0:
+                        currency = str(sess.get("currency") or self.currency or "usd").strip().lower()
+                        report.total_amount_by_currency[currency] = (
+                            report.total_amount_by_currency.get(currency, 0) + amount_total
+                        )
+                        report.matched_orders += 1
+                        results.append(
+                            (
+                                venture.venture_id,
+                                amount_total,
+                                f"Stripe checkout {session_id} for {venture.title}",
+                                f"stripe_cs_{session_id}",
+                            )
+                        )
+                    else:
+                        report.unmatched_orders += 1
+
+                if not (isinstance(payload, dict) and payload.get("has_more") is True):
+                    break
+                last_id = str(sessions[-1].get("id") or "") if isinstance(sessions[-1], dict) else ""
+                if not last_id or last_id == starting_after:
+                    break
+                if page == max_pages:
+                    report.truncated = True
+                    break
+                starting_after = last_id
+
+        self.last_sync_report = report
+        return results, report
+
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        """Poll paid Stripe Checkout Sessions for revenue syncing."""
+        results, _ = self.sync_revenue_with_report(ventures)
         return results
 
 
@@ -298,6 +356,7 @@ class LemonSqueezyPublisher:
         self.store_id = store_id
         self.dry_run = dry_run
         self.transport = transport
+        self.last_sync_report: Optional[RevenueSyncReport] = None
 
     def _client(self, *, timeout: float = 30.0) -> httpx.Client:
         if self.transport is not None:
@@ -374,35 +433,110 @@ class LemonSqueezyPublisher:
             state_store.mark_failure(checkpoint, exc)
             raise
 
-    def fetch_paid_orders(self) -> List[dict]:
-        """Fetch paid orders from Lemon Squeezy for revenue syncing."""
+    def fetch_paid_orders(self, *, max_pages: int = 200) -> Tuple[List[dict], int, bool]:
+        """Fetch all paid orders from Lemon Squeezy across pages."""
         if self.dry_run or not self.api_key or not self.store_id:
-            return []
+            return [], 0, False
 
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.get(
-                f"{self.BASE_URL}/orders",
-                headers=self._headers(),
-                params={"filter[store_id]": self.store_id, "filter[status]": "paid"},
-            )
-            resp.raise_for_status()
-            return resp.json().get("data", [])
+        all_orders: List[dict] = []
+        pages_fetched = 0
+        truncated = False
+        next_url: Optional[str] = f"{self.BASE_URL}/orders"
+        params: Optional[Dict[str, str]] = {
+            "filter[store_id]": self.store_id,
+            "filter[status]": "paid",
+            "page[size]": "50",
+            "page[number]": "1",
+        }
+        page_num = 1
 
-    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
-        orders = self.fetch_paid_orders()
+        with self._client(timeout=30.0) as client:
+            while next_url and pages_fetched < max(1, max_pages):
+                resp = client.get(next_url, headers=self._headers(), params=params)
+                resp.raise_for_status()
+                pages_fetched += 1
+                payload = resp.json()
+                data = payload.get("data", []) if isinstance(payload, dict) else []
+                if not data:
+                    break
+                all_orders.extend(data)
+
+                links = payload.get("links") if isinstance(payload, dict) else None
+                meta_page = ((payload.get("meta") or {}).get("page") or {}) if isinstance(payload, dict) else {}
+                link_next = links.get("next") if isinstance(links, dict) else None
+
+                if isinstance(link_next, str) and link_next.strip():
+                    if pages_fetched >= max_pages:
+                        truncated = True
+                        break
+                    next_url = link_next
+                    params = None
+                elif (
+                    isinstance(meta_page, dict)
+                    and meta_page.get("currentPage") is not None
+                    and meta_page.get("lastPage") is not None
+                    and int(meta_page["currentPage"]) < int(meta_page["lastPage"])
+                ):
+                    if pages_fetched >= max_pages:
+                        truncated = True
+                        break
+                    page_num = int(meta_page["currentPage"]) + 1
+                    next_url = f"{self.BASE_URL}/orders"
+                    params = {
+                        "filter[store_id]": self.store_id,
+                        "filter[status]": "paid",
+                        "page[size]": "50",
+                        "page[number]": str(page_num),
+                    }
+                else:
+                    break
+
+        return all_orders, pages_fetched, truncated
+
+    def sync_revenue_with_report(
+        self,
+        ventures: List[VentureRecord],
+        *,
+        max_pages: int = 200,
+    ) -> Tuple[List[tuple[str, int, str, str]], RevenueSyncReport]:
+        report = RevenueSyncReport(provider="lemonsqueezy")
+        orders, pages_fetched, truncated = self.fetch_paid_orders(max_pages=max_pages)
+        report.pages_fetched = pages_fetched
+        report.truncated = truncated
         if not orders:
-            return []
+            self.last_sync_report = report
+            return [], report
 
         by_ext = {v.external_id: v for v in ventures if v.external_id}
+        seen_orders: set[str] = set()
         results: List[tuple[str, int, str, str]] = []
         for order in orders:
+            if not isinstance(order, dict):
+                continue
+            report.orders_scanned += 1
             order_id = str(order.get("id", ""))
+            if not order_id:
+                continue
+            if order_id in seen_orders:
+                report.duplicate_orders_skipped += 1
+                continue
+            seen_orders.add(order_id)
+
             attrs = order.get("attributes", {})
+            if order_id.startswith(("dry_", "sim_")) or attrs.get("test_mode") is True:
+                report.simulated_orders_skipped += 1
+                continue
+
             total_cents = int(attrs.get("total", 0))
             first_item = attrs.get("first_order_item") or {}
             prod_id = str(first_item.get("product_id", ""))
             venture = by_ext.get(prod_id)
-            if venture and total_cents > 0 and order_id:
+            if venture and total_cents > 0:
+                currency = str(attrs.get("currency") or "usd").strip().lower()
+                report.total_amount_by_currency[currency] = (
+                    report.total_amount_by_currency.get(currency, 0) + total_cents
+                )
+                report.matched_orders += 1
                 results.append(
                     (
                         venture.venture_id,
@@ -411,6 +545,13 @@ class LemonSqueezyPublisher:
                         f"ls_order_{order_id}",
                     )
                 )
+            else:
+                report.unmatched_orders += 1
+        self.last_sync_report = report
+        return results, report
+
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        results, _ = self.sync_revenue_with_report(ventures)
         return results
 
 

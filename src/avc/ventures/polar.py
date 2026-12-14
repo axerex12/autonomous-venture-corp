@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from avc.models import PublishState, VentureRecord, VentureType
+from avc.models import PublishState, RevenueSyncReport, VentureRecord, VentureType
 from avc.publishing import PublishStateStore
 
 
@@ -33,6 +33,7 @@ class PolarPublisher:
         self.base_url = (base_url or "https://api.polar.sh/v1").rstrip("/")
         self.api_version = (api_version or "2026-10").strip()
         self.transport = transport
+        self.last_sync_report: Optional[RevenueSyncReport] = None
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -337,50 +338,103 @@ class PolarPublisher:
         )
         return {"action": "cleaned", "archived_product": archived}
 
-    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
-        """Poll paid Polar orders for revenue syncing."""
+    def sync_revenue_with_report(
+        self,
+        ventures: List[VentureRecord],
+        *,
+        max_pages: int = 200,
+    ) -> Tuple[List[tuple[str, int, str, str]], RevenueSyncReport]:
+        """Poll all paid Polar orders across pages, deduplicating and excluding simulated orders."""
+        report = RevenueSyncReport(provider="polar")
         if self.dry_run or not self.access_token:
-            return []
+            self.last_sync_report = report
+            return [], report
 
         by_ext = {v.external_id: v for v in ventures if v.external_id}
         by_id = {v.venture_id: v for v in ventures}
+        seen_order_ids: set[str] = set()
+        results: List[tuple[str, int, str, str]] = []
 
         with httpx.Client(timeout=30.0, transport=self.transport) as client:
-            resp = client.get(
-                f"{self.base_url}/orders/",
-                headers=self._headers(),
-                params={"status": "paid", "limit": "50"},
-            )
-            resp.raise_for_status()
-            payload = resp.json()
-            orders = payload.get("items") if isinstance(payload, dict) and "items" in payload else payload.get("data", [])
-
-        results: List[tuple[str, int, str, str]] = []
-        for order in orders or []:
-            if not isinstance(order, dict):
-                continue
-            status = str(order.get("status") or "paid").lower()
-            if status not in ("paid", "completed"):
-                continue
-            order_id = str(order.get("id") or "")
-            prod_id = str(order.get("product_id") or (order.get("product") or {}).get("id") or "")
-            metadata = order.get("metadata") or {}
-            venture_id = str(metadata.get("venture_id") or "")
-            venture = by_ext.get(prod_id) or by_id.get(venture_id)
-            amount = int(
-                order.get("net_amount")
-                or order.get("subtotal_amount")
-                or order.get("total_amount")
-                or order.get("amount")
-                or 0
-            )
-            if venture and amount > 0 and order_id:
-                results.append(
-                    (
-                        venture.venture_id,
-                        amount,
-                        f"Polar order {order_id} for {venture.title}",
-                        f"polar_order_{order_id}",
-                    )
+            for page in range(1, max(1, max_pages) + 1):
+                resp = client.get(
+                    f"{self.base_url}/orders/",
+                    headers=self._headers(),
+                    params={"status": "paid", "limit": "50", "page": str(page)},
                 )
+                resp.raise_for_status()
+                report.pages_fetched += 1
+                payload = resp.json()
+                orders = (
+                    payload.get("items")
+                    if isinstance(payload, dict) and "items" in payload
+                    else (payload.get("data", []) if isinstance(payload, dict) else [])
+                )
+                if not orders:
+                    break
+
+                for order in orders:
+                    if not isinstance(order, dict):
+                        continue
+                    report.orders_scanned += 1
+                    status = str(order.get("status") or "paid").lower()
+                    if status not in ("paid", "completed"):
+                        continue
+                    order_id = str(order.get("id") or "")
+                    if not order_id:
+                        continue
+                    if order_id in seen_order_ids:
+                        report.duplicate_orders_skipped += 1
+                        continue
+                    seen_order_ids.add(order_id)
+
+                    metadata = order.get("metadata") or {}
+                    if order_id.startswith(("dry_", "sim_")) or metadata.get("simulated") is True:
+                        report.simulated_orders_skipped += 1
+                        continue
+
+                    prod_id = str(order.get("product_id") or (order.get("product") or {}).get("id") or "")
+                    venture_id = str(metadata.get("venture_id") or "")
+                    venture = by_ext.get(prod_id) or by_id.get(venture_id)
+                    amount = int(
+                        order.get("net_amount")
+                        or order.get("subtotal_amount")
+                        or order.get("total_amount")
+                        or order.get("amount")
+                        or 0
+                    )
+                    if venture and amount > 0:
+                        currency = str(order.get("currency") or self.currency or "usd").strip().lower()
+                        report.total_amount_by_currency[currency] = (
+                            report.total_amount_by_currency.get(currency, 0) + amount
+                        )
+                        report.matched_orders += 1
+                        results.append(
+                            (
+                                venture.venture_id,
+                                amount,
+                                f"Polar order {order_id} for {venture.title}",
+                                f"polar_order_{order_id}",
+                            )
+                        )
+                    else:
+                        report.unmatched_orders += 1
+
+                pagination = payload.get("pagination") if isinstance(payload, dict) else None
+                if isinstance(pagination, dict) and pagination.get("max_page") is not None:
+                    if page >= int(pagination["max_page"]):
+                        break
+                    if page == max_pages:
+                        report.truncated = True
+                elif len(orders) < 50:
+                    break
+                elif page == max_pages:
+                    report.truncated = True
+
+        self.last_sync_report = report
+        return results, report
+
+    def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
+        """Poll paid Polar orders for revenue syncing."""
+        results, _ = self.sync_revenue_with_report(ventures)
         return results

@@ -601,6 +601,18 @@ class SpendDecision(BaseModel):
     duplicate: bool = False
 
 
+class RevenueSyncReport(BaseModel):
+    provider: str
+    pages_fetched: int = 0
+    orders_scanned: int = 0
+    matched_orders: int = 0
+    unmatched_orders: int = 0
+    duplicate_orders_skipped: int = 0
+    simulated_orders_skipped: int = 0
+    total_amount_by_currency: Dict[str, int] = Field(default_factory=dict)
+    truncated: bool = False
+
+
 class CompanyState(BaseModel):
     paused: bool = False
     pause_reason: str = ""

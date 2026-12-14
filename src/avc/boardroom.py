@@ -1348,6 +1348,8 @@ class BoardroomOrchestrator:
         )
 
     def _sync_all_revenue(self) -> int:
+        if self.settings.dry_run:
+            return 0
         ventures = self.state_store.load_ventures()
         newly_recorded = 0
         for vtype in self.registry.list_types():
