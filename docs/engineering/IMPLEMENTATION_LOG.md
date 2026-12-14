@@ -161,3 +161,45 @@ Records files changed, implementation decisions, tests executed, actual results,
   - Full `.venv\Scripts\pytest.exe -q` -> `1019 passed, 2 failed in 151.74s` (only the 2 pre-existing Windows-sandbox-only failures).
 - **Independent Review:** Audited `git diff main..HEAD` via `research` subagent (`178f0277-3b69-4fe6-869f-aba446ff387c`), returning `CLEAN SIGN-OFF` with 0 blockers and 0 substantive findings.
 - **Report:** Written to `docs/engineering/MISSION_3_REPORT.md`.
+
+---
+
+# Mission 4 — Controlled Autonomy (Stage 5) & Final Consolidated Report
+
+- **Branch:** `mission-4-controlled-autonomy` (from `main` at `f8aaf78`)
+
+## Task 4.1 — Sprint Checkpointing & Interrupted Recovery (`d673fa3`)
+- **Files:** `src/avc/autonomy/__init__.py`, `src/avc/autonomy/recovery.py`, `tests/test_sprint_recovery.py`
+- **Decisions:** Added `SprintStage`, `SprintCheckpoint`, and `SprintRecoveryManager` (`sprint_checkpoints.json`) with stale heartbeat detection and idempotent `resume_sprint` refusing completed sprints.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_sprint_recovery.py` -> `2 passed in 0.31s`.
+
+## Task 4.2 — Idempotent Job Queue, Leases, Retries, Limits & DLQ (`b80b4ca`)
+- **Files:** `src/avc/autonomy/jobs.py`, `tests/test_autonomy_jobs.py`
+- **Decisions:** Implemented `AutonomousJobQueue` (`autonomy_jobs.json`, `dead_letter_queue.json`) with idempotency keys, `JobOwnershipError`, exponential backoff `RetryPolicy`, `ResourceLimits` (`max_spend_cents=0` fail-closed default), stale lease reclaim, and DLQ requeue.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_autonomy_jobs.py` -> `3 passed in 1.18s`.
+
+## Task 4.3 — Human Approval Gates & Operational Audit Log (`8cf8be3`)
+- **Files:** `src/avc/autonomy/governance.py`, `src/avc/autonomy/audit.py`, `tests/test_governance_and_audit.py`
+- **Decisions:** Implemented `GovernancePolicy` (`MODIFY_SAFETY_CODE` and `ENABLE_LIVE_SCHEDULE` always `DENY`; live actions `DENY` in dry-run and `REQUIRE_HUMAN_APPROVAL` in live mode) and SHA-256 hash-chained `OperationalAuditLog` (`audit_log.jsonl`) with secret scrubbing.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_governance_and_audit.py` -> `2 passed in 0.21s`.
+
+## Task 4.4 — Agent Performance-Based Recommendations (`6bac062`)
+- **Files:** `src/avc/autonomy/recommendations.py`, `tests/test_autonomy_recommendations.py`
+- **Decisions:** Implemented advisory `generate_performance_recommendations` over real role scorecards and `real_outcomes_count`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_autonomy_recommendations.py` -> `2 passed in 0.42s`.
+
+## Task 4.5 — Integration, CLI, Self-Improve Locks, Migrations & CI (`618c7d2`, `5e20260`)
+- **Files:** `src/avc/autonomy/__init__.py`, `src/avc/boardroom.py`, `src/avc/cli.py`, `src/avc/migrations.py`, `src/avc/self_improve.py`, `.github/workflows/ci.yml`, `tests/test_autonomy_integration.py`
+- **Decisions:** Wired `_record_sprint_autonomy_audit()` into `BoardroomOrchestrator`, added `avc autonomy <status|audit-verify|reclaim-stale|recommendations>`, locked `governance.py`/`audit.py`/`jobs.py`/`recovery.py` in `self_improve.py` + bypass patterns, added autonomy JSON schemas to `migrations.py`, and updated `ci.yml`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_autonomy_integration.py tests/test_ci_workflow.py tests/test_workflow_triggers.py tests/test_v3_self_improve_and_deep_think.py` -> `31 passed in 2.89s`; post-cleanup `tests/test_autonomy_integration.py` -> `4 passed in 0.73s`.
+
+## Task 4.6 — Final Verification & Independent Review
+- **Checks executed:**
+  - `.venv\Scripts\python.exe -m compileall -q src tests` -> exit `0`.
+  - Critical safety + Missions 1–4 suite -> `329 passed in 19.32s`.
+  - Isolated CLI smoke tests (`avc health`, `avc intelligence --json`, `avc autonomy status --json`, `avc autonomy audit-verify --json`, `avc benchmark --mock-llm --json`, `avc sprint --dry-run --mock-llm`) -> exit `0`.
+  - Full `.venv\Scripts\pytest.exe -q` -> `1032 passed, 2 failed in 148.65s` (only the 2 pre-existing Windows-sandbox-only failures).
+- **Independent Review:** Audited `git diff main..HEAD` via `research` subagent (`3f686c63-3809-480d-9f66-082e417594a7`), returning `CLEAN SIGN-OFF` (0 blockers, 0 substantive findings; unused `JobStatus` import in `src/avc/cli.py` cleaned up in `5e20260`).
+
+## Task 4.7 — Reports
+- Written `docs/engineering/MISSION_4_REPORT.md` and consolidated `docs/engineering/FINAL_IMPLEMENTATION_REPORT.md`.
