@@ -22,7 +22,7 @@ def _run(action: str, pause_file: Path) -> str:
                           capture_output=True, text=True, timeout=60, check=True).stdout.strip()
 
 
-@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_pause_then_resume_round_trip(tmp_path: Path) -> None:
     f = tmp_path / "pause.json"
     f.write_text('{"paused": false}', encoding="utf-8")
@@ -33,7 +33,7 @@ def test_pause_then_resume_round_trip(tmp_path: Path) -> None:
     assert json.loads(f.read_text(encoding="utf-8")) == {"paused": False}
 
 
-@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_the_owners_own_pause_is_never_touched(tmp_path: Path) -> None:
     f = tmp_path / "pause.json"
     f.write_text('{"paused": true, "since": 1}', encoding="utf-8")  # pressed Pause on ClipForge's dashboard
@@ -42,7 +42,7 @@ def test_the_owners_own_pause_is_never_touched(tmp_path: Path) -> None:
     assert json.loads(f.read_text(encoding="utf-8")) == {"paused": True, "since": 1}
 
 
-@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_an_owner_change_during_the_sprint_wins(tmp_path: Path) -> None:
     f = tmp_path / "pause.json"
     f.write_text('{"paused": false}', encoding="utf-8")
@@ -52,7 +52,7 @@ def test_an_owner_change_during_the_sprint_wins(tmp_path: Path) -> None:
     assert json.loads(f.read_text(encoding="utf-8"))["paused"] is True
 
 
-@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_no_clipforge_means_nothing_is_written(tmp_path: Path) -> None:
     assert _run("suspend", tmp_path / "missing.json") == "False"
     assert not (tmp_path / "missing.json").exists()
@@ -66,7 +66,7 @@ def test_the_runner_pauses_before_the_gpu_check_and_resumes_in_cleanup() -> None
     assert text.index("} finally {") < text.index("Resume-ClipForge $clipForgePause")
 
 
-@pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_stop_targets_the_autopilot_never_the_dashboard() -> None:
     # dummies whose command lines look like ClipForge's; only listed here, nothing is stopped
     sleep = [sys.executable, "-c", "import time; time.sleep(60)"]

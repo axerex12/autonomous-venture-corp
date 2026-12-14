@@ -432,7 +432,7 @@ def test_openai_compatible_prompt_trimming_and_schema_repair(tmp_path: Path) -> 
     assert "trimmed to fit provider request limit" in seen_prompts[0]
     assert "TAIL" in seen_prompts[0]
 
-    # Verify build_free_llm_pool configures Groq cap and OpenRouter 60s timeout
+    # Verify build_free_llm_pool configures Groq cap and OpenRouter 35s timeout
     settings = Settings(
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
@@ -446,5 +446,5 @@ def test_openai_compatible_prompt_trimming_and_schema_repair(tmp_path: Path) -> 
     by_name = {p.name: p for p in pool.providers}
     assert by_name["groq"].max_prompt_chars == 18000
     assert by_name["groq"].schema_repair_retries == 1
-    assert by_name["openrouter"].timeout_seconds == 60.0
+    assert by_name["openrouter"].timeout_seconds == 35.0
     assert by_name["openrouter"].schema_repair_retries == 1

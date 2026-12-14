@@ -30,6 +30,8 @@ def validate_loopback_base_url(url: str) -> str:
         port = parts.port
     except ValueError as exc:
         raise ValueError(f"local LLM base URL needs a loopback IP literal and a valid port: {exc}") from exc
+    if isinstance(host_ip, ipaddress.IPv6Address) and host_ip.ipv4_mapped is not None:
+        raise ValueError(f"local LLM base URL must not use IPv4-mapped IPv6 address: {host_ip}")
     if not host_ip.is_loopback:
         raise ValueError(f"local LLM base URL host {host_ip} is not a loopback address")
     if port is None:
