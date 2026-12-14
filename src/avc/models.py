@@ -67,6 +67,35 @@ class LedgerEntryType(str, Enum):
     EXPENSE = "expense"
 
 
+class PublishState(str, Enum):
+    NOT_STARTED = "NOT_STARTED"
+    BUNDLE_UPLOADED = "BUNDLE_UPLOADED"
+    BENEFIT_CREATED = "BENEFIT_CREATED"
+    PRODUCT_CREATED = "PRODUCT_CREATED"
+    BENEFIT_ATTACHED = "BENEFIT_ATTACHED"
+    CHECKOUT_CREATED = "CHECKOUT_CREATED"
+    PUBLISHED = "PUBLISHED"
+    FAILED = "FAILED"
+    RECOVERY_REQUIRED = "RECOVERY_REQUIRED"
+
+
+class PublishCheckpoint(BaseModel):
+    venture_id: str
+    provider: str
+    state: PublishState = PublishState.NOT_STARTED
+    dry_run: bool = True
+    file_id: str = ""
+    benefit_id: str = ""
+    product_id: str = ""
+    price_id: str = ""
+    checkout_id: str = ""
+    checkout_url: str = ""
+    last_error: str = ""
+    attempts: int = 0
+    history: List[Dict[str, Any]] = Field(default_factory=list)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
 class GPUJobStatus(str, Enum):
     QUEUED = "queued"
     RUNNING = "running"

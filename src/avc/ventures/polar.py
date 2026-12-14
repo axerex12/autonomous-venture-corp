@@ -10,7 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from avc.models import VentureRecord, VentureType
+from avc.models import PublishState, VentureRecord, VentureType
+from avc.publishing import PublishStateStore
 
 
 class PolarPublisher:
@@ -52,10 +53,9 @@ class PolarPublisher:
                 return fallback
         return None
 
-    def _upload_file_and_create_benefit(
+    def _upload_file(
         self,
         client: httpx.Client,
-        venture: VentureRecord,
         file_path: Path,
     ) -> str:
         data = file_path.read_bytes()
@@ -119,7 +119,14 @@ class PolarPublisher:
             json=complete_body,
         )
         done_resp.raise_for_status()
+        return file_id
 
+    def _create_benefit(
+        self,
+        client: httpx.Client,
+        venture: VentureRecord,
+        file_id: str,
+    ) -> str:
         benefit_desc = f"Full Kit download for {venture.title}"[:42]
         benefit_resp = client.post(
             f"{self.base_url}/benefits/",
@@ -132,6 +139,28 @@ class PolarPublisher:
         )
         benefit_resp.raise_for_status()
         return str(benefit_resp.json()["id"])
+
+    def _detect_existing_product(self, client: httpx.Client, venture_id: str) -> str:
+        """Look up an already-created Polar product matching metadata.venture_id on recovery."""
+        try:
+            resp = client.get(
+                f"{self.base_url}/products/",
+                headers=self._headers(),
+                params={"limit": "50"},
+            )
+            if resp.status_code != 200:
+                return ""
+            payload = resp.json()
+            items = payload.get("items") if isinstance(payload, dict) and "items" in payload else payload.get("data", [])
+            for item in items or []:
+                if not isinstance(item, dict):
+                    continue
+                meta = item.get("metadata") or {}
+                if str(meta.get("venture_id") or "") == venture_id and item.get("id"):
+                    return str(item["id"])
+        except Exception:
+            return ""
+        return ""
 
     def create_product(
         self,
@@ -196,37 +225,117 @@ class PolarPublisher:
                 f"Refusing live Polar publish for {venture.venture_id}: missing non-empty bundle.zip deliverable."
             )
 
-        with httpx.Client(timeout=60.0, transport=self.transport) as client:
-            benefit_id = ""
-            if deliverable is not None:
-                benefit_id = self._upload_file_and_create_benefit(client, venture, deliverable)
+        state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "polar")
+        checkpoint = state_store.load(dry_run=False)
+        if (
+            checkpoint.state == PublishState.PUBLISHED
+            and not checkpoint.dry_run
+            and checkpoint.product_id
+            and checkpoint.checkout_url
+        ):
+            return checkpoint.product_id, checkpoint.checkout_url
 
-            prod_resp = client.post(
-                f"{self.base_url}/products/",
-                headers=self._headers(),
-                json=product_payload,
-            )
-            prod_resp.raise_for_status()
-            product_id = str(prod_resp.json()["id"])
+        is_recovery = checkpoint.attempts > 0
+        checkpoint.attempts += 1
+        checkpoint.dry_run = False
+        state_store.save(checkpoint)
 
-            if benefit_id:
-                attach_resp = client.post(
-                    f"{self.base_url}/products/{product_id}/benefits",
+        try:
+            with httpx.Client(timeout=60.0, transport=self.transport) as client:
+                if deliverable is not None and not checkpoint.file_id:
+                    file_id = self._upload_file(client, deliverable)
+                    state_store.transition(checkpoint, PublishState.BUNDLE_UPLOADED, file_id=file_id)
+
+                if checkpoint.file_id and not checkpoint.benefit_id:
+                    benefit_id = self._create_benefit(client, venture, checkpoint.file_id)
+                    state_store.transition(checkpoint, PublishState.BENEFIT_CREATED, benefit_id=benefit_id)
+
+                if not checkpoint.product_id:
+                    existing_prod_id = (
+                        self._detect_existing_product(client, venture.venture_id) if is_recovery else ""
+                    )
+                    if existing_prod_id:
+                        product_id = existing_prod_id
+                    else:
+                        prod_resp = client.post(
+                            f"{self.base_url}/products/",
+                            headers=self._headers(),
+                            json=product_payload,
+                        )
+                        prod_resp.raise_for_status()
+                        product_id = str(prod_resp.json()["id"])
+                    state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, product_id=product_id)
+
+                if checkpoint.benefit_id and checkpoint.state not in (
+                    PublishState.BENEFIT_ATTACHED,
+                    PublishState.CHECKOUT_CREATED,
+                    PublishState.PUBLISHED,
+                ):
+                    attach_resp = client.post(
+                        f"{self.base_url}/products/{checkpoint.product_id}/benefits",
+                        headers=self._headers(),
+                        json={"benefits": [checkpoint.benefit_id]},
+                    )
+                    attach_resp.raise_for_status()
+                    state_store.transition(checkpoint, PublishState.BENEFIT_ATTACHED)
+
+                if not checkpoint.checkout_url:
+                    link_body = dict(checkout_payload)
+                    link_body["products"] = [checkpoint.product_id]
+                    link_resp = client.post(
+                        f"{self.base_url}/checkout-links/",
+                        headers=self._headers(),
+                        json=link_body,
+                    )
+                    link_resp.raise_for_status()
+                    link_data = link_resp.json()
+                    checkout_id = str(link_data.get("id") or "")
+                    checkout_url = str(link_data["url"])
+                    state_store.transition(
+                        checkpoint,
+                        PublishState.CHECKOUT_CREATED,
+                        checkout_id=checkout_id,
+                        checkout_url=checkout_url,
+                    )
+
+                state_store.transition(checkpoint, PublishState.PUBLISHED)
+                return checkpoint.product_id, checkpoint.checkout_url
+        except Exception as exc:
+            state_store.mark_failure(checkpoint, exc)
+            raise
+
+    def cleanup_partial_publish(self, venture: VentureRecord) -> Dict[str, Any]:
+        """Safely archive an unpublished orphaned Polar product and reset its checkpoint."""
+        state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "polar")
+        checkpoint = state_store.load(dry_run=self.dry_run)
+        if checkpoint.state == PublishState.PUBLISHED:
+            return {"action": "none", "reason": "Venture is already published."}
+        if self.dry_run:
+            return {
+                "action": "dry_run_plan",
+                "would_archive_product_id": checkpoint.product_id or None,
+                "state": checkpoint.state.value,
+            }
+        archived = False
+        if checkpoint.product_id and self.access_token:
+            with httpx.Client(timeout=30.0, transport=self.transport) as client:
+                resp = client.patch(
+                    f"{self.base_url}/products/{checkpoint.product_id}",
                     headers=self._headers(),
-                    json={"benefits": [benefit_id]},
+                    json={"is_archived": True},
                 )
-                attach_resp.raise_for_status()
-
-            link_body = dict(checkout_payload)
-            link_body["products"] = [product_id]
-            link_resp = client.post(
-                f"{self.base_url}/checkout-links/",
-                headers=self._headers(),
-                json=link_body,
-            )
-            link_resp.raise_for_status()
-            checkout_url = str(link_resp.json()["url"])
-            return product_id, checkout_url
+                resp.raise_for_status()
+                archived = True
+        state_store.transition(
+            checkpoint,
+            PublishState.NOT_STARTED,
+            file_id="",
+            benefit_id="",
+            product_id="",
+            checkout_id="",
+            checkout_url="",
+        )
+        return {"action": "cleaned", "archived_product": archived}
 
     def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
         """Poll paid Polar orders for revenue syncing."""

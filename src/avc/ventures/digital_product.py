@@ -28,12 +28,14 @@ from avc.marketing import (
 from avc.models import (
     GPUJob,
     GPUJobStatus,
+    PublishState,
     VenturePhase,
     VentureRecord,
     VentureStatus,
     VentureType,
     utc_now,
 )
+from avc.publishing import PublishStateStore
 from avc.state import StateStore
 from avc.validator import (
     EXCLUDED_METADATA_JSONS,
@@ -49,15 +51,42 @@ class StripePublisher:
 
     BASE_URL = "https://api.stripe.com/v1"
 
-    def __init__(self, *, secret_key: str, dry_run: bool = True, currency: str = "usd") -> None:
+    def __init__(
+        self,
+        *,
+        secret_key: str,
+        dry_run: bool = True,
+        currency: str = "usd",
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.secret_key = secret_key.strip()
         self.dry_run = dry_run
         self.currency = (currency or "usd").strip().lower()
+        self.transport = transport
+
+    def _client(self, *, timeout: float = 30.0) -> httpx.Client:
+        if self.transport is not None:
+            return httpx.Client(timeout=timeout, transport=self.transport)
+        return httpx.Client(timeout=timeout)
 
     def _headers(self) -> dict[str, str]:
         return {
             "Authorization": f"Bearer {self.secret_key}",
         }
+
+    def _detect_existing_product(self, client: httpx.Client, venture_id: str) -> str:
+        """Look up an already-created Stripe product matching metadata.venture_id on recovery."""
+        try:
+            resp = client.get(f"{self.BASE_URL}/products", headers=self._headers(), params={"limit": "50"})
+            if resp.status_code != 200:
+                return ""
+            for item in resp.json().get("data") or []:
+                if isinstance(item, dict) and str((item.get("metadata") or {}).get("venture_id") or "") == venture_id:
+                    if item.get("id"):
+                        return str(item["id"])
+        except Exception:
+            return ""
+        return ""
 
     def create_product(
         self,
@@ -101,48 +130,120 @@ class StripePublisher:
         if not self.secret_key:
             raise ValueError("STRIPE_SECRET_KEY is required when dry_run=False.")
 
-        with httpx.Client(timeout=30.0) as client:
-            prod_resp = client.post(
-                f"{self.BASE_URL}/products",
-                headers=self._headers(),
-                data={
-                    "name": venture.title,
-                    "description": sales_copy[:500],
-                    "metadata[venture_id]": venture.venture_id,
-                },
-            )
-            prod_resp.raise_for_status()
-            product_id = str(prod_resp.json()["id"])
+        state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "stripe")
+        checkpoint = state_store.load(dry_run=False)
+        if (
+            checkpoint.state == PublishState.PUBLISHED
+            and not checkpoint.dry_run
+            and checkpoint.product_id
+            and checkpoint.checkout_url
+        ):
+            return checkpoint.product_id, checkpoint.checkout_url
 
-            price_resp = client.post(
-                f"{self.BASE_URL}/prices",
-                headers=self._headers(),
-                data={
-                    "product": product_id,
-                    "unit_amount": str(unit_amount),
-                    "currency": self.currency,
-                },
-            )
-            price_resp.raise_for_status()
-            price_id = str(price_resp.json()["id"])
+        is_recovery = checkpoint.attempts > 0
+        checkpoint.attempts += 1
+        checkpoint.dry_run = False
+        state_store.save(checkpoint)
 
-            link_data = {
-                "line_items[0][price]": price_id,
-                "line_items[0][quantity]": "1",
-                "metadata[venture_id]": venture.venture_id,
+        try:
+            with self._client(timeout=30.0) as client:
+                if not checkpoint.product_id:
+                    existing_prod_id = (
+                        self._detect_existing_product(client, venture.venture_id) if is_recovery else ""
+                    )
+                    if existing_prod_id:
+                        product_id = existing_prod_id
+                    else:
+                        prod_resp = client.post(
+                            f"{self.BASE_URL}/products",
+                            headers=self._headers(),
+                            data={
+                                "name": venture.title,
+                                "description": sales_copy[:500],
+                                "metadata[venture_id]": venture.venture_id,
+                            },
+                        )
+                        prod_resp.raise_for_status()
+                        product_id = str(prod_resp.json()["id"])
+                    state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, product_id=product_id)
+
+                if not checkpoint.price_id:
+                    price_resp = client.post(
+                        f"{self.BASE_URL}/prices",
+                        headers=self._headers(),
+                        data={
+                            "product": checkpoint.product_id,
+                            "unit_amount": str(unit_amount),
+                            "currency": self.currency,
+                        },
+                    )
+                    price_resp.raise_for_status()
+                    price_id = str(price_resp.json()["id"])
+                    state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, price_id=price_id)
+
+                if not checkpoint.checkout_url:
+                    link_data = {
+                        "line_items[0][price]": checkpoint.price_id,
+                        "line_items[0][quantity]": "1",
+                        "metadata[venture_id]": venture.venture_id,
+                    }
+                    if clean_redirect.startswith("https://"):
+                        link_data["after_completion[type]"] = "redirect"
+                        link_data["after_completion[redirect][url]"] = clean_redirect
+
+                    link_resp = client.post(
+                        f"{self.BASE_URL}/payment_links",
+                        headers=self._headers(),
+                        data=link_data,
+                    )
+                    link_resp.raise_for_status()
+                    link_json = link_resp.json()
+                    checkout_id = str(link_json.get("id") or "")
+                    payment_link_url = str(link_json["url"])
+                    state_store.transition(
+                        checkpoint,
+                        PublishState.CHECKOUT_CREATED,
+                        checkout_id=checkout_id,
+                        checkout_url=payment_link_url,
+                    )
+
+                state_store.transition(checkpoint, PublishState.PUBLISHED)
+                return checkpoint.product_id, checkpoint.checkout_url
+        except Exception as exc:
+            state_store.mark_failure(checkpoint, exc)
+            raise
+
+    def cleanup_partial_publish(self, venture: VentureRecord) -> Dict[str, Any]:
+        """Safely deactivate an unpublished orphaned Stripe product and reset checkpoint."""
+        state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "stripe")
+        checkpoint = state_store.load(dry_run=self.dry_run)
+        if checkpoint.state == PublishState.PUBLISHED:
+            return {"action": "none", "reason": "Venture is already published."}
+        if self.dry_run:
+            return {
+                "action": "dry_run_plan",
+                "would_deactivate_product_id": checkpoint.product_id or None,
+                "state": checkpoint.state.value,
             }
-            if clean_redirect.startswith("https://"):
-                link_data["after_completion[type]"] = "redirect"
-                link_data["after_completion[redirect][url]"] = clean_redirect
-
-            link_resp = client.post(
-                f"{self.BASE_URL}/payment_links",
-                headers=self._headers(),
-                data=link_data,
-            )
-            link_resp.raise_for_status()
-            payment_link_url = str(link_resp.json()["url"])
-            return product_id, payment_link_url
+        deactivated = False
+        if checkpoint.product_id and self.secret_key:
+            with self._client(timeout=30.0) as client:
+                resp = client.post(
+                    f"{self.BASE_URL}/products/{checkpoint.product_id}",
+                    headers=self._headers(),
+                    data={"active": "false"},
+                )
+                resp.raise_for_status()
+                deactivated = True
+        state_store.transition(
+            checkpoint,
+            PublishState.NOT_STARTED,
+            product_id="",
+            price_id="",
+            checkout_id="",
+            checkout_url="",
+        )
+        return {"action": "cleaned", "deactivated_product": deactivated}
 
     def sync_revenue(self, ventures: List[VentureRecord]) -> List[tuple[str, int, str, str]]:
         """Poll paid Stripe Checkout Sessions for revenue syncing."""
@@ -185,10 +286,23 @@ class LemonSqueezyPublisher:
 
     BASE_URL = "https://api.lemonsqueezy.com/v1"
 
-    def __init__(self, *, api_key: str, store_id: str, dry_run: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        store_id: str,
+        dry_run: bool = True,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.api_key = api_key
         self.store_id = store_id
         self.dry_run = dry_run
+        self.transport = transport
+
+    def _client(self, *, timeout: float = 30.0) -> httpx.Client:
+        if self.transport is not None:
+            return httpx.Client(timeout=timeout, transport=self.transport)
+        return httpx.Client(timeout=timeout)
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -227,14 +341,38 @@ class LemonSqueezyPublisher:
         if not self.api_key or not self.store_id:
             raise ValueError("LEMONSQUEEZY_API_KEY and LEMONSQUEEZY_STORE_ID are required when dry_run=False.")
 
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.post(f"{self.BASE_URL}/products", headers=self._headers(), json=payload)
-            resp.raise_for_status()
-            data = resp.json().get("data", {})
-            ext_id = str(data.get("id", ""))
-            attrs = data.get("attributes", {})
-            url = str(attrs.get("buy_now_url") or f"https://app.lemonsqueezy.com/products/{ext_id}")
-            return ext_id, url
+        state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "lemonsqueezy")
+        checkpoint = state_store.load(dry_run=False)
+        if (
+            checkpoint.state == PublishState.PUBLISHED
+            and not checkpoint.dry_run
+            and checkpoint.product_id
+            and checkpoint.checkout_url
+        ):
+            return checkpoint.product_id, checkpoint.checkout_url
+
+        checkpoint.attempts += 1
+        checkpoint.dry_run = False
+        state_store.save(checkpoint)
+
+        try:
+            with self._client(timeout=30.0) as client:
+                resp = client.post(f"{self.BASE_URL}/products", headers=self._headers(), json=payload)
+                resp.raise_for_status()
+                data = resp.json().get("data", {})
+                ext_id = str(data.get("id", ""))
+                attrs = data.get("attributes", {})
+                url = str(attrs.get("buy_now_url") or f"https://app.lemonsqueezy.com/products/{ext_id}")
+                state_store.transition(
+                    checkpoint,
+                    PublishState.PUBLISHED,
+                    product_id=ext_id,
+                    checkout_url=url,
+                )
+                return ext_id, url
+        except Exception as exc:
+            state_store.mark_failure(checkpoint, exc)
+            raise
 
     def fetch_paid_orders(self) -> List[dict]:
         """Fetch paid orders from Lemon Squeezy for revenue syncing."""

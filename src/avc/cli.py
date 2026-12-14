@@ -98,7 +98,12 @@ def _build_runtime(
     scaler = CompanyScaler(state_store)
     scaler.apply_resolved_reinvestments()
     overrides = scaler.resolve_runtime_overrides(settings)
-    treasury = TreasuryManager(state_store=state_store, allowed_vendors=settings.allowed_vendors)
+    treasury = TreasuryManager(
+        state_store=state_store,
+        allowed_vendors=settings.allowed_vendors,
+        vendor_limits_cents=settings.treasury_vendor_limits_cents,
+        per_sprint_limit_cents=settings.treasury_per_sprint_limit_cents,
+    )
     telegram = TelegramController(
         bot_token=settings.telegram_bot_token,
         chat_id=settings.telegram_chat_id,
