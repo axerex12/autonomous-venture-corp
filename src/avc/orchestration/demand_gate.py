@@ -797,8 +797,11 @@ def demand_approval_gap(
     match = evidence.get("problem_match")
     if not isinstance(match, dict):
         return "approval evidence has no valid same-problem check"
+    raw_judgements = match.get("judgements_unverified")
+    if not isinstance(raw_judgements, list):
+        return "approval evidence has no valid same-problem check"
     try:
-        judgements = [ProblemMatchJudgement.model_validate(j) for j in match.get("judgements_unverified")]
+        judgements = [ProblemMatchJudgement.model_validate(j) for j in raw_judgements]
     except (ValidationError, AttributeError, TypeError):
         return "approval evidence has no valid same-problem check"
     overall, reasons = _same_problem_reasons(judgements, quotes, match.get("records_shown"), match.get("orders"))
