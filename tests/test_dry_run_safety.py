@@ -162,6 +162,17 @@ def test_sandboxed_dry_run_never_touches_the_git_checkout(tmp_path: Path, no_net
     assert any(a.startswith("Self-improve:") for a in sprint.dry_run_actions)
 
 
+def test_the_ceo_is_told_a_dry_run_skips_self_improve(tmp_path: Path, no_network: list[str]) -> None:
+    # 2026-12-13/14: the watch CEO picked the same skipped self_improve in 4 of 5 sprints
+    seen: list[str] = []
+    _, _, _, orch = _dry_orch(tmp_path, MockLLMClient())
+    decide = orch.ceo.decide
+    orch.ceo.decide = lambda context: seen.append(context) or decide(context)
+    orch.run_sprint()
+    assert seen[0].count("AVC practice-run check (written by AVC, not a model)") == 2  # before the debate and last
+    assert "self_improve is skipped" in seen[0].rsplit("<<<END UNTRUSTED DATA", 1)[1]  # outside every fence
+
+
 def test_dry_run_publish_is_reported_not_performed(tmp_path: Path, no_network: list[str]) -> None:
     store, _, _, orch = _dry_orch(tmp_path, MockLLMClient(preferred_venture_type="digital_product"))
     sprint = orch.run_sprint()

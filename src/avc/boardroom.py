@@ -105,6 +105,12 @@ logger = logging.getLogger(__name__)
 MAX_POSTPONEMENTS = 5
 # Written by the launch path, only after verify_demand_evidence passed; checked before any build or publish.
 DEMAND_APPROVAL_POLICY = "demand-gate/7G"
+# 2026-12-13/14: the watch CEO chose the same skipped self_improve in 4 of 5 completed sprints, unaware none ran
+DRY_RUN_SELF_IMPROVE_NOTE = (
+    "AVC practice-run check (written by AVC, not a model): this sprint is a dry run, so self_improve is skipped. "
+    "It changes no code, and no earlier self_improve in this practice run changed any code either. Choosing "
+    "self_improve achieves nothing this sprint."
+)
 
 
 def launch_readiness_note(
@@ -2350,6 +2356,9 @@ class BoardroomOrchestrator:
                     f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
                     f"Company Playbook:\n{playbook_text}"
                 )
+                practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
+                if practice_note:  # AVC's own text, outside every fence
+                    debate_context += "\n\n" + practice_note
                 launch_note = launch_readiness_note(brief, research, allow_synthetic=isinstance(self.llm, MockLLMClient))
                 if launch_note:  # outside every fence: AVC's own check, not web or model text
                     debate_context += "\n\n" + launch_note
@@ -2404,7 +2413,8 @@ class BoardroomOrchestrator:
                 logger.info("CEO making final sprint decision...")
                 t_dec = time.perf_counter()
                 # repeated last: the CEO reads a long debate after the first copy, and must not lose it
-                decision = self.ceo.decide(debate_context + ("\n\n" + launch_note if launch_note else ""))
+                closing = "\n\n".join(n for n in (practice_note, launch_note) if n)  # launch note stays last
+                decision = self.ceo.decide(debate_context + ("\n\n" + closing if closing else ""))
                 dt_dec = int((time.perf_counter() - t_dec) * 1000)
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)
