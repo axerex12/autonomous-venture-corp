@@ -106,3 +106,58 @@ Records files changed, implementation decisions, tests executed, actual results,
   - Full `.venv\Scripts\pytest.exe -q` -> `1000 passed, 2 failed in 147.02s` (only the 2 pre-existing Windows-sandbox-only failures).
 - **Independent Review:** Audited `git diff main..HEAD` via `research` subagent (`20b06397-4b65-44f6-b273-529f5149e64f`), confirming zero safety regressions, Linux Python 3.11 CI readiness, clean `requirements.lock`, and clean working tree after restoring pytest-touched `state/` & `docs/data/dashboard.json`.
 - **Report:** Written to `docs/engineering/MISSION_2_REPORT.md`.
+
+---
+
+# Mission 3 — Venture Intelligence Engine & Commercial Effectiveness
+
+- **Branch:** `mission-3-venture-intelligence` (from `main` at `697bef5`)
+
+## Task 3.1 — Persistent Venture Outcome Tracking (`00b5493`)
+- **Files:** `src/avc/intelligence/__init__.py`, `src/avc/intelligence/outcomes.py`, `tests/test_venture_outcomes.py`
+- **Decisions:** Added `VentureOutcomeRecord` (fail-closed `is_simulated=True` default, `None` for missing denominators) and `OutcomeStore` (`venture_outcomes.json`) with `load_real_outcomes()` and `record_from_venture()`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_venture_outcomes.py` -> `3 passed in 0.61s`.
+
+## Task 3.2 — Research Quality & Commercial-Intent Evaluation (`2724db0`)
+- **Files:** `src/avc/intelligence/source_quality.py`, `tests/test_research_quality.py`
+- **Decisions:** Implemented 4-tier `CommercialIntentTier` (social engagement never upgrades to purchase intent), `recency_weight`, `deduplicate_signals_across_domains`, `update_source_reliability`, and `evaluate_research_digest`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_research_quality.py` -> `3 passed in 0.29s`.
+
+## Task 3.3 — Calibration, Holdout Evaluation & Learning Engine (`1dbfe98`)
+- **Files:** `src/avc/intelligence/calibration.py`, `src/avc/intelligence/evaluation.py`, `src/avc/intelligence/learning.py`, `tests/test_intelligence_engine.py`
+- **Decisions:** Implemented `ProbabilityCalibrator`, disjoint seeded `evaluate_predictions_holdout` (fits strictly on train, evaluates on unseen holdout), and `VentureIntelligenceEngine` excluding `is_simulated=True` everywhere.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_intelligence_engine.py` -> `2 passed in 0.26s`.
+
+## Task 3.4 — Independent Agent Performance Scorecards (`7818471`)
+- **Files:** `src/avc/intelligence/agent_metrics.py`, `tests/test_agent_metrics.py`
+- **Decisions:** Implemented `compute_agent_scorecards` (`self_graded=False`) for `RESEARCHER`, `CEO`, `BUILDER`, `GROWTH`, and `QA_CRITIC`, excluding simulated ventures/ledger entries from commercial metrics and leaving QA confusion metrics `None` without `QAGroundTruthCase`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_agent_metrics.py` -> `2 passed in 0.12s`.
+
+## Task 3.5 — Calibrated Product Selection Scoring (`ef18ae4`)
+- **Files:** `src/avc/intelligence/scoring.py`, `tests/test_opportunity_scoring.py`
+- **Decisions:** Added 10-factor `OpportunityScoringInput` and `score_opportunity` capping unverified factors at `<= 0.35` and blocking `APPROVE` when evidence coverage < 70%.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_opportunity_scoring.py` -> `2 passed in 0.12s`.
+
+## Task 3.6 — Controlled Pricing Experiments (`9a3ed82`)
+- **Files:** `src/avc/intelligence/experiments.py`, `tests/test_pricing_experiments.py`
+- **Decisions:** Implemented `PricingExperiment`, `wilson_interval`, `two_proportion_p_value`, and `evaluate_pricing_experiment` refusing winners on `is_simulated=True` or `visitors < min_sample_per_variant`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_pricing_experiments.py` -> `2 passed in 0.15s`.
+
+## Task 3.7 — Real Conversion & Marketing Effectiveness Analytics (`8a4d481`)
+- **Files:** `src/avc/intelligence/analytics.py`, `tests/test_conversion_and_marketing_analytics.py`
+- **Decisions:** Implemented `FunnelEvent` (SHA-256 `anonymize_visitor_id` rejecting raw PII), `aggregate_funnel_metrics` (8 distinct stages, `None` when missing), and `evaluate_marketing_channels` ranking by conversions/ROAS/net profit rather than content volume.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_conversion_and_marketing_analytics.py` -> `2 passed in 0.13s`.
+
+## Task 3.8 — Integration, CLI, Self-Improve Locks & CI Coverage (`c274c38`)
+- **Files:** `src/avc/intelligence/__init__.py`, `src/avc/state.py`, `src/avc/migrations.py`, `src/avc/boardroom.py`, `src/avc/cli.py`, `src/avc/self_improve.py`, `.github/workflows/ci.yml`, `tests/test_intelligence_integration.py`
+- **Decisions:** Wired `_record_venture_outcomes_snapshot()` into `BoardroomOrchestrator`, added `avc intelligence [--json]`, added `venture_outcomes.json` / `pricing_experiments.json` to `migrations.py`, locked `outcomes.py` and `evaluation.py` in `self_improve.py`, and updated `.github/workflows/ci.yml`.
+- **Tests:** `.venv\Scripts\pytest.exe -q tests/test_intelligence_integration.py tests/test_ci_workflow.py tests/test_v3_self_improve_and_deep_think.py` -> `28 passed in 2.91s`.
+
+## Task 3.9 — Final Verification, Independent Review & Report
+- **Checks executed:**
+  - `.venv\Scripts\python.exe -m compileall -q src tests` -> exit `0`.
+  - Critical safety + Mission 3 regression suite -> `316 passed in 19.15s`.
+  - Isolated CLI smoke tests (`avc health`, `avc intelligence --json`, `avc benchmark --mock-llm --json`, `avc sprint --dry-run --mock-llm`) -> exit `0`.
+  - Full `.venv\Scripts\pytest.exe -q` -> `1019 passed, 2 failed in 151.74s` (only the 2 pre-existing Windows-sandbox-only failures).
+- **Independent Review:** Audited `git diff main..HEAD` via `research` subagent (`178f0277-3b69-4fe6-869f-aba446ff387c`), returning `CLEAN SIGN-OFF` with 0 blockers and 0 substantive findings.
+- **Report:** Written to `docs/engineering/MISSION_3_REPORT.md`.
