@@ -131,6 +131,28 @@ def recent_sprints_text(sprints: List[SprintMeeting]) -> str:
     return "\n".join(lines) or "No earlier sprints."
 
 
+def _sprint_result(s: SprintMeeting) -> str:
+    outcome = s.outcome_summary.casefold()
+    if s.status != "completed":
+        return s.status
+    return "skipped" if "skipped" in outcome else "postponed" if outcome.startswith("postponed") else "done"
+
+
+def sprint_tally_text(sprints: List[SprintMeeting]) -> str:
+    """Every earlier sprint in one AVC-written line: action -> how many, and how each ended. Only fixed action
+    and status words, never model text, so it sits outside every fence."""
+    if not sprints:
+        return "All earlier sprints (AVC's count): none."
+    tally: Dict[str, Dict[str, int]] = {}
+    for s in sprints:
+        results = tally.setdefault(s.decision.action if s.decision else "no decision", {})
+        results[_sprint_result(s)] = results.get(_sprint_result(s), 0) + 1
+    parts = [f"{action} {sum(r.values())} (" + ", ".join(f"{n} {k}" for k, n in sorted(r.items(), key=lambda x: -x[1]))
+             + ")" for action, r in sorted(tally.items(), key=lambda x: -sum(x[1].values()))]
+    return (f"All earlier sprints (AVC's count, since {sprints[0].started_at:%Y-%m-%d}, {len(sprints)} in all): "
+            + "; ".join(parts) + ".")
+
+
 def action_status_note(settings: Settings, treasury: Dict[str, int], open_requests: int) -> str:
     """AVC's own line on what each kind of action can achieve right now. Information only: every action stays
     allowed, and every gate still runs."""
@@ -2491,9 +2513,12 @@ class BoardroomOrchestrator:
                     f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
                     f"Company Playbook:\n{playbook_text}"
                 )
+                # shortcut: reads every sprint file (~300 KB each); keep a running tally in state past ~500 sprints
+                past = self.state_store.load_recent_sprints(limit=1_000_000)
+                debate_context += "\n\n" + sprint_tally_text(past)
                 debate_context += "\n\nRecent sprints (AVC's record, oldest first):\n" + fence_untrusted(
                     "recent sprint outcomes (model-written titles)",
-                    recent_sprints_text(self.state_store.load_recent_sprints(limit=RECENT_SPRINTS_IN_CONTEXT)),
+                    recent_sprints_text(past[-RECENT_SPRINTS_IN_CONTEXT:]),
                 )
                 open_requests = sum(r.status == HumanRequestStatus.OPEN for r in recent_requests)
                 debate_context += "\n\n" + action_status_note(self.settings, self.treasury.summary(), open_requests)

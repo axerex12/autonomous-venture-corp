@@ -181,7 +181,8 @@ def test_the_ceo_sees_its_recent_sprints_and_what_actions_can_do(tmp_path: Path,
     orch.ceo.decide = lambda context: seen.append(context) or decide(context)
     orch.run_sprint()
     orch.run_sprint()
-    assert "No earlier sprints." in seen[0]
+    assert "No earlier sprints." in seen[0] and "All earlier sprints (AVC's count): none." in seen[0]
+    assert "1 in all): self_improve 1 (1 skipped)." in seen[1]
     history = seen[1].split("Recent sprints (AVC's record, oldest first):", 1)[1]
     assert "self_improve (completed) -> Dry-run: self-improvement skipped" in history
     note = seen[1].split("AVC action check (written by AVC, not a model): ", 1)[1].split("\n", 1)[0]
@@ -287,3 +288,20 @@ def test_the_public_dashboard_has_no_local_paths_and_no_dry_run_page_links(tmp_p
     assert "AIzaOwnerSecret" not in text and '"status":"resolved"' in text.replace(" ", "")
     assert store.load_human_requests()[0].human_reply == "AIzaOwnerSecret"  # the CEO still reads the reply
     assert store.load_ventures()[0].artifact_dir == r"C:\Users\someone\x"  # only the public copy is stripped
+
+
+def test_the_tally_counts_every_sprint_by_action_and_result() -> None:
+    from avc.boardroom import sprint_tally_text
+    from avc.models import BoardroomDecision, SprintMeeting
+
+    def sprint(action, status="completed", outcome=""):
+        return SprintMeeting(sprint_id="s", status=status, outcome_summary=outcome,
+                             decision=BoardroomDecision(action=action) if action else None)
+    text = sprint_tally_text([sprint("self_improve", outcome="Dry-run: self-improvement skipped (x)"),
+                              sprint("launch_venture", outcome="Postponed launch of X: 1 person"),
+                              sprint("self_improve", outcome="Dry-run: self-improvement skipped (y)"),
+                              sprint(None, status="local_llm_error", outcome="Sprint stopped"),
+                              sprint("request_human_help", outcome="Requested owner help (req_1): key")])
+    assert "5 in all): self_improve 2 (2 skipped); " in text
+    assert "launch_venture 1 (1 postponed)" in text and "no decision 1 (1 local_llm_error)" in text
+    assert "request_human_help 1 (1 done)" in text and "key" not in text  # no model text in the tally
