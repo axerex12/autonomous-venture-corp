@@ -150,3 +150,11 @@ def test_the_watch_runner_never_waits_for_a_signing_passphrase() -> None:
     # 2026-12-13: gpg's prompt timed out at 03:00, 06:00 and 09:00 and the dashboard never reached main
     commits = [c for c in re.findall(r"Invoke-Git ([^\r\n]*)", WATCH.read_text(encoding="utf-8")) if " commit " in f" {c} "]
     assert commits and all("-c commit.gpgsign=false" in c and "user.name=avc-watch" in c for c in commits)
+
+
+def test_the_watch_runner_loads_the_context_it_tells_avc() -> None:
+    # pre-flight refuses a model whose loaded context differs from AVC_LOCAL_LLM_CONTEXT_TOKENS
+    text = WATCH.read_text(encoding="utf-8")
+    loaded = re.findall(r"& \$lms load \$model -c (\d+) ", text)
+    told = re.findall(r'\$env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "(\d+)"', text)
+    assert len(loaded) == len(told) == 1 and loaded == told

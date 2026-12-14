@@ -56,7 +56,7 @@ try {
   $serverWasUp = (& $lms server status 2>&1 | Out-String) -match "server is running"
   if (-not $serverWasUp) { & $lms server start --port 1234 --bind 127.0.0.1 2>&1 | Out-Null }
   if (-not $running) {
-    & $lms load $model -c 65536 --parallel 1 --identifier $model --ttl 7200 -y 2>&1 | Out-Null
+    & $lms load $model -c 98304 --parallel 1 --identifier $model --ttl 7200 -y 2>&1 | Out-Null
     if ($LASTEXITCODE) { throw "model load failed" }
     $loadedHere = $true
   }
@@ -71,7 +71,7 @@ try {
   $env:AVC_LOCAL_LLM_BASE_URL = "http://127.0.0.1:1234/v1"
   $env:AVC_LOCAL_LLM_GGUF_PATH = Join-Path $env:USERPROFILE ".lmstudio\models\unsloth\Qwen4-35B-A3B-GGUF\Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"  # shard 1 holds the tokenizer metadata
   $env:AVC_LOCAL_LLM_REASONING = "off"
-  $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "65536"
+  $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "98304"  # 65536 was ~800 tokens short for the CEO decision (2026-12-13)
   $env:AVC_LOCAL_SPRINT_DEADLINE_SECONDS = "2700"  # ends well inside the task's 1-hour limit, so cleanup still runs
   $env:PYTHONIOENCODING = "utf-8"
   $env:GITHUB_REPO_SLUG = ((& git -C $repo remote get-url origin) -replace "^.*github\.com[:/]", "" -replace "\.git$", "")  # for the dashboard link
