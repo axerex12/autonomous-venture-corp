@@ -186,3 +186,83 @@ def test_gemini_only_pool_survives_busy_flash_lite(tmp_path: Path) -> None:
     )
     assert res.answer == "from-backup"
     assert calls == ["gemini-3.1-flash-lite", "gemini-3.6-flash"]
+
+
+def test_failing_provider_is_demoted_then_exhausted_and_402_rotates_out(tmp_path: Path) -> None:
+    call_order: list[str] = []
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        call_order.append("openrouter")
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    def ok_handler(_request: httpx.Request) -> httpx.Response:
+        call_order.append("cloudflare")
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "cf-ok"}'}}]})
+
+    p_timeout = OpenAICompatibleProvider(
+        name="openrouter",
+        endpoint_url="https://openrouter.ai/api/v1/chat/completions",
+        api_key="or-k",
+        smart_model="openrouter/free",
+        fast_model="openrouter/free",
+        rpm_limit=1000,
+        max_attempts=1,
+        transport=httpx.MockTransport(timeout_handler),
+    )
+    p_ok = OpenAICompatibleProvider(
+        name="cloudflare",
+        endpoint_url="https://api.cloudflare.com/client/v4/accounts/a/ai/v1/chat/completions",
+        api_key="cf-k",
+        smart_model="@cf/openai/gpt-oss-120b",
+        fast_model="@cf/openai/gpt-oss-20b",
+        rpm_limit=1000,
+        max_attempts=1,
+        transport=httpx.MockTransport(ok_handler),
+    )
+
+    pool = MultiProviderLLMClient([p_timeout, p_ok], max_consecutive_failures=2)
+    # First call: openrouter times out, cloudflare succeeds
+    r1 = pool.generate_structured(system_instruction="sys", prompt="p1", response_model=_AnswerModel)
+    assert r1.answer == "cf-ok"
+    assert call_order == ["openrouter", "cloudflare"]
+
+    # Second call: openrouter was demoted behind healthy cloudflare, so cloudflare is tried first
+    call_order.clear()
+    r2 = pool.generate_structured(system_instruction="sys", prompt="p2", response_model=_AnswerModel)
+    assert r2.answer == "cf-ok"
+    assert call_order == ["cloudflare"]
+
+    # 402 Payment Required immediately exhausts a provider
+    p_402 = OpenAICompatibleProvider(
+        name="huggingface",
+        endpoint_url="https://router.huggingface.co/v1/chat/completions",
+        api_key="hf-k",
+        smart_model="qwen",
+        fast_model="llama",
+        rpm_limit=1000,
+        max_attempts=1,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(402, json={"error": "payment required"})),
+    )
+    pool2 = MultiProviderLLMClient([p_402, p_ok])
+    assert pool2.generate_structured(system_instruction="sys", prompt="p3", response_model=_AnswerModel).answer == "cf-ok"
+    assert 0 in pool2.exhausted_indices
+    assert pool2.provider_failures[-1]["taken_out_of_rotation"] is True
+
+
+def test_build_free_llm_pool_configures_groq_max_tokens_and_openrouter_timeout(tmp_path: Path) -> None:
+    settings = Settings(
+        AVC_ROOT_DIR=tmp_path,
+        AVC_STATE_DIR=tmp_path / "state",
+        AVC_DOCS_DIR=tmp_path / "docs",
+        GROQ_API_KEY="groq-key",
+        OPENROUTER_API_KEY="or-key",
+    )
+    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    pool = build_free_llm_pool(
+        settings,
+        {"model": "m", "fast_model": "f", "daily_call_budget": 100, "smart_model_daily_cap": 10},
+        store,
+    )
+    by_name = {p.name: p for p in pool.providers}
+    assert by_name["groq"].max_tokens == 8192
+    assert by_name["openrouter"].timeout_seconds == 35.0

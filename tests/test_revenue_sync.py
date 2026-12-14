@@ -262,3 +262,69 @@ def test_dry_run_publishers_sync_revenue_make_zero_network_calls() -> None:
     assert PolarPublisher(access_token="t", dry_run=True, transport=transport).sync_revenue([v]) == []
     assert StripePublisher(secret_key="t", dry_run=True, transport=transport).sync_revenue([v]) == []
     assert LemonSqueezyPublisher(api_key="t", store_id="1", dry_run=True, transport=transport).sync_revenue([v]) == []
+
+
+def test_boardroom_sync_all_revenue_polls_shared_publisher_once(tmp_path: Path) -> None:
+    from avc.boardroom import BoardroomOrchestrator
+    from avc.config import Settings
+    from avc.llm import MockLLMClient
+    from avc.state import StateStore
+    from avc.telegram_bot import TelegramController
+    from avc.treasury import TreasuryManager
+
+    settings = Settings(
+        AVC_DRY_RUN=False,
+        POLAR_ACCESS_TOKEN="polar_live_tok",
+        AVC_ROOT_DIR=tmp_path,
+        AVC_STATE_DIR=tmp_path / "state",
+        AVC_DOCS_DIR=tmp_path / "docs",
+    )
+    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    store.save_ventures(
+        [
+            VentureRecord(
+                venture_id="ven_shared_1",
+                title="Shared Kit",
+                venture_type=VentureType.DIGITAL_PRODUCT,
+                external_id="prod_shared_1",
+            )
+        ]
+    )
+    treasury = TreasuryManager(store, settings.allowed_vendors)
+    tg = TelegramController(bot_token="", chat_id="", state_store=store, treasury=treasury)
+    orch = BoardroomOrchestrator(
+        settings=settings,
+        state_store=store,
+        llm=MockLLMClient(),
+        treasury=treasury,
+        telegram=tg,
+    )
+
+    order_calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/orders/":
+            order_calls["count"] += 1
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "id": "ord_shared_1",
+                            "status": "paid",
+                            "product_id": "prod_shared_1",
+                            "net_amount": 1900,
+                            "currency": "usd",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    orch.registry.get(VentureType.DIGITAL_PRODUCT).publisher.transport = httpx.MockTransport(handler)
+    synced = orch._sync_all_revenue()
+
+    assert synced == 1900
+    assert order_calls["count"] == 1
+    assert treasury.balance_cents() == 1900
+    assert store.load_ventures()[0].revenue_cents == 1900

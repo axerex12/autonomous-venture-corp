@@ -2451,13 +2451,16 @@ class MultiProviderLLMClient:
         providers: List[LLMProtocol],
         *,
         fast_providers: Optional[List[LLMProtocol]] = None,
+        max_consecutive_failures: int = 2,
     ) -> None:
         if not providers:
             raise ValueError("MultiProviderLLMClient requires at least one provider.")
         self.providers = list(providers)
         self.fast_providers = list(fast_providers) if fast_providers else list(providers)
+        self.max_consecutive_failures = max(1, int(max_consecutive_failures))
         self.exhausted_indices: set[int] = set()
         self._exhausted_ids: set[int] = set()
+        self._consecutive_failures: dict[int, int] = {}
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         # every failed provider call this run: which provider, why, and whether it was taken out of rotation
@@ -2509,6 +2512,8 @@ class MultiProviderLLMClient:
 
     def _ordered_pool(self, *, fast: bool) -> List[LLMProtocol]:
         pool = list(self.fast_providers if fast else self.providers)
+        # Demote providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
+        pool.sort(key=lambda p: self._consecutive_failures.get(id(p), 0))
         if self._active_task_role == "qa_adversarial" and self._last_builder_provider:
             other = [
                 p for p in pool
@@ -2533,6 +2538,7 @@ class MultiProviderLLMClient:
                     provider, self._active_images
                 ):
                     result = fn(provider)
+                self._consecutive_failures[id(provider)] = 0
                 if self._active_task_role == "builder":
                     self._last_builder_provider = getattr(provider, "name", type(provider).__name__)
                 self._sync_stats()
@@ -2547,7 +2553,9 @@ class MultiProviderLLMClient:
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
-                exhausted = _is_exhausting_provider_error(exc)
+                fail_count = self._consecutive_failures.get(id(provider), 0) + 1
+                self._consecutive_failures[id(provider)] = fail_count
+                exhausted = _is_exhausting_provider_error(exc) or fail_count >= self.max_consecutive_failures
                 if exhausted:
                     self._mark_exhausted(provider)
                 self._record_failure(provider, exc, exhausted=exhausted)
@@ -2661,6 +2669,7 @@ def build_free_llm_pool(
                 smart_model="openai/gpt-oss-120b",
                 fast_model="openai/gpt-oss-20b",
                 rpm_limit=20,
+                max_tokens=8192,
                 max_prompt_chars=18000,
                 schema_repair_retries=1,
             )
@@ -2676,7 +2685,7 @@ def build_free_llm_pool(
                 fast_model="openrouter/free",
                 rpm_limit=15,
                 max_tokens=16000,
-                timeout_seconds=60.0,
+                timeout_seconds=35.0,
                 schema_repair_retries=1,
                 extra_headers={
                     "HTTP-Referer": "https://github.com/axerex12/autonomous-venture-corp",

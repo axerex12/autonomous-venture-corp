@@ -1351,30 +1351,50 @@ class BoardroomOrchestrator:
         if self.settings.dry_run:
             return 0
         ventures = self.state_store.load_ventures()
+        venture_by_id = {v.venture_id: v for v in ventures}
         newly_recorded = 0
+        synced_publisher_ids: set[int] = set()
+        shared_types = (PolarPublisher, StripePublisher, LemonSqueezyPublisher)
+
         for vtype in self.registry.list_types():
             plugin = self.registry.get(vtype)
             if not plugin:
                 continue
-            matching = [v for v in ventures if v.venture_type == vtype]
-            for venture_id, amount_cents, desc, ext_ref in plugin.sync_metrics(matching):
+            pub = getattr(plugin, "publisher", None)
+            checkout_pub = getattr(plugin, "checkout_publisher", None)
+            shared_pub = (
+                pub
+                if isinstance(pub, shared_types)
+                else (checkout_pub if isinstance(checkout_pub, shared_types) else None)
+            )
+            if shared_pub is not None:
+                if id(shared_pub) in synced_publisher_ids:
+                    continue
+                synced_publisher_ids.add(id(shared_pub))
+                rows = shared_pub.sync_revenue(ventures)
+            else:
+                matching = [v for v in ventures if v.venture_type == vtype]
+                rows = plugin.sync_metrics(matching)
+
+            for venture_id, amount_cents, desc, ext_ref in rows:
+                target_v = venture_by_id.get(venture_id)
+                vendor_name = target_v.venture_type.value if target_v else vtype.value
                 entry = self.treasury.record_revenue(
                     amount_cents=amount_cents,
-                    vendor=vtype.value,
+                    vendor=vendor_name,
                     venture_id=venture_id,
                     description=desc,
                     external_ref=ext_ref,
                 )
                 if entry:
                     newly_recorded += amount_cents
-                    for v in ventures:
-                        if v.venture_id == venture_id:
-                            v.revenue_cents += amount_cents
-                            v.updated_at = utc_now()
-                            self.playbook.record_revenue_win(v, amount_cents)
-                            self.scaler.record_venture_outcome(
-                                v.contributing_specialists, revenue_cents=amount_cents
-                            )
+                    if target_v is not None:
+                        target_v.revenue_cents += amount_cents
+                        target_v.updated_at = utc_now()
+                        self.playbook.record_revenue_win(target_v, amount_cents)
+                        self.scaler.record_venture_outcome(
+                            target_v.contributing_specialists, revenue_cents=amount_cents
+                        )
         if newly_recorded > 0:
             self.state_store.save_ventures(ventures)
         return newly_recorded
