@@ -2250,7 +2250,15 @@ class LocalOllamaProvider(OpenAICompatibleProvider):
     def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
         return super()._post_with_retries({**payload, **self._sampling}, json_mode=json_mode)
 
-    def _post_chat(self, *, model: str, system_instruction: str, prompt: str, json_mode: bool = False) -> str:
+    def _post_chat(
+        self,
+        *,
+        model: str,
+        system_instruction: str,
+        prompt: str,
+        json_mode: bool = False,
+        extra_body: Optional[Dict[str, Any]] = None,
+    ) -> str:
         # escape first, then measure exactly the text that is sent; the message structure stays system + user
         system_instruction, n_system = escape_control_tokens(system_instruction, self.special_pattern)
         prompt, n_prompt = escape_control_tokens(prompt, self.special_pattern)
@@ -2268,7 +2276,11 @@ class LocalOllamaProvider(OpenAICompatibleProvider):
             )
         self._prompt_bound = prompt_bound + CHAT_TEMPLATE_RESERVE_TOKENS
         return super()._post_chat(
-            model=model, system_instruction=system_instruction, prompt=prompt, json_mode=json_mode
+            model=model,
+            system_instruction=system_instruction,
+            prompt=prompt,
+            json_mode=json_mode,
+            extra_body=extra_body,
         )
 
     def _fail(self, exc: Exception) -> LocalLLMUnavailable:
