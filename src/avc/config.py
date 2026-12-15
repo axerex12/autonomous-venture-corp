@@ -135,7 +135,7 @@ class Settings(BaseSettings):
     nvidia_api_key: str = Field(default="", validation_alias="NVIDIA_API_KEY")
     nvidia_smart_model: str = Field(default="moonshotai/kimi-k3.1-pro", validation_alias="AVC_NVIDIA_SMART_MODEL")
     nvidia_fast_model: str = Field(
-        default="nvidia/nemotron-3.5-lightning-30b-a3b",
+        default="meta/llama-3.3-70b-instruct",
         validation_alias="AVC_NVIDIA_FAST_MODEL",
     )
     mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")

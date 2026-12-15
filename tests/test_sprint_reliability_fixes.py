@@ -234,7 +234,9 @@ def test_nvidia_nim_provider_wired_in_pool_order(tmp_path: Path) -> None:
     assert isinstance(nvidia, OpenAICompatibleProvider)
     assert nvidia.endpoint_url == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert nvidia.smart_model == "moonshotai/kimi-k3.1-pro"
-    assert nvidia.fast_model == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    assert nvidia.fast_model == "meta/llama-3.3-70b-instruct"
+    assert nvidia.timeout_seconds == 90.0
+    assert nvidia.max_attempts == 1
 
 
 def test_public_dashboard_redacts_nvidia_api_keys() -> None:
@@ -253,4 +255,6 @@ def test_sprint_workflow_passes_nvidia_api_key() -> None:
     wf = yaml.safe_load(raw)
     step = next(s for s in wf["jobs"]["run-sprint"]["steps"] if s.get("name") == "Run Boardroom Sprint")
     assert step["env"]["NVIDIA_API_KEY"] == "${{ secrets.NVIDIA_API_KEY }}"
+    assert step["env"]["AVC_NVIDIA_SMART_MODEL"] == "${{ vars.AVC_NVIDIA_SMART_MODEL || 'moonshotai/kimi-k3.1-pro' }}"
+    assert step["env"]["AVC_NVIDIA_FAST_MODEL"] == "${{ vars.AVC_NVIDIA_FAST_MODEL || 'meta/llama-3.3-70b-instruct' }}"
     assert '&& [ -z "$NVIDIA_API_KEY" ]' in step["run"]
