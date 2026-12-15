@@ -132,6 +132,12 @@ class Settings(BaseSettings):
     groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
     openrouter_api_key: str = Field(default="", validation_alias="OPENROUTER_API_KEY")
     cerebras_api_key: str = Field(default="", validation_alias="CEREBRAS_API_KEY")
+    nvidia_api_key: str = Field(default="", validation_alias="NVIDIA_API_KEY")
+    nvidia_smart_model: str = Field(default="moonshotai/kimi-k3.1-pro", validation_alias="AVC_NVIDIA_SMART_MODEL")
+    nvidia_fast_model: str = Field(
+        default="nvidia/nemotron-3.5-lightning-30b-a3b",
+        validation_alias="AVC_NVIDIA_FAST_MODEL",
+    )
     mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")
     hf_api_token: str = Field(default="", validation_alias="HF_API_TOKEN")
     cloudflare_api_token: str = Field(default="", validation_alias="CLOUDFLARE_API_TOKEN")

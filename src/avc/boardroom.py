@@ -1487,8 +1487,9 @@ class BoardroomOrchestrator:
         ]
         # the instruction is AVC's; titles (model-written) and reasons (may quote model text) are data
         return (
-            "Postponed opportunities (re-check: launch one only if the signals above now give the missing "
-            "evidence; reuse its exact title):\n" + fence_untrusted("postponed opportunities", "\n".join(lines))
+            "Postponed opportunities (re-check and launch one with action='launch_venture', never "
+            "'advance_venture' — these are NOT active ventures — only if the signals above now give the "
+            "missing evidence; reuse its exact title):\n" + fence_untrusted("postponed opportunities", "\n".join(lines))
         )
 
     def _would_publish(self, venture: VentureRecord) -> None:
@@ -2716,33 +2717,52 @@ class BoardroomOrchestrator:
             ventures = self.state_store.load_ventures()
             venture = next((v for v in ventures if v.venture_id == decision.target_venture_id), None)
             if not venture:
-                return f"Target venture {decision.target_venture_id} not found to advance."
-            if gap := self._approval_gap(venture):
-                return f"Refused to advance {venture.venture_id}: {gap}."
-            if venture.status != VentureStatus.BUILDING:
-                return f"Refused to advance {venture.venture_id}: it is {venture.status.value}, not building."
-            plugin = self.registry.get(venture.venture_type)
-            if not isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
-                return f"Venture {venture.venture_id} does not support multi-sprint advancement."
+                opp = next(
+                    (
+                        o
+                        for o in self.state_store.load_opportunities()
+                        if o.opportunity_id == decision.target_venture_id and o.status == "postponed"
+                    ),
+                    None,
+                )
+                if opp is None:
+                    return f"Target venture {decision.target_venture_id} not found to advance."
+                logger.warning(
+                    "CEO targeted postponed opportunity %s with advance_venture; routing to launch_venture demand gate.",
+                    decision.target_venture_id,
+                )
+                decision.title = decision.title or opp.title
+                decision.venture_type = decision.venture_type or opp.venture_type
+                decision.thesis = decision.thesis or opp.thesis
+                decision.action = "launch_venture"
+                decision.target_venture_id = None
+            else:
+                if gap := self._approval_gap(venture):
+                    return f"Refused to advance {venture.venture_id}: {gap}."
+                if venture.status != VentureStatus.BUILDING:
+                    return f"Refused to advance {venture.venture_id}: it is {venture.status.value}, not building."
+                plugin = self.registry.get(venture.venture_type)
+                if not isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
+                    return f"Venture {venture.venture_id} does not support multi-sprint advancement."
 
-            max_phases = max(1, int(self.settings.phases_per_sprint))
-            last_msg = f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
-            for step_idx in range(max_phases):
-                if venture.status != VentureStatus.BUILDING or venture.phase not in (
-                    VenturePhase.BUILD_CORE,
-                    VenturePhase.BUILD_POLISH,
-                    VenturePhase.LAUNCH_PAGE,
-                ):
-                    break
-                try:
-                    ok, venture, last_msg = self._advance_single_phase(plugin, venture, sprint, playbook_text)
-                except SprintDeadlineExceeded:
-                    if step_idx == 0:
-                        raise
-                    break
-                if not ok or venture.status != VentureStatus.BUILDING:
-                    break
-            return last_msg
+                max_phases = max(1, int(self.settings.phases_per_sprint))
+                last_msg = f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
+                for step_idx in range(max_phases):
+                    if venture.status != VentureStatus.BUILDING or venture.phase not in (
+                        VenturePhase.BUILD_CORE,
+                        VenturePhase.BUILD_POLISH,
+                        VenturePhase.LAUNCH_PAGE,
+                    ):
+                        break
+                    try:
+                        ok, venture, last_msg = self._advance_single_phase(plugin, venture, sprint, playbook_text)
+                    except SprintDeadlineExceeded:
+                        if step_idx == 0:
+                            raise
+                        break
+                    if not ok or venture.status != VentureStatus.BUILDING:
+                        break
+                return last_msg
 
         if decision.action == "iterate_venture" and decision.target_venture_id:
             ventures = self.state_store.load_ventures()

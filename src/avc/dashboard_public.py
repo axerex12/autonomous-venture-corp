@@ -29,6 +29,7 @@ SENSITIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("polar_token", re.compile(r"\bpolar_(?:oat|live|test)_[0-9A-Za-z_-]{10,}\b")),
     ("groq_key", re.compile(r"\bgsk_[0-9A-Za-z]{20,}\b")),
     ("hf_token", re.compile(r"\bhf_[0-9A-Za-z]{20,}\b")),
+    ("nvidia_api_key", re.compile(r"\bnvapi-[0-9A-Za-z_-]{20,}\b")),
     ("telegram_bot_token", re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")),
     ("bearer_token", re.compile(r"Bearer\s+[A-Za-z0-9._-]{12,}", re.IGNORECASE)),
     ("windows_user_path", re.compile(r"[A-Za-z]:\\Users\\[^\s\"'`,;]+")),
