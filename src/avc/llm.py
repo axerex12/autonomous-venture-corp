@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -1814,9 +1815,9 @@ def _extract_json_text(raw: str) -> str:
 
 
 def _is_exhausting_provider_error(exc: Exception) -> bool:
-    """True when a provider error indicates quota exhaustion, billing/payment failure, auth failure, or missing model."""
+    """True when a provider error indicates quota exhaustion, billing/payment failure, auth failure, missing model, or unreachable tunnel."""
     status_code = getattr(getattr(exc, "response", None), "status_code", None)
-    if status_code in {401, 402, 403, 404, 429}:
+    if status_code in {401, 402, 403, 404, 429, 530}:
         return True
     msg = str(exc).lower()
     markers = (
@@ -1825,6 +1826,7 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
         "403",
         "404",
         "429",
+        "530",
         "unauthorized",
         "forbidden",
         "payment required",
@@ -1837,6 +1839,8 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
         "insufficient",
         "not found",
         "unsupported",
+        "origin is unreachable",
+        "cloudflare tunnel",
     )
     return any(m in msg for m in markers)
 
@@ -2975,11 +2979,15 @@ def build_free_llm_pool(
             )
         )
 
+    self_hosted = _build_self_hosted_provider(settings)
+
     if not settings.gemini_api_key:
+        if self_hosted is not None:
+            extra_providers.append(self_hosted)
         if not extra_providers:
             raise ValueError(
                 "No LLM provider credentials configured (set GEMINI_API_KEY, GROQ_API_KEY, "
-                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, NVIDIA_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, NVIDIA_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, HF_API_TOKEN, or SELF_HOSTED_LLM_URL, or use --mock-llm)."
             )
         if len(extra_providers) == 1:
             return extra_providers[0]
@@ -3026,4 +3034,65 @@ def build_free_llm_pool(
             )
         )
     fast_providers += extra_providers
+    if self_hosted is not None:
+        # Strictly last-resort: only used when every cloud provider fails or hits quota.
+        smart_providers.append(self_hosted)
+        fast_providers.append(self_hosted)
     return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers)
+
+
+def _normalize_self_hosted_endpoint(raw_url: str) -> str:
+    """Validate an https:// self-hosted tunnel URL and normalize it to .../v1/chat/completions."""
+    cleaned = raw_url.strip().rstrip("/")
+    parsed = urlparse(cleaned)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("SELF_HOSTED_LLM_URL must be an https:// URL")
+    path = parsed.path.rstrip("/")
+    if path.endswith("/chat/completions"):
+        return cleaned
+    if path.endswith("/v1"):
+        return f"{cleaned}/chat/completions"
+    return f"{cleaned}/v1/chat/completions"
+
+
+def _build_self_hosted_provider(settings: "Settings") -> Optional[OpenAICompatibleProvider]:
+    """Build an authenticated last-resort self-hosted LLM provider (fail-closed on http:// or missing auth)."""
+    raw_url = (settings.self_hosted_llm_url or "").strip()
+    if not raw_url:
+        return None
+    try:
+        endpoint_url = _normalize_self_hosted_endpoint(raw_url)
+    except ValueError as exc:
+        logger.warning("Ignoring self-hosted fallback URL (%s).", exc)
+        return None
+
+    cf_id = (settings.cf_access_client_id or "").strip()
+    cf_secret = (settings.cf_access_client_secret or "").strip()
+    has_cf_access = bool(cf_id and cf_secret)
+    bearer_key = (settings.self_hosted_llm_api_key or "").strip()
+    if not has_cf_access and not bearer_key:
+        logger.warning(
+            "Ignoring SELF_HOSTED_LLM_URL: refusing unauthenticated public endpoint "
+            "(set CF_ACCESS_CLIENT_ID + CF_ACCESS_CLIENT_SECRET or SELF_HOSTED_LLM_API_KEY)."
+        )
+        return None
+
+    extra_headers: Dict[str, str] = {}
+    if has_cf_access:
+        extra_headers["CF-Access-Client-Id"] = cf_id
+        extra_headers["CF-Access-Client-Secret"] = cf_secret
+
+    model = (settings.self_hosted_llm_model or "").strip() or "qwen2.5:14b"
+    return OpenAICompatibleProvider(
+        name="self_hosted",
+        endpoint_url=endpoint_url,
+        api_key=bearer_key or "cf-access-service-token",
+        smart_model=model,
+        fast_model=model,
+        rpm_limit=15,
+        max_tokens=4096,
+        max_attempts=1,
+        timeout_seconds=120.0,
+        schema_repair_retries=1,
+        extra_headers=extra_headers,
+    )

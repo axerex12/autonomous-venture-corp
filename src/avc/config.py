@@ -142,6 +142,11 @@ class Settings(BaseSettings):
     hf_api_token: str = Field(default="", validation_alias="HF_API_TOKEN")
     cloudflare_api_token: str = Field(default="", validation_alias="CLOUDFLARE_API_TOKEN")
     cloudflare_account_id: str = Field(default="", validation_alias="CLOUDFLARE_ACCOUNT_ID")
+    self_hosted_llm_url: str = Field(default="", validation_alias="SELF_HOSTED_LLM_URL")
+    self_hosted_llm_model: str = Field(default="qwen2.5:14b", validation_alias="SELF_HOSTED_LLM_MODEL")
+    self_hosted_llm_api_key: str = Field(default="", validation_alias="SELF_HOSTED_LLM_API_KEY")
+    cf_access_client_id: str = Field(default="", validation_alias="CF_ACCESS_CLIENT_ID")
+    cf_access_client_secret: str = Field(default="", validation_alias="CF_ACCESS_CLIENT_SECRET")
     # === Stripe (Legacy / Direct Digital Product Storefront) ===
     stripe_secret_key: str = Field(default="", validation_alias="STRIPE_SECRET_KEY")
     stripe_currency: str = Field(default="usd", validation_alias="AVC_STRIPE_CURRENCY")
