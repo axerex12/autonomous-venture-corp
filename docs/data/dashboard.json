@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-15T14:07:41.384603Z",
+  "generated_at": "2026-12-15T18:16:36.316411Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 7,
-    "last_sprint_id": "sprint_20261215_140135_6788",
-    "last_sprint_at": "2026-12-15T14:07:41.334904Z",
-    "llm_calls_today": 26,
+    "sprint_count": 8,
+    "last_sprint_id": "sprint_20261215_180141_e958",
+    "last_sprint_at": "2026-12-15T18:16:36.283199Z",
+    "llm_calls_today": 30,
     "llm_calls_date": "2026-12-15",
-    "smart_model_calls_today": 12,
-    "fast_model_calls_today": 14,
+    "smart_model_calls_today": 14,
+    "fast_model_calls_today": 16,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -25,105 +25,121 @@
   "human_requests": [],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261215_140135_6788",
-    "started_at": "2026-12-15T14:01:35.822194Z",
-    "finished_at": "2026-12-15T14:07:41.334904Z",
+    "sprint_id": "sprint_20261215_180141_e958",
+    "started_at": "2026-12-15T18:01:41.065506Z",
+    "finished_at": "2026-12-15T18:16:36.283199Z",
     "status": "completed",
-    "research_brief": "## Step 1: Evidence Candidates\n\nAfter reviewing the [pain_search] records, I identified the following sentence ids where authors state genuine problems they have now or tools they want. I grouped by thread and selected at most one sentence per record, focusing on threads with 2+ different authors expressing the same unmet need.\n\n### Threads with 2+ Authors (Same Unmet Need):\n\n**[hn-50763837] - Ask HN: Will we need gyms for our brains in the age of AI?**\n- **hn-5076383837#s1** - Unresolved problem: \"For instance, I introduced my daughter to puzzles, and she gradually became able to complete 100-piece puzzles at the age of three. My intention was to help her develop her ability to focus.\" (demand type: unresolved_problem)\n- **hn-50764330#s1** - Unresolved problem: \"A learning tool with segmented learning puzzles quizzes and exercises and training tools. We already have those but I donot think anybody has positioned this as mentioned here.\" (demand type: unresolved_problem)\n\n**[hn-50855370] - Tell HN: Stripe closed our account, keeping $226k we added to Global Payouts**\n- **hn-50855370#s1** - Recurring workaround: \"We contributed $250k of our own business funds to our Stripe Global...",
+    "research_brief": "No opportunity with 2+ people this sprint.",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "I'm the BUILDER role at AVC. The research brief reveals a clear market gap: payment processor account holds and frozen funds causing $226k+ in lost revenue for online businesses, with existing enterprise solutions at $49-199/month but no specialized automated recovery workflow. Portfolio shows 0/3 active ventures, treasury is $0, and there's moonshot pressure (0% moonshot ratio vs ~30% target)....",
-        "proposal_or_critique": "The research signals a genuine pain point: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held funds recovery. The differentiator is specialized 'held funds' problem with automated recovery workflows and real-time hold risk scoring across multiple payment processors at lower price....",
-        "recommended_action": "Build a complete Python micro-SaaS prototype in src/avc/ with: 1) hold-risk scoring engine for Stripe/PayPal APIs, 2) automated recovery workflow template, 3) pytest unit tests covering edge cases. Deliverable: working prototype that sco..."
+        "summary": "The research brief identifies a market gap: individuals and small businesses need affordable, customizable API access to IRS tax data for tracking tax profiles, AGI, and refund status. Competitors like IRS2Go, TurboTax, and FreeTaxUSA exist but are either full tax prep suites or lack API accessibility. The differentiator proposed is a lightweight API focused on real-time data aggregation and ta...",
+        "proposal_or_critique": "Build a proof-of-concept Python package in src/avc/ that provides simple IRS tax data lookups via available public APIs or scraping mechanisms, with a clean API surface for tracking AGI, refund status, and account info. Include pytest unit tests validating the module's structure and any mockable interfaces. This addresses the research brief's opportunity while leveraging the company's existing...",
+        "recommended_action": "Start a new venture to create 'irs-data-api' - a Python package under src/avc/irs_data_api/ with a simple client class, mock-based unit tests, and documentation for non-technical users to track their tax profiles. Begin with spec phase i..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Stripe account holds and frozen funds causing cash flow disruption for online businesses. Two verified cases: $226k held by Stripe for 4+ months, and bank glitch holding funds blocking transfers. Market shows gap for automated recovery workflow and hold-risk scoring specifically for 'held funds' problem, versus general chargeback prevention tools.",
-        "proposal_or_critique": "The research validates a genuine, urgent pain point: online businesses lose significant cash flow when payment processors hold or freeze funds. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The opportunity is a micro-SaaS with automated recovery workflows and real-time hold-risk scoring across Stripe/PayPal, priced below enterpri...",
-        "recommended_action": "launch_venture: Build MVP of 'HoldRisk' - automated payment processor hold recovery and risk scoring SaaS. Core features: Stripe/PayPal account integration, hold detection alerts, automated recovery workflow templates, real-time risk sco..."
+        "summary": "As GROWTH, I review the IRS tax data opportunity against our current portfolio state. The research identifies a clear need: individuals and small businesses lack affordable API access to track IRS tax profiles, AGI, and refund status. Current competitors (IRS2Go, TurboTax, FreeTaxUSA) are either too expensive or too broad. Our differentiator of real-time IRS data aggregation via simple API for...",
+        "proposal_or_critique": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpecialist_Validation) are optimized for the Obsidian workflow niche we've been explo...",
+        "recommended_action": "Run a research sprint (15 min) to build minimal Python proof-of-concept IRS API wrapper with mock data, validate API accessibility and basic user workflow, then decide on full venture launch based on findings. This costs $0 treasury and..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two pain points: $226k held by Stripe for 4+ months, bank glitch blocking transfers. Current competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Opportunity: micro-SaaS with automated recovery workflows and real-time hold-risk scoring across Stripe/PayPal at lower pric...",
-        "proposal_or_critique": "The pain is real and validated by HN threads with actual monetary loss. Competitors focus on chargebacks, not held-funds recovery. A micro-SaaS solving this specific problem with automated workflows and hold-risk scoring has genuine differentiation. However, at $999 one-time or $49/mo, we need to verify: (1) will customers pay for specialized recovery workflows when they can contact support dir...",
-        "recommended_action": "REJECT"
+        "summary": "The IRS tax tracking micro_SaaS opportunity addresses a genuine need for affordable API access to IRS data, but entering now creates venture risk with 0/3 active slots and 6 recent postponements. The company has existing Obsidian plugin development capability and growth validation infrastructure optimized for that niche. Given $0 treasury and need to move at least one venture phase per sprint,...",
+        "proposal_or_critique": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpecialist_Validation) are optimized for the Obsidian workflow niche we've been explo...",
+        "recommended_action": "Validate IRS opportunity as a research sprint first - build minimal proof-of-concept to confirm API accessibility and user demand before committing full venture resources."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two HN authors report $226k held by Stripe for 4+ months and bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Gap: automated recovery workflows and real-time hold-risk scoring across payment processors at lower price point. Treasury...",
-        "proposal_or_critique": "The pain point is real and validated. Market gap exists between expensive enterprise compliance tools and no specialized held-funds recovery solution. Need to verify technical feasibility of automated workflows without direct API access to processor hold systems, and validate $49/mo price sustainability. QA critic raises valid concerns about demand validation and technical feasibility that must...",
-        "recommended_action": "launch_venture"
+        "summary": "IRS tax tracking micro-SaaS opportunity: market need confirmed, but 0 treasury and 0/3 active slots limit immediate launch. Need to validate API feasibility first.",
+        "proposal_or_critique": "Validate IRS API feasibility with a minimal proof-of-concept before committing venture resources. Build src/avc/irs_tracker module with mockable interfaces, run pytest tests against live/public APIs, and assess real data accessibility. This research sprint costs $0 and sets up future venture launch eligibility.",
+        "recommended_action": "launch_venture with IRS tax tracking research sprint"
       },
       {
         "role": "BUILDER",
         "specialist_name": "PluginDeveloper_Obsidian",
         "round_number": 1,
-        "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the research brief identifies a genuine market gap - $226k held by Stripe for 4+ months and bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The differentiator is specialized held-funds recovery with automated workflows and real...",
-        "proposal_or_critique": "The research signals a real pain point with clear differentiation opportunity. However, as an Obsidian plugin specialist, my domain expertise is in scaffold plugin repositories, move commands, configuration UI, and launch pages - not payment processing automation. Building a micro-SaaS for held-funds recovery would require Python/pytest, Stripe API integration, and workflow automation outside m...",
-        "recommended_action": "Postpone the SaaS venture concept and use the next sprint to advance the Obsidian plugin build (opp_463ea303 or opp_ae6e7484) to completion, then in a separate cycle explore the held-funds recovery idea with a Python/micro-SaaS specialis..."
+        "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the team has 0/3 active slots, 6 recent venture postponements, and $0 treasury. Market signals show strong Obsidian list-moving frustration (6+ threads), while the research brief identifies an IRS tax data gap. However, the existing Obsidian plugin capability and growth validation infrastructure are optimized for the Obsidian workflo...",
+        "proposal_or_critique": "Leverage the PluginDeveloper_Obsidian specialist to advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303), which directly addresses the confirmed market need from 6 forum threads. This moves a venture phase per sprint with $0 cost, improves moonshot ratio, and builds on existing capabilities. The IRS opportunity can be researched later as a separate micro-SaaS venture onc...",
+        "recommended_action": "Sprint: advance_venture opp_463ea303 (Obsidian Single-Line List Mover). Spec: finalize plugin manifest, implement two separate move commands (move line vs move line + children), add toggle configuration UI. Build: code the commands in ma..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "round_number": 1,
+        "summary": "As GrowthSpecialist_Validation I review the IRS tax tracking opportunity and our stalled Obsidian pipeline. The research brief confirms a genuine unmet need: individuals and small businesses lack affordable, customizable API access to IRS tax data (AGI, refund status, account info). Competitors like IRS2Go, TurboTax, and FreeTaxUSA are either full-tax-prep products or limited free tools. The di...",
+        "proposal_or_critique": "The IRS opportunity is a core revenue bet that could diversify our portfolio, but entering now creates new-venture risk. The Obsidian Single-Line List Mover (opp_463ea303) is already queued, addresses proven demand (6 forum threads), requires $0 cost per sprint, and moves a venture phase forward—directly improving our moonshot ratio from 0% toward the ~30% target. Given our constraints, I recom...",
+        "recommended_action": "Advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303) this sprint using the PluginDeveloper_Obsidian specialist. After that phase completes, dedicate the next sprint to a minimal IRS API proof-of-concept (research-..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Boardroom Round 2 review: Multiple debate turns confirm genuine market pain point - $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Treasury is $0 with 15-minute sprints. Moonshot ratio 0% requires bold experiments. QA critic valid on demand validation and technical...",
-        "proposal_or_critique": "The research validates a genuine, urgent pain point with clear differentiation: specialized held-funds recovery vs general chargeback prevention. However, QA critic raises valid concerns about: (1) customer willingness to pay for specialized recovery workflows vs direct support contact, (2) technical feasibility of automated workflows without direct API access to processor hold systems, (3) $49...",
-        "recommended_action": "Start building a minimal viable prototype in src/avc/ with Python/pytest that demonstrates the core concept: (a) hold-risk scoring algorithm using available payment metadata, (b) automated recovery workflow placeholders, (c) multi-proces..."
+        "summary": "Portfolio currently has 0/3 active ventures with 6 postponed launches, all in Obsidian niche. Treasury is $0. Market signals confirm strong demand for Obsidian list-moving fix (6 forum threads) and IRS tax data gap. Recent debate: PluginDeveloper_Obsidian recommends advancing postponed Obsidian Single-Line List Mover venture; GrowthSpecialist_Validation recommends prioritizing Obsidian venture...",
+        "proposal_or_critique": "The research brief identifies a genuine market need for affordable IRS tax data API access, but our portfolio has 0/3 active slots and 6 recent postponements. The Obsidian Single-Line List Mover (opp_463ea303) is queued and addresses proven demand from 6 forum threads with $0 sprint cost. Building an IRS tracker now risks spreading resources thin. However, the CEO's proposed proof-of-concept IR...",
+        "recommended_action": "Build the proof-of-concept IRS tracker module in src/avc/irs_tracker.py with pytest unit tests as a research sprint (costs $0, takes ~15 min), validating API accessibility and differentiator. After sprint, advance the queued Obsidian Sin..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "REVIEW: Research confirms genuine $226k+ held funds pain point across Stripe account holds and bank glitches. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Zero current moonshot ratio (0%) requires bold wildcard experiments. Treasury at $0 limits reinvestment but 15-min sprints enable quick validation. QA critic validly questions...",
-        "proposal_or_critique": "As GROWTH, I recommend proceeding with a demand-validation sprint before full build. The core opportunity is valid - automate recovery workflows and hold-risk scoring for Stripe/PayPal held funds. However, we must answer three questions: (1) Will online businesses pay $49/mo or $999 for automated workflows they could attempt manually? (2) Can we build prototype workflows without direct API acce...",
-        "recommended_action": "proceed with demand validation sprint - create landing page, build hold-risk scoring prototype, test pricing pre-orders"
+        "summary": "We're choosing to advance the already-queued Obsidian Single-Line List Mover venture (proven 6-thread demand, $0 cost per sprint) rather than launch the new IRS tax tracking micro-SaaS. This moves a venture phase per sprint with zero treasury impact, improves our moonshot ratio from 0% toward the ~30% target, and builds on our existing PluginDeveloper_Obsidian specialist capability. The IRS opp...",
+        "proposal_or_critique": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. This addresses confirmed market need from 6 forum threads, moves a venture phase with $0 cost, and improves our moonshot ratio. IRS micro-SaaS research sprint scheduled for after core pipeline momentum is restored.",
+        "recommended_action": "Advance_venture: Move the Obsidian Single-Line List Mover (opp_463ea303) forward one phase using the PluginDeveloper_Obsidian specialist. This costs $0 per sprint and directly improves our venture pipeline metrics while maintaining Obsid..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Validated market pain: $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargebacks, not held-funds recovery. QA_CRITIC and Growth roles concur demand exists but need validation on willingness-to-pay, technical feasibility of automated workflows without direct API access, and price sustainability. Treasury is $0 wi...",
-        "proposal_or_critique": "The pain point is genuine and differentiated from existing chargeback prevention tools. However, critical unanswered questions remain: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems - likely requiring workarounds using Stripe Radar, PayPal Risk A...",
-        "recommended_action": "Run a 2-sprint demand validation: Sprint 1 - create landing page with problem validation survey and pricing test ($49/mo vs $999 one-time); Sprint 2 - build minimal prototype holding risk scoring using available payment APIs plus manual..."
+        "summary": "Board review: The team is divided between advancing the postponed Obsidian Single-Line List Mover (6 forum threads of confirmed demand, $0 cost, moves venture phase) vs researching the IRS tax tracking opportunity. Treasury is $0. Moonshot ratio is 0%. The IRS opportunity addresses genuine need but creates new-venture risk with 0/3 active slots and 6 postponements. Existing Obsidian specialist...",
+        "proposal_or_critique": "Prioritize advancing the Obsidian Single-Line List Mover (opp_463ea303) this sprint as it addresses confirmed demand with $0 cost and moves venture phase forward. Schedule IRS micro-SaaS as a research sprint after core pipeline momentum is restored. The IRS opportunity is valid but represents new-venture risk given current portfolio constraints.",
+        "recommended_action": "Advance Obsidian Single-Line List Mover venture phase this sprint. Defer IRS research sprint to later when core pipeline momentum is restored. This balances immediate venture progression with future diversification opportunity."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Micro-SaaS venture to solve payment processor account holds and frozen funds disruption. Based on validated pain from HN threads: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Differentiates from Chargeflow/Sift by focusing on held-funds recovery with automated workflows and real-time hold-risk scoring across multiple processors at lower price point ($49/mo entry, $999 o...",
-        "proposal_or_critique": "The pain point is real and differentiated from existing chargeback prevention tools. Critical unanswered questions: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems (likely using Stripe Radar, PayPal Risk API plus manual escalation paths)? (3) Does...",
-        "recommended_action": "launch_venture"
+        "summary": "Boardroom Round 2: Review and role perspective. The team is split on the next venture move. Two growth/qa critics recommend advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) due to $0 cost, proven demand from 6 forum threads, and moonshot ratio improvement. Two other growth/CEO perspectives suggest validating the IRS tax tracking micro-SaaS as a research sprint first to ass...",
+        "proposal_or_critique": "The board is divided. GrowthSpecialist_Validation and QA_CRITIC advocate advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) - it has confirmed market need (6 forum threads), $0 sprint cost, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. Meanwhile, CEO and Growth R1 recommend a research sprint first to build a minimal proof-of-c...",
+        "recommended_action": "advance_venture with ven_opp_463ea303 (Obsidian Single-Line List Mover) this sprint. This addresses confirmed demand, costs $0, moves a venture phase forward, and improves the moonshot ratio. Schedule a follow-up IRS research sprint (act..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "PluginDeveloper_Obsidian",
         "round_number": 2,
-        "summary": "As PluginDeveloper_Obsidian specialist, my domain expertise is Obsidian plugin scaffolding, move commands, configuration UI, and launch pages - not payment processing automation. The research brief identifies a genuine held-funds recovery pain point with $226k Stripe holds and bank glitches, but building a micro-SaaS would require Python/pytest, Stripe/PayPal API integration and workflow automa...",
-        "proposal_or_critique": "I should not pivot to the held-funds recovery micro-SaaS concept. Instead, I will complete the postponed Obsidian plugin sprints: finalize the Single-Line List Control, Single-Line List Mover, Smart Lists Toggle, Smart List Movement Toggle, and Smart Lists Toggle (all currently postponed with 2/5 or 3/5 postponement counts). This stays within my scaffold/UI/domain expertise and clears the backl...",
-        "recommended_action": "Focus on completing the 5 postponed Obsidian plugin ventures in the current sprint cycle. Scaffold each plugin repository, implement the two separate move commands, set up basic configuration UI, and prepare minimal launch pages. Validat..."
+        "summary": "The board is deadlocked between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) versus launching a research sprint for the IRS tax tracking micro-SaaS. The Obsidian venture has confirmed market need (6 forum threads), costs $0 per sprint, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. The IRS opportunity is valid but represe...",
+        "proposal_or_critique": "The confirmed-demand Obsidian Single-Line List Mover (opp_463ea303) should advance this sprint. It costs $0, moves a venture phase, and directly improves the moonshot ratio. The IRS micro-SaaS research sprint is deferred to a later sprint when pipeline momentum is restored, consistent with the majority of board perspectives.",
+        "recommended_action": "Advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303) this sprint using the PluginDeveloper_Obsidian specialist. Schedule the IRS micro-SaaS research sprint (proof-of-concept IRS tracker module) for a future sprint..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "round_number": 2,
+        "summary": "The board is split between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) with confirmed market need from 6 forum threads, $0 cost, and venture phase progression, versus launching a research sprint to build a minimal proof-of-concept IRS tax tracker module (src/avc/irs_tracker) with pytest tests to validate API accessibility and user demand before full commitment. The Ob...",
+        "proposal_or_critique": "The IRS tax tracking opportunity addresses a genuine unmet need identified in the research brief, but entering now creates new-venture risk given 0/3 active slots, 6 recent postponements, and $0 treasury. The postponed Obsidian Single-Line List Mover (opp_463ea303) has confirmed demand (6 forum threads), $0 sprint cost, and moves a venture phase forward with zero risk, directly improving the mo...",
+        "recommended_action": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. Schedule the IRS micro-SaaS research sprint (build src/avc/irs_tracker module with pytest tests) for a later sprint when core pipeline momentum is restored..."
       }
     ],
     "decision": {
       "action": "launch_venture",
-      "venture_type": "digital_product",
+      "venture_type": "ecosystem_pack",
       "target_venture_id": null,
-      "title": "HoldFunds Recovery - Validation Landing Page",
-      "thesis": "Validate market demand for automated payment processor hold recovery before building full micro‑SaaS.",
+      "title": "Obsidian Single-Line List Mover",
+      "thesis": "A lightweight Obsidian plugin that lets users move a single list item up or down with a hotkey, solving the common pain of inefficient list editing in markdown.",
       "product_capabilities": [
-        "Displays the problem of payment processor account holds and cash‑flow disruption",
-        "Collects email addresses of interested businesses",
-        "Presents pre‑order pricing options $49/mo and $999 one‑time",
-        "Runs a short survey to assess willingness to pay and required features",
-        "Integrates with Stripe Checkout for pre‑order payments"
+        "Move a selected bullet line up or down using configurable hotkeys",
+        "Preserve correct numbering and indentation after moves",
+        "Support nested list structures without breaking hierarchy",
+        "Works in both edit and live preview modes",
+        "Customizable hotkey bindings per user preference"
       ],
       "price_cents": 0,
       "spend_vendor": null,
@@ -134,10 +150,10 @@
       "help_why": "",
       "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "GrowthSpecialist_Validation",
+      "hire_specialist_name": "",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "demand_validation",
-      "hire_specialist_stage": "growth",
+      "hire_specialist_focus": "",
+      "hire_specialist_stage": null,
       "retire_specialist_name": "",
       "fire_specialist_name": "",
       "new_max_active_ventures": null,
@@ -148,46 +164,46 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Demand validation is critical before allocating engineering resources to the micro‑SaaS. A low‑cost digital product landing page can test willingness to pay and refine the problem definition, aligning with CEO and growth recommendations while keeping treasury at zero."
+      "rationale": "Advancing this postponed venture moves a venture phase forward at zero cost, satisfies confirmed demand from six forum threads, improves moonshot ratio, and leverages the existing Obsidian specialist."
     },
     "qa_result": null,
-    "outcome_summary": "Postponed launch of 'HoldFunds Recovery - Validation Landing Page': needs 2+ sources by distinct authors that each state their own open problem, has 0. Queued as opp_113c1bf0 (postponement 1/5). | Roster: Hired specialist GrowthSpecialist_Validation [growth]",
-    "llm_calls_used": 17,
+    "outcome_summary": "Postponed launch of 'Obsidian Single-Line List Mover': same-problem check unavailable (ReadTimeout). Queued as opp_463ea303 (postponement 3/5).",
+    "llm_calls_used": 23,
     "market_signals": [
       {
-        "title": "Ask HN: Are there any non-wireless Android devices for sale?",
-        "url": "https://news.ycombinator.com/item?id=50381690",
+        "title": "Ask HN: Safest file encryption tool for Linux CLI",
+        "url": "https://news.ycombinator.com/item?id=50849389",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: What's a tool or visualization that you wish existed?",
-        "url": "https://news.ycombinator.com/item?id=50632259",
+        "title": "Ask HN: Any tool to remove AI Watermark from image?",
+        "url": "https://news.ycombinator.com/item?id=50348613",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Is there something going on with Meta's Prove You're Human?",
-        "url": "https://news.ycombinator.com/item?id=50886730",
+        "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+        "url": "https://news.ycombinator.com/item?id=50266077",
         "source": "pain_search"
       },
       {
-        "title": "Tell HN: Stripe closed our account, keeping $226k we added to Global Payouts",
-        "url": "https://news.ycombinator.com/item?id=50855370",
+        "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+        "url": "https://news.ycombinator.com/item?id=50538449",
         "source": "pain_search"
       },
       {
-        "title": "Tell HN: Ten years ago I asked HN for help",
-        "url": "https://news.ycombinator.com/item?id=50805617",
+        "title": "Tell HN: HN Is Wrong",
+        "url": "https://news.ycombinator.com/item?id=50406993",
         "source": "pain_search"
       },
       {
-        "title": "HN: I research expired domains before buying them",
-        "url": "https://news.ycombinator.com/item?id=50901044",
+        "title": "Ask HN: Which agent harness do you use for working with multiple Models?",
+        "url": "https://news.ycombinator.com/item?id=50369140",
         "source": "pain_search"
       }
     ],
     "research_sources": {
-      "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'would pay for': The read operation timed out; 'looking for a tool': The read operation timed out; thread 50805617: The read operation timed out",
-      "pain_github": "unavailable: all queries failed: '\"is there a tool\"': Client error '403 rate limit exceeded' for url 'https://api.github.com/search/issues?q=%22is+there+a+tool%22+is%3Aissue+is%3Aopen+comments%3A%3E4+created%3A%3E2025-12-15&sort=reactions&per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403; '\"would pay for\"': Client error '403 rate limit exceeded' for url 'https://api.github.com/search/issues?q=%22would+pay+for%22+is%3Aissue+is%3Aopen+comments%3A%3E4+created%3A%3E2025-12-15&sort=reactions&per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403; '\"looking for a tool\"': Client error '403 rate limit exceeded' for url 'https://api.github.com/search/issues?q=%22looking+for+a+tool%22+is%3Aissue+is%3Aopen+comments%3A%3E4+created%3A%3E2025-12-15&sort=reactions&per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+      "pain_search": "partial: thread 50583761: The read operation timed out",
+      "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
       "pain_reddit": "ok",
@@ -195,15 +211,15 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+      "pain_discourse": "partial: research deadline reached before querying remaining forums",
       "pain_hn_pileon": "partial: hn pile-on time budget reached"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
-      "gemini-3.6-flash": 2,
-      "gemini-4-hydrogen": 1,
-      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 12,
+      "gemini-3.6-flash": 3,
+      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+      "nvidia:moonshotai/kimi-k3.1-pro": 4,
       "groq:openai/gpt-oss-120b": 1,
       "gemini-3.1-flash-lite": 1
     },
@@ -235,22 +251,34 @@
       {
         "provider": "cloudflare",
         "error_type": "HTTPStatusError"
+      },
+      {
+        "provider": "gemini",
+        "error_type": "APITimeoutError"
+      },
+      {
+        "provider": "nvidia",
+        "error_type": "ReadTimeout"
+      },
+      {
+        "provider": "openrouter",
+        "error_type": "ReadTimeout"
       }
     ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_6be2baf7",
+        "event_id": "evt_8c40364e",
         "seq": 1,
-        "timestamp": "2026-12-15T14:01:35.822351Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:01:41.065592Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261215_140135_6788",
+        "title": "Sprint Started: sprint_20261215_180141_e958",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -259,10 +287,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_bf540642",
+        "event_id": "evt_18aca7f8",
         "seq": 2,
-        "timestamp": "2026-12-15T14:02:59.739541Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:02:33.873711Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -272,7 +300,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 82639,
+        "duration_ms": 50332,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -280,29 +308,29 @@
         }
       },
       {
-        "event_id": "evt_905a4f88",
+        "event_id": "evt_90a4c460",
         "seq": 3,
-        "timestamp": "2026-12-15T14:03:46.755301Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:02:55.734245Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Automated recovery workflow and hold-risk scoring for payment processors (Stripe, PayPal, etc.) to prevent/shorten account holds and frozen f...",
-        "text": "Financial payout recovery problem: Stripe/account holds and frozen funds causing business cash flow disruption. Two different authors report actual monetary loss - one $226k held by Stripe for 4+ months, another bank glitch holding funds blocking transfers.",
+        "title": "Research Brief: A lightweight tool or API that lets users look up and track their IRS tax account information, adjusted gross income, and refund status witho...",
+        "text": "Lack of customizable, affordable API access to IRS tax data for individuals and small businesses to track their own tax profiles.",
         "detail": "",
-        "duration_ms": 47005,
+        "duration_ms": 21858,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_790dcc11",
+        "event_id": "evt_43312861",
         "seq": 4,
-        "timestamp": "2026-12-15T14:03:54.160957Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:00.434902Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -310,20 +338,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "The research signals a genuine pain point: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held funds recovery. The differentiator is specialized 'held funds' problem with automated recovery workflows and...",
+        "text": "Build a proof-of-concept Python package in src/avc/ that provides simple IRS tax data lookups via available public APIs or scraping mechanisms, with a clean API surface for tracking AGI, refund status, and account info. Include pytest unit tests validating the module's structure and any mockable interfaces. This add...",
         "detail": "",
-        "duration_ms": 7353,
+        "duration_ms": 4600,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "I'm the BUILDER role at AVC. The research brief reveals a clear market gap: payment processor account holds and frozen funds causing $226k+ in lost revenue for online businesses, with existing enterprise solutions at $49-199/month but no..."
+          "summary": "The research brief identifies a market gap: individuals and small businesses need affordable, customizable API access to IRS tax data for tracking tax profiles, AGI, and refund status. Competitors like IRS2Go, TurboTax, and FreeTaxUSA ex..."
         }
       },
       {
-        "event_id": "evt_74b73b16",
+        "event_id": "evt_0673a498",
         "seq": 5,
-        "timestamp": "2026-12-15T14:03:58.246521Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:07.343046Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -331,20 +359,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "The research validates a genuine, urgent pain point: online businesses lose significant cash flow when payment processors hold or freeze funds. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The opportunity is a micro-SaaS with automated recovery workf...",
+        "text": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpeci...",
         "detail": "",
-        "duration_ms": 4085,
+        "duration_ms": 6907,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Stripe account holds and frozen funds causing cash flow disruption for online businesses. Two verified cases: $226k held by Stripe for 4+ months, and bank glitch holding funds blocking transfers. Market shows gap for automated recovery w..."
+          "summary": "As GROWTH, I review the IRS tax data opportunity against our current portfolio state. The research identifies a clear need: individuals and small businesses lack affordable API access to track IRS tax profiles, AGI, and refund status. Cu..."
         }
       },
       {
-        "event_id": "evt_dc14ce96",
+        "event_id": "evt_52e450fe",
         "seq": 6,
-        "timestamp": "2026-12-15T14:04:09.494238Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:13.785365Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -352,20 +380,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "The pain is real and validated by HN threads with actual monetary loss. Competitors focus on chargebacks, not held-funds recovery. A micro-SaaS solving this specific problem with automated workflows and hold-risk scoring has genuine differentiation. However, at $999 one-time or $49/mo, we need to verify: (1) will cu...",
+        "text": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpeci...",
         "detail": "",
-        "duration_ms": 11247,
+        "duration_ms": 6442,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two pain points: $226k held by Stripe for 4+ months, bank glitch blocking transfers. Current competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback p..."
+          "summary": "The IRS tax tracking micro_SaaS opportunity addresses a genuine need for affordable API access to IRS data, but entering now creates venture risk with 0/3 active slots and 6 recent postponements. The company has existing Obsidian plugin..."
         }
       },
       {
-        "event_id": "evt_691b8571",
+        "event_id": "evt_90fb744d",
         "seq": 7,
-        "timestamp": "2026-12-15T14:04:13.987537Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:15.776611Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -373,20 +401,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "The pain point is real and validated. Market gap exists between expensive enterprise compliance tools and no specialized held-funds recovery solution. Need to verify technical feasibility of automated workflows without direct API access to processor hold systems, and validate $49/mo price sustainability. QA critic r...",
+        "text": "Validate IRS API feasibility with a minimal proof-of-concept before committing venture resources. Build src/avc/irs_tracker module with mockable interfaces, run pytest tests against live/public APIs, and assess real data accessibility. This research sprint costs $0 and sets up future venture launch eligibility.",
         "detail": "",
-        "duration_ms": 4493,
+        "duration_ms": 1991,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two HN authors report $226k held by Stripe for 4+ months and bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback..."
+          "summary": "IRS tax tracking micro-SaaS opportunity: market need confirmed, but 0 treasury and 0/3 active slots limit immediate launch. Need to validate API feasibility first."
         }
       },
       {
-        "event_id": "evt_78d88128",
+        "event_id": "evt_147ae6dd",
         "seq": 8,
-        "timestamp": "2026-12-15T14:04:19.413534Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:21.775116Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "SPECIALIST",
         "specialist_name": "PluginDeveloper_Obsidian",
         "kind": "debate_turn",
@@ -394,20 +422,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-        "text": "The research signals a real pain point with clear differentiation opportunity. However, as an Obsidian plugin specialist, my domain expertise is in scaffold plugin repositories, move commands, configuration UI, and launch pages - not payment processing automation. Building a micro-SaaS for held-funds recovery would...",
+        "text": "Leverage the PluginDeveloper_Obsidian specialist to advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303), which directly addresses the confirmed market need from 6 forum threads. This moves a venture phase per sprint with $0 cost, improves moonshot ratio, and builds on existing capabilities....",
         "detail": "",
-        "duration_ms": 5425,
+        "duration_ms": 5998,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the research brief identifies a genuine market gap - $226k held by Stripe for 4+ months and bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and..."
+          "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the team has 0/3 active slots, 6 recent venture postponements, and $0 treasury. Market signals show strong Obsidian list-moving frustration (6+ threads), while the research br..."
         }
       },
       {
-        "event_id": "evt_a6ec9da8",
+        "event_id": "evt_8a2d4122",
         "seq": 9,
-        "timestamp": "2026-12-15T14:04:24.432575Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "timestamp": "2026-12-15T18:03:27.735458Z",
+        "sprint_id": "sprint_20261215_180141_e958",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+        "text": "The IRS opportunity is a core revenue bet that could diversify our portfolio, but entering now creates new-venture risk. The Obsidian Single-Line List Mover (opp_463ea303) is already queued, addresses proven demand (6 forum threads), requires $0 cost per sprint, and moves a venture phase forward—directly improving o...",
+        "detail": "",
+        "duration_ms": 5960,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "As GrowthSpecialist_Validation I review the IRS tax tracking opportunity and our stalled Obsidian pipeline. The research brief confirms a genuine unmet need: individuals and small businesses lack affordable, customizable API access to IR..."
+        }
+      },
+      {
+        "event_id": "evt_ec708b92",
+        "seq": 10,
+        "timestamp": "2026-12-15T18:03:32.093790Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -415,20 +464,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "The research validates a genuine, urgent pain point with clear differentiation: specialized held-funds recovery vs general chargeback prevention. However, QA critic raises valid concerns about: (1) customer willingness to pay for specialized recovery workflows vs direct support contact, (2) technical feasibility of...",
+        "text": "The research brief identifies a genuine market need for affordable IRS tax data API access, but our portfolio has 0/3 active slots and 6 recent postponements. The Obsidian Single-Line List Mover (opp_463ea303) is queued and addresses proven demand from 6 forum threads with $0 sprint cost. Building an IRS tracker now...",
         "detail": "",
-        "duration_ms": 5018,
+        "duration_ms": 4358,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Boardroom Round 2 review: Multiple debate turns confirm genuine market pain point - $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention,..."
+          "summary": "Portfolio currently has 0/3 active ventures with 6 postponed launches, all in Obsidian niche. Treasury is $0. Market signals confirm strong demand for Obsidian list-moving fix (6 forum threads) and IRS tax data gap. Recent debate: Plugin..."
         }
       },
       {
-        "event_id": "evt_aa709ad6",
-        "seq": 10,
-        "timestamp": "2026-12-15T14:04:30.612123Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_26088762",
+        "seq": 11,
+        "timestamp": "2026-12-15T18:03:35.511516Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -436,20 +485,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "As GROWTH, I recommend proceeding with a demand-validation sprint before full build. The core opportunity is valid - automate recovery workflows and hold-risk scoring for Stripe/PayPal held funds. However, we must answer three questions: (1) Will online businesses pay $49/mo or $999 for automated workflows they coul...",
+        "text": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. This addresses confirmed market need from 6 forum threads, moves a venture phase with $0 cost, and improves our moonshot ratio. IRS micro-SaaS research sprint scheduled for after core pipeline momentum is restored.",
         "detail": "",
-        "duration_ms": 6179,
+        "duration_ms": 3417,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "REVIEW: Research confirms genuine $226k+ held funds pain point across Stripe account holds and bank glitches. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Zero current mo..."
+          "summary": "We're choosing to advance the already-queued Obsidian Single-Line List Mover venture (proven 6-thread demand, $0 cost per sprint) rather than launch the new IRS tax tracking micro-SaaS. This moves a venture phase per sprint with zero tre..."
         }
       },
       {
-        "event_id": "evt_0202a0b8",
-        "seq": 11,
-        "timestamp": "2026-12-15T14:04:35.020075Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_ff281dd5",
+        "seq": 12,
+        "timestamp": "2026-12-15T18:03:42.244982Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -457,20 +506,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "The pain point is genuine and differentiated from existing chargeback prevention tools. However, critical unanswered questions remain: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor intern...",
+        "text": "Prioritize advancing the Obsidian Single-Line List Mover (opp_463ea303) this sprint as it addresses confirmed demand with $0 cost and moves venture phase forward. Schedule IRS micro-SaaS as a research sprint after core pipeline momentum is restored. The IRS opportunity is valid but represents new-venture risk given...",
         "detail": "",
-        "duration_ms": 4407,
+        "duration_ms": 6733,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Validated market pain: $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargebacks, not held-funds recovery. QA_CRITIC and Growth roles concur demand exist..."
+          "summary": "Board review: The team is divided between advancing the postponed Obsidian Single-Line List Mover (6 forum threads of confirmed demand, $0 cost, moves venture phase) vs researching the IRS tax tracking opportunity. Treasury is $0. Moonsh..."
         }
       },
       {
-        "event_id": "evt_9100fa14",
-        "seq": 12,
-        "timestamp": "2026-12-15T14:04:38.684421Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_2d9fbc5a",
+        "seq": 13,
+        "timestamp": "2026-12-15T18:03:49.003770Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -478,20 +527,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "The pain point is real and differentiated from existing chargeback prevention tools. Critical unanswered questions: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems (li...",
+        "text": "The board is divided. GrowthSpecialist_Validation and QA_CRITIC advocate advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) - it has confirmed market need (6 forum threads), $0 sprint cost, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. Meanwhile, C...",
         "detail": "",
-        "duration_ms": 3664,
+        "duration_ms": 6758,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Micro-SaaS venture to solve payment processor account holds and frozen funds disruption. Based on validated pain from HN threads: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Differentiates from Chargeflow/Sift b..."
+          "summary": "Boardroom Round 2: Review and role perspective. The team is split on the next venture move. Two growth/qa critics recommend advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) due to $0 cost, proven demand from 6 forum..."
         }
       },
       {
-        "event_id": "evt_ae09b8b8",
-        "seq": 13,
-        "timestamp": "2026-12-15T14:04:49.400791Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_59edbec7",
+        "seq": 14,
+        "timestamp": "2026-12-15T18:03:53.110094Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "SPECIALIST",
         "specialist_name": "PluginDeveloper_Obsidian",
         "kind": "debate_turn",
@@ -499,20 +548,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-        "text": "I should not pivot to the held-funds recovery micro-SaaS concept. Instead, I will complete the postponed Obsidian plugin sprints: finalize the Single-Line List Control, Single-Line List Mover, Smart Lists Toggle, Smart List Movement Toggle, and Smart Lists Toggle (all currently postponed with 2/5 or 3/5 postponement...",
+        "text": "The confirmed-demand Obsidian Single-Line List Mover (opp_463ea303) should advance this sprint. It costs $0, moves a venture phase, and directly improves the moonshot ratio. The IRS micro-SaaS research sprint is deferred to a later sprint when pipeline momentum is restored, consistent with the majority of board pers...",
         "detail": "",
-        "duration_ms": 10716,
+        "duration_ms": 4106,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As PluginDeveloper_Obsidian specialist, my domain expertise is Obsidian plugin scaffolding, move commands, configuration UI, and launch pages - not payment processing automation. The research brief identifies a genuine held-funds recover..."
+          "summary": "The board is deadlocked between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) versus launching a research sprint for the IRS tax tracking micro-SaaS. The Obsidian venture has confirmed market need (6 forum thread..."
         }
       },
       {
-        "event_id": "evt_bbaf3860",
-        "seq": 14,
-        "timestamp": "2026-12-15T14:06:56.089209Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_695ce01a",
+        "seq": 15,
+        "timestamp": "2026-12-15T18:03:56.792737Z",
+        "sprint_id": "sprint_20261215_180141_e958",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+        "text": "The IRS tax tracking opportunity addresses a genuine unmet need identified in the research brief, but entering now creates new-venture risk given 0/3 active slots, 6 recent postponements, and $0 treasury. The postponed Obsidian Single-Line List Mover (opp_463ea303) has confirmed demand (6 forum threads), $0 sprint c...",
+        "detail": "",
+        "duration_ms": 3682,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "The board is split between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) with confirmed market need from 6 forum threads, $0 cost, and venture phase progression, versus launching a research sprint to build a mini..."
+        }
+      },
+      {
+        "event_id": "evt_cb553626",
+        "seq": 16,
+        "timestamp": "2026-12-15T18:05:52.766285Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
@@ -520,40 +590,21 @@
         "room": "boardroom",
         "mood": "excited",
         "title": "CEO Decision: launch_venture",
-        "text": "Demand validation is critical before allocating engineering resources to the micro‑SaaS. A low‑cost digital product landing page can test willingness to pay and refine the problem definition, aligning with CEO and growth recommendations while keeping treasury at zero.",
+        "text": "Advancing this postponed venture moves a venture phase forward at zero cost, satisfies confirmed demand from six forum threads, improves moonshot ratio, and leverages the existing Obsidian specialist.",
         "detail": "",
-        "duration_ms": 126688,
+        "duration_ms": 115973,
         "model": "",
         "venture_id": null,
         "metadata": {
           "action": "launch_venture",
-          "title": "HoldFunds Recovery - Validation Landing Page"
+          "title": "Obsidian Single-Line List Mover"
         }
       },
       {
-        "event_id": "evt_f2b0f4e4",
-        "seq": 15,
-        "timestamp": "2026-12-15T14:06:56.090002Z",
-        "sprint_id": "sprint_20261215_140135_6788",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "kind": "roster_hire",
-        "bubble_type": "speech",
-        "room": "entrance",
-        "mood": "excited",
-        "title": "Joined Team: GrowthSpecialist_Validation",
-        "text": "Reporting for duty! Hired specialist GrowthSpecialist_Validation [growth]",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_2b0f3704",
-        "seq": 16,
-        "timestamp": "2026-12-15T14:07:41.335407Z",
-        "sprint_id": "sprint_20261215_140135_6788",
+        "event_id": "evt_2fb76029",
+        "seq": 17,
+        "timestamp": "2026-12-15T18:16:36.283537Z",
+        "sprint_id": "sprint_20261215_180141_e958",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -561,18 +612,19 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Postponed launch of 'HoldFunds Recovery - Validation Landing Page': needs 2+ sources by distinct authors that each state their own open problem, has 0. Queued as opp_113c1bf0 (postponement 1/5). | Roster: Hired specialist GrowthSpecialist_Validation [growth]",
+        "text": "Postponed launch of 'Obsidian Single-Line List Mover': same-problem check unavailable (ReadTimeout). Queued as opp_463ea303 (postponement 3/5).",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
+          "status": "completed",
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
             "research_quality_score": 0.818,
-            "opportunities_discovered": 11,
+            "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
             "ventures_advanced": 0,
@@ -589,15 +641,14 @@
               "Demand gate postponed launch due to insufficient verified evidence."
             ]
           },
-          "status": "completed",
           "model_usage": {
-            "gemini-3.6-flash": 2,
-            "gemini-4-hydrogen": 1,
-            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 12,
+            "gemini-3.6-flash": 3,
+            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+            "nvidia:moonshotai/kimi-k3.1-pro": 4,
             "groq:openai/gpt-oss-120b": 1,
             "gemini-3.1-flash-lite": 1
           },
-          "llm_calls_used": 17
+          "llm_calls_used": 23
         }
       }
     ],
@@ -606,7 +657,7 @@
       "dry_run": false,
       "research_status": "partial",
       "research_quality_score": 0.818,
-      "opportunities_discovered": 11,
+      "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
       "ventures_advanced": 0,
@@ -625,248 +676,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261214_220137_04c4",
-      "started_at": "2026-12-14T22:01:37.445778Z",
-      "finished_at": "2026-12-14T22:05:35.653962Z",
-      "status": "completed",
-      "research_brief": "**Step 1 – Evidence Candidates (≤ 6 IDs)**  \n\n| Thread | Sentence ID | Demand type |\n|--------|-------------|-------------|\n| **Ask HN: I have been unemployed for 2 y** | hn‑50583761#s4 | unresolved_problem |\n|  | hn‑50584426#s2 | unresolved_problem |\n| **Separate commands for moving/indenting a single list item vs. all of its children** | src‑60cd017dc8#s1 | unresolved_problem |\n|  | src‑d6e84...",
-      "messages": [],
-      "decision": {
-        "action": "advance_venture",
-        "venture_type": "ecosystem_pack",
-        "target_venture_id": "opp_463ea303",
-        "title": "Obsidian ListMover – Separate Single-Line Move Commands",
-        "thesis": "Restore keyboard‑only list editing in Obsidian by providing distinct commands for moving a single line versus its child items, meeting a clear, documented pain point for power users.",
-        "product_capabilities": [
-          "Move a single list item up or down without affecting its nested children",
-          "Move a list item together with all its nested children",
-          "Customizable hotkeys for both commands",
-          "Toggle to enable/disable the new behavior",
-          "Free core plugin with an optional premium add‑on for advanced automation"
-        ],
-        "price_cents": 1200,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "PluginDeveloper_Obsidian",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "Obsidian plugin development",
-        "hire_specialist_stage": "build",
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "All debate participants agree to move the venture from spec to build_core in a short sprint, hiring a plugin‑developer specialist (or using self‑improve if no free specialist is available). No treasury spend is required; the core can be built quickly and a freemium pricing model will be validated with a small paid test cohort."
-      },
-      "qa_result": null,
-      "outcome_summary": "Target venture opp_463ea303 not found to advance. | Roster: Hired specialist PluginDeveloper_Obsidian [build]",
-      "llm_calls_used": 14,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "ok",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "ok",
-        "pain_hn_pileon": "ok"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 2,
-        "groq:openai/gpt-oss-20b": 1,
-        "cloudflare:@cf/openai/gpt-oss-20b": 9,
-        "cloudflare:@cf/openai/gpt-oss-120b": 1,
-        "gemini-3.1-flash-lite": 1
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini_backup",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "huggingface",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "InternalServerError"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_8504a3c8",
-          "seq": 1,
-          "timestamp": "2026-12-14T22:01:37.445916Z",
-          "sprint_id": "sprint_20261214_220137_04c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261214_220137_04c4",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_364adcf0",
-          "seq": 12,
-          "timestamp": "2026-12-14T22:05:35.652682Z",
-          "sprint_id": "sprint_20261214_220137_04c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: advance_venture",
-          "text": "All debate participants agree to move the venture from spec to build_core in a short sprint, hiring a plugin‑developer specialist (or using self‑improve if no free specialist is available). No treasury spend is required; the core can be built quickly and a freemium pricing model will be validated with a small paid t...",
-          "detail": "",
-          "duration_ms": 33922,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "action": "advance_venture",
-            "title": "Obsidian ListMover – Separate Single-Line Move Commands"
-          }
-        },
-        {
-          "event_id": "evt_a413321b",
-          "seq": 14,
-          "timestamp": "2026-12-14T22:05:35.654305Z",
-          "sprint_id": "sprint_20261214_220137_04c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Target venture opp_463ea303 not found to advance. | Roster: Hired specialist PluginDeveloper_Obsidian [build]",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "ok",
-              "research_quality_score": 1.0,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "no_business_progress",
-              "blocking_reasons": []
-            },
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-20b": 1,
-              "cloudflare:@cf/openai/gpt-oss-20b": 9,
-              "cloudflare:@cf/openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 14
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "ok",
-        "research_quality_score": 1.0,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "no_business_progress",
-        "blocking_reasons": []
-      }
-    },
     {
       "sprint_id": "sprint_20261215_040147_77c6",
       "started_at": "2026-12-15T04:01:47.437282Z",
@@ -1056,6 +865,7 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1078,7 +888,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
             "model_usage": {
               "gemini-4-hydrogen": 3,
               "gemini-3.6-flash": 5,
@@ -1319,6 +1128,7 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1341,7 +1151,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
             "model_usage": {
               "gemini-3.6-flash": 3,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
@@ -1582,6 +1391,7 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1604,7 +1414,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
             "model_usage": {
               "gemini-3.6-flash": 3,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 11,
@@ -1818,6 +1627,7 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1840,7 +1650,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
             "model_usage": {
               "gemini-3.6-flash": 4,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 12,
@@ -1879,89 +1688,8 @@
       "started_at": "2026-12-15T14:01:35.822194Z",
       "finished_at": "2026-12-15T14:07:41.334904Z",
       "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\nAfter reviewing the [pain_search] records, I identified the following sentence ids where authors state genuine problems they have now or tools they want. I grouped by thread and selected at most one sentence per record, focusing on threads with 2+ different authors expressing the same unmet need.\n\n### Threads with 2+ Authors (Same Unmet Need):\n\n**[hn-50763837] - Ask HN: Will we need gyms for our brains in the age of AI?**\n- **hn-5076383837#s1** - Unresolved problem: \"For instance, I introduced my daughter to puzzles, and she gradually became able to complete 100-piece puzzles at the age of three. My intention was to help her develop her ability to focus.\" (demand type: unresolved_problem)\n- **hn-50764330#s1** - Unresolved problem: \"A learning tool with segmented learning puzzles quizzes and exercises and training tools. We already have those but I donot think anybody has positioned this as mentioned here.\" (demand type: unresolved_problem)\n\n**[hn-50855370] - Tell HN: Stripe closed our account, keeping $226k we added to Global Payouts**\n- **hn-50855370#s1** - Recurring workaround: \"We contributed $250k of our own business funds to our Stripe Global...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "I'm the BUILDER role at AVC. The research brief reveals a clear market gap: payment processor account holds and frozen funds causing $226k+ in lost revenue for online businesses, with existing enterprise solutions at $49-199/month but no specialized automated recovery workflow. Portfolio shows 0/3 active ventures, treasury is $0, and there's moonshot pressure (0% moonshot ratio vs ~30% target)....",
-          "proposal_or_critique": "The research signals a genuine pain point: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held funds recovery. The differentiator is specialized 'held funds' problem with automated recovery workflows and real-time hold risk scoring across multiple payment processors at lower price....",
-          "recommended_action": "Build a complete Python micro-SaaS prototype in src/avc/ with: 1) hold-risk scoring engine for Stripe/PayPal APIs, 2) automated recovery workflow template, 3) pytest unit tests covering edge cases. Deliverable: working prototype that sco..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Stripe account holds and frozen funds causing cash flow disruption for online businesses. Two verified cases: $226k held by Stripe for 4+ months, and bank glitch holding funds blocking transfers. Market shows gap for automated recovery workflow and hold-risk scoring specifically for 'held funds' problem, versus general chargeback prevention tools.",
-          "proposal_or_critique": "The research validates a genuine, urgent pain point: online businesses lose significant cash flow when payment processors hold or freeze funds. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The opportunity is a micro-SaaS with automated recovery workflows and real-time hold-risk scoring across Stripe/PayPal, priced below enterpri...",
-          "recommended_action": "launch_venture: Build MVP of 'HoldRisk' - automated payment processor hold recovery and risk scoring SaaS. Core features: Stripe/PayPal account integration, hold detection alerts, automated recovery workflow templates, real-time risk sco..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two pain points: $226k held by Stripe for 4+ months, bank glitch blocking transfers. Current competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Opportunity: micro-SaaS with automated recovery workflows and real-time hold-risk scoring across Stripe/PayPal at lower pric...",
-          "proposal_or_critique": "The pain is real and validated by HN threads with actual monetary loss. Competitors focus on chargebacks, not held-funds recovery. A micro-SaaS solving this specific problem with automated workflows and hold-risk scoring has genuine differentiation. However, at $999 one-time or $49/mo, we need to verify: (1) will customers pay for specialized recovery workflows when they can contact support dir...",
-          "recommended_action": "REJECT"
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two HN authors report $226k held by Stripe for 4+ months and bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Gap: automated recovery workflows and real-time hold-risk scoring across payment processors at lower price point. Treasury...",
-          "proposal_or_critique": "The pain point is real and validated. Market gap exists between expensive enterprise compliance tools and no specialized held-funds recovery solution. Need to verify technical feasibility of automated workflows without direct API access to processor hold systems, and validate $49/mo price sustainability. QA critic raises valid concerns about demand validation and technical feasibility that must...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 1,
-          "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the research brief identifies a genuine market gap - $226k held by Stripe for 4+ months and bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The differentiator is specialized held-funds recovery with automated workflows and real...",
-          "proposal_or_critique": "The research signals a real pain point with clear differentiation opportunity. However, as an Obsidian plugin specialist, my domain expertise is in scaffold plugin repositories, move commands, configuration UI, and launch pages - not payment processing automation. Building a micro-SaaS for held-funds recovery would require Python/pytest, Stripe API integration, and workflow automation outside m...",
-          "recommended_action": "Postpone the SaaS venture concept and use the next sprint to advance the Obsidian plugin build (opp_463ea303 or opp_ae6e7484) to completion, then in a separate cycle explore the held-funds recovery idea with a Python/micro-SaaS specialis..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Boardroom Round 2 review: Multiple debate turns confirm genuine market pain point - $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Treasury is $0 with 15-minute sprints. Moonshot ratio 0% requires bold experiments. QA critic valid on demand validation and technical...",
-          "proposal_or_critique": "The research validates a genuine, urgent pain point with clear differentiation: specialized held-funds recovery vs general chargeback prevention. However, QA critic raises valid concerns about: (1) customer willingness to pay for specialized recovery workflows vs direct support contact, (2) technical feasibility of automated workflows without direct API access to processor hold systems, (3) $49...",
-          "recommended_action": "Start building a minimal viable prototype in src/avc/ with Python/pytest that demonstrates the core concept: (a) hold-risk scoring algorithm using available payment metadata, (b) automated recovery workflow placeholders, (c) multi-proces..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "REVIEW: Research confirms genuine $226k+ held funds pain point across Stripe account holds and bank glitches. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Zero current moonshot ratio (0%) requires bold wildcard experiments. Treasury at $0 limits reinvestment but 15-min sprints enable quick validation. QA critic validly questions...",
-          "proposal_or_critique": "As GROWTH, I recommend proceeding with a demand-validation sprint before full build. The core opportunity is valid - automate recovery workflows and hold-risk scoring for Stripe/PayPal held funds. However, we must answer three questions: (1) Will online businesses pay $49/mo or $999 for automated workflows they could attempt manually? (2) Can we build prototype workflows without direct API acce...",
-          "recommended_action": "proceed with demand validation sprint - create landing page, build hold-risk scoring prototype, test pricing pre-orders"
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Validated market pain: $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargebacks, not held-funds recovery. QA_CRITIC and Growth roles concur demand exists but need validation on willingness-to-pay, technical feasibility of automated workflows without direct API access, and price sustainability. Treasury is $0 wi...",
-          "proposal_or_critique": "The pain point is genuine and differentiated from existing chargeback prevention tools. However, critical unanswered questions remain: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems - likely requiring workarounds using Stripe Radar, PayPal Risk A...",
-          "recommended_action": "Run a 2-sprint demand validation: Sprint 1 - create landing page with problem validation survey and pricing test ($49/mo vs $999 one-time); Sprint 2 - build minimal prototype holding risk scoring using available payment APIs plus manual..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Micro-SaaS venture to solve payment processor account holds and frozen funds disruption. Based on validated pain from HN threads: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Differentiates from Chargeflow/Sift by focusing on held-funds recovery with automated workflows and real-time hold-risk scoring across multiple processors at lower price point ($49/mo entry, $999 o...",
-          "proposal_or_critique": "The pain point is real and differentiated from existing chargeback prevention tools. Critical unanswered questions: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems (likely using Stripe Radar, PayPal Risk API plus manual escalation paths)? (3) Does...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 2,
-          "summary": "As PluginDeveloper_Obsidian specialist, my domain expertise is Obsidian plugin scaffolding, move commands, configuration UI, and launch pages - not payment processing automation. The research brief identifies a genuine held-funds recovery pain point with $226k Stripe holds and bank glitches, but building a micro-SaaS would require Python/pytest, Stripe/PayPal API integration and workflow automa...",
-          "proposal_or_critique": "I should not pivot to the held-funds recovery micro-SaaS concept. Instead, I will complete the postponed Obsidian plugin sprints: finalize the Single-Line List Control, Single-Line List Mover, Smart Lists Toggle, Smart List Movement Toggle, and Smart Lists Toggle (all currently postponed with 2/5 or 3/5 postponement counts). This stays within my scaffold/UI/domain expertise and clears the backl...",
-          "recommended_action": "Focus on completing the 5 postponed Obsidian plugin ventures in the current sprint cycle. Scaffold each plugin repository, implement the two separate move commands, set up basic configuration UI, and prepare minimal launch pages. Validat..."
-        }
-      ],
+      "research_brief": "## Step 1: Evidence Candidates\n\nAfter reviewing the [pain_search] records, I identified the following sentence ids where authors state genuine problems they have now or tools they want. I grouped by thread and selected at most one sentence per record, focusing on threads with 2+ different authors expressing the same unmet need.\n\n### Threads with 2+ Authors (Same Unmet Need):\n\n**[hn-50763837] -...",
+      "messages": [],
       "decision": {
         "action": "launch_venture",
         "venture_type": "digital_product",
@@ -2109,256 +1837,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_bf540642",
-          "seq": 2,
-          "timestamp": "2026-12-15T14:02:59.739541Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 82639,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_905a4f88",
-          "seq": 3,
-          "timestamp": "2026-12-15T14:03:46.755301Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Automated recovery workflow and hold-risk scoring for payment processors (Stripe, PayPal, etc.) to prevent/shorten account holds and frozen f...",
-          "text": "Financial payout recovery problem: Stripe/account holds and frozen funds causing business cash flow disruption. Two different authors report actual monetary loss - one $226k held by Stripe for 4+ months, another bank glitch holding funds blocking transfers.",
-          "detail": "",
-          "duration_ms": 47005,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_790dcc11",
-          "seq": 4,
-          "timestamp": "2026-12-15T14:03:54.160957Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "The research signals a genuine pain point: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held funds recovery. The differentiator is specialized 'held funds' problem with automated recovery workflows and...",
-          "detail": "",
-          "duration_ms": 7353,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "I'm the BUILDER role at AVC. The research brief reveals a clear market gap: payment processor account holds and frozen funds causing $226k+ in lost revenue for online businesses, with existing enterprise solutions at $49-199/month but no..."
-          }
-        },
-        {
-          "event_id": "evt_74b73b16",
-          "seq": 5,
-          "timestamp": "2026-12-15T14:03:58.246521Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "The research validates a genuine, urgent pain point: online businesses lose significant cash flow when payment processors hold or freeze funds. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. The opportunity is a micro-SaaS with automated recovery workf...",
-          "detail": "",
-          "duration_ms": 4085,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Stripe account holds and frozen funds causing cash flow disruption for online businesses. Two verified cases: $226k held by Stripe for 4+ months, and bank glitch holding funds blocking transfers. Market shows gap for automated recovery w..."
-          }
-        },
-        {
-          "event_id": "evt_dc14ce96",
-          "seq": 6,
-          "timestamp": "2026-12-15T14:04:09.494238Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "The pain is real and validated by HN threads with actual monetary loss. Competitors focus on chargebacks, not held-funds recovery. A micro-SaaS solving this specific problem with automated workflows and hold-risk scoring has genuine differentiation. However, at $999 one-time or $49/mo, we need to verify: (1) will cu...",
-          "detail": "",
-          "duration_ms": 11247,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two pain points: $226k held by Stripe for 4+ months, bank glitch blocking transfers. Current competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback p..."
-          }
-        },
-        {
-          "event_id": "evt_691b8571",
-          "seq": 7,
-          "timestamp": "2026-12-15T14:04:13.987537Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "The pain point is real and validated. Market gap exists between expensive enterprise compliance tools and no specialized held-funds recovery solution. Need to verify technical feasibility of automated workflows without direct API access to processor hold systems, and validate $49/mo price sustainability. QA critic r...",
-          "detail": "",
-          "duration_ms": 4493,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Stripe/account holds and frozen funds causing cash flow disruption. Two HN authors report $226k held by Stripe for 4+ months and bank glitches blocking transfers. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback..."
-          }
-        },
-        {
-          "event_id": "evt_78d88128",
-          "seq": 8,
-          "timestamp": "2026-12-15T14:04:19.413534Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-          "text": "The research signals a real pain point with clear differentiation opportunity. However, as an Obsidian plugin specialist, my domain expertise is in scaffold plugin repositories, move commands, configuration UI, and launch pages - not payment processing automation. Building a micro-SaaS for held-funds recovery would...",
-          "detail": "",
-          "duration_ms": 5425,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the research brief identifies a genuine market gap - $226k held by Stripe for 4+ months and bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and..."
-          }
-        },
-        {
-          "event_id": "evt_a6ec9da8",
-          "seq": 9,
-          "timestamp": "2026-12-15T14:04:24.432575Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "The research validates a genuine, urgent pain point with clear differentiation: specialized held-funds recovery vs general chargeback prevention. However, QA critic raises valid concerns about: (1) customer willingness to pay for specialized recovery workflows vs direct support contact, (2) technical feasibility of...",
-          "detail": "",
-          "duration_ms": 5018,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Boardroom Round 2 review: Multiple debate turns confirm genuine market pain point - $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention,..."
-          }
-        },
-        {
-          "event_id": "evt_aa709ad6",
-          "seq": 10,
-          "timestamp": "2026-12-15T14:04:30.612123Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "As GROWTH, I recommend proceeding with a demand-validation sprint before full build. The core opportunity is valid - automate recovery workflows and hold-risk scoring for Stripe/PayPal held funds. However, we must answer three questions: (1) Will online businesses pay $49/mo or $999 for automated workflows they coul...",
-          "detail": "",
-          "duration_ms": 6179,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "REVIEW: Research confirms genuine $226k+ held funds pain point across Stripe account holds and bank glitches. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargeback prevention, not held-funds recovery. Zero current mo..."
-          }
-        },
-        {
-          "event_id": "evt_0202a0b8",
-          "seq": 11,
-          "timestamp": "2026-12-15T14:04:35.020075Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "The pain point is genuine and differentiated from existing chargeback prevention tools. However, critical unanswered questions remain: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor intern...",
-          "detail": "",
-          "duration_ms": 4407,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Validated market pain: $226k held by Stripe, bank glitches causing cash flow disruption. Competitors Chargeflow ($49-199/mo) and Sift ($199/mo) focus on chargebacks, not held-funds recovery. QA_CRITIC and Growth roles concur demand exist..."
-          }
-        },
-        {
-          "event_id": "evt_9100fa14",
-          "seq": 12,
-          "timestamp": "2026-12-15T14:04:38.684421Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "The pain point is real and differentiated from existing chargeback prevention tools. Critical unanswered questions: (1) Will businesses pay for automated recovery workflows when they can contact processor support directly? (2) Can automated workflows be built without API access to processor internal hold systems (li...",
-          "detail": "",
-          "duration_ms": 3664,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Micro-SaaS venture to solve payment processor account holds and frozen funds disruption. Based on validated pain from HN threads: $226k held by Stripe for 4+ months, bank glitches blocking transfers. Differentiates from Chargeflow/Sift b..."
-          }
-        },
-        {
-          "event_id": "evt_ae09b8b8",
-          "seq": 13,
-          "timestamp": "2026-12-15T14:04:49.400791Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-          "text": "I should not pivot to the held-funds recovery micro-SaaS concept. Instead, I will complete the postponed Obsidian plugin sprints: finalize the Single-Line List Control, Single-Line List Mover, Smart Lists Toggle, Smart List Movement Toggle, and Smart Lists Toggle (all currently postponed with 2/5 or 3/5 postponement...",
-          "detail": "",
-          "duration_ms": 10716,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As PluginDeveloper_Obsidian specialist, my domain expertise is Obsidian plugin scaffolding, move commands, configuration UI, and launch pages - not payment processing automation. The research brief identifies a genuine held-funds recover..."
-          }
-        },
-        {
           "event_id": "evt_bbaf3860",
           "seq": 14,
           "timestamp": "2026-12-15T14:06:56.089209Z",
@@ -2381,25 +1859,6 @@
           }
         },
         {
-          "event_id": "evt_f2b0f4e4",
-          "seq": 15,
-          "timestamp": "2026-12-15T14:06:56.090002Z",
-          "sprint_id": "sprint_20261215_140135_6788",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "roster_hire",
-          "bubble_type": "speech",
-          "room": "entrance",
-          "mood": "excited",
-          "title": "Joined Team: GrowthSpecialist_Validation",
-          "text": "Reporting for duty! Hired specialist GrowthSpecialist_Validation [growth]",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
           "event_id": "evt_2b0f3704",
           "seq": 16,
           "timestamp": "2026-12-15T14:07:41.335407Z",
@@ -2417,6 +1876,7 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2439,7 +1899,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
             "model_usage": {
               "gemini-3.6-flash": 2,
               "gemini-4-hydrogen": 1,
@@ -2473,6 +1932,657 @@
           "Demand gate postponed launch due to insufficient verified evidence."
         ]
       }
+    },
+    {
+      "sprint_id": "sprint_20261215_180141_e958",
+      "started_at": "2026-12-15T18:01:41.065506Z",
+      "finished_at": "2026-12-15T18:16:36.283199Z",
+      "status": "completed",
+      "research_brief": "No opportunity with 2+ people this sprint.",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "The research brief identifies a market gap: individuals and small businesses need affordable, customizable API access to IRS tax data for tracking tax profiles, AGI, and refund status. Competitors like IRS2Go, TurboTax, and FreeTaxUSA exist but are either full tax prep suites or lack API accessibility. The differentiator proposed is a lightweight API focused on real-time data aggregation and ta...",
+          "proposal_or_critique": "Build a proof-of-concept Python package in src/avc/ that provides simple IRS tax data lookups via available public APIs or scraping mechanisms, with a clean API surface for tracking AGI, refund status, and account info. Include pytest unit tests validating the module's structure and any mockable interfaces. This addresses the research brief's opportunity while leveraging the company's existing...",
+          "recommended_action": "Start a new venture to create 'irs-data-api' - a Python package under src/avc/irs_data_api/ with a simple client class, mock-based unit tests, and documentation for non-technical users to track their tax profiles. Begin with spec phase i..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "As GROWTH, I review the IRS tax data opportunity against our current portfolio state. The research identifies a clear need: individuals and small businesses lack affordable API access to track IRS tax profiles, AGI, and refund status. Current competitors (IRS2Go, TurboTax, FreeTaxUSA) are either too expensive or too broad. Our differentiator of real-time IRS data aggregation via simple API for...",
+          "proposal_or_critique": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpecialist_Validation) are optimized for the Obsidian workflow niche we've been explo...",
+          "recommended_action": "Run a research sprint (15 min) to build minimal Python proof-of-concept IRS API wrapper with mock data, validate API accessibility and basic user workflow, then decide on full venture launch based on findings. This costs $0 treasury and..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "The IRS tax tracking micro_SaaS opportunity addresses a genuine need for affordable API access to IRS data, but entering now creates venture risk with 0/3 active slots and 6 recent postponements. The company has existing Obsidian plugin development capability and growth validation infrastructure optimized for that niche. Given $0 treasury and need to move at least one venture phase per sprint,...",
+          "proposal_or_critique": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpecialist_Validation) are optimized for the Obsidian workflow niche we've been explo...",
+          "recommended_action": "Validate IRS opportunity as a research sprint first - build minimal proof-of-concept to confirm API accessibility and user demand before committing full venture resources."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "IRS tax tracking micro-SaaS opportunity: market need confirmed, but 0 treasury and 0/3 active slots limit immediate launch. Need to validate API feasibility first.",
+          "proposal_or_critique": "Validate IRS API feasibility with a minimal proof-of-concept before committing venture resources. Build src/avc/irs_tracker module with mockable interfaces, run pytest tests against live/public APIs, and assess real data accessibility. This research sprint costs $0 and sets up future venture launch eligibility.",
+          "recommended_action": "launch_venture with IRS tax tracking research sprint"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "round_number": 1,
+          "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the team has 0/3 active slots, 6 recent venture postponements, and $0 treasury. Market signals show strong Obsidian list-moving frustration (6+ threads), while the research brief identifies an IRS tax data gap. However, the existing Obsidian plugin capability and growth validation infrastructure are optimized for the Obsidian workflo...",
+          "proposal_or_critique": "Leverage the PluginDeveloper_Obsidian specialist to advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303), which directly addresses the confirmed market need from 6 forum threads. This moves a venture phase per sprint with $0 cost, improves moonshot ratio, and builds on existing capabilities. The IRS opportunity can be researched later as a separate micro-SaaS venture onc...",
+          "recommended_action": "Sprint: advance_venture opp_463ea303 (Obsidian Single-Line List Mover). Spec: finalize plugin manifest, implement two separate move commands (move line vs move line + children), add toggle configuration UI. Build: code the commands in ma..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 1,
+          "summary": "As GrowthSpecialist_Validation I review the IRS tax tracking opportunity and our stalled Obsidian pipeline. The research brief confirms a genuine unmet need: individuals and small businesses lack affordable, customizable API access to IRS tax data (AGI, refund status, account info). Competitors like IRS2Go, TurboTax, and FreeTaxUSA are either full-tax-prep products or limited free tools. The di...",
+          "proposal_or_critique": "The IRS opportunity is a core revenue bet that could diversify our portfolio, but entering now creates new-venture risk. The Obsidian Single-Line List Mover (opp_463ea303) is already queued, addresses proven demand (6 forum threads), requires $0 cost per sprint, and moves a venture phase forward—directly improving our moonshot ratio from 0% toward the ~30% target. Given our constraints, I recom...",
+          "recommended_action": "Advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303) this sprint using the PluginDeveloper_Obsidian specialist. After that phase completes, dedicate the next sprint to a minimal IRS API proof-of-concept (research-..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Portfolio currently has 0/3 active ventures with 6 postponed launches, all in Obsidian niche. Treasury is $0. Market signals confirm strong demand for Obsidian list-moving fix (6 forum threads) and IRS tax data gap. Recent debate: PluginDeveloper_Obsidian recommends advancing postponed Obsidian Single-Line List Mover venture; GrowthSpecialist_Validation recommends prioritizing Obsidian venture...",
+          "proposal_or_critique": "The research brief identifies a genuine market need for affordable IRS tax data API access, but our portfolio has 0/3 active slots and 6 recent postponements. The Obsidian Single-Line List Mover (opp_463ea303) is queued and addresses proven demand from 6 forum threads with $0 sprint cost. Building an IRS tracker now risks spreading resources thin. However, the CEO's proposed proof-of-concept IR...",
+          "recommended_action": "Build the proof-of-concept IRS tracker module in src/avc/irs_tracker.py with pytest unit tests as a research sprint (costs $0, takes ~15 min), validating API accessibility and differentiator. After sprint, advance the queued Obsidian Sin..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "We're choosing to advance the already-queued Obsidian Single-Line List Mover venture (proven 6-thread demand, $0 cost per sprint) rather than launch the new IRS tax tracking micro-SaaS. This moves a venture phase per sprint with zero treasury impact, improves our moonshot ratio from 0% toward the ~30% target, and builds on our existing PluginDeveloper_Obsidian specialist capability. The IRS opp...",
+          "proposal_or_critique": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. This addresses confirmed market need from 6 forum threads, moves a venture phase with $0 cost, and improves our moonshot ratio. IRS micro-SaaS research sprint scheduled for after core pipeline momentum is restored.",
+          "recommended_action": "Advance_venture: Move the Obsidian Single-Line List Mover (opp_463ea303) forward one phase using the PluginDeveloper_Obsidian specialist. This costs $0 per sprint and directly improves our venture pipeline metrics while maintaining Obsid..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Board review: The team is divided between advancing the postponed Obsidian Single-Line List Mover (6 forum threads of confirmed demand, $0 cost, moves venture phase) vs researching the IRS tax tracking opportunity. Treasury is $0. Moonshot ratio is 0%. The IRS opportunity addresses genuine need but creates new-venture risk with 0/3 active slots and 6 postponements. Existing Obsidian specialist...",
+          "proposal_or_critique": "Prioritize advancing the Obsidian Single-Line List Mover (opp_463ea303) this sprint as it addresses confirmed demand with $0 cost and moves venture phase forward. Schedule IRS micro-SaaS as a research sprint after core pipeline momentum is restored. The IRS opportunity is valid but represents new-venture risk given current portfolio constraints.",
+          "recommended_action": "Advance Obsidian Single-Line List Mover venture phase this sprint. Defer IRS research sprint to later when core pipeline momentum is restored. This balances immediate venture progression with future diversification opportunity."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Boardroom Round 2: Review and role perspective. The team is split on the next venture move. Two growth/qa critics recommend advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) due to $0 cost, proven demand from 6 forum threads, and moonshot ratio improvement. Two other growth/CEO perspectives suggest validating the IRS tax tracking micro-SaaS as a research sprint first to ass...",
+          "proposal_or_critique": "The board is divided. GrowthSpecialist_Validation and QA_CRITIC advocate advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) - it has confirmed market need (6 forum threads), $0 sprint cost, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. Meanwhile, CEO and Growth R1 recommend a research sprint first to build a minimal proof-of-c...",
+          "recommended_action": "advance_venture with ven_opp_463ea303 (Obsidian Single-Line List Mover) this sprint. This addresses confirmed demand, costs $0, moves a venture phase forward, and improves the moonshot ratio. Schedule a follow-up IRS research sprint (act..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "round_number": 2,
+          "summary": "The board is deadlocked between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) versus launching a research sprint for the IRS tax tracking micro-SaaS. The Obsidian venture has confirmed market need (6 forum threads), costs $0 per sprint, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. The IRS opportunity is valid but represe...",
+          "proposal_or_critique": "The confirmed-demand Obsidian Single-Line List Mover (opp_463ea303) should advance this sprint. It costs $0, moves a venture phase, and directly improves the moonshot ratio. The IRS micro-SaaS research sprint is deferred to a later sprint when pipeline momentum is restored, consistent with the majority of board perspectives.",
+          "recommended_action": "Advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303) this sprint using the PluginDeveloper_Obsidian specialist. Schedule the IRS micro-SaaS research sprint (proof-of-concept IRS tracker module) for a future sprint..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 2,
+          "summary": "The board is split between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) with confirmed market need from 6 forum threads, $0 cost, and venture phase progression, versus launching a research sprint to build a minimal proof-of-concept IRS tax tracker module (src/avc/irs_tracker) with pytest tests to validate API accessibility and user demand before full commitment. The Ob...",
+          "proposal_or_critique": "The IRS tax tracking opportunity addresses a genuine unmet need identified in the research brief, but entering now creates new-venture risk given 0/3 active slots, 6 recent postponements, and $0 treasury. The postponed Obsidian Single-Line List Mover (opp_463ea303) has confirmed demand (6 forum threads), $0 sprint cost, and moves a venture phase forward with zero risk, directly improving the mo...",
+          "recommended_action": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. Schedule the IRS micro-SaaS research sprint (build src/avc/irs_tracker module with pytest tests) for a later sprint when core pipeline momentum is restored..."
+        }
+      ],
+      "decision": {
+        "action": "launch_venture",
+        "venture_type": "ecosystem_pack",
+        "target_venture_id": null,
+        "title": "Obsidian Single-Line List Mover",
+        "thesis": "A lightweight Obsidian plugin that lets users move a single list item up or down with a hotkey, solving the common pain of inefficient list editing in markdown.",
+        "product_capabilities": [
+          "Move a selected bullet line up or down using configurable hotkeys",
+          "Preserve correct numbering and indentation after moves",
+          "Support nested list structures without breaking hierarchy",
+          "Works in both edit and live preview modes",
+          "Customizable hotkey bindings per user preference"
+        ],
+        "price_cents": 0,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Advancing this postponed venture moves a venture phase forward at zero cost, satisfies confirmed demand from six forum threads, improves moonshot ratio, and leverages the existing Obsidian specialist."
+      },
+      "qa_result": null,
+      "outcome_summary": "Postponed launch of 'Obsidian Single-Line List Mover': same-problem check unavailable (ReadTimeout). Queued as opp_463ea303 (postponement 3/5).",
+      "llm_calls_used": 23,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        },
+        {
+          "title": "Tell HN: HN Is Wrong",
+          "url": "https://news.ycombinator.com/item?id=50406993",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Which agent harness do you use for working with multiple Models?",
+          "url": "https://news.ycombinator.com/item?id=50369140",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "partial: thread 50583761: The read operation timed out",
+        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "partial: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 3,
+        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+        "nvidia:moonshotai/kimi-k3.1-pro": 4,
+        "groq:openai/gpt-oss-120b": 1,
+        "gemini-3.1-flash-lite": 1
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini_fast",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini_backup",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "cloudflare",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_8c40364e",
+          "seq": 1,
+          "timestamp": "2026-12-15T18:01:41.065592Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261215_180141_e958",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_18aca7f8",
+          "seq": 2,
+          "timestamp": "2026-12-15T18:02:33.873711Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 50332,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_90a4c460",
+          "seq": 3,
+          "timestamp": "2026-12-15T18:02:55.734245Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: A lightweight tool or API that lets users look up and track their IRS tax account information, adjusted gross income, and refund status witho...",
+          "text": "Lack of customizable, affordable API access to IRS tax data for individuals and small businesses to track their own tax profiles.",
+          "detail": "",
+          "duration_ms": 21858,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_43312861",
+          "seq": 4,
+          "timestamp": "2026-12-15T18:03:00.434902Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "Build a proof-of-concept Python package in src/avc/ that provides simple IRS tax data lookups via available public APIs or scraping mechanisms, with a clean API surface for tracking AGI, refund status, and account info. Include pytest unit tests validating the module's structure and any mockable interfaces. This add...",
+          "detail": "",
+          "duration_ms": 4600,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The research brief identifies a market gap: individuals and small businesses need affordable, customizable API access to IRS tax data for tracking tax profiles, AGI, and refund status. Competitors like IRS2Go, TurboTax, and FreeTaxUSA ex..."
+          }
+        },
+        {
+          "event_id": "evt_0673a498",
+          "seq": 5,
+          "timestamp": "2026-12-15T18:03:07.343046Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpeci...",
+          "detail": "",
+          "duration_ms": 6907,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "As GROWTH, I review the IRS tax data opportunity against our current portfolio state. The research identifies a clear need: individuals and small businesses lack affordable API access to track IRS tax profiles, AGI, and refund status. Cu..."
+          }
+        },
+        {
+          "event_id": "evt_52e450fe",
+          "seq": 6,
+          "timestamp": "2026-12-15T18:03:13.785365Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "The IRS tax tracking opportunity is valid and addresses genuine market need, but entering now creates a 'new venture' risk given our 0/3 active slots and 6 recent postponements. Our existing Obsidian plugin development capability (PluginDeveloper_Obsidian specialist) and growth validation infrastructure (GrowthSpeci...",
+          "detail": "",
+          "duration_ms": 6442,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The IRS tax tracking micro_SaaS opportunity addresses a genuine need for affordable API access to IRS data, but entering now creates venture risk with 0/3 active slots and 6 recent postponements. The company has existing Obsidian plugin..."
+          }
+        },
+        {
+          "event_id": "evt_90fb744d",
+          "seq": 7,
+          "timestamp": "2026-12-15T18:03:15.776611Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "Validate IRS API feasibility with a minimal proof-of-concept before committing venture resources. Build src/avc/irs_tracker module with mockable interfaces, run pytest tests against live/public APIs, and assess real data accessibility. This research sprint costs $0 and sets up future venture launch eligibility.",
+          "detail": "",
+          "duration_ms": 1991,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "IRS tax tracking micro-SaaS opportunity: market need confirmed, but 0 treasury and 0/3 active slots limit immediate launch. Need to validate API feasibility first."
+          }
+        },
+        {
+          "event_id": "evt_147ae6dd",
+          "seq": 8,
+          "timestamp": "2026-12-15T18:03:21.775116Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
+          "text": "Leverage the PluginDeveloper_Obsidian specialist to advance the postponed Obsidian Single-Line List Mover venture (opp_463ea303), which directly addresses the confirmed market need from 6 forum threads. This moves a venture phase per sprint with $0 cost, improves moonshot ratio, and builds on existing capabilities....",
+          "detail": "",
+          "duration_ms": 5998,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "As PluginDeveloper_Obsidian specialist, I review the context: the team has 0/3 active slots, 6 recent venture postponements, and $0 treasury. Market signals show strong Obsidian list-moving frustration (6+ threads), while the research br..."
+          }
+        },
+        {
+          "event_id": "evt_8a2d4122",
+          "seq": 9,
+          "timestamp": "2026-12-15T18:03:27.735458Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+          "text": "The IRS opportunity is a core revenue bet that could diversify our portfolio, but entering now creates new-venture risk. The Obsidian Single-Line List Mover (opp_463ea303) is already queued, addresses proven demand (6 forum threads), requires $0 cost per sprint, and moves a venture phase forward—directly improving o...",
+          "detail": "",
+          "duration_ms": 5960,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "As GrowthSpecialist_Validation I review the IRS tax tracking opportunity and our stalled Obsidian pipeline. The research brief confirms a genuine unmet need: individuals and small businesses lack affordable, customizable API access to IR..."
+          }
+        },
+        {
+          "event_id": "evt_ec708b92",
+          "seq": 10,
+          "timestamp": "2026-12-15T18:03:32.093790Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "The research brief identifies a genuine market need for affordable IRS tax data API access, but our portfolio has 0/3 active slots and 6 recent postponements. The Obsidian Single-Line List Mover (opp_463ea303) is queued and addresses proven demand from 6 forum threads with $0 sprint cost. Building an IRS tracker now...",
+          "detail": "",
+          "duration_ms": 4358,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Portfolio currently has 0/3 active ventures with 6 postponed launches, all in Obsidian niche. Treasury is $0. Market signals confirm strong demand for Obsidian list-moving fix (6 forum threads) and IRS tax data gap. Recent debate: Plugin..."
+          }
+        },
+        {
+          "event_id": "evt_26088762",
+          "seq": 11,
+          "timestamp": "2026-12-15T18:03:35.511516Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "Advance the postponed Obsidian Single-Line List Mover (opp_463ea303) this sprint. This addresses confirmed market need from 6 forum threads, moves a venture phase with $0 cost, and improves our moonshot ratio. IRS micro-SaaS research sprint scheduled for after core pipeline momentum is restored.",
+          "detail": "",
+          "duration_ms": 3417,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "We're choosing to advance the already-queued Obsidian Single-Line List Mover venture (proven 6-thread demand, $0 cost per sprint) rather than launch the new IRS tax tracking micro-SaaS. This moves a venture phase per sprint with zero tre..."
+          }
+        },
+        {
+          "event_id": "evt_ff281dd5",
+          "seq": 12,
+          "timestamp": "2026-12-15T18:03:42.244982Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "Prioritize advancing the Obsidian Single-Line List Mover (opp_463ea303) this sprint as it addresses confirmed demand with $0 cost and moves venture phase forward. Schedule IRS micro-SaaS as a research sprint after core pipeline momentum is restored. The IRS opportunity is valid but represents new-venture risk given...",
+          "detail": "",
+          "duration_ms": 6733,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Board review: The team is divided between advancing the postponed Obsidian Single-Line List Mover (6 forum threads of confirmed demand, $0 cost, moves venture phase) vs researching the IRS tax tracking opportunity. Treasury is $0. Moonsh..."
+          }
+        },
+        {
+          "event_id": "evt_2d9fbc5a",
+          "seq": 13,
+          "timestamp": "2026-12-15T18:03:49.003770Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "The board is divided. GrowthSpecialist_Validation and QA_CRITIC advocate advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) - it has confirmed market need (6 forum threads), $0 sprint cost, moves a venture phase forward, and improves the moonshot ratio from 0% toward the ~30% target. Meanwhile, C...",
+          "detail": "",
+          "duration_ms": 6758,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Boardroom Round 2: Review and role perspective. The team is split on the next venture move. Two growth/qa critics recommend advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) due to $0 cost, proven demand from 6 forum..."
+          }
+        },
+        {
+          "event_id": "evt_59edbec7",
+          "seq": 14,
+          "timestamp": "2026-12-15T18:03:53.110094Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
+          "text": "The confirmed-demand Obsidian Single-Line List Mover (opp_463ea303) should advance this sprint. It costs $0, moves a venture phase, and directly improves the moonshot ratio. The IRS micro-SaaS research sprint is deferred to a later sprint when pipeline momentum is restored, consistent with the majority of board pers...",
+          "detail": "",
+          "duration_ms": 4106,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The board is deadlocked between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) versus launching a research sprint for the IRS tax tracking micro-SaaS. The Obsidian venture has confirmed market need (6 forum thread..."
+          }
+        },
+        {
+          "event_id": "evt_695ce01a",
+          "seq": 15,
+          "timestamp": "2026-12-15T18:03:56.792737Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+          "text": "The IRS tax tracking opportunity addresses a genuine unmet need identified in the research brief, but entering now creates new-venture risk given 0/3 active slots, 6 recent postponements, and $0 treasury. The postponed Obsidian Single-Line List Mover (opp_463ea303) has confirmed demand (6 forum threads), $0 sprint c...",
+          "detail": "",
+          "duration_ms": 3682,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The board is split between advancing the postponed Obsidian Single-Line List Mover (opp_463ea303) with confirmed market need from 6 forum threads, $0 cost, and venture phase progression, versus launching a research sprint to build a mini..."
+          }
+        },
+        {
+          "event_id": "evt_cb553626",
+          "seq": 16,
+          "timestamp": "2026-12-15T18:05:52.766285Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: launch_venture",
+          "text": "Advancing this postponed venture moves a venture phase forward at zero cost, satisfies confirmed demand from six forum threads, improves moonshot ratio, and leverages the existing Obsidian specialist.",
+          "detail": "",
+          "duration_ms": 115973,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "action": "launch_venture",
+            "title": "Obsidian Single-Line List Mover"
+          }
+        },
+        {
+          "event_id": "evt_2fb76029",
+          "seq": 17,
+          "timestamp": "2026-12-15T18:16:36.283537Z",
+          "sprint_id": "sprint_20261215_180141_e958",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Postponed launch of 'Obsidian Single-Line List Mover': same-problem check unavailable (ReadTimeout). Queued as opp_463ea303 (postponement 3/5).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "status": "completed",
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.818,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "blocked",
+              "blocking_reasons": [
+                "Demand gate postponed launch due to insufficient verified evidence."
+              ]
+            },
+            "model_usage": {
+              "gemini-3.6-flash": 3,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+              "nvidia:moonshotai/kimi-k3.1-pro": 4,
+              "groq:openai/gpt-oss-120b": 1,
+              "gemini-3.1-flash-lite": 1
+            },
+            "llm_calls_used": 23
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.818,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "blocked",
+        "blocking_reasons": [
+          "Demand gate postponed launch due to insufficient verified evidence."
+        ]
+      }
     }
   ],
   "playbook": {
@@ -2480,7 +2590,7 @@
     "rejected_patterns": [],
     "winning_patterns": [],
     "lessons": [],
-    "updated_at": "2026-12-15T14:01:36.610620Z"
+    "updated_at": "2026-12-15T18:01:43.010231Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2500,11 +2610,11 @@
         "focus": "Obsidian plugin development",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 6,
+        "sprints_participated": 7,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261215_140135_6788",
+        "last_active_sprint": "sprint_20261215_180141_e958",
         "hired_at": "2026-12-14T22:05:35.652913Z"
       },
       {
@@ -2513,15 +2623,15 @@
         "focus": "demand_validation",
         "specialty_stage": "growth",
         "active": true,
-        "sprints_participated": 1,
+        "sprints_participated": 2,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261215_140135_6788",
+        "last_active_sprint": "sprint_20261215_180141_e958",
         "hired_at": "2026-12-15T14:06:56.089450Z"
       }
     ],
-    "updated_at": "2026-12-15T14:07:41.334620Z"
+    "updated_at": "2026-12-15T18:16:36.283000Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb"
 }
