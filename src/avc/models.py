@@ -177,7 +177,14 @@ class BoardroomDecision(BaseModel):
         "hold_and_monitor",
     ]
     venture_type: Optional[VentureType] = None
-    target_venture_id: Optional[str] = None
+    target_venture_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "Existing ven_* venture_id from the Portfolio (for advance_venture, iterate_venture, "
+            "resume_gpu_venture, kill_venture). Never pass a postponed opportunity id (opp_*); "
+            "re-attempting an opp_* must use action='launch_venture'."
+        ),
+    )
     title: str = ""
     thesis: str = ""
     # the demand gate checks each source's problem against ONLY these; a launch without concrete ones is postponed

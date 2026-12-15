@@ -298,6 +298,8 @@ class GeminiInteractionsClient:
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self.telemetry = ProviderTelemetry()
+        self._billing_disabled: bool = False
+        self._billing_disabled_reason: str = ""
         self._smart_exhausted: bool = False
         self._fallback_exhausted: bool = False
         self._smart_transient_failures: int = 0
@@ -1157,6 +1159,8 @@ class MockLLMClient:
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self.telemetry = ProviderTelemetry()
+        self._billing_disabled: bool = False
+        self._billing_disabled_reason: str = ""
         self._qa_index = 0
         self._html_build_count = 0
         self._self_improve_index = 0
@@ -1810,7 +1814,10 @@ def _extract_json_text(raw: str) -> str:
 
 
 def _is_exhausting_provider_error(exc: Exception) -> bool:
-    """True when a provider error indicates quota exhaustion, auth failure, or missing model."""
+    """True when a provider error indicates quota exhaustion, billing/payment failure, auth failure, or missing model."""
+    status_code = getattr(getattr(exc, "response", None), "status_code", None)
+    if status_code in {401, 402, 403, 404, 429}:
+        return True
     msg = str(exc).lower()
     markers = (
         "401",
@@ -1820,6 +1827,10 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
         "429",
         "unauthorized",
         "forbidden",
+        "payment required",
+        "credit balance",
+        "billing",
+        "depleted",
         "quota",
         "resource_exhausted",
         "rate limit",
@@ -1883,6 +1894,8 @@ class OpenAICompatibleProvider:
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self.telemetry = ProviderTelemetry()
+        self._billing_disabled: bool = False
+        self._billing_disabled_reason: str = ""
 
     def _headers(self) -> Dict[str, str]:
         headers = {
@@ -1900,6 +1913,8 @@ class OpenAICompatibleProvider:
         prompt: str,
         json_mode: bool = False,
     ) -> str:
+        if self._billing_disabled:
+            raise RuntimeError(f"{self.name} disabled for remainder of sprint: {self._billing_disabled_reason}")
         self.rate_limiter.wait()
         final_prompt = prompt
         if self.max_prompt_chars and len(final_prompt) > self.max_prompt_chars:
@@ -2015,6 +2030,14 @@ class OpenAICompatibleProvider:
                     payload.pop("response_format", None)
                     resp = self._post_once(payload)
                 if resp.status_code not in _RETRYABLE_STATUS or attempt >= self.max_attempts:
+                    if resp.status_code == 402:
+                        self._billing_disabled = True
+                        self._billing_disabled_reason = f"HTTP 402 Payment Required ({self.name})"
+                        logger.warning(
+                            "%s returned HTTP 402 Payment Required; disabling provider for remainder of sprint "
+                            "(remove secret or add credits).",
+                            self.name,
+                        )
                     resp.raise_for_status()
                     return resp
                 reason = f"HTTP {resp.status_code}"
@@ -2620,6 +2643,8 @@ class MultiProviderLLMClient:
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self.telemetry = ProviderTelemetry()
+        self._billing_disabled: bool = False
+        self._billing_disabled_reason: str = ""
         # every failed provider call this run: which provider, why, and whether it was taken out of rotation
         self.provider_failures: List[Dict[str, Any]] = []
         self._active_task_role: str = ""
@@ -2879,6 +2904,7 @@ def build_free_llm_pool(
                 fast_model="openrouter/free",
                 rpm_limit=15,
                 max_tokens=16000,
+                max_attempts=1,
                 timeout_seconds=35.0,
                 schema_repair_retries=1,
                 extra_headers={
