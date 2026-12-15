@@ -208,3 +208,49 @@ def test_sprint_workflow_pins_actions_to_40_char_shas() -> None:
         uses = step.get("uses")
         if uses:
             assert re.match(r"^[^@]+@[0-9a-f]{40}$", uses), f"Action not pinned to SHA: {uses}"
+
+
+def test_nvidia_nim_provider_wired_in_pool_order(tmp_path: Path) -> None:
+    settings = Settings(
+        AVC_DRY_RUN=True,
+        AVC_ROOT_DIR=tmp_path,
+        AVC_STATE_DIR=tmp_path / "state",
+        AVC_DOCS_DIR=tmp_path / "docs",
+        GEMINI_API_KEY="gem-key",
+        CEREBRAS_API_KEY="cer-key",
+        NVIDIA_API_KEY="nvapi-1234567890abcdefghij",
+        GROQ_API_KEY="groq-key",
+    )
+    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
+    pool = build_free_llm_pool(
+        settings,
+        {"model": settings.model, "fast_model": settings.fast_model, "daily_call_budget": 100, "smart_model_daily_cap": 18},
+        store,
+    )
+    assert isinstance(pool, MultiProviderLLMClient)
+    names = [getattr(p, "name", "gemini") for p in pool.providers]
+    assert names == ["gemini", "cerebras", "nvidia", "groq", "gemini_fast"]
+    nvidia = pool.providers[2]
+    assert isinstance(nvidia, OpenAICompatibleProvider)
+    assert nvidia.endpoint_url == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert nvidia.smart_model == "moonshotai/kimi-k3.1-pro"
+    assert nvidia.fast_model == "nvidia/nemotron-3.5-lightning-30b-a3b"
+
+
+def test_public_dashboard_redacts_nvidia_api_keys() -> None:
+    from avc.dashboard_public import find_sensitive_leaks, sanitize_public_text
+
+    sample = "Failed with key nvapi-AbCdEfGhIjKlMnOpQrStUvWxYz123456"
+    assert find_sensitive_leaks(sample) == ["nvidia_api_key"]
+    redacted = sanitize_public_text(sample)
+    assert "nvapi-" not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_sprint_workflow_passes_nvidia_api_key() -> None:
+    wf_path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "sprint.yml"
+    raw = wf_path.read_text(encoding="utf-8")
+    wf = yaml.safe_load(raw)
+    step = next(s for s in wf["jobs"]["run-sprint"]["steps"] if s.get("name") == "Run Boardroom Sprint")
+    assert step["env"]["NVIDIA_API_KEY"] == "${{ secrets.NVIDIA_API_KEY }}"
+    assert '&& [ -z "$NVIDIA_API_KEY" ]' in step["run"]

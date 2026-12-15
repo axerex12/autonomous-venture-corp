@@ -2879,6 +2879,21 @@ def build_free_llm_pool(
             )
         )
 
+    if settings.nvidia_api_key:
+        extra_providers.append(
+            OpenAICompatibleProvider(
+                name="nvidia",
+                endpoint_url="https://integrate.api.nvidia.com/v1/chat/completions",
+                api_key=settings.nvidia_api_key,
+                smart_model=settings.nvidia_smart_model,
+                fast_model=settings.nvidia_fast_model,
+                rpm_limit=15,
+                max_tokens=8192,
+                timeout_seconds=45.0,
+                schema_repair_retries=1,
+            )
+        )
+
     if settings.groq_api_key:
         extra_providers.append(
             OpenAICompatibleProvider(
@@ -2963,7 +2978,7 @@ def build_free_llm_pool(
         if not extra_providers:
             raise ValueError(
                 "No LLM provider credentials configured (set GEMINI_API_KEY, GROQ_API_KEY, "
-                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, NVIDIA_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
             )
         if len(extra_providers) == 1:
             return extra_providers[0]

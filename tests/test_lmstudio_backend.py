@@ -30,7 +30,7 @@ from _fit import judgement  # noqa: E402
 
 MODEL = "google/gemma-4-26b-a4b-qat"
 CLOUD_KEY_VARS = (
-    "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY",
+    "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY", "NVIDIA_API_KEY",
     "MISTRAL_API_KEY", "HF_API_TOKEN", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
 )
 # shaped like Gemma 4's vocabulary: normal, control (3), user-defined (4) and byte (6) tokens
