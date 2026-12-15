@@ -2889,7 +2889,8 @@ def build_free_llm_pool(
                 fast_model=settings.nvidia_fast_model,
                 rpm_limit=15,
                 max_tokens=8192,
-                timeout_seconds=45.0,
+                max_attempts=1,
+                timeout_seconds=90.0,
                 schema_repair_retries=1,
             )
         )
