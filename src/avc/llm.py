@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -1814,9 +1815,9 @@ def _extract_json_text(raw: str) -> str:
 
 
 def _is_exhausting_provider_error(exc: Exception) -> bool:
-    """True when a provider error indicates quota exhaustion, billing/payment failure, auth failure, or missing model."""
+    """True when a provider error indicates quota exhaustion, billing/payment failure, auth failure, missing/retired model, or unreachable tunnel."""
     status_code = getattr(getattr(exc, "response", None), "status_code", None)
-    if status_code in {401, 402, 403, 404, 429}:
+    if status_code in {401, 402, 403, 404, 410, 429, 530}:
         return True
     msg = str(exc).lower()
     markers = (
@@ -1824,7 +1825,9 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
         "402",
         "403",
         "404",
+        "410",
         "429",
+        "530",
         "unauthorized",
         "forbidden",
         "payment required",
@@ -1836,9 +1839,20 @@ def _is_exhausting_provider_error(exc: Exception) -> bool:
         "rate limit",
         "insufficient",
         "not found",
+        "gone",
         "unsupported",
+        "origin is unreachable",
+        "cloudflare tunnel",
     )
     return any(m in msg for m in markers)
+
+
+def _is_offline_tunnel_error(provider: LLMProtocol, exc: Exception) -> bool:
+    """True when the self-hosted Cloudflare Tunnel returns a gateway/origin error (502/503/504/524/530)."""
+    if getattr(provider, "name", "") != "self_hosted":
+        return False
+    status_code = getattr(getattr(exc, "response", None), "status_code", None)
+    return status_code in {502, 503, 504, 524, 530}
 
 
 class ProviderResponseError(RuntimeError):
@@ -1869,6 +1883,7 @@ class OpenAICompatibleProvider:
         trust_env: bool = True,
         max_prompt_chars: Optional[int] = None,
         schema_repair_retries: int = 0,
+        fast_extra_body: Optional[Dict[str, Any]] = None,
     ) -> None:
         if not api_key:
             raise ValueError(f"API key is required for {name}.")
@@ -1889,6 +1904,7 @@ class OpenAICompatibleProvider:
         self.timeout_seconds = timeout_seconds
         self.max_prompt_chars = max_prompt_chars
         self.schema_repair_retries = max(0, int(schema_repair_retries))
+        self.fast_extra_body: Dict[str, Any] = dict(fast_extra_body or {})
         self.deadline = Deadline()
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
@@ -1912,6 +1928,7 @@ class OpenAICompatibleProvider:
         system_instruction: str,
         prompt: str,
         json_mode: bool = False,
+        extra_body: Optional[Dict[str, Any]] = None,
     ) -> str:
         if self._billing_disabled:
             raise RuntimeError(f"{self.name} disabled for remainder of sprint: {self._billing_disabled_reason}")
@@ -1934,6 +1951,10 @@ class OpenAICompatibleProvider:
             payload["max_tokens"] = self.max_tokens
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if extra_body:
+            for k, v in extra_body.items():
+                if k not in ("model", "messages"):
+                    payload[k] = v
 
         t0 = time.perf_counter()
         try:
@@ -2025,6 +2046,9 @@ class OpenAICompatibleProvider:
             failure: Optional[Exception] = None
             try:
                 resp = self._post_once(payload)
+                if resp.status_code == 400 and "chat_template_kwargs" in payload:
+                    payload.pop("chat_template_kwargs", None)
+                    resp = self._post_once(payload)
                 if json_mode and resp.status_code == 400 and "response_format" in payload and self.json_mode_fallback:
                     # Some open-weight models reject response_format=json_object; retry without it
                     payload.pop("response_format", None)
@@ -2072,11 +2096,13 @@ class OpenAICompatibleProvider:
             "CRITICAL: Respond ONLY with valid JSON matching this JSON Schema (no markdown fences or commentary):\n"
             f"{schema_json}"
         )
+        extra_body = self.fast_extra_body if (fast and self.fast_extra_body) else None
         raw = self._post_chat(
             model=target_model,
             system_instruction=sys_msg,
             prompt=prompt,
             json_mode=True,
+            extra_body=extra_body,
         )
         cleaned = _extract_json_text(raw)
         try:
@@ -2095,6 +2121,7 @@ class OpenAICompatibleProvider:
                 system_instruction=sys_msg,
                 prompt=repair_prompt,
                 json_mode=True,
+                extra_body=extra_body,
             )
             return response_model.model_validate_json(_extract_json_text(repaired))
 
@@ -2107,11 +2134,13 @@ class OpenAICompatibleProvider:
         fast: bool = False,
     ) -> str:
         target_model = self.fast_model if fast else self.smart_model
+        extra_body = self.fast_extra_body if (fast and self.fast_extra_body) else None
         return self._post_chat(
             model=target_model,
             system_instruction=system_instruction,
             prompt=prompt,
             json_mode=False,
+            extra_body=extra_body,
         )
 
 
@@ -2221,7 +2250,15 @@ class LocalOllamaProvider(OpenAICompatibleProvider):
     def _post_with_retries(self, payload: Dict[str, Any], *, json_mode: bool) -> httpx.Response:
         return super()._post_with_retries({**payload, **self._sampling}, json_mode=json_mode)
 
-    def _post_chat(self, *, model: str, system_instruction: str, prompt: str, json_mode: bool = False) -> str:
+    def _post_chat(
+        self,
+        *,
+        model: str,
+        system_instruction: str,
+        prompt: str,
+        json_mode: bool = False,
+        extra_body: Optional[Dict[str, Any]] = None,
+    ) -> str:
         # escape first, then measure exactly the text that is sent; the message structure stays system + user
         system_instruction, n_system = escape_control_tokens(system_instruction, self.special_pattern)
         prompt, n_prompt = escape_control_tokens(prompt, self.special_pattern)
@@ -2239,7 +2276,11 @@ class LocalOllamaProvider(OpenAICompatibleProvider):
             )
         self._prompt_bound = prompt_bound + CHAT_TEMPLATE_RESERVE_TOKENS
         return super()._post_chat(
-            model=model, system_instruction=system_instruction, prompt=prompt, json_mode=json_mode
+            model=model,
+            system_instruction=system_instruction,
+            prompt=prompt,
+            json_mode=json_mode,
+            extra_body=extra_body,
         )
 
     def _fail(self, exc: Exception) -> LocalLLMUnavailable:
@@ -2731,20 +2772,23 @@ class MultiProviderLLMClient:
 
     def _ordered_pool(self, *, fast: bool) -> List[LLMProtocol]:
         pool = list(self.fast_providers if fast else self.providers)
-        # Demote providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
-        pool.sort(key=lambda p: self._consecutive_failures.get(id(p), 0))
+        # Keep strictly last-resort self_hosted behind all cloud providers regardless of cloud failure counts.
+        cloud = [p for p in pool if getattr(p, "name", type(p).__name__) != "self_hosted"]
+        self_hosted = [p for p in pool if getattr(p, "name", type(p).__name__) == "self_hosted"]
+        # Demote cloud providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
+        cloud.sort(key=lambda p: self._consecutive_failures.get(id(p), 0))
         if self._active_task_role == "qa_adversarial" and self._last_builder_provider:
             other = [
-                p for p in pool
+                p for p in cloud
                 if getattr(p, "name", type(p).__name__) != self._last_builder_provider
             ]
             same = [
-                p for p in pool
+                p for p in cloud
                 if getattr(p, "name", type(p).__name__) == self._last_builder_provider
             ]
             if other:
-                return other + same
-        return pool
+                cloud = other + same
+        return cloud + self_hosted
 
     def _call_across_pool(self, fn, *, fast: bool = False):
         pool = self._ordered_pool(fast=fast)
@@ -2774,7 +2818,11 @@ class MultiProviderLLMClient:
                 last_exc = exc
                 fail_count = self._consecutive_failures.get(id(provider), 0) + 1
                 self._consecutive_failures[id(provider)] = fail_count
-                exhausted = _is_exhausting_provider_error(exc) or fail_count >= self.max_consecutive_failures
+                exhausted = (
+                    _is_exhausting_provider_error(exc)
+                    or _is_offline_tunnel_error(provider, exc)
+                    or fail_count >= self.max_consecutive_failures
+                )
                 if exhausted:
                     self._mark_exhausted(provider)
                 self._record_failure(provider, exc, exhausted=exhausted)
@@ -2892,6 +2940,7 @@ def build_free_llm_pool(
                 max_attempts=1,
                 timeout_seconds=90.0,
                 schema_repair_retries=1,
+                fast_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             )
         )
 
@@ -2975,11 +3024,15 @@ def build_free_llm_pool(
             )
         )
 
+    self_hosted = _build_self_hosted_provider(settings)
+
     if not settings.gemini_api_key:
+        if self_hosted is not None:
+            extra_providers.append(self_hosted)
         if not extra_providers:
             raise ValueError(
                 "No LLM provider credentials configured (set GEMINI_API_KEY, GROQ_API_KEY, "
-                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, NVIDIA_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, or HF_API_TOKEN, or use --mock-llm)."
+                "OPENROUTER_API_KEY, CEREBRAS_API_KEY, NVIDIA_API_KEY, CLOUDFLARE_API_TOKEN, MISTRAL_API_KEY, HF_API_TOKEN, or SELF_HOSTED_LLM_URL, or use --mock-llm)."
             )
         if len(extra_providers) == 1:
             return extra_providers[0]
@@ -3026,4 +3079,65 @@ def build_free_llm_pool(
             )
         )
     fast_providers += extra_providers
+    if self_hosted is not None:
+        # Strictly last-resort: only used when every cloud provider fails or hits quota.
+        smart_providers.append(self_hosted)
+        fast_providers.append(self_hosted)
     return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers)
+
+
+def _normalize_self_hosted_endpoint(raw_url: str) -> str:
+    """Validate an https:// self-hosted tunnel URL and normalize its path to .../v1/chat/completions."""
+    parsed = urlparse(raw_url.strip())
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("SELF_HOSTED_LLM_URL must be an https:// URL")
+    path = parsed.path.rstrip("/")
+    if not path.endswith("/chat/completions"):
+        if path.endswith("/v1"):
+            path = f"{path}/chat/completions"
+        else:
+            path = f"{path}/v1/chat/completions"
+    return urlunparse(parsed._replace(path=path))
+
+
+def _build_self_hosted_provider(settings: "Settings") -> Optional[OpenAICompatibleProvider]:
+    """Build an authenticated last-resort self-hosted LLM provider (fail-closed on http:// or missing auth)."""
+    raw_url = (settings.self_hosted_llm_url or "").strip()
+    if not raw_url:
+        return None
+    try:
+        endpoint_url = _normalize_self_hosted_endpoint(raw_url)
+    except ValueError as exc:
+        logger.warning("Ignoring self-hosted fallback URL (%s).", exc)
+        return None
+
+    cf_id = (settings.cf_access_client_id or "").strip()
+    cf_secret = (settings.cf_access_client_secret or "").strip()
+    has_cf_access = bool(cf_id and cf_secret)
+    bearer_key = (settings.self_hosted_llm_api_key or "").strip()
+    if not has_cf_access and not bearer_key:
+        logger.warning(
+            "Ignoring SELF_HOSTED_LLM_URL: refusing unauthenticated public endpoint "
+            "(set CF_ACCESS_CLIENT_ID + CF_ACCESS_CLIENT_SECRET or SELF_HOSTED_LLM_API_KEY)."
+        )
+        return None
+
+    extra_headers: Dict[str, str] = {}
+    if has_cf_access:
+        extra_headers["CF-Access-Client-Id"] = cf_id
+        extra_headers["CF-Access-Client-Secret"] = cf_secret
+
+    model = (settings.self_hosted_llm_model or "").strip() or "qwen2.5:14b"
+    return OpenAICompatibleProvider(
+        name="self_hosted",
+        endpoint_url=endpoint_url,
+        api_key=bearer_key or "cf-access-service-token",
+        smart_model=model,
+        fast_model=model,
+        rpm_limit=15,
+        max_tokens=4096,
+        max_attempts=1,
+        timeout_seconds=120.0,
+        schema_repair_retries=1,
+        extra_headers=extra_headers,
+    )
