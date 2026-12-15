@@ -3135,7 +3135,7 @@ def _build_self_hosted_provider(settings: "Settings") -> Optional[OpenAICompatib
         smart_model=model,
         fast_model=model,
         rpm_limit=15,
-        max_tokens=4096,
+        max_tokens=8192,
         max_attempts=1,
         timeout_seconds=120.0,
         schema_repair_retries=1,

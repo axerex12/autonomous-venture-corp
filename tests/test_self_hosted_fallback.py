@@ -113,6 +113,7 @@ def test_self_hosted_is_last_resort_and_sends_cf_access_headers(
     assert self_hosted.endpoint_url == "https://llm.example.com/v1/chat/completions"
     assert self_hosted.max_attempts == 1
     assert self_hosted.timeout_seconds == 120.0
+    assert self_hosted.max_tokens == 8192
 
     captured_headers: dict[str, str] = {}
 
