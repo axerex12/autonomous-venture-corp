@@ -79,6 +79,22 @@ class HostController(Protocol):
     def unload_all_models(self) -> None: ...
 
 
+_PS_COMMANDS: Dict[str, str] = {
+    "suspend": ". $env:AVC_PAUSE_SCRIPT; Suspend-ClipForge $env:AVC_CLIPFORGE_PAUSE_FILE",
+    "running": ". $env:AVC_PAUSE_SCRIPT; @(Get-ClipForgeAutopilot).Count",
+    "stop": ". $env:AVC_PAUSE_SCRIPT; Stop-ClipForge",
+    "resume": ". $env:AVC_PAUSE_SCRIPT; Resume-ClipForge $env:AVC_CLIPFORGE_PAUSE_FILE",
+    "start": ". $env:AVC_PAUSE_SCRIPT; Start-ClipForge",
+    "gpu": (
+        "try { "
+        "$v = ((Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage' -ErrorAction Stop).CounterSamples "
+        "| Measure-Object CookedValue -Sum).Sum / 1GB; "
+        "[Console]::WriteLine([math]::Round($v, 2)) "
+        "} catch {}"
+    ),
+}
+
+
 class WindowsHostController:
     """Default Windows controller delegating ClipForge & GPU checks to existing scripts and `lms`."""
 
@@ -101,22 +117,26 @@ class WindowsHostController:
         self.upstream_port = int(upstream_port)
         self._powershell = "powershell.exe" if sys.platform == "win32" else "pwsh"
 
-    def _run_ps(self, body: str, *, timeout: float = 20.0) -> str:
-        if not self.pause_script.is_file():
+    def _run_ps(self, action_key: str, *, timeout: float = 20.0) -> str:
+        if action_key != "gpu" and not self.pause_script.is_file():
             return ""
-        script = f". '{self.pause_script}'; {body}"
-        proc = subprocess.run(
-            [self._powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        cmd = _PS_COMMANDS[action_key]
+        env = dict(os.environ)
+        env["AVC_PAUSE_SCRIPT"] = str(self.pause_script)
+        env["AVC_CLIPFORGE_PAUSE_FILE"] = str(self.clipforge_pause_file)
+        proc = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+            [self._powershell, "-NoProfile", "-NonInteractive", "-Command", cmd],
             capture_output=True,
             text=True,
             timeout=timeout,
             check=False,
+            env=env,
         )
         return (proc.stdout or "").strip()
 
-    def _run_lms(self, *args: str, timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
+    def _run_lms(self, args: list[str], *, timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
         exe = str(self.lms_path) if self.lms_path.is_file() else "lms"
-        return subprocess.run(
+        return subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
             [exe, *args],
             capture_output=True,
             text=True,
@@ -133,18 +153,18 @@ class WindowsHostController:
     def suspend_clipforge(self) -> bool:
         if not self.clipforge_pause_file.exists():
             return False
-        out = self._run_ps(f"Suspend-ClipForge '{self.clipforge_pause_file}'")
+        out = self._run_ps("suspend")
         return out.lower().endswith("true")
 
     def clipforge_running(self) -> bool:
-        out = self._run_ps("@(Get-ClipForgeAutopilot).Count")
+        out = self._run_ps("running")
         try:
             return int(out.splitlines()[-1]) > 0 if out else False
         except ValueError:
             return False
 
     def stop_clipforge(self) -> int:
-        out = self._run_ps("Stop-ClipForge")
+        out = self._run_ps("stop")
         try:
             return int(out.splitlines()[-1]) if out else 0
         except ValueError:
@@ -152,27 +172,13 @@ class WindowsHostController:
 
     def resume_clipforge(self) -> None:
         if self.clipforge_pause_file.exists():
-            self._run_ps(f"Resume-ClipForge '{self.clipforge_pause_file}'")
+            self._run_ps("resume")
 
     def start_clipforge(self) -> None:
-        self._run_ps("Start-ClipForge")
+        self._run_ps("start")
 
     def gpu_vram_used_gb(self) -> Optional[float]:
-        cmd = (
-            "try { "
-            "$v = ((Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage' -ErrorAction Stop).CounterSamples "
-            "| Measure-Object CookedValue -Sum).Sum / 1GB; "
-            "[Console]::WriteLine([math]::Round($v, 2)) "
-            "} catch {}"
-        )
-        proc = subprocess.run(
-            [self._powershell, "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True,
-            text=True,
-            timeout=10.0,
-            check=False,
-        )
-        raw = (proc.stdout or "").strip()
+        raw = self._run_ps("gpu", timeout=10.0)
         if not raw:
             return None
         try:
@@ -182,7 +188,7 @@ class WindowsHostController:
 
     def loaded_models(self) -> str:
         try:
-            proc = self._run_lms("ps", timeout=15.0)
+            proc = self._run_lms(["ps"], timeout=15.0)
             return ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
         except Exception as exc:
             logger.debug("lms ps failed: %s", exc)
@@ -190,17 +196,12 @@ class WindowsHostController:
 
     def ensure_lmstudio_server(self) -> bool:
         try:
-            status = self._run_lms("server", "status", timeout=15.0)
+            status = self._run_lms(["server", "status"], timeout=15.0)
             combined = ((status.stdout or "") + "\n" + (status.stderr or "")).lower()
             if "running" in combined:
                 return False
             self._run_lms(
-                "server",
-                "start",
-                "--port",
-                str(self.upstream_port),
-                "--bind",
-                "127.0.0.1",
+                ["server", "start", "--port", str(self.upstream_port), "--bind", "127.0.0.1"],
                 timeout=30.0,
             )
             return True
@@ -210,7 +211,7 @@ class WindowsHostController:
 
     def unload_all_models(self) -> None:
         try:
-            self._run_lms("unload", "--all", timeout=30.0)
+            self._run_lms(["unload", "--all"], timeout=30.0)
         except Exception as exc:
             logger.warning("Failed to unload LM Studio models: %s", exc)
 

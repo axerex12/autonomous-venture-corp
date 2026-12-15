@@ -48,6 +48,7 @@ def _clear_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://llm.example.com/v1", "https://llm.example.com/v1/chat/completions"),
         ("https://llm.example.com/v1/", "https://llm.example.com/v1/chat/completions"),
         ("https://llm.example.com/v1/chat/completions", "https://llm.example.com/v1/chat/completions"),
+        ("https://llm.example.com/v1?foo=bar#frag", "https://llm.example.com/v1/chat/completions?foo=bar#frag"),
     ],
 )
 def test_normalize_self_hosted_endpoint(raw: str, expected: str) -> None:
@@ -149,27 +150,115 @@ def test_http_530_exhausts_offline_tunnel_after_one_attempt() -> None:
         max_attempts=1,
         transport=httpx.MockTransport(handler_530),
     )
-    p_ok = OpenAICompatibleProvider(
+    p_cloud_fail = OpenAICompatibleProvider(
         name="groq",
         endpoint_url="https://api.groq.com/openai/v1/chat/completions",
         api_key="groq-key",
         smart_model="m",
         fast_model="m",
         rpm_limit=100,
-        transport=httpx.MockTransport(
-            lambda _r: httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
-        ),
+        max_attempts=1,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(429, text="quota")),
     )
-    pool = MultiProviderLLMClient([p_tunnel, p_ok])
-    assert pool.generate_grounded_text(system_instruction="sys", prompt="hi") == "ok"
-    assert pool.generate_grounded_text(system_instruction="sys", prompt="hi") == "ok"
+    pool = MultiProviderLLMClient([p_cloud_fail, p_tunnel])
+    with pytest.raises(httpx.HTTPStatusError):
+        pool.generate_grounded_text(system_instruction="sys", prompt="hi")
     assert hits == 1
-    assert pool.exhausted_indices == {0}
+    assert pool.exhausted_indices == {0, 1}
+    # Second call: both cloud and self_hosted are exhausted -> RuntimeError without hitting tunnel again.
+    with pytest.raises(RuntimeError, match="exhausted"):
+        pool.generate_grounded_text(system_instruction="sys", prompt="hi")
+    assert hits == 1
 
 
 def test_public_dashboard_redacts_cf_access_client_id() -> None:
-    sample = "Tunnel auth failed for 0123456789abcdef0123456789abcdef.access"
-    assert find_sensitive_leaks(sample) == ["cf_access_client_id"]
-    redacted = sanitize_public_text(sample)
-    assert ".access" not in redacted
-    assert "[REDACTED]" in redacted
+    hex_id = "0123456789abcdef0123456789abcdef"
+    uuid_id = "d20eadb2-7421-4a8c-94cb-a92732b144c7"
+    for raw_id in (hex_id, uuid_id):
+        full_token = f"{raw_id}.access"
+        sample = f"Tunnel auth failed for {full_token}"
+        assert find_sensitive_leaks(sample) == ["cf_access_client_id"]
+        redacted = sanitize_public_text(sample)
+        assert raw_id not in redacted
+        assert full_token not in redacted
+        assert ".access" not in redacted
+        assert "[REDACTED]" in redacted
+
+
+def test_self_hosted_stays_behind_cloud_after_transient_cloud_failure() -> None:
+    cloud_calls = 0
+
+    def cloud_handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal cloud_calls
+        cloud_calls += 1
+        if cloud_calls == 1:
+            return httpx.Response(503, text="temporary overload")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "from cloud"}}]})
+
+    p_cloud = OpenAICompatibleProvider(
+        name="groq",
+        endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+        api_key="groq-key",
+        smart_model="m",
+        fast_model="m",
+        rpm_limit=100,
+        max_attempts=1,
+        transport=httpx.MockTransport(cloud_handler),
+    )
+    p_self = OpenAICompatibleProvider(
+        name="self_hosted",
+        endpoint_url="https://llm.example.com/v1/chat/completions",
+        api_key="cf-access-service-token",
+        smart_model="qwen2.5:14b",
+        fast_model="qwen2.5:14b",
+        rpm_limit=100,
+        max_attempts=1,
+        transport=httpx.MockTransport(
+            lambda _r: httpx.Response(200, json={"choices": [{"message": {"content": "from pc"}}]})
+        ),
+    )
+    pool = MultiProviderLLMClient([p_cloud, p_self], max_consecutive_failures=2)
+    # First call: cloud fails 503 once -> rolls over to self_hosted.
+    assert pool.generate_grounded_text(system_instruction="sys", prompt="hi") == "from pc"
+    # Second call: cloud still has 1 retry left and MUST still be tried before self_hosted!
+    ordered_names = [getattr(p, "name", "") for p in pool._ordered_pool(fast=False)]
+    assert ordered_names == ["groq", "self_hosted"]
+    assert pool.generate_grounded_text(system_instruction="sys", prompt="hi") == "from cloud"
+
+
+def test_http_502_exhausts_offline_tunnel_but_not_cloud() -> None:
+    tunnel_hits = 0
+
+    def handler_502(_request: httpx.Request) -> httpx.Response:
+        nonlocal tunnel_hits
+        tunnel_hits += 1
+        return httpx.Response(502, text="Bad Gateway")
+
+    p_tunnel = OpenAICompatibleProvider(
+        name="self_hosted",
+        endpoint_url="https://llm.example.com/v1/chat/completions",
+        api_key="cf-access-service-token",
+        smart_model="qwen2.5:14b",
+        fast_model="qwen2.5:14b",
+        rpm_limit=100,
+        max_attempts=1,
+        transport=httpx.MockTransport(handler_502),
+    )
+    p_cloud_fail = OpenAICompatibleProvider(
+        name="groq",
+        endpoint_url="https://api.groq.com/openai/v1/chat/completions",
+        api_key="groq-key",
+        smart_model="m",
+        fast_model="m",
+        rpm_limit=100,
+        max_attempts=1,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(429, text="quota")),
+    )
+    pool = MultiProviderLLMClient([p_cloud_fail, p_tunnel], max_consecutive_failures=2)
+    with pytest.raises(httpx.HTTPStatusError):
+        pool.generate_grounded_text(system_instruction="sys", prompt="hi")
+    assert tunnel_hits == 1
+    assert pool.exhausted_indices == {0, 1}
+    with pytest.raises(RuntimeError, match="exhausted"):
+        pool.generate_grounded_text(system_instruction="sys", prompt="hi")
+    assert tunnel_hits == 1

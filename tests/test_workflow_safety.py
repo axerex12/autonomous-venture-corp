@@ -131,7 +131,7 @@ def test_workflow_wires_nvidia_and_self_hosted_cloudflare_fallback_safely() -> N
     step = _step(wf, "Run Boardroom Sprint")
     env = step["env"]
     assert env["AVC_NVIDIA_SMART_MODEL"] == "${{ vars.AVC_NVIDIA_SMART_MODEL || 'moonshotai/kimi-k3.1-pro' }}"
-    assert env["AVC_NVIDIA_FAST_MODEL"] == "${{ vars.AVC_NVIDIA_FAST_MODEL || 'meta/llama-3.3-70b-instruct' }}"
+    assert env["AVC_NVIDIA_FAST_MODEL"] == "${{ vars.AVC_NVIDIA_FAST_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b' }}"
     assert env["SELF_HOSTED_LLM_URL"] == "${{ secrets.SELF_HOSTED_LLM_URL }}"
     assert env["SELF_HOSTED_LLM_MODEL"] == "${{ vars.SELF_HOSTED_LLM_MODEL || 'qwen2.5:14b' }}"
     assert env["SELF_HOSTED_LLM_API_KEY"] == "${{ secrets.SELF_HOSTED_LLM_API_KEY }}"

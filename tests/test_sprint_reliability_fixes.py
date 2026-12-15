@@ -210,8 +210,11 @@ def test_sprint_workflow_pins_actions_to_40_char_shas() -> None:
             assert re.match(r"^[^@]+@[0-9a-f]{40}$", uses), f"Action not pinned to SHA: {uses}"
 
 
-def test_nvidia_nim_provider_wired_in_pool_order(tmp_path: Path) -> None:
+def test_nvidia_nim_provider_wired_in_pool_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AVC_NVIDIA_SMART_MODEL", raising=False)
+    monkeypatch.delenv("AVC_NVIDIA_FAST_MODEL", raising=False)
     settings = Settings(
+        _env_file=None,
         AVC_DRY_RUN=True,
         AVC_ROOT_DIR=tmp_path,
         AVC_STATE_DIR=tmp_path / "state",
@@ -234,9 +237,33 @@ def test_nvidia_nim_provider_wired_in_pool_order(tmp_path: Path) -> None:
     assert isinstance(nvidia, OpenAICompatibleProvider)
     assert nvidia.endpoint_url == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert nvidia.smart_model == "moonshotai/kimi-k3.1-pro"
-    assert nvidia.fast_model == "meta/llama-3.3-70b-instruct"
+    assert nvidia.fast_model == "nvidia/nemotron-3.5-lightning-30b-a3b"
     assert nvidia.timeout_seconds == 90.0
     assert nvidia.max_attempts == 1
+    assert nvidia.fast_extra_body == {"chat_template_kwargs": {"enable_thinking": False}}
+
+    # Verify fast calls attach chat_template_kwargs while smart calls do not.
+    import json
+
+    seen_payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_payloads.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    nvidia.transport = httpx.MockTransport(handler)
+    nvidia.rpm_limit = 1000
+    assert nvidia.generate_grounded_text(system_instruction="sys", prompt="hi", fast=True) == "ok"
+    assert nvidia.generate_grounded_text(system_instruction="sys", prompt="hi", fast=False) == "ok"
+    assert seen_payloads[0]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "chat_template_kwargs" not in seen_payloads[1]
+
+
+def test_http_410_gone_is_exhausting_provider_error() -> None:
+    req = httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+    resp = httpx.Response(410, request=req)
+    exc = httpx.HTTPStatusError("410 Gone", request=req, response=resp)
+    assert _is_exhausting_provider_error(exc) is True
 
 
 def test_public_dashboard_redacts_nvidia_api_keys() -> None:
@@ -256,5 +283,5 @@ def test_sprint_workflow_passes_nvidia_api_key() -> None:
     step = next(s for s in wf["jobs"]["run-sprint"]["steps"] if s.get("name") == "Run Boardroom Sprint")
     assert step["env"]["NVIDIA_API_KEY"] == "${{ secrets.NVIDIA_API_KEY }}"
     assert step["env"]["AVC_NVIDIA_SMART_MODEL"] == "${{ vars.AVC_NVIDIA_SMART_MODEL || 'moonshotai/kimi-k3.1-pro' }}"
-    assert step["env"]["AVC_NVIDIA_FAST_MODEL"] == "${{ vars.AVC_NVIDIA_FAST_MODEL || 'meta/llama-3.3-70b-instruct' }}"
+    assert step["env"]["AVC_NVIDIA_FAST_MODEL"] == "${{ vars.AVC_NVIDIA_FAST_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b' }}"
     assert '&& [ -z "$NVIDIA_API_KEY" ]' in step["run"]
