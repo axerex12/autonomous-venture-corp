@@ -71,6 +71,8 @@ def test_polar_resumes_from_partial_failure_without_duplicating_steps(tmp_path: 
             if fail_on["target"] == "/v1/products/":
                 return httpx.Response(500, json={"error": "transient"})
             return httpx.Response(201, json={"id": "prod_1"})
+        if request.method == "GET" and request.url.path == "/v1/products/prod_1":
+            return httpx.Response(200, json={"id": "prod_1", "prices": [{"price_amount": 1900}]})
         if request.method == "POST" and request.url.path == "/v1/products/prod_1/benefits":
             return httpx.Response(200, json={"id": "prod_1"})
         if request.method == "POST" and request.url.path == "/v1/checkout-links/":
@@ -98,11 +100,11 @@ def test_polar_resumes_from_partial_failure_without_duplicating_steps(tmp_path: 
     assert ("GET", "/v1/products/") in calls
     assert ("POST", "/v1/products/") in calls
 
-    # Third call: already PUBLISHED -> zero HTTP calls
+    # Third call: PUBLISHED -> only live price verification GET (Batch 6)
     calls.clear()
     ext_id2, url2 = pub.create_product(venture, sales_copy="Copy")
     assert (ext_id2, url2) == ("prod_1", "https://buy.polar.sh/cl_1")
-    assert calls == []
+    assert calls == [("GET", "/v1/products/prod_1")]
 
 
 def test_polar_skips_benefit_attach_when_checkout_link_fails_and_retries(tmp_path: Path) -> None:
@@ -140,6 +142,8 @@ def test_polar_skips_benefit_attach_when_checkout_link_fails_and_retries(tmp_pat
             return httpx.Response(201, json={"id": "ben_1"})
         if request.method == "POST" and request.url.path == "/v1/products/":
             return httpx.Response(201, json={"id": "prod_1"})
+        if request.method == "GET" and request.url.path == "/v1/products/prod_1":
+            return httpx.Response(200, json={"id": "prod_1", "prices": [{"price_amount": 1900}]})
         if request.method == "POST" and request.url.path == "/v1/products/prod_1/benefits":
             return httpx.Response(200, json={"id": "prod_1"})
         if request.method == "POST" and request.url.path == "/v1/checkout-links/":
@@ -181,6 +185,8 @@ def test_polar_recovery_detects_existing_remote_product_and_avoids_duplicate(tmp
                 200,
                 json={"items": [{"id": "prod_existing_99", "metadata": {"venture_id": "ven_polar_dup"}}]},
             )
+        if request.method == "GET" and request.url.path == "/v1/products/prod_existing_99":
+            return httpx.Response(200, json={"id": "prod_existing_99", "prices": [{"price_amount": 1900}]})
         if request.method == "POST" and request.url.path == "/v1/products/prod_existing_99/benefits":
             return httpx.Response(200, json={"id": "prod_existing_99"})
         if request.method == "POST" and request.url.path == "/v1/checkout-links/":

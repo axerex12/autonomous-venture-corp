@@ -36,7 +36,25 @@ from avc.agents import (
     judge_shared_problem,
     judge_source_qualification,
 )
+from avc.checkout_integrity import (
+    CheckoutPriceMismatchError,
+    checkout_offer_gaps,
+    recorded_checkout_price,
+    stamp_checkout_offer,
+)
 from avc.config import Settings
+from avc.contracts import FunnelEvent, FunnelStage
+from avc.intelligence.experiments import (
+    FunnelEventStore,
+    PricingExperiment,
+    PricingExperimentStore,
+    PricingVariant,
+    aggregate_variant_funnel_events,
+    conclude_experiment,
+    evaluate_pricing_experiment,
+    experiment_checkout_gaps,
+    stop_experiment,
+)
 from avc.contracts import commercial_evidence_gaps, commercial_gap_context
 from avc.funnel import (
     PromoPublisher,
@@ -45,7 +63,12 @@ from avc.funnel import (
     inject_analytics,
     slugify_title,
 )
-from avc.marketing import find_buyer_matches
+from avc.marketing import (
+    channel_performance,
+    find_buyer_matches,
+    strategy_from_metadata,
+    strategy_to_metadata,
+)
 from avc.llm import (
     BudgetExceededError,
     Deadline,
@@ -596,6 +619,22 @@ class BoardroomOrchestrator:
                 )
                 if entry:
                     newly_recorded += amount_cents
+                    # Batch 6: recorded transaction as a funnel purchase so
+                    # channel/experiment attribution can connect revenue to
+                    # the published message. Amount is the transaction's,
+                    # never assumed equal to displayed price.
+                    try:
+                        FunnelEventStore(self.state_store.state_dir).append([
+                            FunnelEvent(
+                                event_id=f"purchase:{ext_ref}",
+                                venture_id=venture_id,
+                                stage=FunnelStage.PURCHASE,
+                                amount_cents=amount_cents,
+                                is_simulated=False,
+                                source=f"revenue_sync:{ext_ref}",
+                            )])
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("Purchase funnel event failed: %s", exc)
                     if target_v is not None:
                         target_v.revenue_cents += amount_cents
                         target_v.updated_at = utc_now()
@@ -1076,6 +1115,14 @@ class BoardroomOrchestrator:
             "acceptance_qa_passed": (meta.get("acceptance_qa") or {}).get("passed")
             if isinstance(meta.get("acceptance_qa"), dict) else None,
             "qa_approval": meta.get("qa_approval"),
+            "checkout_price_cents": meta.get("checkout_price_cents"),
+            "checkout_price_verified": meta.get("checkout_price_verified"),
+            "checkout_price_source": meta.get("checkout_price_source"),
+            "checkout_provider": meta.get("checkout_provider"),
+            "checkout_product_id": meta.get("checkout_product_id"),
+            "checkout_url": meta.get("checkout_url"),
+            "external_id": venture.external_id,
+            "published_url": venture.published_url,
         }, sort_keys=True, default=str)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -2019,8 +2066,12 @@ class BoardroomOrchestrator:
         t_pub = time.perf_counter()
         try:
             venture = plugin.publish(venture)
-        except BillingMismatchError as exc:
+        except (BillingMismatchError, CheckoutPriceMismatchError) as exc:
             return self._park_publish_refused(venture, str(exc), plugin)
+        except ValueError as exc:
+            if "displayed price" in str(exc) or "checkout" in str(exc).lower():
+                return self._park_publish_refused(venture, str(exc), plugin)
+            raise
         except RuntimeError as exc:
             if str(exc).startswith("Refused to publish"):
                 return self._park_publish_refused(venture, str(exc), plugin)
@@ -2489,6 +2540,18 @@ class BoardroomOrchestrator:
                 "days_live": days_live,
                 "reviewed_at": now.isoformat(),
             }
+            # Batch 6: actual channel attribution from funnel events;
+            # generated/published material alone never verifies a channel.
+            strategy = strategy_from_metadata(v.metadata.get("channel_strategy"))
+            if strategy:
+                try:
+                    events = FunnelEventStore(
+                        self.state_store.state_dir).load_all()
+                    v.metadata["channel_strategy"] = strategy_to_metadata(
+                        channel_performance(strategy, events,
+                                            venture_id=v.venture_id))
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Channel performance update failed: %s", exc)
             if label != previous:
                 self._request_traction_review(v, label, why)
                 self.playbook.record_traction(v, label, why)
@@ -2608,6 +2671,12 @@ class BoardroomOrchestrator:
                     logger.info("Traction review: %s", "; ".join(reviewed))
             except Exception as exc:  # noqa: BLE001 - a review bug must never block building
                 logger.warning("Traction review failed (continuing): %s", exc)
+            try:
+                cro_notes = self._review_cro_experiments()
+                if cro_notes:
+                    logger.info("CRO experiment review: %s", "; ".join(cro_notes))
+            except Exception as exc:  # noqa: BLE001 - never block building
+                logger.warning("CRO experiment review failed (continuing): %s", exc)
 
             # 3. Check if a Colab GPU job, human-assisted venture, or multi-sprint build is ready to advance
             ready_gpu_venture = self._find_ready_gpu_venture()
@@ -3512,6 +3581,7 @@ class BoardroomOrchestrator:
         seen_signal_keys: set[str] = set()
         for venture in published[-3:]:
             landing = venture.demo_url or venture.published_url
+            spec = venture.spec if isinstance(venture.spec, dict) else {}
             matches = find_buyer_matches(
                 signals=signals,
                 title=venture.title,
@@ -3519,9 +3589,12 @@ class BoardroomOrchestrator:
                 landing_url=landing,
                 keywords=list(venture.metadata.get("keywords") or []),
                 max_matches=2,
+                buyer_segment=str(spec.get("buyer") or spec.get("target_audience") or ""),
             )
             for match in matches:
-                if match.score < 3:
+                # Only commercially qualified matches become leads;
+                # overlap-only discussions stay discovery, not buyers.
+                if match.score < 3 or not match.qualified:
                     continue
                 sig_key = (match.url or match.title[:60]).strip().lower()
                 if sig_key in seen_signal_keys:
@@ -3533,18 +3606,475 @@ class BoardroomOrchestrator:
                     category=HumanRequestCategory.OTHER,
                     title=f"Buyer Lead for {venture.title}: {match.title[:70]}",
                     why_needed=(
-                        f"Matched on {match.source} (score={match.score}, keywords={', '.join(match.matched_keywords)})."
+                        f"Matched on {match.source} (score={match.score}, "
+                        f"qualified={match.qualified}, confidence={match.confidence}, "
+                        f"evidence={match.evidence_level}, "
+                        f"signals={match.commercial_signals}, "
+                        f"keywords={', '.join(match.matched_keywords)}). "
+                        "Human approval required before any outreach; "
+                        "never contact automatically."
                     ),
                     instructions=(
-                        f"Thread: {match.url or '(no URL)'}\n\n"
-                        f"Suggested helpful reply:\n{match.suggested_reply}"
+                        f"Thread: {match.url or '(no URL)'}\n"
+                        f"Source traceability: {match.source_traceability}\n"
+                        f"Confidence reasons: {'; '.join(match.confidence_reasons)}\n\n"
+                        f"Suggested helpful reply (human sends only after approval):\n"
+                        f"{match.suggested_reply}"
                     ),
                     venture_id=venture.venture_id,
+                    metadata={"buyer_match": match.model_dump(mode="json")},
                 )
                 if created:
                     created_count += 1
                     self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
         return created_count
+
+    @staticmethod
+    def _traction_visits_clicks(
+        venture: VentureRecord,
+    ) -> Tuple[Optional[int], Optional[int]]:
+        """Visits/clicks from where traction actually writes them
+        (metadata['traction']['visits_30d']). Legacy metadata['visits'] is
+        only a fallback; unknown stays None, never zero."""
+        traction = venture.metadata.get("traction")
+        if isinstance(traction, dict) and (
+                "visits_30d" in traction or "checkout_clicks_30d" in traction):
+            visits = traction.get("visits_30d")
+            clicks = traction.get("checkout_clicks_30d")
+            return (
+                visits if isinstance(visits, int) and not isinstance(visits, bool) else None,
+                clicks if isinstance(clicks, int) and not isinstance(clicks, bool) else None,
+            )
+        legacy = venture.metadata.get("visits")
+        return (
+            legacy if isinstance(legacy, int) and not isinstance(legacy, bool) else None,
+            None,
+        )
+
+    def _redeploy_landing(
+        self, venture: VentureRecord, *, headline: str, price_cents: int,
+        checkout_url: str, checkout_price_cents: Optional[int],
+    ) -> bool:
+        """Redeploy landing at an explicit displayed price + checkout,
+        preserving offer label/disclosure. Refuses (ValueError from the
+        funnel guard) when displayed != recorded checkout price."""
+        artifact_dir = Path(venture.artifact_dir)
+        if not artifact_dir.is_dir() or not checkout_url:
+            return False
+        page_key = venture.slug or slugify_title(
+            venture.title, fallback=venture.venture_id)
+        _eco = venture.metadata.get("ecosystem_verification")
+        _offer_label = str(venture.metadata.get("delivery_label")
+                           or venture.metadata.get("offer_label") or "")
+        _offer_disclosure = str(venture.metadata.get("offer_disclosure") or "")
+        if venture.venture_type == VentureType.ECOSYSTEM_PACK and isinstance(_eco, dict):
+            _offer_label = _offer_label or str(
+                _eco.get("advertised_deliverable") or
+                f"{venture.metadata.get('target_ecosystem', 'ecosystem')} pack")
+            _offer_disclosure = _offer_disclosure or (
+                f"Verified in target environment: {_eco.get('tested_environment', '')}"
+                if _eco.get("status") == "verified" else
+                f"Target-environment verification waived by owner policy "
+                f"({_eco.get('reason', '')}); not env-verified")
+            venture.metadata["offer_label"] = _offer_label
+            venture.metadata["offer_disclosure"] = _offer_disclosure
+        deploy_product_landing_page(
+            docs_dir=self.state_store.docs_dir,
+            venture_id=venture.venture_id,
+            title=venture.title,
+            tagline=str(venture.metadata.get("tagline") or venture.thesis),
+            sales_copy=str(venture.metadata.get("sales_copy") or venture.thesis),
+            seo_title=headline,
+            keywords=list(venture.metadata.get("keywords") or []),
+            price_cents=price_cents,
+            checkout_url=checkout_url,
+            artifact_dir=artifact_dir,
+            github_repo_slug=self.settings.github_repo_slug,
+            features=list(venture.metadata.get("features") or []),
+            slug=page_key,
+            storefront_base_url=self.settings.storefront_base_url,
+            demo_limits=list(venture.metadata.get("demo_limits") or []),
+            hide_internal_nav=self.settings.storefront_hide_internal_nav,
+            email_capture_endpoint=self.settings.email_capture_endpoint,
+            billing_interval=str(venture.metadata.get("billing_interval") or ""),
+            offer_label=_offer_label,
+            offer_disclosure=_offer_disclosure,
+            delivery_model=str(venture.metadata.get("delivery_model") or
+                               ("ecosystem_pack" if venture.venture_type
+                                == VentureType.ECOSYSTEM_PACK else "")),
+            checkout_price_cents=checkout_price_cents,
+        )
+        return True
+
+    def _cro_history(self, venture: VentureRecord, entry: Dict[str, Any]) -> None:
+        history = list(venture.metadata.get("cro_history") or [])
+        history.append({"timestamp": utc_now().isoformat(), **entry})
+        venture.metadata["cro_history"] = history[-10:]
+
+    def _run_cro_decision(self, target_v: VentureRecord) -> str:
+        """Batch 6 CRO: displayed price == checkout price, always.
+
+        Copy/headline changes at the current price may apply directly.
+        A price change is only ever a controlled experiment: control +
+        variant, each bound to a verified checkout at its displayed
+        price, deterministic allocation, variant funnel events, minimum
+        sample + statistical rules, inconclusive on low traffic, live
+        default changed only after conclusion. Until all of that is
+        proven (and the owner enables live pricing experiments), the
+        experiment is recorded blocked and the live price/headline/
+        landing are left untouched — fail closed.
+        """
+        _exp_store = PricingExperimentStore(self.state_store.state_dir)
+        _running = next((e for e in _exp_store.for_venture(target_v.venture_id)
+                         if e.status == "running"), None)
+        if _running is not None:
+            return (
+                f"CRO refused for {target_v.title}: pricing experiment "
+                f"{_running.experiment_id} already running; no new experiment "
+                "or copy change until it concludes or is stopped. "
+                "Live default unchanged.")
+        current_headline = str(target_v.metadata.get("seo_title") or target_v.title)
+        visits, clicks = self._traction_visits_clicks(target_v)
+        recorded_price = recorded_checkout_price(target_v.metadata)
+        proposal = self.growth.propose_cro_experiment(
+            title=target_v.title,
+            thesis=target_v.thesis,
+            current_headline=current_headline,
+            current_price_cents=target_v.price_cents,
+            visits=visits,
+            revenue_cents=target_v.revenue_cents,
+            checkout_clicks=clicks,
+            checkout_price_cents=recorded_price,
+        )
+        proposed_price = max(100, int(proposal.new_price_cents))
+
+        if proposed_price == target_v.price_cents:
+            # Copy-only: no price change, so no checkout mismatch can be
+            # introduced. A pre-existing recorded mismatch blocks even
+            # this redeploy until the owner fixes the checkout.
+            if recorded_price is not None and recorded_price != target_v.price_cents:
+                gaps = checkout_offer_gaps(
+                    target_v.metadata,
+                    displayed_price_cents=target_v.price_cents,
+                    checkout_url=target_v.published_url)
+                self._cro_history(target_v, {
+                    "kind": "copy_blocked_checkout_mismatch",
+                    "gaps": gaps, "rationale": proposal.rationale})
+                target_v.updated_at = utc_now()
+                self.state_store.upsert_venture(target_v)
+                return (
+                    f"CRO blocked for {target_v.title}: displayed price "
+                    f"${target_v.price_cents / 100:.2f} already disagrees with "
+                    f"recorded checkout price ${recorded_price / 100:.2f}; "
+                    "landing not redeployed until checkout is fixed.")
+            new_headline = proposal.new_headline
+            tagline = str(target_v.metadata.get("tagline") or target_v.thesis)
+            if target_v.venture_type == VentureType.MICRO_SAAS:
+                cls = apply_honesty_metadata(target_v.metadata, target_v.price_cents)
+                new_headline = scrub_live_claims(new_headline, cls)
+                tagline = scrub_live_claims(tagline, cls)
+                target_v.metadata["tagline"] = tagline
+                target_v.metadata["sales_copy"] = honest_copy(
+                    proposal.new_sales_copy, cls, target_v.price_cents)
+            else:
+                target_v.metadata["sales_copy"] = proposal.new_sales_copy
+            target_v.metadata["seo_title"] = new_headline
+            self._cro_history(target_v, {
+                "kind": "copy_only", "new_headline": new_headline,
+                "new_price_cents": target_v.price_cents,
+                "visits_30d": visits, "rationale": proposal.rationale})
+            target_v.updated_at = utc_now()
+            self._redeploy_landing(
+                target_v, headline=new_headline,
+                price_cents=target_v.price_cents,
+                checkout_url=target_v.published_url,
+                checkout_price_cents=recorded_price)
+            self.state_store.upsert_venture(target_v)
+            return (
+                f"Applied CRO copy update to {target_v.title}: "
+                f"headline='{new_headline}', price unchanged at "
+                f"${target_v.price_cents / 100:.2f} (displayed == checkout).")
+
+        # Price change: build the controlled experiment; never apply live.
+        variant_checkout = target_v.metadata.get("cro_variant_checkout")
+        variant_checkout = variant_checkout if isinstance(variant_checkout, dict) else {}
+        capture = target_v.metadata.get("cro_funnel_capture")
+        capture_verified = bool(
+            isinstance(capture, dict) and capture.get("verified") is True)
+        control_verified = (
+            target_v.metadata.get("checkout_price_verified") is True
+            and recorded_price == target_v.price_cents
+            and str(target_v.metadata.get("checkout_price_source") or "")
+            != "dry_run_audit" and not target_v.dry_run)
+        _existing_ids = {e.experiment_id for e in _exp_store.load_all()}
+        _base_id = f"cro_{target_v.venture_id}_{proposed_price}"
+        _experiment_id = f"{_base_id}_{uuid.uuid4().hex[:8]}"
+        while _experiment_id in _existing_ids:
+            _experiment_id = f"{_base_id}_{uuid.uuid4().hex[:8]}"
+        experiment = PricingExperiment(
+            experiment_id=_experiment_id,
+            venture_id=target_v.venture_id,
+            is_simulated=bool(target_v.dry_run),
+            min_sample_per_variant=int(
+                getattr(self.settings, "cro_min_sample_per_variant", 100) or 100),
+            status="blocked",
+            hypothesis=proposal.rationale,
+            rationale=proposal.rationale,
+            funnel_capture_verified=capture_verified,
+            variants=[
+                PricingVariant(
+                    variant_id="control", price_cents=target_v.price_cents,
+                    is_control=True, headline=current_headline,
+                    checkout_url=target_v.published_url,
+                    checkout_product_id=str(
+                        target_v.metadata.get("checkout_product_id")
+                        or target_v.external_id or ""),
+                    checkout_provider=str(
+                        target_v.metadata.get("checkout_provider") or ""),
+                    checkout_price_cents=recorded_price,
+                    checkout_price_verified=control_verified,
+                ),
+                PricingVariant(
+                    variant_id=f"variant_{proposed_price}",
+                    price_cents=proposed_price, headline=proposal.new_headline,
+                    checkout_url=str(variant_checkout.get("checkout_url") or ""),
+                    checkout_product_id=str(
+                        variant_checkout.get("product_id") or ""),
+                    checkout_provider=str(variant_checkout.get("provider") or ""),
+                    checkout_price_cents=(
+                        variant_checkout.get("checkout_price_cents")
+                        if isinstance(variant_checkout.get("checkout_price_cents"), int)
+                        else None),
+                    checkout_price_verified=bool(
+                        variant_checkout.get("verified") is True
+                        and variant_checkout.get("checkout_price_cents") == proposed_price),
+                ),
+            ],
+        )
+        gaps = experiment_checkout_gaps(experiment)
+        live_enabled = bool(getattr(
+            self.settings, "cro_live_pricing_experiments_enabled", False))
+        if not live_enabled:
+            gaps.append(
+                "live pricing experiments disabled "
+                "(AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED=false; owner must "
+                "enable after verifying variant checkout + funnel capture)")
+        if target_v.dry_run:
+            gaps.append("venture is dry-run; no live pricing experiment")
+        experiment.blocked_reasons = gaps
+        experiment.status = "running" if not gaps else "blocked"
+        _exp_store.upsert(experiment)
+        self._cro_history(target_v, {
+            "kind": "pricing_experiment_" + experiment.status,
+            "experiment_id": experiment.experiment_id,
+            "control_price_cents": target_v.price_cents,
+            "proposed_price_cents": proposed_price,
+            "new_headline": proposal.new_headline,
+            "visits_30d": visits, "blocked_reasons": gaps,
+            "rationale": proposal.rationale})
+        target_v.metadata["cro_experiment"] = {
+            "experiment_id": experiment.experiment_id,
+            "status": experiment.status,
+            "control_price_cents": target_v.price_cents,
+            "variant_price_cents": proposed_price,
+            "blocked_reasons": gaps,
+            "min_sample_per_variant": experiment.min_sample_per_variant,
+        }
+        target_v.updated_at = utc_now()
+        self.state_store.upsert_venture(target_v)
+        if experiment.status == "running":
+            return (
+                f"Started CRO pricing experiment {experiment.experiment_id} for "
+                f"{target_v.title}: control ${target_v.price_cents / 100:.2f} vs "
+                f"variant ${proposed_price / 100:.2f}, each bound to its verified "
+                f"checkout; live default unchanged until it concludes "
+                f"(min {experiment.min_sample_per_variant} visitors/variant).")
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=f"cro_checkout:{target_v.venture_id}:{proposed_price}",
+            category=HumanRequestCategory.OTHER,
+            title=f"CRO price test blocked for {target_v.title}",
+            why_needed=(
+                f"Proposed price ${proposed_price / 100:.2f} cannot go live: "
+                + "; ".join(gaps)),
+            instructions=(
+                "Provision a checkout product at exactly the proposed price, "
+                "record it in venture metadata cro_variant_checkout "
+                "({checkout_url, product_id, provider, checkout_price_cents, "
+                "verified: true}), verify variant funnel-event capture "
+                "(cro_funnel_capture {verified: true}), then set "
+                "AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED=true. Until then the "
+                "live displayed price stays equal to the current checkout price."),
+            venture_id=target_v.venture_id,
+        )
+        if created:
+            self.telegram.send_human_request_alert(
+                req, secrets_url=self._secrets_url())
+        return (
+            f"CRO pricing experiment blocked for {target_v.title}: proposed "
+            f"${proposed_price / 100:.2f} NOT applied; live price stays "
+            f"${target_v.price_cents / 100:.2f} == checkout. Reasons: "
+            + "; ".join(gaps))
+
+    def _review_cro_experiments(self) -> List[str]:
+        """Evaluate running pricing experiments from variant funnel events.
+
+        Insufficient/inconclusive: recorded, live default untouched.
+        Winner: conclude and only then switch the live default to the
+        winner's verified checkout. Broken checkout integrity: stop and
+        roll back to control.
+        """
+        store = PricingExperimentStore(self.state_store.state_dir)
+        experiments = store.load_all()
+        running = [e for e in experiments if e.status == "running"]
+        if not running:
+            return []
+        events = FunnelEventStore(self.state_store.state_dir).load_all()
+        ventures = {v.venture_id: v for v in self.state_store.load_ventures()}
+        notes: List[str] = []
+        for experiment in running:
+            venture = ventures.get(experiment.venture_id)
+            if venture is None:
+                continue
+            gaps = experiment_checkout_gaps(experiment)
+            if gaps:
+                control = stop_experiment(
+                    experiment, "checkout integrity lost: " + "; ".join(gaps))
+                store.upsert(experiment)
+                _note = self._apply_cro_variant(venture, control, experiment)
+                notes.append(f"{experiment.experiment_id}: stopped, rolled back "
+                             f"to control ${venture.price_cents / 100:.2f}"
+                             + (f" ({_note})" if _note else ""))
+                continue
+            aggregate = aggregate_variant_funnel_events(experiment, events)
+            evaluation = evaluate_pricing_experiment(experiment)
+            winner = conclude_experiment(experiment, evaluation)
+            store.upsert(experiment)
+            venture.metadata["cro_experiment"] = {
+                "experiment_id": experiment.experiment_id,
+                "status": experiment.status,
+                "last_decision": evaluation.decision,
+                "last_reason": evaluation.reason,
+                "contaminated_visitors": aggregate["contaminated_visitors"],
+                "anonymous_excluded": aggregate.get("anonymous_excluded", 0),
+                "missing_amount_events": aggregate.get("missing_amount_events", []),
+                "transaction_price_mismatches":
+                    aggregate["transaction_price_mismatches"],
+            }
+            if winner is not None:
+                _note = self._apply_cro_variant(venture, winner, experiment)
+                notes.append(
+                    f"{experiment.experiment_id}: concluded, winner "
+                    f"{winner.variant_id} ${winner.price_cents / 100:.2f} "
+                    "is now the live default")
+            else:
+                venture.updated_at = utc_now()
+                self.state_store.upsert_venture(venture)
+                notes.append(
+                    f"{experiment.experiment_id}: {evaluation.decision} "
+                    "(inconclusive; live default unchanged)")
+        return notes
+
+    def _apply_cro_variant(
+        self, venture: VentureRecord, variant: PricingVariant,
+        experiment: PricingExperiment,
+    ) -> str:
+        """Switch live default to a concluded winner / rollback control.
+
+        If the variant's recorded checkout price disagrees with its
+        displayed price (integrity lost — the rollback-crash case), the
+        displayed price adopts the actual checkout price and is stamped
+        as such; never redeploy a mismatched landing and never crash.
+        A landing ValueError persists the venture (experiment terminal
+        state is already stored by callers) and returns a note.
+        Returns "" on clean apply, else a human-readable note."""
+        checkout_price = variant.checkout_price_cents
+        effective_price = checkout_price if checkout_price is not None \
+            else variant.price_cents
+        mismatch = checkout_price is not None and checkout_price != variant.price_cents
+        venture.price_cents = effective_price
+        venture.published_url = variant.checkout_url or venture.published_url
+        if variant.checkout_product_id:
+            venture.external_id = variant.checkout_product_id
+        stamp_checkout_offer(
+            venture.metadata, provider=variant.checkout_provider or "cro",
+            product_id=variant.checkout_product_id,
+            checkout_url=venture.published_url,
+            price_cents=effective_price,
+            verified=bool(variant.checkout_price_verified and not mismatch),
+            source="owner_verified" if variant.checkout_price_verified and not mismatch
+            else "request_payload")
+        headline = variant.headline or str(
+            venture.metadata.get("seo_title") or venture.title)
+        if venture.venture_type == VentureType.MICRO_SAAS:
+            _old_disclosure = str(venture.metadata.get("offer_disclosure") or "")
+            cls = apply_honesty_metadata(venture.metadata, venture.price_cents)
+            headline = scrub_live_claims(headline, cls)
+            _copy = str(venture.metadata.get("sales_copy") or venture.thesis)
+            if _old_disclosure:
+                _copy = _copy.replace(_old_disclosure, "").strip()
+            _copy = re.sub(r"Billing: \$[\d,.]+[^.]*\.", "", _copy).strip()
+            venture.metadata["sales_copy"] = honest_copy(
+                _copy, cls, venture.price_cents)
+            if venture.metadata.get("tagline"):
+                venture.metadata["tagline"] = scrub_live_claims(
+                    str(venture.metadata["tagline"]), cls)
+        venture.metadata["seo_title"] = headline
+        self._cro_history(venture, {
+            "kind": "experiment_" + experiment.status,
+            "experiment_id": experiment.experiment_id,
+            "applied_variant": variant.variant_id,
+            "new_price_cents": effective_price,
+            "checkout_price_mismatch_adopted": mismatch,
+            "rationale": experiment.conclusion})
+        venture.updated_at = utc_now()
+        note = ""
+        if mismatch:
+            note = (f"control displayed ${variant.price_cents / 100:.2f} != "
+                    f"checkout ${effective_price / 100:.2f}; displayed price "
+                    "set to the actual checkout price")
+        try:
+            self._redeploy_landing(
+                venture, headline=headline, price_cents=effective_price,
+                checkout_url=venture.published_url,
+                checkout_price_cents=checkout_price)
+        except ValueError as exc:
+            self._cro_history(venture, {
+                "kind": "rollback_landing_failed",
+                "experiment_id": experiment.experiment_id,
+                "error": str(exc)})
+            venture.updated_at = utc_now()
+            self.state_store.upsert_venture(venture)
+            return (note + "; " if note else "") + \
+                f"landing redeploy refused ({exc}); experiment state persisted"
+        self.state_store.upsert_venture(venture)
+        return note
+
+    def _stop_cro_experiment(self, venture_id: str, reason: str) -> str:
+        """Safe stop/rollback for running experiment(s) (owner/operator).
+        Stops every running experiment for the venture (legacy duplicates
+        included), persists stopped state first, then rolls back once."""
+        store = PricingExperimentStore(self.state_store.state_dir)
+        running = [e for e in store.for_venture(venture_id)
+                   if e.status == "running"]
+        if not running:
+            return f"No running CRO experiment for {venture_id}."
+        venture = next((v for v in self.state_store.load_ventures()
+                        if v.venture_id == venture_id), None)
+        control = None
+        stopped_ids = []
+        for experiment in running:
+            control = stop_experiment(experiment, reason)
+            store.upsert(experiment)
+            stopped_ids.append(experiment.experiment_id)
+        note = ""
+        if venture is not None and control is not None:
+            note = self._apply_cro_variant(venture, running[-1].variants[
+                next(i for i, v in enumerate(running[-1].variants) if v.is_control)]
+                if any(v.is_control for v in running[-1].variants) else control,
+                running[-1]) or ""
+        return (f"Stopped CRO experiment(s) {', '.join(stopped_ids)}; rolled "
+                f"back to control ${control.price_cents / 100:.2f}."
+                + (f" {note}" if note else ""))
 
     def _execute_decision(
         self,
@@ -3565,95 +4095,7 @@ class BoardroomOrchestrator:
             target_v = next((v for v in ventures if v.venture_id == decision.target_venture_id), None)
             if target_v is None:
                 return f"Target venture {decision.target_venture_id} not found for growth experiment."
-            current_headline = str(target_v.metadata.get("seo_title") or target_v.title)
-            visits = int(target_v.metadata.get("visits", 0) or 0)
-            proposal = self.growth.propose_cro_experiment(
-                title=target_v.title,
-                thesis=target_v.thesis,
-                current_headline=current_headline,
-                current_price_cents=target_v.price_cents,
-                visits=visits,
-                revenue_cents=target_v.revenue_cents,
-            )
-            # Price first: honesty disclosure embeds the price, so computing
-            # it before the CRO price change left stale-price copy live.
-            target_v.price_cents = max(100, int(proposal.new_price_cents))
-            new_headline = proposal.new_headline
-            tagline = str(target_v.metadata.get("tagline") or target_v.thesis)
-            if target_v.venture_type == VentureType.MICRO_SAAS:
-                # Batch 5: CRO copy/landing must keep the starter-kit label;
-                # headline/tagline scrubbed of live-service claims too.
-                cls = apply_honesty_metadata(target_v.metadata, target_v.price_cents)
-                new_headline = scrub_live_claims(new_headline, cls)
-                tagline = scrub_live_claims(tagline, cls)
-                target_v.metadata["tagline"] = tagline
-                target_v.metadata["sales_copy"] = honest_copy(
-                    proposal.new_sales_copy, cls, target_v.price_cents)
-            else:
-                target_v.metadata["sales_copy"] = proposal.new_sales_copy
-            target_v.metadata["seo_title"] = new_headline
-            cro_history = list(target_v.metadata.get("cro_history") or [])
-            cro_history.append(
-                {
-                    "timestamp": utc_now().isoformat(),
-                    "new_headline": new_headline,
-                    "new_price_cents": target_v.price_cents,
-                    "rationale": proposal.rationale,
-                }
-            )
-            target_v.metadata["cro_history"] = cro_history[-10:]
-            target_v.updated_at = utc_now()
-            artifact_dir = Path(target_v.artifact_dir)
-            if artifact_dir.is_dir() and target_v.published_url:
-                page_key = target_v.slug or slugify_title(target_v.title, fallback=target_v.venture_id)
-                # Preserve offer label/disclosure for ALL types (ecosystem
-                # tested-environment disclosure was erased by CRO redeploy).
-                _eco = target_v.metadata.get("ecosystem_verification")
-                _offer_label = str(target_v.metadata.get("delivery_label")
-                                   or target_v.metadata.get("offer_label") or "")
-                _offer_disclosure = str(target_v.metadata.get("offer_disclosure") or "")
-                if target_v.venture_type == VentureType.ECOSYSTEM_PACK and isinstance(_eco, dict):
-                    _offer_label = _offer_label or str(
-                        _eco.get("advertised_deliverable") or
-                        f"{target_v.metadata.get('target_ecosystem', 'ecosystem')} pack")
-                    _offer_disclosure = _offer_disclosure or (
-                        f"Verified in target environment: {_eco.get('tested_environment', '')}"
-                        if _eco.get("status") == "verified" else
-                        f"Target-environment verification waived by owner policy "
-                        f"({_eco.get('reason', '')}); not env-verified")
-                    target_v.metadata["offer_label"] = _offer_label
-                    target_v.metadata["offer_disclosure"] = _offer_disclosure
-                deploy_product_landing_page(
-                    docs_dir=self.state_store.docs_dir,
-                    venture_id=target_v.venture_id,
-                    title=target_v.title,
-                    tagline=tagline,
-                    sales_copy=str(target_v.metadata.get("sales_copy")
-                                   or proposal.new_sales_copy),
-                    seo_title=new_headline,
-                    keywords=list(target_v.metadata.get("keywords") or []),
-                    price_cents=target_v.price_cents,
-                    checkout_url=target_v.published_url,
-                    artifact_dir=artifact_dir,
-                    github_repo_slug=self.settings.github_repo_slug,
-                    features=list(target_v.metadata.get("features") or []),
-                    slug=page_key,
-                    storefront_base_url=self.settings.storefront_base_url,
-                    demo_limits=list(target_v.metadata.get("demo_limits") or []),
-                    hide_internal_nav=self.settings.storefront_hide_internal_nav,
-                    email_capture_endpoint=self.settings.email_capture_endpoint,
-                    billing_interval=str(target_v.metadata.get("billing_interval") or ""),
-                    offer_label=_offer_label,
-                    offer_disclosure=_offer_disclosure,
-                    delivery_model=str(target_v.metadata.get("delivery_model") or
-                                       ("ecosystem_pack" if target_v.venture_type
-                                        == VentureType.ECOSYSTEM_PACK else "")),
-                )
-            self.state_store.upsert_venture(target_v)
-            return (
-                f"Applied CRO experiment to {target_v.title}: "
-                f"headline='{new_headline}', price=${target_v.price_cents / 100:.2f}."
-            )
+            return self._run_cro_decision(target_v)
 
         if decision.action == "kill_venture" and decision.target_venture_id:
             ventures = self.state_store.load_ventures()

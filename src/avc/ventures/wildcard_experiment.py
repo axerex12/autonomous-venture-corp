@@ -9,8 +9,14 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from avc.checkout_integrity import (
+    CheckoutPriceMismatchError, assert_no_recorded_price_mismatch)
+from avc.ventures.micro_saas_honesty import BillingMismatchError
 from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
 from avc.funnel import PromoPublisher, _compute_experiment_url, deploy_experiment_page
+from avc.marketing import (
+    build_channel_strategy, marketing_status_for, strategy_from_metadata,
+    strategy_to_metadata)
 from avc.models import (
     GPUJob,
     GPUJobStatus,
@@ -505,6 +511,11 @@ class WildcardExperimentPlugin(VenturePlugin):
             or []
         )
 
+        if checkout_url:
+            assert_no_recorded_price_mismatch(
+                venture.metadata,
+                unit_amount_cents=max(50, int(venture.price_cents or 900)),
+                provider="wildcard")
         if not checkout_url and self._can_create_checkout() and self.checkout_publisher is not None:
             try:
                 if venture.price_cents <= 0:
@@ -522,6 +533,8 @@ class WildcardExperimentPlugin(VenturePlugin):
                     )
                 venture.metadata["checkout_url"] = checkout_url
                 venture.metadata["checkout_external_id"] = checkout_ext_id
+            except (CheckoutPriceMismatchError, BillingMismatchError):
+                raise  # integrity refusal parks in boardroom, never publishes
             except Exception as exc:
                 logger.warning("Checkout link creation failed for %s: %s", venture.venture_id, exc)
                 checkout_url = ""
@@ -585,6 +598,20 @@ class WildcardExperimentPlugin(VenturePlugin):
                 self.state_store.upsert_gpu_job(job)
                 venture.metadata["promo_short_job_id"] = job.job_id
 
+        _spec = venture.spec if isinstance(venture.spec, dict) else {}
+        venture.metadata["channel_strategy"] = strategy_to_metadata(
+            build_channel_strategy(
+                venture_id=venture.venture_id, title=venture.title,
+                thesis=venture.thesis, landing_url=live_url,
+                checkout_url=checkout_url,
+                buyer=str(_spec.get("buyer") or _spec.get("target_audience") or ""),
+                distribution_channel=str(_spec.get("distribution_channel") or ""),
+                keywords=keywords, promo_summary=promo_summary,
+                muse_channel_signals=list(
+                    venture.metadata.get("muse_channel_signals") or []),
+            ))
+        venture.metadata["marketing_status"] = marketing_status_for(
+            strategy_from_metadata(venture.metadata.get("channel_strategy")))
         venture.phase = VenturePhase.POST_LAUNCH
         venture.status = VentureStatus.PUBLISHED
         venture.updated_at = utc_now()

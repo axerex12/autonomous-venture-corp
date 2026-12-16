@@ -142,7 +142,7 @@ def test_cro_price_headline_and_ecosystem_disclosure_preserved(tmp_path):
     store.upsert_venture(venture)
     orch.growth.propose_cro_experiment = lambda **kw: CROExperimentProposal(
         new_headline="EcoPack Pro", new_sales_copy="Better copy.",
-        new_price_cents=2900, rationale="test")
+        new_price_cents=1900, rationale="test")  # copy-only; price change blocks (Batch 6)
     sprint = SprintMeeting(sprint_id="s1")
     out = orch._execute_decision(
         BoardroomDecision(action="run_growth_experiment",
@@ -150,7 +150,7 @@ def test_cro_price_headline_and_ecosystem_disclosure_preserved(tmp_path):
                           venture_type=VentureType.ECOSYSTEM_PACK,
                           title="EcoPack", thesis="Pack"),
         sprint)
-    assert "$29.00" in out
+    assert "$19.00" in out and "copy update" in out
     page = (store.docs_dir / "products" / "ecopack" / "index.html").read_text()
     assert "CLI tool pack" in page
     assert "Verified in target environment: local CLI subprocess" in page
@@ -178,7 +178,7 @@ def test_cro_micro_stale_price_and_headline_scrubbed(tmp_path):
     orch.growth.propose_cro_experiment = lambda **kw: CROExperimentProposal(
         new_headline="Live service relay, fully managed",
         new_sales_copy="Sign up and start using our hosted service.",
-        new_price_cents=2500, rationale="test")
+        new_price_cents=1500, rationale="test")  # copy-only; price change blocks (Batch 6)
     sprint = SprintMeeting(sprint_id="s2")
     orch._execute_decision(
         BoardroomDecision(action="run_growth_experiment",
@@ -187,14 +187,13 @@ def test_cro_micro_stale_price_and_headline_scrubbed(tmp_path):
                           title="Relay", thesis="Relay webhooks"),
         sprint)
     saved = store.load_ventures()[0]
-    assert saved.price_cents == 2500
-    assert "$25.00/month" in saved.metadata["offer_disclosure"]
-    assert "$15.00" not in saved.metadata["offer_disclosure"]
+    assert saved.price_cents == 1500
+    assert "$15.00/month" in saved.metadata["offer_disclosure"]
     assert "live service" not in saved.metadata["seo_title"].lower()
     assert "fully managed" not in saved.metadata["seo_title"].lower()
     assert "live service" not in saved.metadata["tagline"].lower()
     page = (store.docs_dir / "products" / "relay" / "index.html").read_text()
-    assert "$25.00" in page and "Feature Alpha" in page
+    assert "$15.00" in page and "Feature Alpha" in page
     assert "Source-code starter kit" in page
 
 

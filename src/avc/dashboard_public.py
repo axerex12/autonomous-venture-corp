@@ -165,6 +165,31 @@ def _sanitize_venture(v: VentureRecord) -> VentureRecord:
                     "tested_environment", "offer_label", "offer_disclosure"):
             if isinstance(v.metadata.get(key), str) and v.metadata[key]:
                 public_meta[key] = sanitize_public_text(v.metadata[key], max_len=300)
+    # Batch 6: checkout-price integrity + CRO/channel state are public in
+    # sanitized summary form (statuses/counts only, no buyer data).
+    if isinstance(v.metadata.get("checkout_price_cents"), int):
+        public_meta["checkout_price_cents"] = v.metadata["checkout_price_cents"]
+        public_meta["checkout_price_verified"] = bool(
+            v.metadata.get("checkout_price_verified"))
+    cro = v.metadata.get("cro_experiment")
+    if isinstance(cro, dict):
+        public_meta["cro_experiment"] = {
+            key: cro.get(key) for key in (
+                "experiment_id", "status", "control_price_cents",
+                "variant_price_cents", "last_decision")
+            if cro.get(key) is not None}
+    strategy = v.metadata.get("channel_strategy")
+    if isinstance(strategy, list):
+        public_meta["channel_strategy"] = [
+            {key: (sanitize_public_text(str(entry.get(key)), max_len=160)
+                   if isinstance(entry.get(key), str) else entry.get(key))
+             for key in ("channel", "status", "performance_status",
+                         "qualified_visits", "leads", "checkout_starts",
+                         "purchases", "revenue_cents")
+             if entry.get(key) is not None}
+            for entry in strategy if isinstance(entry, dict)][:8]
+    if isinstance(v.metadata.get("marketing_status"), str):
+        public_meta["marketing_status"] = v.metadata["marketing_status"]
     de = v.metadata.get("demand_evidence")
     if isinstance(de, dict) and isinstance(de.get("product_fit"), dict):
         public_meta["demand_evidence"] = {"product_fit": _sanitize_nested(de["product_fit"])}

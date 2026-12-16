@@ -305,6 +305,15 @@ class Settings(BaseSettings):
     traction_min_visits: int = Field(default=100, ge=1, validation_alias="AVC_TRACTION_MIN_VISITS")
     traction_demand_visits: int = Field(default=300, ge=1, validation_alias="AVC_TRACTION_DEMAND_VISITS")
     traction_min_click_rate: float = Field(default=0.02, gt=0, le=1, validation_alias="AVC_TRACTION_MIN_CLICK_RATE")
+    # Batch 6 CRO/checkout integrity: live pricing experiments are disabled
+    # by default (fail closed). Enabling is an owner action after a variant
+    # checkout at the exact displayed price is provisioned+verified and
+    # variant funnel-event capture is verified. Copy-only changes at the
+    # current price are not pricing experiments.
+    cro_live_pricing_experiments_enabled: bool = Field(
+        default=False, validation_alias="AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED")
+    cro_min_sample_per_variant: int = Field(
+        default=100, ge=1, validation_alias="AVC_CRO_MIN_SAMPLE_PER_VARIANT")
 
     @field_validator("allowed_vendors", mode="before")
     @classmethod

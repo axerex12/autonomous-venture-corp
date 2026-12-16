@@ -15,6 +15,10 @@ from avc.funnel import (
     deploy_product_landing_page,
     slugify_title,
 )
+from avc.checkout_integrity import recorded_checkout_price
+from avc.marketing import (
+    build_channel_strategy, marketing_status_for, strategy_from_metadata,
+    strategy_to_metadata)
 from avc.models import VenturePhase, VentureRecord, VentureStatus, VentureType, utc_now
 from avc.qa_acceptance import (
     SUPPORTED_ECOSYSTEMS,
@@ -400,6 +404,11 @@ class EcosystemPackPlugin(VenturePlugin):
         venture.external_id = ext_id
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
+        # Batch 6: unset displayed price adopts the actual checkout price;
+        # a landing must never display $0 against a paid checkout.
+        _recorded = recorded_checkout_price(venture.metadata)
+        if venture.price_cents <= 0 and _recorded:
+            venture.price_cents = _recorded
 
         tagline = str(venture.metadata.get("tagline") or venture.thesis or venture.title)
         seo_title = str(venture.metadata.get("seo_title") or venture.title)
@@ -426,6 +435,7 @@ class EcosystemPackPlugin(VenturePlugin):
             offer_label=eco_label,
             offer_disclosure=eco_disclosure,
             delivery_model="ecosystem_pack",
+            checkout_price_cents=recorded_checkout_price(venture.metadata),
         )
         venture.demo_url = demo_url
         venture.metadata["promo_posts"] = self.promo_publisher.run_promo_campaign(
@@ -438,6 +448,20 @@ class EcosystemPackPlugin(VenturePlugin):
             checkout_url=url,
             artifact_dir=artifact_dir,
         )
+        _spec = venture.spec if isinstance(venture.spec, dict) else {}
+        venture.metadata["channel_strategy"] = strategy_to_metadata(
+            build_channel_strategy(
+                venture_id=venture.venture_id, title=venture.title,
+                thesis=venture.thesis, landing_url=demo_url, checkout_url=url,
+                buyer=str(_spec.get("buyer") or _spec.get("target_audience") or ""),
+                distribution_channel=str(_spec.get("distribution_channel") or ""),
+                keywords=keywords,
+                promo_summary=venture.metadata.get("promo_posts"),
+                muse_channel_signals=list(
+                    venture.metadata.get("muse_channel_signals") or []),
+            ))
+        venture.metadata["marketing_status"] = marketing_status_for(
+            strategy_from_metadata(venture.metadata.get("channel_strategy")))
         venture.phase = VenturePhase.POST_LAUNCH
         venture.status = VentureStatus.PUBLISHED
         venture.updated_at = utc_now()

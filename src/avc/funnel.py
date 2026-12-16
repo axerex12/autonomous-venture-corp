@@ -758,8 +758,19 @@ def deploy_product_landing_page(
     offer_label: str = "",
     offer_disclosure: str = "",
     delivery_model: str = "",
+    checkout_price_cents: int | None = None,
 ) -> tuple[Path, str]:
-    """Deploy a product's gated interactive preview + SEO landing page under docs/products/<slug_or_id>/."""
+    """Deploy a product's gated interactive preview + SEO landing page under docs/products/<slug_or_id>/.
+
+    Batch 6: when the checkout's recorded price is known it must equal the
+    displayed price; a mismatch refuses the deploy instead of publishing a
+    landing page that charges a different price at checkout.
+    """
+    if checkout_price_cents is not None and int(checkout_price_cents) != int(price_cents):
+        raise ValueError(
+            f"Refusing landing deploy for {venture_id}: displayed price "
+            f"{int(price_cents)}c != checkout price {int(checkout_price_cents)}c. "
+            "Provision a checkout at the displayed price first.")
     docs_root = Path(docs_dir)
     artifact_root = Path(artifact_dir)
     page_key = (slug or venture_id).strip() or venture_id
@@ -781,6 +792,7 @@ def deploy_product_landing_page(
         "title": title,
         "tagline": tagline,
         "price_cents": price_cents,
+        "checkout_price_cents": checkout_price_cents,
         "checkout_url": checkout_url,
         "demo_path": "./demo/index.html",
         "preview_image": preview_image,

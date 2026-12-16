@@ -227,7 +227,11 @@ def test_find_buyer_matches_rejects_single_token_false_positives() -> None:
     assert matches == []
 
 
-def test_boardroom_run_growth_experiment_updates_landing_and_price(tmp_path: Path) -> None:
+def test_boardroom_run_growth_experiment_price_change_blocked_checkout_integrity(tmp_path: Path) -> None:
+    # Batch 6 (§15 scenario 11): CRO cannot change the displayed price
+    # without a verified checkout at the same price. Mock proposal is
+    # 1200 -> 1400 with no variant checkout, so it must be blocked and
+    # the live price/landing left untouched.
     settings = Settings(
         root_dir=tmp_path,
         dry_run=True,
@@ -280,12 +284,13 @@ def test_boardroom_run_growth_experiment_updates_landing_and_price(tmp_path: Pat
         ),
         sprint,
     )
-    assert "Applied CRO experiment" in msg
+    assert "blocked" in msg and "NOT applied" in msg
     updated = next(v for v in store.load_ventures() if v.venture_id == "ven_cro")
-    assert updated.price_cents == 1400
-    assert updated.metadata["seo_title"] == "Calculate True Freelance Rates in 60 Seconds — Offline Kit"
+    assert updated.price_cents == 1200
+    assert updated.metadata.get("seo_title") == "Old Headline"
     assert len(updated.metadata["cro_history"]) == 1
-    assert (tmp_path / "docs" / "products" / "freelance-runway" / "index.html").is_file()
+    assert updated.metadata["cro_experiment"]["status"] == "blocked"
+    assert not (tmp_path / "docs" / "products" / "freelance-runway" / "index.html").is_file()
 
 
 def test_ping_indexnow_and_benchcraft_catalog_branding(tmp_path: Path) -> None:

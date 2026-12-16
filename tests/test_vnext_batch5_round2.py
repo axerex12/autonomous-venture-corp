@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from avc.checkout_integrity import CheckoutPriceMismatchError
 from avc.models import PublishState, VentureRecord, VentureStatus, VentureType
 from avc.publishing import PublishStateStore
 from avc.ventures.digital_product import LemonSqueezyPublisher, StripePublisher
@@ -59,10 +60,10 @@ def _polar_handler(bundle_size, product_resp, get_resp=None):
 
 
 @pytest.mark.parametrize("resp", [
-    httpx.Response(201, json={"id": "prod_1"}),  # missing recurring_interval
-    httpx.Response(201, json={"id": "prod_1", "recurring_interval": "year",
+    httpx.Response(201, json={"id": "prod_1", "prices": [{"price_amount": 1500}]}),  # missing recurring_interval
+    httpx.Response(201, json={"id": "prod_1", "prices": [{"price_amount": 1500}], "recurring_interval": "year",
                               "recurring_interval_count": 1}),
-    httpx.Response(201, json={"id": "prod_1", "recurring_interval": "month",
+    httpx.Response(201, json={"id": "prod_1", "prices": [{"price_amount": 1500}], "recurring_interval": "month",
                               "recurring_interval_count": 3}),
 ])
 def test_polar_live_unverified_response_blocks_and_no_stamp(tmp_path, resp):
@@ -77,7 +78,7 @@ def test_polar_live_unverified_response_blocks_and_no_stamp(tmp_path, resp):
 def test_polar_resume_non200_and_missing_interval_fail_closed(tmp_path):
     for name, get_resp in [
             ("non200", httpx.Response(500, json={})),
-            ("missing", httpx.Response(200, json={"id": "prod_1"}))]:
+            ("missing", httpx.Response(200, json={"id": "prod_1", "prices": [{"price_amount": 1500}]}))]:
         v = _venture(tmp_path, f"ven_polar_resume_{name}")
         store = PublishStateStore(v.artifact_dir, v.venture_id, "polar")
         cp = store.load(dry_run=False)
@@ -87,7 +88,7 @@ def test_polar_resume_non200_and_missing_interval_fail_closed(tmp_path):
         pub = PolarPublisher(access_token="tok", dry_run=False,
                              transport=httpx.MockTransport(_polar_handler(
                                  10, httpx.Response(201, json={}), get_resp)))
-        with pytest.raises(BillingMismatchError):
+        with pytest.raises((BillingMismatchError, CheckoutPriceMismatchError)):
             pub.create_product(v, sales_copy="kit")
         assert v.metadata.get("checkout_billing_verified") is not True
 
@@ -109,10 +110,10 @@ def _stripe_handler(price_resp, get_resp=None):
 
 
 @pytest.mark.parametrize("price", [
-    {"id": "price_1"},  # no recurring evidence
-    {"id": "price_1", "recurring": {"interval": "year", "interval_count": 1}},
-    {"id": "price_1", "recurring": None},
-    {"id": "price_1", "recurring": {"interval": "month", "interval_count": 2}},
+    {"id": "price_1", "unit_amount": 1500},  # no recurring evidence
+    {"id": "price_1", "unit_amount": 1500, "recurring": {"interval": "year", "interval_count": 1}},
+    {"id": "price_1", "unit_amount": 1500, "recurring": None},
+    {"id": "price_1", "unit_amount": 1500, "recurring": {"interval": "month", "interval_count": 2}},
 ])
 def test_stripe_live_price_mismatch_blocks_and_no_stamp(tmp_path, price):
     v = _venture(tmp_path, "ven_stripe_r2")
@@ -124,7 +125,7 @@ def test_stripe_live_price_mismatch_blocks_and_no_stamp(tmp_path, price):
 
 
 def test_stripe_live_price_verified_and_resume_get(tmp_path):
-    good = {"id": "price_1", "recurring": {"interval": "month", "interval_count": 1}}
+    good = {"id": "price_1", "unit_amount": 1500, "recurring": {"interval": "month", "interval_count": 1}}
     v = _venture(tmp_path, "ven_stripe_ok")
     pub = StripePublisher(secret_key="sk", dry_run=False, transport=httpx.MockTransport(
         _stripe_handler(httpx.Response(200, json=good))))
@@ -138,7 +139,7 @@ def test_stripe_live_price_verified_and_resume_get(tmp_path):
     cp.attempts = 1
     store.transition(cp, PublishState.PRODUCT_CREATED,
                      product_id="prod_s", price_id="price_1")
-    bad = httpx.Response(200, json={"id": "price_1", "recurring": None})
+    bad = httpx.Response(200, json={"id": "price_1", "unit_amount": 1500, "recurring": None})
     pub2 = StripePublisher(secret_key="sk", dry_run=False, transport=httpx.MockTransport(
         _stripe_handler(httpx.Response(200, json=good), bad)))
     with pytest.raises(BillingMismatchError):
@@ -147,7 +148,7 @@ def test_stripe_live_price_verified_and_resume_get(tmp_path):
     # Non-200 GET also fails closed.
     pub3 = StripePublisher(secret_key="sk", dry_run=False, transport=httpx.MockTransport(
         _stripe_handler(httpx.Response(200, json=good), httpx.Response(500))))
-    with pytest.raises(BillingMismatchError):
+    with pytest.raises((BillingMismatchError, CheckoutPriceMismatchError)):
         pub3.create_product(v2, sales_copy="kit")
     assert v2.metadata.get("checkout_billing_verified") is not True
 

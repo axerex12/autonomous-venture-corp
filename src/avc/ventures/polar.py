@@ -10,6 +10,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from avc.checkout_integrity import (
+    CheckoutPriceMismatchError,
+    assert_no_recorded_price_mismatch,
+    extract_provider_price_cents,
+    recorded_checkout_price,
+    stamp_checkout_offer,
+)
 from avc.models import PublishState, RevenueSyncReport, VentureRecord, VentureType
 from avc.publishing import PublishStateStore
 from avc.ventures.micro_saas_honesty import (
@@ -193,6 +200,10 @@ class PolarPublisher:
     ) -> Tuple[str, str]:
         """Create Polar product, attach downloadable bundle.zip benefit, and return (product_id, checkout_url)."""
         unit_amount = max(50, int(venture.price_cents or 1200))
+        # Batch 6: an existing checkout charges its recorded price forever;
+        # editing displayed price_cents against it is refused, not published.
+        assert_no_recorded_price_mismatch(
+            venture.metadata, unit_amount_cents=unit_amount, provider="polar")
         # Batch 5: billing_interval must be honoured by the Polar product.
         # Micro-SaaS without a valid interval blocks instead of defaulting to
         # a silent one-time product; other types only opt in via metadata.
@@ -267,7 +278,13 @@ class PolarPublisher:
                 if errors:
                     raise BillingMismatchError("; ".join(errors))
                 stamp_checkout_billing(venture.metadata, "polar", billing_interval)
-            return f"polar_dry_{venture.venture_id}", f"https://buy.polar.sh/dry-run/{venture.venture_id}"
+            dry_url = f"https://buy.polar.sh/dry-run/{venture.venture_id}"
+            stamp_checkout_offer(
+                venture.metadata, provider="polar",
+                product_id=f"polar_dry_{venture.venture_id}", checkout_url=dry_url,
+                price_cents=unit_amount, currency=self.currency,
+                verified=True, source="dry_run_audit")
+            return f"polar_dry_{venture.venture_id}", dry_url
 
         if not self.access_token:
             raise ValueError("POLAR_ACCESS_TOKEN is required when dry_run=False.")
@@ -281,21 +298,33 @@ class PolarPublisher:
         checkpoint = state_store.load(dry_run=False)
 
         def _verify_live_product(client: httpx.Client, product_id: str) -> None:
-            """Fail closed: resume/published billing is verified against the
-            live product, never assumed. Non-200 or a response without
-            explicit recurring_interval/count blocks publish."""
-            if not billing_interval:
-                return
+            """Fail closed: resume/existing/published price AND billing are
+            verified against the live product, never assumed from a prior
+            stamp or request payload. Non-200, missing price evidence, or
+            price != displayed unit_amount blocks; verified stamp only on
+            live confirmation."""
             got = client.get(f"{self.base_url}/products/{product_id}",
                              headers=self._headers())
             if got.status_code != 200:
-                raise BillingMismatchError(
+                raise CheckoutPriceMismatchError(
                     f"Polar product {product_id} lookup returned "
-                    f"{got.status_code}; checkout billing unverified, refusing.")
-            errors = verify_billing_payload("polar", billing_interval, got.json())
-            if errors:
-                raise BillingMismatchError("; ".join(errors))
-            stamp_checkout_billing(venture.metadata, "polar", billing_interval)
+                    f"{got.status_code}; checkout price unverified, refusing.")
+            payload = got.json()
+            live_price = extract_provider_price_cents("polar", payload)
+            if live_price is None:
+                raise CheckoutPriceMismatchError(
+                    f"Polar product {product_id} response carries no "
+                    "verifiable checkout price; refusing to stamp verified.")
+            if live_price != unit_amount:
+                raise CheckoutPriceMismatchError(
+                    f"Polar checkout price {live_price}c != displayed "
+                    f"price {unit_amount}c; refusing to publish.")
+            if billing_interval:
+                errors = verify_billing_payload("polar", billing_interval, payload)
+                if errors:
+                    raise BillingMismatchError("; ".join(errors))
+                stamp_checkout_billing(venture.metadata, "polar", billing_interval)
+            venture.metadata["_checkout_price_response_verified"] = True
 
         if (
             checkpoint.state == PublishState.PUBLISHED
@@ -303,12 +332,20 @@ class PolarPublisher:
             and checkpoint.product_id
             and checkpoint.checkout_url
         ):
-            if billing_interval:
-                with httpx.Client(timeout=60.0, transport=self.transport) as client:
-                    _verify_live_product(client, checkpoint.product_id)
+            with httpx.Client(timeout=60.0, transport=self.transport) as client:
+                _verify_live_product(client, checkpoint.product_id)
+            _verified = venture.metadata.pop(
+                "_checkout_price_response_verified", None)
+            stamp_checkout_offer(
+                venture.metadata, provider="polar",
+                product_id=checkpoint.product_id,
+                checkout_url=checkpoint.checkout_url,
+                price_cents=unit_amount, currency=self.currency,
+                verified=bool(_verified), source="live_lookup")
             return checkpoint.product_id, checkpoint.checkout_url
 
         is_recovery = checkpoint.attempts > 0
+        _product_preexisting = bool(checkpoint.product_id)
         checkpoint.attempts += 1
         checkpoint.dry_run = False
         state_store.save(checkpoint)
@@ -329,6 +366,7 @@ class PolarPublisher:
                     )
                     if existing_prod_id:
                         product_id = existing_prod_id
+                        _product_preexisting = True
                         _verify_live_product(client, product_id)
                     else:
                         prod_resp = client.post(
@@ -338,6 +376,16 @@ class PolarPublisher:
                         )
                         prod_resp.raise_for_status()
                         created = prod_resp.json()
+                        _resp_price = extract_provider_price_cents("polar", created)
+                        if _resp_price is not None and _resp_price != unit_amount:
+                            raise CheckoutPriceMismatchError(
+                                f"Polar checkout price {_resp_price}c != displayed "
+                                f"price {unit_amount}c; refusing to publish.")
+                        # Missing price in create response: stamp stays
+                        # unverified (never live-confirmed); resume/
+                        # published paths GET-verify fail-closed.
+                        venture.metadata["_checkout_price_response_verified"] = \
+                            _resp_price == unit_amount
                         if billing_interval:
                             # Missing recurring_interval in the live response
                             # is unverified billing, not implicit one-time.
@@ -350,8 +398,9 @@ class PolarPublisher:
                         product_id = str(created["id"])
                     state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, product_id=product_id)
 
-                if checkpoint.product_id and billing_interval and \
-                        venture.metadata.get("checkout_billing_verified") is not True:
+                if _product_preexisting and checkpoint.product_id and \
+                        venture.metadata.get(
+                            "_checkout_price_response_verified") is not True:
                     _verify_live_product(client, checkpoint.product_id)
 
                 if checkpoint.benefit_id and not checkpoint.benefit_attached:
@@ -387,8 +436,18 @@ class PolarPublisher:
                     )
 
                 state_store.transition(checkpoint, PublishState.PUBLISHED)
+                _verified = venture.metadata.pop(
+                    "_checkout_price_response_verified", None)
+                stamp_checkout_offer(
+                    venture.metadata, provider="polar",
+                    product_id=checkpoint.product_id,
+                    checkout_url=checkpoint.checkout_url,
+                    price_cents=unit_amount, currency=self.currency,
+                    verified=bool(_verified),
+                    source="live_response" if _verified else "request_payload")
                 return checkpoint.product_id, checkpoint.checkout_url
         except Exception as exc:
+            venture.metadata.pop("_checkout_price_response_verified", None)
             state_store.mark_failure(checkpoint, exc)
             raise
 

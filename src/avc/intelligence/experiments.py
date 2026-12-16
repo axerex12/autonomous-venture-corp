@@ -1,7 +1,18 @@
-"""Controlled pricing experiments with Wilson confidence intervals and sample-size guards."""
+"""Controlled pricing experiments with Wilson confidence intervals and sample-size guards.
+
+Batch 6: an experiment may only run live when every variant's displayed
+price is proven to equal its actual checkout price (verified checkout
+product + URL recorded per variant), visitors are allocated
+deterministically, variant-specific funnel events (Batch 0 ``FunnelEvent``
+contract) are aggregated without cross-variant contamination, and the
+minimum-sample / statistical rules below decide. Insufficient traffic is
+inconclusive, never a winner. The live default changes only when an
+experiment concludes with a winner; stopping rolls back to control.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -12,13 +23,25 @@ from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, Field
 
+from avc.contracts import FunnelEvent, FunnelStage
 from avc.models import utc_now
 
 
 class PricingVariant(BaseModel):
     variant_id: str
-    price_cents: int = Field(ge=0)
+    price_cents: int = Field(ge=0)  # displayed price for this variant
     is_control: bool = False
+    # Batch 6 checkout binding: the actual checkout this variant's visitors
+    # are sent to. checkout_price_cents is what that checkout charges;
+    # verified only when confirmed against a provider response / owner
+    # verification record. Displayed != checkout (or unverified) blocks live.
+    checkout_url: str = ""
+    checkout_product_id: str = ""
+    checkout_provider: str = ""
+    checkout_price_cents: Optional[int] = Field(default=None, ge=0)
+    checkout_price_verified: bool = False
+    headline: str = ""
+    allocation_weight: float = Field(default=1.0, gt=0)
     visitors: int = Field(default=0, ge=0)
     checkouts: int = Field(default=0, ge=0)
     purchases: int = Field(default=0, ge=0)
@@ -58,7 +81,20 @@ class PricingExperiment(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=0.5)
     variants: List[PricingVariant] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utc_now)
-    status: Literal["running", "concluded", "stopped"] = "running"
+    # draft: defined, not live. blocked: checkout integrity / capture not
+    # proven, live pricing experiment disabled (fail closed). running: live
+    # with allocation + variant funnel events. concluded: winner applied.
+    # stopped: rolled back to control, no winner may be declared.
+    status: Literal["draft", "blocked", "running", "concluded", "stopped"] = "running"
+    hypothesis: str = ""
+    rationale: str = ""
+    blocked_reasons: List[str] = Field(default_factory=list)
+    funnel_capture_verified: bool = False
+    winner_variant_id: Optional[str] = None
+    conclusion: str = ""
+    last_evaluation: Dict[str, Any] = Field(default_factory=dict)
+    stopped_reason: str = ""
+    updated_at: datetime = Field(default_factory=utc_now)
 
 
 class VariantStats(BaseModel):
@@ -75,7 +111,10 @@ class VariantStats(BaseModel):
 
 class ExperimentEvaluation(BaseModel):
     experiment_id: str
-    decision: Literal["winner_found", "insufficient_sample", "inconclusive", "simulated_only"]
+    decision: Literal[
+        "winner_found", "insufficient_sample", "inconclusive", "simulated_only",
+        "blocked_checkout_integrity", "stopped", "concluded",
+    ]
     winner_variant_id: Optional[str] = None
     p_value: Optional[float] = None
     statistically_significant: bool = False
@@ -115,6 +154,211 @@ def two_proportion_p_value(s1: int, n1: int, s2: int, n2: int) -> Optional[float
     return round(max(0.0, min(1.0, p_val)), 6)
 
 
+def experiment_checkout_gaps(exp: PricingExperiment) -> List[str]:
+    """Why this experiment cannot go live ([] = checkout integrity proven).
+
+    Every variant needs exactly one control, a real checkout URL/product,
+    and a verified checkout price equal to its displayed price. Two
+    variants may not share one checkout at different displayed prices.
+    """
+    gaps: List[str] = []
+    if len(exp.variants) < 2:
+        gaps.append("at least 2 variants (control + variant) are required")
+    ids = [v.variant_id for v in exp.variants]
+    if len(set(ids)) != len(ids):
+        gaps.append("variant ids must be unique")
+    controls = [v for v in exp.variants if v.is_control]
+    if len(controls) != 1:
+        gaps.append(f"exactly one control variant is required, found {len(controls)}")
+    by_checkout: Dict[str, PricingVariant] = {}
+    for v in exp.variants:
+        if not (v.checkout_url or "").strip():
+            gaps.append(f"variant {v.variant_id}: no checkout URL provisioned")
+        elif not v.checkout_url.strip().startswith("https://") \
+                or len(v.checkout_url.strip()) <= len("https://") \
+                or "/" == v.checkout_url.strip()[len("https://"):][:1] \
+                or "dry-run" in v.checkout_url:
+            gaps.append(f"variant {v.variant_id}: checkout URL must be a "
+                        "real https URL (not dry-run)")
+        if v.checkout_price_cents is None:
+            gaps.append(f"variant {v.variant_id}: checkout price unknown/unrecorded")
+        elif v.checkout_price_cents != v.price_cents:
+            gaps.append(
+                f"variant {v.variant_id}: displayed price {v.price_cents}c != "
+                f"checkout price {v.checkout_price_cents}c")
+        if not v.checkout_price_verified:
+            gaps.append(f"variant {v.variant_id}: checkout price not verified "
+                        "against the actual checkout product")
+        key = (v.checkout_url or "").strip()
+        if key:
+            other = by_checkout.get(key)
+            if other is not None and other.price_cents != v.price_cents:
+                gaps.append(
+                    f"variants {other.variant_id} and {v.variant_id} share one "
+                    "checkout at different displayed prices")
+            by_checkout.setdefault(key, v)
+    if not exp.funnel_capture_verified and not exp.is_simulated:
+        gaps.append("variant-specific funnel event capture not verified")
+    return gaps
+
+
+def allocate_variant(exp: PricingExperiment, visitor_hash: str) -> Optional[PricingVariant]:
+    """Deterministic visitor allocation for a running, integrity-proven
+    experiment. Same visitor always lands in the same variant (no
+    contamination); blocked/draft/stopped experiments allocate nobody."""
+    if exp.status != "running" or not (visitor_hash or "").strip():
+        return None
+    if experiment_checkout_gaps(exp):
+        return None
+    total = sum(v.allocation_weight for v in exp.variants)
+    digest = hashlib.sha256(
+        f"{exp.experiment_id}:{visitor_hash}".encode()).hexdigest()
+    bucket = (int(digest[:12], 16) / float(0xFFFFFFFFFFFF)) * total
+    cumulative = 0.0
+    for variant in exp.variants:
+        cumulative += variant.allocation_weight
+        if bucket < cumulative:
+            return variant
+    return exp.variants[-1]
+
+
+def aggregate_variant_funnel_events(
+    exp: PricingExperiment, events: Sequence[FunnelEvent],
+) -> Dict[str, Any]:
+    """Fold funnel events into per-variant counts, in place (two-pass).
+
+    Pass 1 determines eligibility and cross-variant contamination before
+    any money is accumulated, so a contaminated visitor's purchases,
+    refunds, revenue and price mismatches are excluded from every
+    variant (not just distinct-visitor counts). Anonymous events cannot
+    be allocation/contamination checked and are excluded from all
+    metrics. amount_cents=0 is a real $0 transaction (mismatch vs a
+    priced checkout); amount_cents=None is unknown — the purchaser/refund
+    occurrence counts, no money is fabricated, and the event is reported.
+    Terminal (stopped/concluded) experiments are immutable.
+    """
+    if exp.status in ("stopped", "concluded"):
+        raise ValueError(f"experiment {exp.experiment_id} is {exp.status} and immutable")
+    variant_ids = {v.variant_id for v in exp.variants}
+    variants_by_id = {v.variant_id: v for v in exp.variants}
+    per_variant: Dict[str, Dict[str, Any]] = {
+        v.variant_id: {"visitors": set(), "checkouts": set(), "purchases": set(),
+                       "refunds": 0, "revenue_cents": 0, "refunded_cents": 0}
+        for v in exp.variants
+    }
+    eligible: List[FunnelEvent] = []
+    unattributed = simulated_excluded = 0
+    seen_event_ids: set = set()
+    for event in events:
+        if event.event_id in seen_event_ids:
+            continue
+        seen_event_ids.add(event.event_id)
+        if event.experiment_id != exp.experiment_id or event.variant not in variant_ids:
+            unattributed += 1
+            continue
+        if bool(event.is_simulated) != bool(exp.is_simulated):
+            simulated_excluded += 1
+            continue
+        eligible.append(event)
+    visitor_variants: Dict[str, set] = {}
+    for event in eligible:
+        visitor = (event.visitor_hash or "").strip()
+        if visitor:
+            visitor_variants.setdefault(visitor, set()).add(event.variant)
+    contaminated = {vis for vis, vs in visitor_variants.items() if len(vs) > 1}
+    anonymous_excluded = 0
+    missing_amount_events: List[str] = []
+    price_mismatches: List[Dict[str, Any]] = []
+    for event in eligible:
+        visitor = (event.visitor_hash or "").strip()
+        if not visitor:
+            anonymous_excluded += 1
+            continue
+        if visitor in contaminated:
+            continue
+        bucket = per_variant[event.variant]
+        if event.stage in (FunnelStage.PAGE_VIEW, FunnelStage.QUALIFIED_VISIT):
+            bucket["visitors"].add(visitor)
+        elif event.stage == FunnelStage.CHECKOUT_STARTED:
+            bucket["checkouts"].add(visitor)
+        elif event.stage == FunnelStage.PURCHASE:
+            bucket["purchases"].add(visitor)
+            if event.amount_cents is not None:
+                amount = int(event.amount_cents)
+                bucket["revenue_cents"] += amount
+                variant = variants_by_id[event.variant]
+                if variant.checkout_price_cents is not None \
+                        and amount != variant.checkout_price_cents:
+                    price_mismatches.append({
+                        "event_id": event.event_id, "variant": event.variant,
+                        "transaction_cents": amount,
+                        "checkout_price_cents": variant.checkout_price_cents,
+                    })
+            else:
+                missing_amount_events.append(event.event_id)
+        elif event.stage == FunnelStage.REFUND:
+            bucket["refunds"] += 1
+            if event.amount_cents is not None:
+                bucket["refunded_cents"] += int(event.amount_cents)
+            else:
+                missing_amount_events.append(event.event_id)
+    for variant in exp.variants:
+        bucket = per_variant[variant.variant_id]
+        variant.visitors = len(bucket["visitors"])
+        variant.checkouts = len(bucket["checkouts"])
+        variant.purchases = len(bucket["purchases"])
+        variant.refunds = bucket["refunds"]
+        variant.revenue_cents = bucket["revenue_cents"]
+        variant.refunded_cents = bucket["refunded_cents"]
+    exp.updated_at = utc_now()
+    return {
+        "contaminated_visitors": len(contaminated),
+        "anonymous_excluded": anonymous_excluded,
+        "missing_amount_events": missing_amount_events,
+        "unattributed_events": unattributed,
+        "simulated_excluded": simulated_excluded,
+        "transaction_price_mismatches": price_mismatches,
+    }
+
+def stop_experiment(exp: PricingExperiment, reason: str) -> PricingVariant:
+    """Safely stop/roll back: status stopped, winner cleared, control is
+    the live default again. A stopped experiment can never declare a
+    winner, however the numbers later look. Concluded is immutable;
+    stopping an already-stopped experiment is a no-op."""
+    if exp.status == "concluded":
+        raise ValueError(f"experiment {exp.experiment_id} is concluded and immutable")
+    if exp.status == "stopped":
+        return next((v for v in exp.variants if v.is_control), exp.variants[0])
+    exp.status = "stopped"
+    exp.winner_variant_id = None
+    exp.stopped_reason = reason
+    exp.conclusion = f"Stopped/rolled back to control: {reason}"
+    exp.updated_at = utc_now()
+    return next((v for v in exp.variants if v.is_control), exp.variants[0])
+
+
+def conclude_experiment(
+    exp: PricingExperiment, evaluation: ExperimentEvaluation,
+) -> Optional[PricingVariant]:
+    """Conclude only on a statistically supported winner. Insufficient or
+    inconclusive evaluations leave the experiment running/blocked and the
+    live default untouched. Only a running experiment can conclude."""
+    if exp.status != "running":
+        return None
+    exp.last_evaluation = evaluation.model_dump(mode="json")
+    exp.updated_at = utc_now()
+    if evaluation.decision != "winner_found" or not evaluation.winner_variant_id:
+        return None
+    winner = next((v for v in exp.variants
+                   if v.variant_id == evaluation.winner_variant_id), None)
+    if winner is None or experiment_checkout_gaps(exp):
+        return None
+    exp.status = "concluded"
+    exp.winner_variant_id = winner.variant_id
+    exp.conclusion = evaluation.reason
+    return winner
+
+
 def evaluate_pricing_experiment(exp: PricingExperiment) -> ExperimentEvaluation:
     """Evaluate a pricing experiment without ever declaring winners on simulated or small samples."""
     stats_list: List[VariantStats] = []
@@ -134,6 +378,23 @@ def evaluate_pricing_experiment(exp: PricingExperiment) -> ExperimentEvaluation:
             )
         )
 
+    if exp.status == "concluded":
+        return ExperimentEvaluation(
+            experiment_id=exp.experiment_id, decision="concluded",
+            winner_variant_id=exp.winner_variant_id, p_value=None,
+            statistically_significant=False,
+            min_sample_required=exp.min_sample_per_variant,
+            variant_stats=stats_list,
+            reason=f"Experiment already concluded: {exp.conclusion}")
+    if exp.status == "stopped":
+        return ExperimentEvaluation(
+            experiment_id=exp.experiment_id, decision="stopped",
+            winner_variant_id=None, p_value=None,
+            statistically_significant=False,
+            min_sample_required=exp.min_sample_per_variant,
+            variant_stats=stats_list,
+            reason=f"Experiment stopped/rolled back ({exp.stopped_reason}); "
+                   "no winner may be declared.")
     if exp.is_simulated:
         return ExperimentEvaluation(
             experiment_id=exp.experiment_id,
@@ -144,6 +405,21 @@ def evaluate_pricing_experiment(exp: PricingExperiment) -> ExperimentEvaluation:
             min_sample_required=exp.min_sample_per_variant,
             variant_stats=stats_list,
             reason="Simulated experiments cannot declare commercial pricing winners.",
+        )
+
+    checkout_gaps = experiment_checkout_gaps(exp)
+    if exp.status in ("draft", "blocked") or checkout_gaps:
+        return ExperimentEvaluation(
+            experiment_id=exp.experiment_id,
+            decision="blocked_checkout_integrity",
+            winner_variant_id=None,
+            p_value=None,
+            statistically_significant=False,
+            min_sample_required=exp.min_sample_per_variant,
+            variant_stats=stats_list,
+            reason="Live pricing experiment disabled until checkout integrity "
+                   "is proven: " + "; ".join(checkout_gaps or exp.blocked_reasons
+                                             or [f"status is {exp.status}"]),
         )
 
     if len(exp.variants) < 2:
@@ -167,7 +443,9 @@ def evaluate_pricing_experiment(exp: PricingExperiment) -> ExperimentEvaluation:
             statistically_significant=False,
             min_sample_required=exp.min_sample_per_variant,
             variant_stats=stats_list,
-            reason=f"All variants need at least {exp.min_sample_per_variant} visitors before evaluation.",
+            reason=(f"Inconclusive: insufficient traffic — all variants need at least "
+                    f"{exp.min_sample_per_variant} visitors before evaluation; "
+                    "no winner, live default unchanged."),
         )
 
     control = next((v for v in exp.variants if v.is_control), exp.variants[0])
@@ -239,15 +517,74 @@ class PricingExperimentStore:
         return [PricingExperiment.model_validate(item) for item in items]
 
     def save_all(self, experiments: Sequence[PricingExperiment]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = [e.model_dump(mode="json") for e in experiments]
-        text = json.dumps(payload, indent=2) + "\n"
-        fd, tmp_name = tempfile.mkstemp(dir=str(self.path.parent), prefix=".tmp_", suffix=".json")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(text)
-            os.replace(tmp_name, self.path)
-        except Exception:
-            if os.path.exists(tmp_name):
-                os.unlink(tmp_name)
-            raise
+        _atomic_write_json(self.path, [e.model_dump(mode="json") for e in experiments])
+
+    def upsert(self, experiment: PricingExperiment) -> PricingExperiment:
+        all_experiments = self.load_all()
+        existing = next((e for e in all_experiments
+                         if e.experiment_id == experiment.experiment_id), None)
+        if existing is not None and existing.status in ("stopped", "concluded") \
+                and existing.model_dump(mode="json") != experiment.model_dump(mode="json"):
+            raise ValueError(
+                f"experiment {experiment.experiment_id} is {existing.status} and immutable")
+        if existing is None and experiment.status == "running" and any(
+                e.venture_id == experiment.venture_id and e.status == "running"
+                for e in all_experiments):
+            raise ValueError(
+                f"venture {experiment.venture_id} already has a running experiment")
+        experiments = [e for e in all_experiments
+                       if e.experiment_id != experiment.experiment_id]
+        experiments.append(experiment)
+        self.save_all(experiments)
+        return experiment
+
+    def for_venture(self, venture_id: str) -> List[PricingExperiment]:
+        return [e for e in self.load_all() if e.venture_id == venture_id]
+
+
+def _atomic_write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, indent=2) + "\n"
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+class FunnelEventStore:
+    """Append-only Batch 0 funnel events under state_dir/funnel_events.json.
+
+    Idempotent by event_id: re-ingesting the same event (revenue re-sync,
+    read-back retry) never double-counts a purchase or visit.
+    """
+
+    FILENAME = "funnel_events.json"
+
+    def __init__(self, state_dir: Path) -> None:
+        self.state_dir = Path(state_dir)
+        self.path = self.state_dir / self.FILENAME
+
+    def load_all(self) -> List[FunnelEvent]:
+        if not self.path.exists():
+            return []
+        raw = self.path.read_text(encoding="utf-8").strip()
+        if not raw:
+            return []
+        return [FunnelEvent.model_validate(item) for item in json.loads(raw)]
+
+    def append(self, events: Sequence[FunnelEvent]) -> int:
+        existing = self.load_all()
+        seen = {e.event_id for e in existing}
+        added = [e for e in events if e.event_id not in seen]
+        if added:
+            _atomic_write_json(
+                self.path,
+                [e.model_dump(mode="json") for e in existing + added])
+        return len(added)

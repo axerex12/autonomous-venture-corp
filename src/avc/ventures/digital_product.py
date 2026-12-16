@@ -12,6 +12,13 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from avc.agents import BuilderAgent, GrowthAgent, GrowthKit, ProductSpec
+from avc.checkout_integrity import (
+    CheckoutPriceMismatchError,
+    assert_no_recorded_price_mismatch,
+    extract_provider_price_cents,
+    recorded_checkout_price,
+    stamp_checkout_offer,
+)
 from avc.funnel import (
     PromoPublisher,
     _compute_demo_url,
@@ -20,10 +27,14 @@ from avc.funnel import (
     slugify_title,
 )
 from avc.marketing import (
+    build_channel_strategy,
     build_launch_kit,
+    marketing_status_for,
     build_technical_tutorial_markdown,
     deploy_seo_guides,
     ping_indexnow,
+    strategy_from_metadata,
+    strategy_to_metadata,
 )
 from avc.models import (
     GPUJob,
@@ -123,6 +134,9 @@ class StripePublisher:
     ) -> Tuple[str, str]:
         """Create Stripe product, price, and hosted Payment Link (or simulate in dry_run)."""
         unit_amount = max(50, int(venture.price_cents or 1200))
+        # Batch 6: existing checkout price is immutable from here.
+        assert_no_recorded_price_mismatch(
+            venture.metadata, unit_amount_cents=unit_amount, provider="stripe")
         # Batch 5: honour billing_interval (micro-SaaS / metadata opt-in).
         billing_interval = ""
         if venture.venture_type == VentureType.MICRO_SAAS or venture.metadata.get("billing_interval"):
@@ -173,6 +187,10 @@ class StripePublisher:
                 stamp_checkout_billing(venture.metadata, "stripe", billing_interval)
             ext_id = f"stripe_dry_{venture.venture_id}"
             url = f"https://buy.stripe.com/test_dry_{venture.venture_id}"
+            stamp_checkout_offer(
+                venture.metadata, provider="stripe", product_id=ext_id,
+                checkout_url=url, price_cents=unit_amount,
+                currency=self.currency, verified=True, source="dry_run_audit")
             return ext_id, url
 
         if not self.secret_key:
@@ -182,23 +200,34 @@ class StripePublisher:
         checkpoint = state_store.load(dry_run=False)
 
         def _verify_live_price(client: httpx.Client, price_id: str) -> None:
-            """Fail closed: live/resumed billing verified against the actual
-            Stripe price (GET), never assumed from the request payload."""
-            if not billing_interval:
-                return
+            """Fail closed: live/resumed/existing/published unit_amount AND
+            billing verified against the actual Stripe price (GET), never
+            assumed from a prior stamp or request payload."""
             if not price_id:
-                raise BillingMismatchError(
-                    "Stripe checkpoint has no price_id; checkout billing unverified.")
+                raise CheckoutPriceMismatchError(
+                    "Stripe checkpoint has no price_id; checkout price unverified.")
             got = client.get(f"{self.BASE_URL}/prices/{price_id}",
                              headers=self._headers())
             if got.status_code != 200:
-                raise BillingMismatchError(
+                raise CheckoutPriceMismatchError(
                     f"Stripe price {price_id} lookup returned {got.status_code}; "
-                    "checkout billing unverified, refusing.")
-            errors = verify_billing_payload("stripe", billing_interval, got.json())
-            if errors:
-                raise BillingMismatchError("; ".join(errors))
-            stamp_checkout_billing(venture.metadata, "stripe", billing_interval)
+                    "checkout price unverified, refusing.")
+            payload = got.json()
+            live_price = extract_provider_price_cents("stripe", payload)
+            if live_price is None:
+                raise CheckoutPriceMismatchError(
+                    f"Stripe price {price_id} response carries no verifiable "
+                    "unit_amount; refusing to stamp verified.")
+            if live_price != unit_amount:
+                raise CheckoutPriceMismatchError(
+                    f"Stripe checkout price {live_price}c != displayed "
+                    f"price {unit_amount}c; refusing to publish.")
+            if billing_interval:
+                errors = verify_billing_payload("stripe", billing_interval, payload)
+                if errors:
+                    raise BillingMismatchError("; ".join(errors))
+                stamp_checkout_billing(venture.metadata, "stripe", billing_interval)
+            venture.metadata["_checkout_price_response_verified"] = True
 
         if (
             checkpoint.state == PublishState.PUBLISHED
@@ -206,12 +235,20 @@ class StripePublisher:
             and checkpoint.product_id
             and checkpoint.checkout_url
         ):
-            if billing_interval:
-                with self._client(timeout=30.0) as client:
-                    _verify_live_price(client, checkpoint.price_id)
+            with self._client(timeout=30.0) as client:
+                _verify_live_price(client, checkpoint.price_id)
+            _verified = venture.metadata.pop(
+                "_checkout_price_response_verified", None)
+            stamp_checkout_offer(
+                venture.metadata, provider="stripe",
+                product_id=checkpoint.product_id,
+                checkout_url=checkpoint.checkout_url,
+                price_cents=unit_amount, currency=self.currency,
+                verified=bool(_verified), source="live_lookup")
             return checkpoint.product_id, checkpoint.checkout_url
 
         is_recovery = checkpoint.attempts > 0
+        _price_preexisting = bool(checkpoint.price_id)
         checkpoint.attempts += 1
         checkpoint.dry_run = False
         state_store.save(checkpoint)
@@ -252,6 +289,13 @@ class StripePublisher:
                     )
                     price_resp.raise_for_status()
                     created_price = price_resp.json()
+                    _resp_price = extract_provider_price_cents("stripe", created_price)
+                    if _resp_price is not None and _resp_price != unit_amount:
+                        raise CheckoutPriceMismatchError(
+                            f"Stripe checkout price {_resp_price}c != displayed "
+                            f"price {unit_amount}c; refusing to publish.")
+                    venture.metadata["_checkout_price_response_verified"] = \
+                        _resp_price == unit_amount
                     if billing_interval:
                         errors = verify_billing_payload(
                             "stripe", billing_interval, created_price)
@@ -262,8 +306,9 @@ class StripePublisher:
                     price_id = str(created_price["id"])
                     state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, price_id=price_id)
 
-                if checkpoint.price_id and billing_interval and \
-                        venture.metadata.get("checkout_billing_verified") is not True:
+                if _price_preexisting and checkpoint.price_id and \
+                        venture.metadata.get(
+                            "_checkout_price_response_verified") is not True:
                     _verify_live_price(client, checkpoint.price_id)
 
                 if not checkpoint.checkout_url:
@@ -293,8 +338,18 @@ class StripePublisher:
                     )
 
                 state_store.transition(checkpoint, PublishState.PUBLISHED)
+                _verified = venture.metadata.pop(
+                    "_checkout_price_response_verified", None)
+                stamp_checkout_offer(
+                    venture.metadata, provider="stripe",
+                    product_id=checkpoint.product_id,
+                    checkout_url=checkpoint.checkout_url,
+                    price_cents=unit_amount, currency=self.currency,
+                    verified=bool(_verified),
+                    source="live_response" if _verified else "request_payload")
                 return checkpoint.product_id, checkpoint.checkout_url
         except Exception as exc:
+            venture.metadata.pop("_checkout_price_response_verified", None)
             state_store.mark_failure(checkpoint, exc)
             raise
 
@@ -459,6 +514,9 @@ class LemonSqueezyPublisher:
 
     def create_product(self, venture: VentureRecord, sales_copy: str) -> Tuple[str, str]:
         """Create product on Lemon Squeezy (or simulate in dry_run). Returns (external_id, url)."""
+        assert_no_recorded_price_mismatch(
+            venture.metadata, unit_amount_cents=int(venture.price_cents or 0),
+            provider="lemonsqueezy")
         # Batch 5: this publisher only creates one-time products; a recurring
         # billing_interval blocks publish instead of silently selling one-time.
         interval = ""
@@ -493,6 +551,10 @@ class LemonSqueezyPublisher:
                 stamp_checkout_billing(venture.metadata, "lemonsqueezy", interval)
             ext_id = f"ls_dry_{venture.venture_id}"
             url = f"https://lemonsqueezy.com/dry-run/products/{venture.venture_id}"
+            stamp_checkout_offer(
+                venture.metadata, provider="lemonsqueezy", product_id=ext_id,
+                checkout_url=url, price_cents=int(venture.price_cents or 0),
+                verified=True, source="dry_run_audit")
             return ext_id, url
 
         if not self.api_key or not self.store_id:
@@ -523,7 +585,18 @@ class LemonSqueezyPublisher:
                 data = resp.json().get("data", {})
                 ext_id = str(data.get("id", ""))
                 attrs = data.get("attributes", {})
+                _resp_price = extract_provider_price_cents("lemonsqueezy", data)
+                if _resp_price is not None and _resp_price != int(venture.price_cents or 0):
+                    raise CheckoutPriceMismatchError(
+                        f"Lemon Squeezy checkout price {_resp_price}c != displayed "
+                        f"price {int(venture.price_cents or 0)}c; refusing to publish.")
                 url = str(attrs.get("buy_now_url") or f"https://app.lemonsqueezy.com/products/{ext_id}")
+                stamp_checkout_offer(
+                    venture.metadata, provider="lemonsqueezy", product_id=ext_id,
+                    checkout_url=url, price_cents=int(venture.price_cents or 0),
+                    verified=_resp_price == int(venture.price_cents or 0),
+                    source="live_response" if _resp_price is not None
+                    else "request_payload")
                 state_store.transition(
                     checkpoint,
                     PublishState.PUBLISHED,
@@ -1078,6 +1151,11 @@ class DigitalProductPlugin(VenturePlugin):
         venture.external_id = ext_id
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
+        # Batch 6: unset displayed price adopts the actual checkout price;
+        # a landing must never display $0 against a paid checkout.
+        _recorded = recorded_checkout_price(venture.metadata)
+        if venture.price_cents <= 0 and _recorded:
+            venture.price_cents = _recorded
 
         tagline = str(venture.metadata.get("tagline") or venture.thesis or venture.title)
         seo_title = str(venture.metadata.get("seo_title") or venture.title)
@@ -1120,6 +1198,7 @@ class DigitalProductPlugin(VenturePlugin):
             hide_internal_nav=self.hide_internal_nav,
             preview_image=preview_image,
             email_capture_endpoint=self.email_capture_endpoint,
+            checkout_price_cents=recorded_checkout_price(venture.metadata),
         )
         venture.demo_url = demo_url
 
@@ -1139,6 +1218,7 @@ class DigitalProductPlugin(VenturePlugin):
             growth_kit=growth_obj,
             spec=spec_obj,
             demo_limits=demo_limits,
+            venture_id=venture.venture_id,
         )
         guide_paths = deploy_seo_guides(
             docs_dir=self.state_store.docs_dir,
@@ -1188,6 +1268,23 @@ class DigitalProductPlugin(VenturePlugin):
             body_markdown=tutorial_markdown,
         )
         venture.metadata["promo_posts"] = promo_summary
+        # Batch 6 channel strategy: generated kit/guides/promo drafts are
+        # not published campaigns; performance stays unverified until
+        # funnel events attribute qualified traffic/purchases/revenue.
+        venture.metadata["channel_strategy"] = strategy_to_metadata(
+            build_channel_strategy(
+                venture_id=venture.venture_id, title=venture.title,
+                thesis=venture.thesis, landing_url=demo_url,
+                checkout_url=url,
+                buyer=(spec_obj.buyer or spec_obj.target_audience) if spec_obj else "",
+                distribution_channel=spec_obj.distribution_channel if spec_obj else "",
+                keywords=keywords, promo_summary=promo_summary,
+                seo_guide_paths=[str(p) for p in guide_paths],
+                muse_channel_signals=list(
+                    venture.metadata.get("muse_channel_signals") or []),
+            ))
+        venture.metadata["marketing_status"] = marketing_status_for(
+            strategy_from_metadata(venture.metadata.get("channel_strategy")))
 
         promo_short_info = promo_summary.get("promo_short") or {}
         spec_path = str(promo_short_info.get("spec_path") or "")

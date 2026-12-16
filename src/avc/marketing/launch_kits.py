@@ -1,4 +1,9 @@
-"""Deterministic multi-channel launch-kit generator for ready-to-paste distribution."""
+"""Deterministic multi-channel launch-kit generator for ready-to-paste distribution.
+
+Batch 6: a generated launch kit is marketing material, not a published
+campaign and not proof of distribution. The payload says so explicitly and
+carries the per-channel strategy + attribution URLs.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from avc.agents import GrowthKit, ProductSpec
+from avc.marketing.channel_strategy import build_channel_strategy, strategy_to_metadata
 
 
 def _slugify(value: str) -> str:
@@ -32,6 +38,7 @@ def build_launch_kit(
     growth_kit: GrowthKit | None = None,
     spec: ProductSpec | None = None,
     demo_limits: list[str] | None = None,
+    venture_id: str = "",
 ) -> Path:
     """Build and write ``launch_kit.json`` for Product Hunt, Show HN, Reddit, and outreach."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +53,18 @@ def build_launch_kit(
     cap_bullets = "\n".join(f"- {c}" for c in capabilities) if capabilities else f"- {thesis}"
     limit_note = "; ".join(limits[:3]) if limits else "Sample dataset and capped exports in the free browser demo."
 
+    strategy = build_channel_strategy(
+        venture_id=venture_id, title=title, thesis=thesis,
+        landing_url=landing_url, checkout_url=checkout_url,
+        buyer=(spec.buyer or spec.target_audience) if spec else "",
+        distribution_channel=spec.distribution_channel if spec else "",
+        keywords=keywords,
+    )
     payload: dict[str, Any] = {
+        "status": "generated_not_published",
+        "distribution_claim": "none: generated material only; no campaign "
+                              "has been published and no channel is verified",
+        "channel_strategy": strategy_to_metadata(strategy),
         "title": title,
         "slug": slug,
         "landing_url": landing_url,

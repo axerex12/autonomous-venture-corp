@@ -1465,20 +1465,36 @@ class GrowthAgent:
         thesis: str,
         current_headline: str,
         current_price_cents: int,
-        visits: int,
+        visits: int | None,
         revenue_cents: int,
+        checkout_clicks: int | None = None,
+        checkout_price_cents: int | None = None,
     ) -> CROExperimentProposal:
+        # Batch 6: a proposed price is a hypothesis only. It never goes
+        # live by rewriting the landing page; it needs a provisioned,
+        # verified checkout at that exact price plus allocation and
+        # variant funnel capture, and enough traffic to conclude.
         with llm_task_role(self.llm, "growth"):
             return self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.GROWTH],
                 prompt=(
                     "Propose a conversion-rate optimization (CRO) test for this launched product with low conversion.\n"
+                    "The displayed price must always equal the checkout price: a new price "
+                    "is only a proposal and will not go live until a checkout product at "
+                    "that exact price is provisioned and verified. Prefer copy/headline "
+                    "improvements at the current price when traffic is low or unknown.\n"
                     + _model_fields(
                         Title=title,
                         Thesis=thesis,
                         CurrentHeadline=current_headline,
                         CurrentPriceCents=str(current_price_cents),
-                        Visits=str(visits),
+                        CheckoutPriceCents=(
+                            str(checkout_price_cents)
+                            if checkout_price_cents is not None else "unknown"),
+                        Visits30d=str(visits) if visits is not None else "unknown",
+                        CheckoutClicks30d=(
+                            str(checkout_clicks)
+                            if checkout_clicks is not None else "unknown"),
                         RevenueCents=str(revenue_cents),
                     )
                 ),
