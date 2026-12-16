@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     probe_gate_enabled: bool = Field(default=True, validation_alias="AVC_PROBE_GATE_ENABLED")
     probe_min_qualified_sources: int = Field(default=1, ge=1, validation_alias="AVC_PROBE_MIN_QUALIFIED_SOURCES")
     probe_waitlist_target: int = Field(default=5, ge=1, validation_alias="AVC_PROBE_WAITLIST_TARGET")
+    # Probe landing-page stage: a probing opportunity gets a static waitlist page under
+    # docs/probes/<slug>/ (copy grounded in its stored evidence quotes, capture via the
+    # existing AVC_EMAIL_CAPTURE_ENDPOINT). On by default like the probe gate; without a
+    # capture endpoint no page is generated. Never builds, charges or launches by itself.
+    probe_page_enabled: bool = Field(default=True, validation_alias="AVC_PROBE_PAGE_ENABLED")
     gate_bank_evidence: bool = Field(default=True, validation_alias="AVC_GATE_BANK_EVIDENCE")
     gate_infra_failures_count: bool = Field(default=False, validation_alias="AVC_GATE_INFRA_FAILURES_COUNT")
     # Advisory when set false: a verified competitor is recorded as confidence, but its absence no
@@ -88,6 +93,14 @@ class Settings(BaseSettings):
     # the owner should make explicitly via AVC_GATE_COMPETITOR_REQUIRED=false.
     gate_competitor_required: bool = Field(default=True, validation_alias="AVC_GATE_COMPETITOR_REQUIRED")
     gate_max_demand_postponements: int = Field(default=5, ge=1, validation_alias="AVC_GATE_MAX_DEMAND_POSTPONEMENTS")
+    # vNext Batch 1: commercial-intent level recorded on every gate record; hard-requiring an
+    # active-search/spend/commitment signal for a BUILD (probe still allowed) is owner policy,
+    # off by default like the competitor flip, enabled via AVC_GATE_COMMERCIAL_REQUIRED=true.
+    gate_commercial_required: bool = Field(default=False, validation_alias="AVC_GATE_COMMERCIAL_REQUIRED")
+    # vNext Batch 2 probe lifecycle thresholds.
+    probe_window_days: int = Field(default=14, ge=1, validation_alias="AVC_PROBE_WINDOW_DAYS")
+    probe_min_visits_for_verdict: int = Field(default=50, ge=0, validation_alias="AVC_PROBE_MIN_VISITS_FOR_VERDICT")
+    probe_commitment_target: int = Field(default=1, ge=1, validation_alias="AVC_PROBE_COMMITMENT_TARGET")
     # Research upgrade (2026-12-16): corroboration is the bottleneck, fetching is plain HTTP (no LLM
     # tokens), so breadth grows deterministically while prompt size stays capped. Code defaults preserve
     # pre-upgrade behaviour for tests/local runs; .env.example and the sprint workflow ship the wider

@@ -53,6 +53,8 @@ from avc.llm import (
     llm_visual_attachments,
 )
 from avc.prescreen import LocalPrescreenJudge, find_local_provider
+from avc.probe_lifecycle import evaluate_probe
+from avc.probe_page import ensure_probe_pages
 from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
     AgentEvent,
@@ -331,6 +333,7 @@ class BoardroomOrchestrator:
         # Dry-run guard: nothing leaves the machine; skipped actions are reported per sprint. Watch mode (local
         # backend only) lets the owner's Telegram messages and commands through; everything else stays a dry-run.
         self._dry_run_actions: List[str] = []
+        self._probe_page_notes: List[str] = []
         if settings.dry_run and not settings.watch_mode:
             telegram.dry_run = True
 
@@ -1498,6 +1501,10 @@ class BoardroomOrchestrator:
                     evidence = {**evidence, "banked_pain_quotes": merged}
             if probe is not None:
                 evidence = {**evidence, "probe": probe}
+            # vNext Batch 2: probe page/events/decision survive evidence replacement
+            for key in ("probe_page", "probe_events", "probe_decision", "probe_lifecycle"):
+                if key not in evidence and isinstance(opp.evidence, dict) and key in opp.evidence:
+                    evidence = {**evidence, key: opp.evidence[key]}
             opp.evidence = evidence
         max_postponements = getattr(self.settings, "gate_max_demand_postponements", MAX_POSTPONEMENTS)
         counted = demand_postponement_count(
@@ -1511,6 +1518,64 @@ class BoardroomOrchestrator:
         opp.updated_at = utc_now()
         self.state_store.upsert_opportunity(opp)
         return opp
+
+    def _run_probe_page_stage(self, sprint: Optional[SprintMeeting] = None) -> List[str]:
+        """Publish waitlist pages for probing opportunities that have none yet.
+
+        Runs at sprint start (opportunities that entered probing earlier) and again
+        after the decision executes (one that entered probing this sprint). A page is
+        evidence-grounded copy plus the existing email-capture form; it never builds,
+        charges or launches. Dry-run writes only inside the isolated sandbox docs/
+        tree: an unsandboxed dry-run records what it would publish and writes nothing.
+        """
+        if not getattr(self.settings, "probe_page_enabled", True):
+            return []
+        opps = [o for o in self.state_store.load_opportunities() if o.status == "probing"]
+        if not opps:
+            return []
+        if self.settings.dry_run and self.settings.dry_run_sandbox is None:
+            notes = [f"Publish probe waitlist page for {o.title!r} to GitHub Pages (docs/probes/)"
+                     for o in opps
+                     if not ((o.evidence or {}).get("probe_page") or {}).get("path")]
+            self._dry_run_actions.extend(notes)
+            return notes
+        changes = ensure_probe_pages(
+            opps,
+            enabled=True,
+            docs_dir=self.state_store.docs_dir,
+            email_capture_endpoint=self.settings.email_capture_endpoint,
+            waitlist_target=getattr(self.settings, "probe_waitlist_target", 5),
+            github_repo_slug=self.settings.github_repo_slug,
+            storefront_base_url=self.settings.storefront_base_url,
+            allow_synthetic=isinstance(self.llm, MockLLMClient),
+        )
+        # lifecycle evaluation for every probing opp (also those with an existing page)
+        for opp in opps:
+            lifecycle = evaluate_probe(
+                opp.evidence or {},
+                waitlist_target=getattr(self.settings, "probe_waitlist_target", 5),
+                commitment_target=getattr(self.settings, "probe_commitment_target", 1),
+                min_visits_for_verdict=getattr(self.settings, "probe_min_visits_for_verdict", 50),
+                window_days=getattr(self.settings, "probe_window_days", 14))
+            if (opp.evidence or {}).get("probe_lifecycle") != lifecycle:
+                opp.evidence = {**(opp.evidence or {}), "probe_lifecycle": lifecycle}
+                opp.updated_at = utc_now()
+                self.state_store.upsert_opportunity(opp)
+        notes: List[str] = []
+        for opp, note in changes:
+            opp.updated_at = utc_now()
+            self.state_store.upsert_opportunity(opp)
+            notes.append(note)
+            logger.info("Probe page stage: %s", note)
+            if sprint is not None:
+                self._emit_event(
+                    sprint, actor_role="GROWTH", kind="publish", bubble_type="speech",
+                    room="whiteboard", mood="celebrating",
+                    title=f"Probe page: {opp.title}", text=note,
+                    detail=str(((opp.evidence or {}).get("probe_page") or {}).get("url") or ""),
+                )
+        self._probe_page_notes.extend(notes)
+        return notes
 
     def _mark_opportunity_launched(self, venture: VentureRecord) -> None:
         opps = [o for o in self.state_store.load_opportunities() if o.status in ("postponed", "probing")]
@@ -1665,6 +1730,7 @@ class BoardroomOrchestrator:
         sprint = SprintMeeting(sprint_id=sprint_id)
         getattr(self.llm, "set_deadline", lambda d: None)(Deadline(self.settings.sprint_deadline_seconds))
         self._dry_run_actions = []
+        self._probe_page_notes = []
         self.telegram.suppressed.clear()
         logger.info("Starting sprint %s (dry_run=%s)", sprint_id, self.settings.dry_run)
         self._emit_event(
@@ -1699,6 +1765,12 @@ class BoardroomOrchestrator:
             self.state_store.save_sprint(sprint)
             self._export_dashboard()
             return sprint
+
+        # 1b. Probe pages for opportunities already probing (cheap, deterministic, no LLM)
+        try:
+            self._run_probe_page_stage(sprint)
+        except Exception as exc:  # noqa: BLE001 - a probe-page bug must never block the sprint
+            logger.warning("Probe page stage failed (continuing): %s", exc)
 
         # 2. Sync revenue from live publishers & consume any completed Colab deep-think bursts
         before_expense_cents = self.treasury.total_expense_cents()
@@ -2061,6 +2133,11 @@ class BoardroomOrchestrator:
                 if roster_notes:
                     sprint.outcome_summary += f" | Roster: {'; '.join(roster_notes)}"
 
+            try:
+                self._run_probe_page_stage(sprint)
+            except Exception as exc:  # noqa: BLE001 - as above, never block the sprint
+                logger.warning("Probe page stage failed (continuing): %s", exc)
+
             active_names = [s.name for s in self.scaler.load().specialists if s.active]
             self.scaler.record_sprint_participation(active_names, sprint_id)
 
@@ -2083,6 +2160,11 @@ class BoardroomOrchestrator:
             sprint.outcome_summary = f"Sprint error: {exc}"
             logger.exception("Sprint %s failed: %s", sprint_id, exc)
 
+        if self._probe_page_notes:
+            probe_note = "Probe pages: " + "; ".join(dict.fromkeys(self._probe_page_notes))
+            if probe_note not in sprint.outcome_summary:
+                sprint.outcome_summary = (f"{sprint.outcome_summary} | {probe_note}"
+                                          if sprint.outcome_summary else probe_note)
         sprint.llm_calls_used = self.llm.calls_made_in_run
         sprint.model_usage = dict(getattr(self.llm, "model_usage", {}))
         sprint.provider_failures = list(getattr(self.llm, "provider_failures", []))
@@ -2359,7 +2441,15 @@ class BoardroomOrchestrator:
                         or spec_obj.promised_capabilities
                         or []
                     )
+                    from avc.agents import spec_blocking_gaps
+                    blocking = spec_blocking_gaps(spec_obj, promised_caps)
                     note = self.qa_critic.review_spec(spec_obj, promised_caps, venture.thesis)
+                    blocking += list(note.blocking_gaps) + ([] if note.approved else ["spec review not approved"])
+                    if blocking:
+                        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
+                        venture.metadata["spec_blocking_gaps"] = blocking
+                        self.state_store.upsert_venture(venture)
+                        return False, venture, venture.qa_feedback
                     if note.gaps or note.implementation_guidance:
                         eff_pb += "\n\n" + fence_untrusted(
                             "cross-model spec review",
@@ -2937,6 +3027,7 @@ class BoardroomOrchestrator:
                 competitor_required=getattr(self.settings, "gate_competitor_required", True),
                 banked_quotes=banked,
                 qualify_below_build_minimum=getattr(self.settings, "probe_gate_enabled", False),
+                commercial_required=getattr(self.settings, "gate_commercial_required", False),
             )
             if prescreen is not None and prescreen.audit:
                 evidence["prescreen_audit"] = prescreen.audit
