@@ -178,7 +178,7 @@ def test_verify_payload_counts_and_stripe_explicit():
 
 
 def test_unpark_month_to_one_time_fix_through_finders(tmp_path):
-    from tests.test_vnext_batch5_review_fixes import _approved_micro, _orch
+    from test_vnext_batch5_review_fixes import _approved_micro, _orch
     orch, store = _orch(tmp_path)
     venture = _approved_micro(orch, store, billing="month")
     venture.status = VentureStatus.QA_REVIEW

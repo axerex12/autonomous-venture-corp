@@ -33,7 +33,7 @@ from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
 from avc.ventures.digital_product import StripePublisher
 from avc.ventures.polar import PolarPublisher
-from tests.test_vnext_batch6_growth import _live_experiment, _orch, _propose, _venture
+from test_vnext_batch6_growth import _live_experiment, _orch, _propose, _venture
 
 
 def _start_live(orch, store, tmp_path, price=2900):
@@ -168,7 +168,7 @@ def test_rollback_control_mismatch_adopts_checkout_price(tmp_path):
 
 
 def test_publish_checkout_mismatch_parks_not_crashes(tmp_path):
-    from tests.test_vnext_batch5_review_fixes import _approved_micro, _orch as orch5
+    from test_vnext_batch5_review_fixes import _approved_micro, _orch as orch5
     orch, store = orch5(tmp_path)
     venture = _approved_micro(orch, store, billing="one_time")
     venture.status = VentureStatus.QA_REVIEW
