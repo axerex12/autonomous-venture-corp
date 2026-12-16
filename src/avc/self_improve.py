@@ -13,6 +13,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 import httpx
 
 from avc.agents import BuilderAgent
+from avc.llm import SprintDeadlineExceeded
 from avc.models import SelfImprovementRecord
 from avc.playbook import PlaybookManager
 from avc.state import StateStore
@@ -248,6 +249,8 @@ class SelfImprovementEngine:
                 target_files=target_files,
                 playbook_text=playbook_text,
             )
+        except SprintDeadlineExceeded:
+            raise  # incl. LocalLLMUnavailable: sprint-stopping semantics preserved
         except Exception as exc:  # noqa: BLE001 - optional stage: pool exhaustion must not kill the sprint
             logger.warning("Self-improvement %s design failed (continuing sprint): %s", imp_id, exc)
             record = SelfImprovementRecord(
@@ -371,6 +374,8 @@ class SelfImprovementEngine:
                             current_files=current_files,
                             test_output=last_output[-2500:],
                         )
+                    except SprintDeadlineExceeded:
+                        raise
                     except Exception as exc:  # noqa: BLE001 - optional repair: fail soft, discard cleanly below
                         logger.warning("Self-improvement %s repair LLM failed: %s", imp_id, exc)
                         last_output = f"{last_output}\nRepair LLM unavailable: {exc}"

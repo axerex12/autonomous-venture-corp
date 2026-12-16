@@ -896,6 +896,8 @@ class BoardroomOrchestrator:
             t0 = time.perf_counter()
             try:
                 res = SpecialistExecutor(spec, self.llm).execute_stage(stage, task_context)
+            except (LocalLLMUnavailable, SprintDeadlineExceeded, BudgetExceededError):
+                raise  # sprint-stopping signals keep their semantics
             except Exception as exc:  # noqa: BLE001 - specialists are optional garnish, never sprint-critical
                 logger.warning("Specialist %s (%s) failed (continuing): %s", spec.name, stage.value, exc)
                 continue
@@ -4648,6 +4650,8 @@ class BoardroomOrchestrator:
                     target_files=decision.improve_target_files,
                     playbook_text=si_playbook,
                 )
+            except (LocalLLMUnavailable, SprintDeadlineExceeded, BudgetExceededError):
+                raise
             except Exception as exc:  # noqa: BLE001 - optional stage must never kill sprint/state commit
                 logger.warning("Self-improvement failed (continuing sprint): %s", exc)
                 return f"Self-improvement skipped (optional stage failed: {exc}); sprint continues."
