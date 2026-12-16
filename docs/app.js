@@ -1236,8 +1236,9 @@ function startNextSprintTimer() {
     }
   }
 
-  // Sprints run every 3 hours (00, 03, 06, 09, 12, 15, 18, 21 Europe/Helsinki).
-  const SLOT_HOURS = 3;
+  // Sprints run every 4 hours at :01 (00:01, 04:01, ... Europe/Helsinki).
+  const SLOT_HOURS = 4;
+  const SLOT_MINUTE = 1;
   const SLOT_TIME_ZONE = "Europe/Helsinki";
   const pcHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: SLOT_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
   const slotClockFormat = new Intl.DateTimeFormat("en-GB", {
@@ -1251,7 +1252,8 @@ function startNextSprintTimer() {
     // the zone is a whole number of hours from UTC, so its minutes are UTC minutes
     const pcHour = Number(pcHourFormat.format(now));
     const intoSlotMs =
-      ((pcHour % SLOT_HOURS) * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) * 1000 + now.getUTCMilliseconds();
+      ((pcHour % SLOT_HOURS) * 3600 + (now.getUTCMinutes() - SLOT_MINUTE) * 60 + now.getUTCSeconds()) * 1000 +
+      now.getUTCMilliseconds();
     const lastSlotMs = now.getTime() - intoSlotMs;
     return { lastSlotMs, nextSlotMs: lastSlotMs + SLOT_HOURS * 3600 * 1000 };
   }
@@ -1319,7 +1321,7 @@ function startNextSprintTimer() {
     if (timerEl) timerEl.textContent = countdown;
     if (stateEl) stateEl.className = "badge hidden";
     if (slotNoteEl) {
-      slotNoteEl.textContent = `Next slot at ${nextSlotLabel} Helsinki (every 3 hours)`;
+      slotNoteEl.textContent = `Next slot at ${nextSlotLabel} Helsinki (every 4 hours)`;
     }
   }
 
