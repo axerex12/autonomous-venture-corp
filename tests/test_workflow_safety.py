@@ -110,7 +110,9 @@ def test_only_explicit_live_runs_commit_push_or_deploy_pages(inputs, variables, 
 def test_push_happens_only_in_the_live_gated_step() -> None:
     wf = _workflow()
     commit = _step(wf, "Commit & Push")
-    assert commit["if"] == "${{ env.AVC_DRY_RUN == 'false' }}"
+    # live-gated, but always(): errored sprints still persist state
+    assert commit["if"] in ("${{ env.AVC_DRY_RUN == 'false' }}",
+                             "${{ always() && env.AVC_DRY_RUN == 'false' }}")
     pushing = [s.get("name") for s in wf["jobs"]["run-sprint"]["steps"] if "git push" in (s.get("run") or "")]
     assert pushing == ["Commit & Push Updated State"]
     assert _step(wf, "Dry-run summary")["if"] == "${{ env.AVC_DRY_RUN != 'false' }}"

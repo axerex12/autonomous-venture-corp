@@ -241,12 +241,21 @@ class SelfImprovementEngine:
         imp_id = f"imp_{uuid.uuid4().hex[:8]}"
         branch_name = f"avc/self-improve-{imp_id[4:]}"
 
-        proposal = self.builder.design_self_improvement(
-            title=title,
-            goal=goal,
-            target_files=target_files,
-            playbook_text=playbook_text,
-        )
+        try:
+            proposal = self.builder.design_self_improvement(
+                title=title,
+                goal=goal,
+                target_files=target_files,
+                playbook_text=playbook_text,
+            )
+        except Exception as exc:  # noqa: BLE001 - optional stage: pool exhaustion must not kill the sprint
+            logger.warning("Self-improvement %s design failed (continuing sprint): %s", imp_id, exc)
+            record = SelfImprovementRecord(
+                improvement_id=imp_id, title=title, goal=goal,
+                status="failed_llm", error_summary=f"design LLM unavailable: {exc}"[:500],
+            )
+            self.state_store.upsert_self_improvement(record)
+            return record
 
         safe, safety_errors = validate_proposed_files(self.repo_root, proposal.files)
         if not safe:
@@ -355,12 +364,17 @@ class SelfImprovementEngine:
                         attempt + 1,
                         repair_passes,
                     )
-                    repaired = self.builder.repair_self_improvement(
-                        title=title,
-                        goal=goal,
-                        current_files=current_files,
-                        test_output=last_output[-2500:],
-                    )
+                    try:
+                        repaired = self.builder.repair_self_improvement(
+                            title=title,
+                            goal=goal,
+                            current_files=current_files,
+                            test_output=last_output[-2500:],
+                        )
+                    except Exception as exc:  # noqa: BLE001 - optional repair: fail soft, discard cleanly below
+                        logger.warning("Self-improvement %s repair LLM failed: %s", imp_id, exc)
+                        last_output = f"{last_output}\nRepair LLM unavailable: {exc}"
+                        break
                     current_files = dict(repaired.files)
 
             # Exhausted repair passes: discard cleanly

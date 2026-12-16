@@ -894,7 +894,11 @@ class BoardroomOrchestrator:
         names: List[str] = []
         for spec in matching:
             t0 = time.perf_counter()
-            res = SpecialistExecutor(spec, self.llm).execute_stage(stage, task_context)
+            try:
+                res = SpecialistExecutor(spec, self.llm).execute_stage(stage, task_context)
+            except Exception as exc:  # noqa: BLE001 - specialists are optional garnish, never sprint-critical
+                logger.warning("Specialist %s (%s) failed (continuing): %s", spec.name, stage.value, exc)
+                continue
             dt_ms = int((time.perf_counter() - t0) * 1000)
             names.append(spec.name)
             checklist_txt = "; ".join(res.checklist[:4]) if res.checklist else ""
@@ -4515,6 +4519,33 @@ class BoardroomOrchestrator:
                 f"back to control ${control.price_cents / 100:.2f}."
                 + (f" {note}" if note else ""))
 
+
+    def _probe_failure_guard(self, decision: BoardroomDecision) -> Optional[str]:
+        """No-data probe != failed probe. CEO verdicts declaring a probing
+        opportunity failed/killed/rejected are refused (inconclusive) unless
+        measured visit data at/above the verdict threshold exists."""
+        text = " ".join(str(x or "") for x in (
+            decision.title, decision.improve_title, decision.improve_goal,
+            decision.rationale, decision.target_venture_id)).lower()
+        if "probe" not in text and not (decision.target_venture_id or "").startswith("opp_"):
+            return None
+        if not any(w in text for w in ("fail", "kill", "reject", "dead", "no demand", "no-demand")):
+            return None
+        min_visits = int(getattr(self.settings, "probe_min_visits_for_verdict", 50) or 50)
+        for opp in self.state_store.load_opportunities():
+            if opp.status != "probing":
+                continue
+            if opp.opportunity_id not in text and opp.title.lower() not in text:
+                continue
+            summary = (opp.evidence or {}).get("probe_summary") or {}
+            visits = summary.get("visits")
+            if visits is None or not isinstance(visits, (int, float)) or visits < min_visits:
+                return (
+                    f"Probe verdict refused for {opp.title!r}: visits={visits!r} "
+                    f"(need >={min_visits} measured) — inconclusive, not failure. "
+                    "Probe keeps running; no-data never proves no-demand.")
+        return None
+
     def _execute_decision(
         self,
         decision: BoardroomDecision,
@@ -4524,6 +4555,10 @@ class BoardroomOrchestrator:
         brief: Optional[ResearchBrief] = None,
         research: Optional[LiveMarketDigest] = None,
     ) -> str:
+        guard = self._probe_failure_guard(decision)
+        if guard:
+            logger.warning(guard)
+            return guard
         if decision.action == "hold_and_monitor":
             return f"Held position: {decision.rationale}"
 
@@ -4606,12 +4641,16 @@ class BoardroomOrchestrator:
                 title=f"Self-Improve: {decision.improve_title or decision.title}",
                 text=decision.improve_goal or decision.rationale or "Upgrading company tooling.",
             )
-            rec = self.self_improve_engine.run_improvement(
-                title=decision.improve_title or decision.title or "Autonomous Tool Upgrade",
-                goal=decision.improve_goal or decision.rationale or "Add missing capability with tests.",
-                target_files=decision.improve_target_files,
-                playbook_text=si_playbook,
-            )
+            try:
+                rec = self.self_improve_engine.run_improvement(
+                    title=decision.improve_title or decision.title or "Autonomous Tool Upgrade",
+                    goal=decision.improve_goal or decision.rationale or "Add missing capability with tests.",
+                    target_files=decision.improve_target_files,
+                    playbook_text=si_playbook,
+                )
+            except Exception as exc:  # noqa: BLE001 - optional stage must never kill sprint/state commit
+                logger.warning("Self-improvement failed (continuing sprint): %s", exc)
+                return f"Self-improvement skipped (optional stage failed: {exc}); sprint continues."
             if rec.status in ("pr_opened", "dry_run_passed"):
                 pr_info = f" -> {rec.pr_url}" if rec.pr_url else f" (branch {rec.branch_name})"
                 return f"Self-improvement {rec.status}: {rec.title}{pr_info}"

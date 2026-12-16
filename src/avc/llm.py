@@ -2992,10 +2992,13 @@ class MultiProviderLLMClient:
         # down, try them earliest-cooldown-expiry first (least-recently-failed in effect).
         candidates = [p for p in pool if id(p) not in self._exhausted_ids]
         healthy = [p for p in candidates if not self._in_cooldown(p)]
-        if healthy:
-            pool = healthy
-        elif candidates:
-            pool = sorted(candidates, key=lambda p: self._cooldown_until(p) or self._clock())
+        cooling = sorted(
+            (p for p in candidates if self._in_cooldown(p)),
+            key=lambda p: self._cooldown_until(p) or self._clock())
+        # Cooled providers are last resort, not excluded: if every healthy
+        # provider fails (2026-12-16 sprint: Gemini in cooldown, rest 429),
+        # a cooling provider beats a dead sprint.
+        pool = healthy + cooling if healthy else cooling
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:

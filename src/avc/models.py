@@ -603,7 +603,7 @@ class SelfImprovementRecord(BaseModel):
     title: str
     goal: str
     branch_name: str = ""
-    status: Literal["pr_opened", "dry_run_passed", "rejected_safety", "failed_tests"]
+    status: Literal["pr_opened", "dry_run_passed", "rejected_safety", "failed_tests", "failed_llm"]
     files_changed: List[str] = Field(default_factory=list)
     pr_url: str = ""
     repair_passes: int = 0
