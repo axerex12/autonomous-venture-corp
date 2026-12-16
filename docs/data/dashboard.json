@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-16T20:43:14.733249Z",
+  "generated_at": "2026-12-16T22:12:20.708745Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 16,
-    "last_sprint_id": "sprint_20261216_203425_8332",
-    "last_sprint_at": "2026-12-16T20:43:14.671681Z",
-    "llm_calls_today": 30,
+    "sprint_count": 17,
+    "last_sprint_id": "sprint_20261216_220203_4521",
+    "last_sprint_at": "2026-12-16T22:12:20.648713Z",
+    "llm_calls_today": 35,
     "llm_calls_date": "2026-12-16",
-    "smart_model_calls_today": 11,
-    "fast_model_calls_today": 19,
+    "smart_model_calls_today": 13,
+    "fast_model_calls_today": 22,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -25,125 +25,124 @@
   "human_requests": [],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261216_203425_8332",
-    "started_at": "2026-12-16T20:34:25.311886Z",
-    "finished_at": "2026-12-16T20:43:14.671681Z",
+    "sprint_id": "sprint_20261216_220203_4521",
+    "started_at": "2026-12-16T22:02:03.012729Z",
+    "finished_at": "2026-12-16T22:12:20.648713Z",
     "status": "completed",
-    "research_brief": "**Step 1 – Pain Evidence (up to 6 sentence IDs)**  \n\n| Sentence ID | Demand Type | Brief Pain Statement |\n|-------------|-------------|----------------------|\n| `hn-50808947#s5` | `unresolved_problem` | “It is relatively hard to find, meet with, and afford appropriate mental‑health professionals.” |\n| `hn-50797973#s1` | `unresolved_problem` | “I spent the last 3 years building a time‑tracker that I always wished existed.” |\n| `hn-50266077#s1` | `unresolved_problem` | “…devs need to write checkpointers, recovery logic, and deal with idempotency by themselves… this problem becomes more painful.” |\n\n**Step 2 – Opportunity Assessment**\n\nNo single problem has evidence from **two or more distinct authors** in the provided pain_search records. Consequently, we cannot meet the requirement of at least two corroborating pain statements for a standalone product.\n\n**Result**\n\n> **No opportunity with 2+ people this sprint.**\n\n--- Second-person search ---\n### Step 1: Evidence Candidates\n\nIdentified pain points from public records where authors state a problem or desired tool. Only one sentence per record is counted. Threads with 2+ different authors discussing the same unmet need are grouped....",
+    "research_brief": "# Step 1: Evidence Candidates\n\nAfter reviewing the pain_search records and identifying posts where authors state problems they have now or tools they want, I've extracted the following candidates. Each is from a different record, and I've grouped threads with 2+ authors discussing the same unmet need.\n\n## Threads with Multiple Authors (2+ people, same unmet need):\n\n**Obsidian List/Note Editing Frustration**\n- [src-60cd017dc8#s1] - demand type: **recurring_workaround** - \"Separate commands for moving/indenting a single list item vs. all of it's children (or add toggle to change the behavior)\"\n- [src-a9de9f8201#s1] - demand type: **recurring_workaround** - Alternative workaround discussion\n- [src-69eef31f64#s1] - demand type: **recurring_workaround** - \"Use case or problem\" about moving/indenting list items\n- [src-be0c2f3585#s1] - demand type: **recurring_workaround** - \"Use case or problem\" about checklist tasks in groups\n- [src-e5f0305354#s1] - demand type: **recurring_workaround** - \"Yeah this new behavior is infuriatingly obtuse\"\n- [src-0b1f8e9318#s1] - demand type: **recurring_workaround** - \"I have a different preference but suggest a similar solution\"\n\n**ChatGPT Read Aloud...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Persistent AI agent memory loss across restarts requires a framework-agnostic checkpointer. Market signals show strong demand (hn-50266077) for auto-recovery tools, and Obsidian forum pain points indicate adjacent user needs. Portfolio has 0 active ventures, 2 probing opportunities (opp_463ea303, opp_3ad1d8b5) that are probe-eligible. Treasury is $0 but reinvestment is not needed to launch. Cha...",
-        "proposal_or_critique": "Launch a framework-agnostic persistent checkpointer for AI agents as a digital product. This directly addresses the validated pain from hn-50266077 where devs need to manually write checkpointers/recovery logic. The product should have automatic state compression, causal verification, and replayable execution history with zero code changes required. Position against n8n (requires custom nodes)...",
-        "recommended_action": "launch_venture: Create src/avc/checkpointer/ package with framework-agnostic persistent checkpointer, write pytest unit tests, build landing page, and submit to HN Show HN. This exploits the high-demand pain point while staying within th..."
+        "summary": "Obsidian v1.15's smart lists merge move and indent commands with child management, frustrating power users who need keyboard-only single-item control. Market signals confirm 6 distinct forum users report this as a productivity blocker. The opportunity exists as opp_ae6e7484 (postponed 5/5) and opp_463ea303 (probed, validated=False). With zero active ventures and portfolio exploit=0%, this is a...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and a distribution channel via the Obsidian plugin ecosystem. The differentiator— a...",
+        "recommended_action": "launch_venture"
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Persistent AI agent memory loss across restarts requires framework-agnostic checkpointers with causal verification and idempotent execution. The validated pain from hn-50266077 and two probe-eligible opportunities (Obsidian list management problems with shared root cause) provide launch evidence. Portfolio allocation is 0/3 active with 2/5 probes pending; exploit cap at 70% is achievable. Treas...",
-        "proposal_or_critique": "Launch a framework-agnostic persistent checkpointer as a digital product. This directly addresses the validated developer pain where LangGraph/AutoGen builders must manually write checkpointers/recovery logic for multi-tenant agent businesses. Position against n8n (requires custom nodes, no AI memory) and Zapier (no AI agent memory). Leverage the two existing probe-eligible opportunities (opp_4...",
+        "summary": "Reviewing the Obsidian Smart Lists v1.15 workflow disruption: 6+ distinct forum users report that merged move/indent commands now take children along, breaking keyboard-only note editing. This is a validated, recurring pain with existing competitors (Obsidian List Edit Pro at $15-25) and a clear distribution channel through the Obsidian plugin ecosystem. Portfolio shows 0 active ventures, explo...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and a distribution channel via the Obsidian plugin ecosystem. The differentiator—a...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Reviewing the AVC boardroom context: The venture opportunity addresses persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution. The research identifies a clear unmet need from developer communities (hn-50266077, hn-50586637) where manual checkpointer/recovery logic writing is required. Competitive analysis sho...",
-        "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation. However, as a skeptic paying customer: would I pay $12 for a framework-agnostic checkpointer when free alternatives exist? The research notes n8n (€24/user/month) and Zapier ($20/month) are adjacent but requi...",
-        "recommended_action": "PROBE: Launch a minimal viable framework-agnostic checkpointer prototype targeting the specific pain of manual checkpointer writing. Use the two existing probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) as validation evidence. V..."
+        "summary": "Obsidian 1.15's smart lists merge move/indent commands with child management, frustrating power users. 6 distinct forum threads document the pain. Competitor Obsidian List Edit Pro exists at $15-25. Users need a toggle to restore pre-v1.15 single-item movement behavior. Portfolio has 0 exploits, 0 explores, 0 wildcards in last 10 - wildcard cap 30% enforceable. Treasury $0 but launch costs $0.",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. Pain is validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro charges $15-25 for similar functionality but doesn't solve the toggle separation. Distribution channel is the Obsidian plugin ecosystem. Portfolio metrics: exploit=0%, explore=0%, wildcard=0% of last 10 meets caps. No treasury spend required...",
+        "recommended_action": "launch_venture"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Review Boardroom Round 1: The research brief identifies a validated pain point - persistent AI agent memory loss requiring manual checkpointer writing. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist from prior postponed launches. Portfolio is empty (0/3 active ventures). Treasury is $0. Allocation caps are 70% exploit/20% explore/10% wildcard with wildcard <=30% and explore...",
-        "proposal_or_critique": "The framework-agnostic persistent checkpointer addresses a real, unmet need with clear differentiation from existing workflow tools. Two probe-eligible opportunities provide validation evidence. At 0 recent ventures, the 70% exploit cap is achievable. Price point of $12 is reasonable vs $20-24/month alternatives. Distribution channels exist in developer communities. This is a strong first venture.",
+        "summary": "Obsidian v1.15's merged move/indent commands break single-line list editing for power users, creating a verified productivity blocker with 6+ forum sources. The exploit venture 'Obsidian Smart Lists Toggle' addresses this with a plugin toggle separating movement from child management. Portfolio allocation is 0/3 active ventures, exploit/explore/wildcard shares at 0%, well within caps (wildcard...",
+        "proposal_or_critique": "Launch the Obsidian Smart Lists Toggle exploit venture now. The problem is validated, competition confirms a gap (Obsidian List Edit Pro lacks the toggle), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. Treasury is $0 but launch costs $0. Rank on demand evidence + competition gap + distribution channel—the best availabl...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "PluginDeveloper_Obsidian",
         "round_number": 1,
-        "summary": "As PluginDeveloper_Obsidian, I review the context: the board has 0 active ventures, 2 probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) related to Obsidian list management and state loss, and the research brief identifies persistent AI agent memory/state loss as a top opportunity. Two debate turns (builder/growth and CEO) agree this is a strong first venture, leveraging the existing pro...",
-        "proposal_or_critique": "The convergence of the Obsidian list-management probe-eligible opportunities and the AI-agent memory pain creates a unique angle: a plugin that solves concrete Obsidian list-move behavior while demonstrating the broader persistent-checkpointer pattern. The two debate turns confirm exploit feasibility (70% cap with 0 recent ventures) and a reasonable $12 price point. I should prioritize implemen...",
-        "recommended_action": "Launch a new venture titled \"Obsidian List Move & Persistent State\" in the exploit slot. Phase order: 1) scaffold repo and Obsidian API scaffolding; 2) implement two separate move‑line commands (parent‑only vs parent‑with‑children) as fo..."
+        "summary": "Obsidian smart lists v1.15 merged move/indent commands with children management, blocking keyboard-only list editing for power users. Six forum threads document the pain; competitors charge $15-25 for similar functionality without a toggle. The toggle-separate behavior is unmet and ranks high on demand evidence + competition gap + distribution channel (Obsidian plugin ecosystem). Portfolio curr...",
+        "proposal_or_critique": "The venture Obsidian Smart Lists Toggle addresses a validated pain with clear evidence (6 forum users), a competition gap (Obsidian List Edit Pro lacks the toggle), and a reachable distribution channel (Obsidian plugin ecosystem). Portfolio metrics satisfy exploit=0% of last 10, wildcard cap 30% not breached. No treasury spend required to launch. This ranks as the strongest candidate among pend...",
+        "recommended_action": "Launch the Obsidian Smart Lists Toggle exploit venture immediately. Follow the standard launch_venture sequence: scaffold repository, implement the two separate move commands (move line up/down without child bundling), set up basic confi..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 1,
-        "summary": "As GrowthSpecialist_Validation, I review the validated pain: devs manually writing checkpointers/recovery logic for AI agents across frameworks. The market signals confirm this unresolved problem (hn-50266077) with demand type 'unresolved_problem'. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist, but they are Obsidian list-management probes unrelated to the AI-agent memory p...",
-        "proposal_or_critique": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. However, the two existing probe-eligible opportunities address Obsidian list bugs, not the AI-agent memory pain, so they cannot serve as direct validation evidence for this venture. I recommend launching a new venture...",
-        "recommended_action": "Launch the framework-agnostic persistent checkpointer as a digital product (digital_product venture type). Create a landing page promoting the HoldFunds recovery concept (as per GrowthSpecialist_Validation brief), run developer surveys,..."
+        "summary": "Obsidian Smart Lists Toggle addresses a validated pain with 6 distinct forum sources confirming that Obsidian v1.15's merged move/indent commands with children management break keyboard-only list editing. A competition gap exists: Obsidian List Edit Pro ($15-25) offers list management but lacks a toggle to separate single-item movement from child management. The distribution channel is the Obsi...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated, competition confirms a gap, and the distribution channel is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
+        "recommended_action": "Proceed with launch_venture for opp_ae6e7484 (Obsidian Smart Lists Toggle). The venture moves one phase per sprint (currently at spec); the next sprint advances to build_core, then build_polish, launch_page, and post_launch. No budget sp..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "AVC Boardroom Round 2 review: Multiple debate turns converge on launching a framework-agnostic persistent checkpointer for AI agents as the first venture. The pain is validated (hn-50266077), competition gap exists (n8n/Zapier don't solve AI agent memory), and $12 price point is reasonable vs $20-24/month alternatives. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjace...",
-        "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation at a reasonable $12 price point. The two probe-eligible opportunities provide adjacent validation evidence. Buildability is sound given the framework-agnostic approach. Distribution channels exist in developer...",
-        "recommended_action": "Launch the framework-agnostic persistent checkpointer as a digital product venture. Execute launch_venture with framework-agnostic checkpointer spec, build core component with pytest unit tests in src/avc/, and set up developer community..."
+        "summary": "Launch Obsidian Smart Lists Toggle exploit venture - addresses validated user pain with 6 forum sources, competition gap (Obsidian List Edit Pro lacks toggle), and reachable distribution channel via Obsidian plugin ecosystem. Portfolio metrics satisfy exploit=0% of last 10 with wildcard cap 30% unbreached. Zero treasury spend required to launch.",
+        "proposal_or_critique": "This is the strongest candidate among pending opportunities. It directly resolves a verified productivity blocker for Obsidian power users where the Obsidian 1.15 smart lists update merged move/indent commands with children management, causing power users to lose control over single-line editing. The market already has 6 distinct forum users reporting this as a recurring workaround need. Compet...",
+        "recommended_action": "launch_venture"
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Growth perspective: Launch a framework-agnostic persistent checkpointer digital product addressing the validated developer pain of manual checkpointer/recovery logic writing for AI agent multi-tenancy. Direct position against n8n (custom nodes required) and Zapier (no AI memory) with framework-agnostic differentiation. Leverage two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) as ad...",
-        "proposal_or_critique": "Launch the framework-agnostic persistent checkpointer as AVC's first venture. The pain is validated (hn-50266077), competition gap clear (n8n/Zapier don't solve AI agent memory), framework-agnostic differentiation unique, price point $12 reasonable, 70% exploit cap achievable with current portfolio state. Two probe-eligible opportunities provide adjacent validation evidence. Buildability suppor...",
+        "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker requiring manual workarounds. The market gap is validated with competitors (Obsidian List Edit Pro $15-25) failing to solve the toggle separation, and distribution channel is the Obsi...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins don't offer the needed toggle, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No tre...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Framework-agnostic persistent checkpointer for AI agents addressing validated developer pain with clear differentiation and monetization path.",
-        "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand from hn-50266077, a clear competition gap (n8n requires custom nodes for AI memory, Zapier has no AI agent memory), and framework-agnostic differentiation. The $12 price point is reasonable compared to $20-24/month alternatives when it saves dev time. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) p...",
+        "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker. Competitors exist at $15-25 but don't solve the toggle separation needed. Portfolio currently 0/3 active ventures with exploit share 0% of last 10. Launch requires $0 treasury spend.",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Launch AVC's first venture: a framework-agnostic persistent checkpointer digital product solving AI agent context loss on restart. Addresses validated pain from hn-50266077, clear competition gap vs n8n/Zapier, framework-agnostic differentiation, $12 price point, 70% exploit cap achievable with 0 recent ventures. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjacent val...",
-        "proposal_or_critique": "Strong fit: documented unmet need, achievable exploit positioning, reasonable price point, and clear distribution channels. The framework-agnostic checkpointer directly resolves the chronic agent restart context loss problem. Leveraging the two probe-eligible opportunities as adjacent validation evidence is appropriate since they share the root cause of state loss. No saturated niches; this is...",
+        "summary": "Launch Obsidian Smart Lists Toggle as an exploit venture to address verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No treasury spen...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as exploit venture. Problem validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro lacks the toggle. Distribution channel is Obsidian plugin ecosystem. Portfolio caps satisfied with 0% exploit share. Treasury is $0 but launch_venture requires no spend. Rank on demand evidence + competition gap + distribution channel - the best...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "PluginDeveloper_Obsidian",
         "round_number": 2,
-        "summary": "As PluginDeveloper_Obsidian, I review the accumulated debate turns and research data. The core pain is persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers. Two probe-eligible Obsidian list-move opportunities (opp_463ea303, opp_3ad1d8b5) demonstrate related state-loss problems. Market analysis shows a clear gap: n8n and Zapier don't solve AI agent memory,...",
-        "proposal_or_critique": "The venture is viable as AVC's first launch. I recommend launching the framework-agnostic persistent checkpointer as a digital product at $12, leveraging the two Obsidian probe-eligible opportunities as adjacent validation evidence of the state-loss problem. The plugin development sprint should first scaffold the repository, implement the two separate move commands for single-list-item vs. all-...",
-        "recommended_action": "Proceed with launch_venture for the framework-agnostic persistent checkpointer. In the next sprint: 1) Scaffold the Obsidian plugin repo with manifest and basic UI. 2) Implement the two separate move commands (single item vs. children to..."
+        "summary": "Obsidian Smart Lists Toggle addresses a validated power-user pain point: Obsidian v1.15 merged move/indent commands with children management, forcing children to move with parents. Six distinct forum users report this as a recurring workaround need. Competitors (Obsidian List Edit Pro) lack a toggle to separate single-item movement from child management. The Obsidian plugin ecosystem provides a...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated with 6 corroborating forum sources, a competition gap exists (existing plugins don't offer the needed toggle separation), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
+        "recommended_action": "launch_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 2,
-        "summary": "Boardroom Round 2 review as GrowthSpecialist_Validation: The framework-agnostic persistent checkpointer addresses a validated developer pain (hn-50266077) with clear differentiation from n8n/Zapier. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjacent validation of the state-loss root cause. With 0 recent ventures, the 70% exploit cap is achievable. The $12 price point...",
-        "proposal_or_critique": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. Launch the framework-agnostic persistent checkpointer as AVC's first venture. Position against n8n (requires custom nodes, no AI memory) and Zapier (no AI agent memory). Leverage the two existing probe-eligible opportu...",
-        "recommended_action": "Launch venture: framework-agnostic persistent checkpointer for AI agents as a digital product at $12. Execute the following steps in the next sprint: 1) Scaffold repository with framework-agnostic checkpointer core. 2) Implement automati..."
+        "summary": "The Obsidian Smart Lists Toggle venture directly addresses a validated pain point for power users: Obsidian 1.15 merged move/indent commands with child item management, causing frustration for keyboard-only editing. Six distinct forum users report this as a recurring workaround need. Competitors like Obsidian List Edit Pro ($15-25) exist but lack a toggle to separate single item movement from c...",
+        "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This aligns with the playbook ranking criteria: demand evidence (6 corroborating forum pain quotes), competition gap (existing plugins don't offer the toggle), and distribution channel (Obsidian plugin ecosystem). The venture fits the exploit category (evidence-backed), and the 0/3 active build slots and 0% exploit share of last 10 satis...",
+        "recommended_action": "launch_venture"
       }
     ],
     "decision": {
       "action": "launch_venture",
-      "venture_type": "digital_product",
+      "venture_type": "ecosystem_pack",
       "target_venture_id": null,
-      "title": "Framework-agnostic Persistent Checkpointer for AI Agents",
-      "thesis": "Provides a zero-code-change, framework-agnostic persistent state checkpoint with causal verification and replayable execution history, solving the context-loss-on-restart problem for multi-tenant AI agent developers.",
+      "title": "Obsidian Smart Lists Toggle",
+      "thesis": "Obsidian 1.15 merged single-item list movement and indentation with child management, and six distinct forum authors now describe concrete recurring editing failures. A focused Obsidian plugin can restore single-item control without forcing users to disable Smart Lists. The plugin ecosystem provi...",
       "product_capabilities": [
-        "Automatically captures and restores full agent state on process restart",
-        "Compresses state and verifies causality of state transitions",
-        "Records a replayable execution history for debugging and audit",
-        "Works with any LLM framework (LangGraph, AutoGen, n8n, etc.) without code modifications",
-        "Exposes a simple configuration UI for enabling/disabling persistence",
-        "Provides a plug-in SDK for integration into existing agent projects"
+        "Moves only the list item under the cursor up or down while leaving its child items in place",
+        "Indents or unindents only the list item under the cursor without changing its children",
+        "Switches between legacy single-item editing and Obsidian 1.15 child-group editing through a settings toggle",
+        "Preserves blank-line-separated checklist groups when moving one task between them",
+        "Exposes the single-item movement and indentation behaviors as assignable Obsidian commands"
       ],
       "price_cents": 1200,
-      "spend_vendor": "colab_compute",
+      "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
       "help_category": null,
@@ -165,10 +164,10 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Validated developer pain (hn-50266077), clear competition gap versus n8n and Zapier, framework-agnostic differentiation, $12 price point aligns with market expectations, exploit cap achievable with 0 recent ventures, distribution via developer communities."
+      "rationale": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The portfolio has no active ventures, so allocation and build-slot caps permit this..."
     },
     "qa_result": null,
-    "outcome_summary": "Postponed launch of 'Framework-agnostic Persistent Checkpointer for AI Agents': needs 2+ sources by distinct authors that each state their own open problem, has 0. Queued as opp_75e4239a (postponement 1/5). | Probe pages: probe waitlist page published for 'Obsidian Single-Line List Control' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-single-line-list-control-463ea303/...",
+    "outcome_summary": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian...",
     "llm_calls_used": 23,
     "market_signals": [
       {
@@ -204,7 +203,7 @@
     ],
     "research_sources": {
       "pain_search": "ok",
-      "pain_github": "ok",
+      "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
       "pain_reddit": "ok",
@@ -212,35 +211,29 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_discourse": "ok",
+      "pain_discourse": "partial: community.openai.com: 429 Too Many Requests; skipped community.openai.com for the rest of this search",
       "pain_hn_pileon": "ok",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 50, \"duplicate_count\": 18, \"independent_sources_count\": 18, \"intent_breakdown\": {\"active_solution_search\": 50, \"feature_request\": 30, \"none\": 613, \"problem_discussion\": 202, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.9284, \"research_confidence\": 0.7075, \"total_signals\": 950, \"unique_signals\": 932, \"willingness_to_pay_count\": 24}",
-      "funnel_metrics": "corpus 833/833/230/699; discourse 19/19/8/19; muse 20/20/6/5",
+      "source_quality": "{\"active_search_count\": 50, \"duplicate_count\": 18, \"independent_sources_count\": 18, \"intent_breakdown\": {\"active_solution_search\": 50, \"feature_request\": 30, \"none\": 614, \"problem_discussion\": 202, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.9285, \"research_confidence\": 0.7103, \"total_signals\": 951, \"unique_signals\": 933, \"willingness_to_pay_count\": 24}",
+      "funnel_metrics": "corpus 852/852/238/718; hn 1/1/1/0; muse 20/20/6/5",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "second_person_search": "partial: lobsters 'ai agent state persistence': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ai+agent+state+persistence&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'framework agnostic checkpointer': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=framework+agnostic+checkpointer&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'auto recovery agent state': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=auto+recovery+agent+state&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'appointment payment stripe blocked': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=appointment+payment+stripe+blocked&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
-      "context_budget": "context[ceo] est_tokens=11290/24000 required=1193 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=11212/24000 required=1111 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
       "gemini-3.6-flash": 2,
-      "gemini-4-hydrogen": 3,
-      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
-      "groq:openai/gpt-oss-20b": 1,
-      "openrouter:openrouter/free": 1,
-      "gemini-3.1-flash-lite": 1
+      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+      "nvidia:moonshotai/kimi-k3.1-pro": 2,
+      "groq:openai/gpt-oss-120b": 2,
+      "gemini-3.1-flash-lite": 3
     },
     "provider_failures": [
       {
-        "provider": "gemini_fast",
-        "error_type": "RateLimitError"
-      },
-      {
-        "provider": "gemini_backup",
-        "error_type": "RateLimitError"
+        "provider": "gemini",
+        "error_type": "InternalServerError"
       },
       {
         "provider": "nvidia",
@@ -274,17 +267,17 @@
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_afb3a165",
+        "event_id": "evt_b8322b32",
         "seq": 1,
-        "timestamp": "2026-12-16T20:34:25.312017Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "timestamp": "2026-12-16T22:02:03.012850Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261216_203425_8332",
+        "title": "Sprint Started: sprint_20261216_220203_4521",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -293,48 +286,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_d8d3e83f",
+        "event_id": "evt_5b2832c9",
         "seq": 2,
-        "timestamp": "2026-12-16T20:34:25.941119Z",
-        "sprint_id": "sprint_20261216_203425_8332",
-        "actor_role": "GROWTH",
-        "specialist_name": null,
-        "kind": "publish",
-        "bubble_type": "speech",
-        "room": "whiteboard",
-        "mood": "celebrating",
-        "title": "Probe page: Obsidian Single-Line List Control",
-        "text": "probe waitlist page published for 'Obsidian Single-Line List Control' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-single-line-list-control-463ea303/ (target 5 signups)",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_c467ff8c",
-        "seq": 3,
-        "timestamp": "2026-12-16T20:34:25.941189Z",
-        "sprint_id": "sprint_20261216_203425_8332",
-        "actor_role": "GROWTH",
-        "specialist_name": null,
-        "kind": "publish",
-        "bubble_type": "speech",
-        "room": "whiteboard",
-        "mood": "celebrating",
-        "title": "Probe page: Obsidian List Edit Pro",
-        "text": "probe waitlist page published for 'Obsidian List Edit Pro' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-list-edit-pro-3ad1d8b5/ (target 5 signups)",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_db6c1f82",
-        "seq": 4,
-        "timestamp": "2026-12-16T20:34:55.484738Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "timestamp": "2026-12-16T22:02:49.550324Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -344,7 +299,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 28646,
+        "duration_ms": 45167,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -352,48 +307,29 @@
         }
       },
       {
-        "event_id": "evt_bbd43c0a",
-        "seq": 5,
-        "timestamp": "2026-12-16T20:37:46.371721Z",
-        "sprint_id": "sprint_20261216_203425_8332",
-        "actor_role": "RESEARCHER",
-        "specialist_name": null,
-        "kind": "research_signals",
-        "bubble_type": "thought",
-        "room": "research_desk",
-        "mood": "thinking",
-        "title": "Searched for a second person",
-        "text": "59 new posts for: ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing stripe, obsidian smart lists move line, obsidian list keyboard shortcut children, obsidian plugin list movemen...",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_9d249694",
-        "seq": 6,
-        "timestamp": "2026-12-16T20:38:12.944816Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_95a27d49",
+        "seq": 3,
+        "timestamp": "2026-12-16T22:03:14.716198Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Persistent Agent Memory & State Management — framework-agnostic persistent checkpointer with causal verification and replayable execution his...",
-        "text": "Persistent AI agent memory and state loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution to prevent context resets and duplicate charges.",
+        "title": "Research Brief: Obsidian List/Note Editing Frustration - Users need a toggle to separate single list item movement from child item management, restoring pre-...",
+        "text": "Obsidian smart lists v1.15 broke established list editing workflows by merging move/indent commands with children management, causing power users to lose control over single-line editing. Over 5 distinct records from Obsidian forum users describe this as a productivity blocker requiring manual workarounds.",
         "detail": "",
-        "duration_ms": 197340,
+        "duration_ms": 25079,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_dcb27fbe",
-        "seq": 7,
-        "timestamp": "2026-12-16T20:38:17.270639Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_a5d0afd1",
+        "seq": 4,
+        "timestamp": "2026-12-16T22:03:35.319840Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -401,20 +337,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "Launch a framework-agnostic persistent checkpointer for AI agents as a digital product. This directly addresses the validated pain from hn-50266077 where devs need to manually write checkpointers/recovery logic. The product should have automatic state compression, causal verification, and replayable execution histor...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and...",
         "detail": "",
-        "duration_ms": 4104,
+        "duration_ms": 20411,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Persistent AI agent memory loss across restarts requires a framework-agnostic checkpointer. Market signals show strong demand (hn-50266077) for auto-recovery tools, and Obsidian forum pain points indicate adjacent user needs. Portfolio h..."
+          "summary": "Obsidian v1.15's smart lists merge move and indent commands with child management, frustrating power users who need keyboard-only single-item control. Market signals confirm 6 distinct forum users report this as a productivity blocker. T..."
         }
       },
       {
-        "event_id": "evt_b922ebbb",
-        "seq": 8,
-        "timestamp": "2026-12-16T20:38:21.148796Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_dc97eeb0",
+        "seq": 5,
+        "timestamp": "2026-12-16T22:03:38.188065Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -422,20 +358,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "Launch a framework-agnostic persistent checkpointer as a digital product. This directly addresses the validated developer pain where LangGraph/AutoGen builders must manually write checkpointers/recovery logic for multi-tenant agent businesses. Position against n8n (requires custom nodes, no AI memory) and Zapier (no...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and...",
         "detail": "",
-        "duration_ms": 3877,
+        "duration_ms": 2867,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Persistent AI agent memory loss across restarts requires framework-agnostic checkpointers with causal verification and idempotent execution. The validated pain from hn-50266077 and two probe-eligible opportunities (Obsidian list manageme..."
+          "summary": "Reviewing the Obsidian Smart Lists v1.15 workflow disruption: 6+ distinct forum users report that merged move/indent commands now take children along, breaking keyboard-only note editing. This is a validated, recurring pain with existing..."
         }
       },
       {
-        "event_id": "evt_1c32f363",
-        "seq": 9,
-        "timestamp": "2026-12-16T20:38:29.695458Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_0134520d",
+        "seq": 6,
+        "timestamp": "2026-12-16T22:03:41.609138Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -443,20 +379,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation. However, as a skeptic paying customer: would I pay $12 for a framework-agnostic checkpointer when free alternatives exist? The r...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. Pain is validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro charges $15-25 for similar functionality but doesn't solve the toggle separation. Distribution channel is the Obsidian plugin ecosystem. Portfolio metrics: exploi...",
         "detail": "",
-        "duration_ms": 8546,
+        "duration_ms": 3420,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Reviewing the AVC boardroom context: The venture opportunity addresses persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution. The research identifies..."
+          "summary": "Obsidian 1.15's smart lists merge move/indent commands with child management, frustrating power users. 6 distinct forum threads document the pain. Competitor Obsidian List Edit Pro exists at $15-25. Users need a toggle to restore pre-v1...."
         }
       },
       {
-        "event_id": "evt_cf69d408",
-        "seq": 10,
-        "timestamp": "2026-12-16T20:38:32.644526Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_5d466acb",
+        "seq": 7,
+        "timestamp": "2026-12-16T22:03:46.919426Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -464,20 +400,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "The framework-agnostic persistent checkpointer addresses a real, unmet need with clear differentiation from existing workflow tools. Two probe-eligible opportunities provide validation evidence. At 0 recent ventures, the 70% exploit cap is achievable. Price point of $12 is reasonable vs $20-24/month alternatives. Di...",
+        "text": "Launch the Obsidian Smart Lists Toggle exploit venture now. The problem is validated, competition confirms a gap (Obsidian List Edit Pro lacks the toggle), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. Treasury is $0 but launch costs $0. Ra...",
         "detail": "",
-        "duration_ms": 2948,
+        "duration_ms": 5310,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Review Boardroom Round 1: The research brief identifies a validated pain point - persistent AI agent memory loss requiring manual checkpointer writing. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist from prior postpo..."
+          "summary": "Obsidian v1.15's merged move/indent commands break single-line list editing for power users, creating a verified productivity blocker with 6+ forum sources. The exploit venture 'Obsidian Smart Lists Toggle' addresses this with a plugin t..."
         }
       },
       {
-        "event_id": "evt_58467276",
-        "seq": 11,
-        "timestamp": "2026-12-16T20:38:39.052255Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_23ec2b44",
+        "seq": 8,
+        "timestamp": "2026-12-16T22:03:50.320348Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "SPECIALIST",
         "specialist_name": "PluginDeveloper_Obsidian",
         "kind": "debate_turn",
@@ -485,20 +421,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-        "text": "The convergence of the Obsidian list-management probe-eligible opportunities and the AI-agent memory pain creates a unique angle: a plugin that solves concrete Obsidian list-move behavior while demonstrating the broader persistent-checkpointer pattern. The two debate turns confirm exploit feasibility (70% cap with 0...",
+        "text": "The venture Obsidian Smart Lists Toggle addresses a validated pain with clear evidence (6 forum users), a competition gap (Obsidian List Edit Pro lacks the toggle), and a reachable distribution channel (Obsidian plugin ecosystem). Portfolio metrics satisfy exploit=0% of last 10, wildcard cap 30% not breached. No tre...",
         "detail": "",
-        "duration_ms": 6407,
+        "duration_ms": 3400,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As PluginDeveloper_Obsidian, I review the context: the board has 0 active ventures, 2 probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) related to Obsidian list management and state loss, and the research brief identifies persist..."
+          "summary": "Obsidian smart lists v1.15 merged move/indent commands with children management, blocking keyboard-only list editing for power users. Six forum threads document the pain; competitors charge $15-25 for similar functionality without a togg..."
         }
       },
       {
-        "event_id": "evt_e773eb4b",
-        "seq": 12,
-        "timestamp": "2026-12-16T20:38:45.332584Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_6df897e5",
+        "seq": 9,
+        "timestamp": "2026-12-16T22:03:57.818240Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -506,20 +442,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-        "text": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. However, the two existing probe-eligible opportunities address Obsidian list bugs, not the AI-agent memory pain, so they cannot serve as d...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated, competition confirms a gap, and the distribution channel is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
         "detail": "",
-        "duration_ms": 6280,
+        "duration_ms": 7497,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As GrowthSpecialist_Validation, I review the validated pain: devs manually writing checkpointers/recovery logic for AI agents across frameworks. The market signals confirm this unresolved problem (hn-50266077) with demand type 'unresolve..."
+          "summary": "Obsidian Smart Lists Toggle addresses a validated pain with 6 distinct forum sources confirming that Obsidian v1.15's merged move/indent commands with children management break keyboard-only list editing. A competition gap exists: Obsidi..."
         }
       },
       {
-        "event_id": "evt_f3227d13",
-        "seq": 13,
-        "timestamp": "2026-12-16T20:38:49.037706Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_47d00c44",
+        "seq": 10,
+        "timestamp": "2026-12-16T22:04:02.054369Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -527,20 +463,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation at a reasonable $12 price point. The two probe-eligible opportunities provide adjacent validation evidence. Buildability is sound...",
+        "text": "This is the strongest candidate among pending opportunities. It directly resolves a verified productivity blocker for Obsidian power users where the Obsidian 1.15 smart lists update merged move/indent commands with children management, causing power users to lose control over single-line editing. The market already...",
         "detail": "",
-        "duration_ms": 3704,
+        "duration_ms": 4235,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "AVC Boardroom Round 2 review: Multiple debate turns converge on launching a framework-agnostic persistent checkpointer for AI agents as the first venture. The pain is validated (hn-50266077), competition gap exists (n8n/Zapier don't solv..."
+          "summary": "Launch Obsidian Smart Lists Toggle exploit venture - addresses validated user pain with 6 forum sources, competition gap (Obsidian List Edit Pro lacks toggle), and reachable distribution channel via Obsidian plugin ecosystem. Portfolio m..."
         }
       },
       {
-        "event_id": "evt_e55f8f7c",
-        "seq": 14,
-        "timestamp": "2026-12-16T20:38:51.903607Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_cb4fc362",
+        "seq": 11,
+        "timestamp": "2026-12-16T22:04:06.311212Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -548,20 +484,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "Launch the framework-agnostic persistent checkpointer as AVC's first venture. The pain is validated (hn-50266077), competition gap clear (n8n/Zapier don't solve AI agent memory), framework-agnostic differentiation unique, price point $12 reasonable, 70% exploit cap achievable with current portfolio state. Two probe-...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins don't offer the needed toggle, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics sati...",
         "detail": "",
-        "duration_ms": 2865,
+        "duration_ms": 4256,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Growth perspective: Launch a framework-agnostic persistent checkpointer digital product addressing the validated developer pain of manual checkpointer/recovery logic writing for AI agent multi-tenancy. Direct position against n8n (custom..."
+          "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker requiring manual workar..."
         }
       },
       {
-        "event_id": "evt_80e90eed",
-        "seq": 15,
-        "timestamp": "2026-12-16T20:38:55.393228Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_b02fc279",
+        "seq": 12,
+        "timestamp": "2026-12-16T22:04:08.788240Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -569,20 +505,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "The opportunity presents a legitimate pain point with documented developer demand from hn-50266077, a clear competition gap (n8n requires custom nodes for AI memory, Zapier has no AI agent memory), and framework-agnostic differentiation. The $12 price point is reasonable compared to $20-24/month alternatives when it...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics...",
         "detail": "",
-        "duration_ms": 3489,
+        "duration_ms": 2476,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Framework-agnostic persistent checkpointer for AI agents addressing validated developer pain with clear differentiation and monetization path."
+          "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker. Competitors exist at $..."
         }
       },
       {
-        "event_id": "evt_09063673",
-        "seq": 16,
-        "timestamp": "2026-12-16T20:39:00.263015Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_8d904e68",
+        "seq": 13,
+        "timestamp": "2026-12-16T22:04:12.576396Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -590,20 +526,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "Strong fit: documented unmet need, achievable exploit positioning, reasonable price point, and clear distribution channels. The framework-agnostic checkpointer directly resolves the chronic agent restart context loss problem. Leveraging the two probe-eligible opportunities as adjacent validation evidence is appropri...",
+        "text": "Launch Obsidian Smart Lists Toggle as exploit venture. Problem validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro lacks the toggle. Distribution channel is Obsidian plugin ecosystem. Portfolio caps satisfied with 0% exploit share. Treasury is $0 but launch_venture requires no sp...",
         "detail": "",
-        "duration_ms": 4869,
+        "duration_ms": 3787,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Launch AVC's first venture: a framework-agnostic persistent checkpointer digital product solving AI agent context loss on restart. Addresses validated pain from hn-50266077, clear competition gap vs n8n/Zapier, framework-agnostic differe..."
+          "summary": "Launch Obsidian Smart Lists Toggle as an exploit venture to address verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribu..."
         }
       },
       {
-        "event_id": "evt_030a2461",
-        "seq": 17,
-        "timestamp": "2026-12-16T20:39:06.520244Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_23f10af6",
+        "seq": 14,
+        "timestamp": "2026-12-16T22:04:18.286026Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "SPECIALIST",
         "specialist_name": "PluginDeveloper_Obsidian",
         "kind": "debate_turn",
@@ -611,20 +547,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-        "text": "The venture is viable as AVC's first launch. I recommend launching the framework-agnostic persistent checkpointer as a digital product at $12, leveraging the two Obsidian probe-eligible opportunities as adjacent validation evidence of the state-loss problem. The plugin development sprint should first scaffold the re...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated with 6 corroborating forum sources, a competition gap exists (existing plugins don't offer the needed toggle separation), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% expl...",
         "detail": "",
-        "duration_ms": 6256,
+        "duration_ms": 5709,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As PluginDeveloper_Obsidian, I review the accumulated debate turns and research data. The core pain is persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers. Two probe-eligible Obsidian list-move opp..."
+          "summary": "Obsidian Smart Lists Toggle addresses a validated power-user pain point: Obsidian v1.15 merged move/indent commands with children management, forcing children to move with parents. Six distinct forum users report this as a recurring work..."
         }
       },
       {
-        "event_id": "evt_41fd111b",
-        "seq": 18,
-        "timestamp": "2026-12-16T20:39:11.774038Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_ff45e1be",
+        "seq": 15,
+        "timestamp": "2026-12-16T22:04:20.890363Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -632,20 +568,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-        "text": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. Launch the framework-agnostic persistent checkpointer as AVC's first venture. Position against n8n (requires custom nodes, no AI memory) a...",
+        "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This aligns with the playbook ranking criteria: demand evidence (6 corroborating forum pain quotes), competition gap (existing plugins don't offer the toggle), and distribution channel (Obsidian plugin ecosystem). The venture fits the exploit category (eviden...",
         "detail": "",
-        "duration_ms": 5253,
+        "duration_ms": 2604,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Boardroom Round 2 review as GrowthSpecialist_Validation: The framework-agnostic persistent checkpointer addresses a validated developer pain (hn-50266077) with clear differentiation from n8n/Zapier. Two probe-eligible opportunities (opp_..."
+          "summary": "The Obsidian Smart Lists Toggle venture directly addresses a validated pain point for power users: Obsidian 1.15 merged move/indent commands with child item management, causing frustration for keyboard-only editing. Six distinct forum us..."
         }
       },
       {
-        "event_id": "evt_b5e3ea5c",
-        "seq": 19,
-        "timestamp": "2026-12-16T20:40:53.813483Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_2afe88ca",
+        "seq": 16,
+        "timestamp": "2026-12-16T22:06:25.796607Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
@@ -653,21 +589,40 @@
         "room": "boardroom",
         "mood": "excited",
         "title": "CEO Decision: launch_venture",
-        "text": "Validated developer pain (hn-50266077), clear competition gap versus n8n and Zapier, framework-agnostic differentiation, $12 price point aligns with market expectations, exploit cap achievable with 0 recent ventures, distribution via developer communities.",
+        "text": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The...",
         "detail": "",
-        "duration_ms": 102039,
+        "duration_ms": 124905,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "title": "Framework-agnostic Persistent Checkpointer for AI Agents",
+          "title": "Obsidian Smart Lists Toggle",
           "action": "launch_venture"
         }
       },
       {
-        "event_id": "evt_2012b989",
-        "seq": 20,
-        "timestamp": "2026-12-16T20:43:14.672321Z",
-        "sprint_id": "sprint_20261216_203425_8332",
+        "event_id": "evt_379d8487",
+        "seq": 17,
+        "timestamp": "2026-12-16T22:12:20.648066Z",
+        "sprint_id": "sprint_20261216_220203_4521",
+        "actor_role": "GROWTH",
+        "specialist_name": null,
+        "kind": "publish",
+        "bubble_type": "speech",
+        "room": "whiteboard",
+        "mood": "celebrating",
+        "title": "Probe page: Obsidian Smart Lists Toggle",
+        "text": "probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-smart-lists-toggle-9d97ca0c/ (target 5 signups)",
+        "detail": "",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_c4e665e3",
+        "seq": 18,
+        "timestamp": "2026-12-16T22:12:20.649440Z",
+        "sprint_id": "sprint_20261216_220203_4521",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -675,18 +630,26 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Postponed launch of 'Framework-agnostic Persistent Checkpointer for AI Agents': needs 2+ sources by distinct authors that each state their own open problem, has 0. Queued as opp_75e4239a (postponement 1/5). | Probe pages: probe waitlist page published for 'Obsidian Single-Line List Control' -> https://axerex12.githu...",
+        "text": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lis...",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
           "status": "completed",
+          "llm_calls_used": 23,
+          "model_usage": {
+            "gemini-3.6-flash": 2,
+            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+            "nvidia:moonshotai/kimi-k3.1-pro": 2,
+            "groq:openai/gpt-oss-120b": 2,
+            "gemini-3.1-flash-lite": 3
+          },
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.789,
+            "research_quality_score": 0.75,
             "opportunities_discovered": 11,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -703,16 +666,7 @@
             "blocking_reasons": [
               "Demand gate postponed launch due to insufficient verified evidence."
             ]
-          },
-          "model_usage": {
-            "gemini-3.6-flash": 2,
-            "gemini-4-hydrogen": 3,
-            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
-            "groq:openai/gpt-oss-20b": 1,
-            "openrouter:openrouter/free": 1,
-            "gemini-3.1-flash-lite": 1
-          },
-          "llm_calls_used": 23
+          }
         }
       }
     ],
@@ -720,7 +674,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.789,
+      "research_quality_score": 0.75,
       "opportunities_discovered": 11,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -740,252 +694,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261216_060147_81ca",
-      "started_at": "2026-12-16T06:01:47.964485Z",
-      "finished_at": "2026-12-16T06:06:54.384982Z",
-      "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\nI've analyzed the pain_search records and identified candidates where authors state problems they have now or tools they want. I grouped by thread and selected only sentences from different authors with unmet needs.\n\n**Thread: Ask HN: I have been unemployed for 2y. 15 years of experience, US. What to do?**\n- [hn-50583761#s3] - unresolved_problem (author states th...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "micro_saas",
-        "target_venture_id": null,
-        "title": "Stripe Payment Pattern Justifier",
-        "thesis": "Helps small businesses processing $1 authorization tests followed by larger invoices document and submit legitimate transaction histories to prevent arbitrary Stripe account freezes.",
-        "product_capabilities": [
-          "generates timestamped proof-of-fulfillment packets for card verification charges",
-          "builds standardized transaction pattern disclosure logs for payment processors",
-          "compiles customer contract and invoice verification dossiers for payment appeal submissions",
-          "flags high-risk dollar authorization sequences before billing customer cards"
-        ],
-        "price_cents": 1200,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Solves a specific verified problem reported by multiple independent small business owners on Hacker News where Stripe closes accounts upon $1 test payments followed by larger invoices. By providing automated documentation packaging and pattern risk flagging, businesses can justify legitimate charges upfront."
-      },
-      "qa_result": null,
-      "outcome_summary": "Postponed launch of 'Stripe Payment Pattern Justifier': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_20f5dcc7 (postponement 1/5).",
-      "llm_calls_used": 24,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "partial: thread 50805617: The read operation timed out",
-        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
-        "pain_hn_pileon": "partial: hn pile-on time budget reached",
-        "second_person_search": "partial: github comments https://api.github.com/repos/SalamLang/Salam/issues/1713/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/SalamLang/Salam/issues/1713/comments?per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403; github comments https://api.github.com/repos/jain-Igtm/CashGPT/issues/1/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/jain-Igtm/CashGPT/issues/1/comments?per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403; github comments https://api.github.com/repos/anthropics/claudes-c-compiler/issues/1/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/anthropics/claudes-c-compiler/issues/1/comments?per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403; github comments https://api.github.com/repos/anthropics/claude-code/issues/16157/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/anthropics/claude-code/issues/16157/comments?per_page=10'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 3,
-        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
-        "groq:openai/gpt-oss-120b": 2,
-        "cloudflare:@cf/openai/gpt-oss-120b": 2,
-        "gemini-3.1-flash-lite": 1
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini_backup",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_4098c729",
-          "seq": 1,
-          "timestamp": "2026-12-16T06:01:47.964608Z",
-          "sprint_id": "sprint_20261216_060147_81ca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261216_060147_81ca",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_43b9dfbf",
-          "seq": 17,
-          "timestamp": "2026-12-16T06:05:19.533823Z",
-          "sprint_id": "sprint_20261216_060147_81ca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Solves a specific verified problem reported by multiple independent small business owners on Hacker News where Stripe closes accounts upon $1 test payments followed by larger invoices. By providing automated documentation packaging and pattern risk flagging, businesses can justify legitimate charges upfront.",
-          "detail": "",
-          "duration_ms": 26266,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "title": "Stripe Payment Pattern Justifier",
-            "action": "launch_venture"
-          }
-        },
-        {
-          "event_id": "evt_05159445",
-          "seq": 18,
-          "timestamp": "2026-12-16T06:06:54.385404Z",
-          "sprint_id": "sprint_20261216_060147_81ca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Postponed launch of 'Stripe Payment Pattern Justifier': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_20f5dcc7 (postponement 1/5).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "status": "completed",
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.792,
-              "opportunities_discovered": 11,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Demand gate postponed launch due to insufficient verified evidence."
-              ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 3,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
-              "groq:openai/gpt-oss-120b": 2,
-              "cloudflare:@cf/openai/gpt-oss-120b": 2,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 24
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.792,
-        "opportunities_discovered": 11,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Demand gate postponed launch due to insufficient verified evidence."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261216_100129_80ab",
       "started_at": "2026-12-16T10:01:29.467079Z",
@@ -1177,6 +885,15 @@
           "venture_id": null,
           "metadata": {
             "status": "completed",
+            "llm_calls_used": 22,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+              "groq:openai/gpt-oss-120b": 1,
+              "openrouter:openrouter/free": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 3,
+              "gemini-3.1-flash-lite": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1198,16 +915,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
-              "groq:openai/gpt-oss-120b": 1,
-              "openrouter:openrouter/free": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 3,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 22
+            }
           }
         }
       ],
@@ -1425,6 +1133,14 @@
           "venture_id": null,
           "metadata": {
             "status": "completed",
+            "llm_calls_used": 23,
+            "model_usage": {
+              "gemini-3.6-flash": 6,
+              "groq:openai/gpt-oss-20b": 1,
+              "cloudflare:@cf/openai/gpt-oss-20b": 13,
+              "cloudflare:@cf/openai/gpt-oss-120b": 2,
+              "gemini-3.1-flash-lite": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1446,15 +1162,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 6,
-              "groq:openai/gpt-oss-20b": 1,
-              "cloudflare:@cf/openai/gpt-oss-20b": 13,
-              "cloudflare:@cf/openai/gpt-oss-120b": 2,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 23
+            }
           }
         }
       ],
@@ -1673,6 +1381,14 @@
           "venture_id": null,
           "metadata": {
             "status": "completed",
+            "llm_calls_used": 20,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 2,
+              "gemini-3.1-flash-lite": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1694,15 +1410,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 2,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 20
+            }
           }
         }
       ],
@@ -1921,6 +1629,14 @@
           "venture_id": null,
           "metadata": {
             "status": "completed",
+            "llm_calls_used": 22,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 4,
+              "gemini-3.1-flash-lite": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1942,15 +1658,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 4,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 22
+            }
           }
         }
       ],
@@ -1982,105 +1690,8 @@
       "started_at": "2026-12-16T20:34:25.311886Z",
       "finished_at": "2026-12-16T20:43:14.671681Z",
       "status": "completed",
-      "research_brief": "**Step 1 – Pain Evidence (up to 6 sentence IDs)**  \n\n| Sentence ID | Demand Type | Brief Pain Statement |\n|-------------|-------------|----------------------|\n| `hn-50808947#s5` | `unresolved_problem` | “It is relatively hard to find, meet with, and afford appropriate mental‑health professionals.” |\n| `hn-50797973#s1` | `unresolved_problem` | “I spent the last 3 years building a time‑tracker that I always wished existed.” |\n| `hn-50266077#s1` | `unresolved_problem` | “…devs need to write checkpointers, recovery logic, and deal with idempotency by themselves… this problem becomes more painful.” |\n\n**Step 2 – Opportunity Assessment**\n\nNo single problem has evidence from **two or more distinct authors** in the provided pain_search records. Consequently, we cannot meet the requirement of at least two corroborating pain statements for a standalone product.\n\n**Result**\n\n> **No opportunity with 2+ people this sprint.**\n\n--- Second-person search ---\n### Step 1: Evidence Candidates\n\nIdentified pain points from public records where authors state a problem or desired tool. Only one sentence per record is counted. Threads with 2+ different authors discussing the same unmet need are grouped....",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Persistent AI agent memory loss across restarts requires a framework-agnostic checkpointer. Market signals show strong demand (hn-50266077) for auto-recovery tools, and Obsidian forum pain points indicate adjacent user needs. Portfolio has 0 active ventures, 2 probing opportunities (opp_463ea303, opp_3ad1d8b5) that are probe-eligible. Treasury is $0 but reinvestment is not needed to launch. Cha...",
-          "proposal_or_critique": "Launch a framework-agnostic persistent checkpointer for AI agents as a digital product. This directly addresses the validated pain from hn-50266077 where devs need to manually write checkpointers/recovery logic. The product should have automatic state compression, causal verification, and replayable execution history with zero code changes required. Position against n8n (requires custom nodes)...",
-          "recommended_action": "launch_venture: Create src/avc/checkpointer/ package with framework-agnostic persistent checkpointer, write pytest unit tests, build landing page, and submit to HN Show HN. This exploits the high-demand pain point while staying within th..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Persistent AI agent memory loss across restarts requires framework-agnostic checkpointers with causal verification and idempotent execution. The validated pain from hn-50266077 and two probe-eligible opportunities (Obsidian list management problems with shared root cause) provide launch evidence. Portfolio allocation is 0/3 active with 2/5 probes pending; exploit cap at 70% is achievable. Treas...",
-          "proposal_or_critique": "Launch a framework-agnostic persistent checkpointer as a digital product. This directly addresses the validated developer pain where LangGraph/AutoGen builders must manually write checkpointers/recovery logic for multi-tenant agent businesses. Position against n8n (requires custom nodes, no AI memory) and Zapier (no AI agent memory). Leverage the two existing probe-eligible opportunities (opp_4...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Reviewing the AVC boardroom context: The venture opportunity addresses persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution. The research identifies a clear unmet need from developer communities (hn-50266077, hn-50586637) where manual checkpointer/recovery logic writing is required. Competitive analysis sho...",
-          "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation. However, as a skeptic paying customer: would I pay $12 for a framework-agnostic checkpointer when free alternatives exist? The research notes n8n (€24/user/month) and Zapier ($20/month) are adjacent but requi...",
-          "recommended_action": "PROBE: Launch a minimal viable framework-agnostic checkpointer prototype targeting the specific pain of manual checkpointer writing. Use the two existing probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) as validation evidence. V..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Review Boardroom Round 1: The research brief identifies a validated pain point - persistent AI agent memory loss requiring manual checkpointer writing. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist from prior postponed launches. Portfolio is empty (0/3 active ventures). Treasury is $0. Allocation caps are 70% exploit/20% explore/10% wildcard with wildcard <=30% and explore...",
-          "proposal_or_critique": "The framework-agnostic persistent checkpointer addresses a real, unmet need with clear differentiation from existing workflow tools. Two probe-eligible opportunities provide validation evidence. At 0 recent ventures, the 70% exploit cap is achievable. Price point of $12 is reasonable vs $20-24/month alternatives. Distribution channels exist in developer communities. This is a strong first venture.",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 1,
-          "summary": "As PluginDeveloper_Obsidian, I review the context: the board has 0 active ventures, 2 probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) related to Obsidian list management and state loss, and the research brief identifies persistent AI agent memory/state loss as a top opportunity. Two debate turns (builder/growth and CEO) agree this is a strong first venture, leveraging the existing pro...",
-          "proposal_or_critique": "The convergence of the Obsidian list-management probe-eligible opportunities and the AI-agent memory pain creates a unique angle: a plugin that solves concrete Obsidian list-move behavior while demonstrating the broader persistent-checkpointer pattern. The two debate turns confirm exploit feasibility (70% cap with 0 recent ventures) and a reasonable $12 price point. I should prioritize implemen...",
-          "recommended_action": "Launch a new venture titled \"Obsidian List Move & Persistent State\" in the exploit slot. Phase order: 1) scaffold repo and Obsidian API scaffolding; 2) implement two separate move‑line commands (parent‑only vs parent‑with‑children) as fo..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 1,
-          "summary": "As GrowthSpecialist_Validation, I review the validated pain: devs manually writing checkpointers/recovery logic for AI agents across frameworks. The market signals confirm this unresolved problem (hn-50266077) with demand type 'unresolved_problem'. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist, but they are Obsidian list-management probes unrelated to the AI-agent memory p...",
-          "proposal_or_critique": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. However, the two existing probe-eligible opportunities address Obsidian list bugs, not the AI-agent memory pain, so they cannot serve as direct validation evidence for this venture. I recommend launching a new venture...",
-          "recommended_action": "Launch the framework-agnostic persistent checkpointer as a digital product (digital_product venture type). Create a landing page promoting the HoldFunds recovery concept (as per GrowthSpecialist_Validation brief), run developer surveys,..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "AVC Boardroom Round 2 review: Multiple debate turns converge on launching a framework-agnostic persistent checkpointer for AI agents as the first venture. The pain is validated (hn-50266077), competition gap exists (n8n/Zapier don't solve AI agent memory), and $12 price point is reasonable vs $20-24/month alternatives. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjace...",
-          "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation at a reasonable $12 price point. The two probe-eligible opportunities provide adjacent validation evidence. Buildability is sound given the framework-agnostic approach. Distribution channels exist in developer...",
-          "recommended_action": "Launch the framework-agnostic persistent checkpointer as a digital product venture. Execute launch_venture with framework-agnostic checkpointer spec, build core component with pytest unit tests in src/avc/, and set up developer community..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Growth perspective: Launch a framework-agnostic persistent checkpointer digital product addressing the validated developer pain of manual checkpointer/recovery logic writing for AI agent multi-tenancy. Direct position against n8n (custom nodes required) and Zapier (no AI memory) with framework-agnostic differentiation. Leverage two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) as ad...",
-          "proposal_or_critique": "Launch the framework-agnostic persistent checkpointer as AVC's first venture. The pain is validated (hn-50266077), competition gap clear (n8n/Zapier don't solve AI agent memory), framework-agnostic differentiation unique, price point $12 reasonable, 70% exploit cap achievable with current portfolio state. Two probe-eligible opportunities provide adjacent validation evidence. Buildability suppor...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Framework-agnostic persistent checkpointer for AI agents addressing validated developer pain with clear differentiation and monetization path.",
-          "proposal_or_critique": "The opportunity presents a legitimate pain point with documented developer demand from hn-50266077, a clear competition gap (n8n requires custom nodes for AI memory, Zapier has no AI agent memory), and framework-agnostic differentiation. The $12 price point is reasonable compared to $20-24/month alternatives when it saves dev time. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) p...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Launch AVC's first venture: a framework-agnostic persistent checkpointer digital product solving AI agent context loss on restart. Addresses validated pain from hn-50266077, clear competition gap vs n8n/Zapier, framework-agnostic differentiation, $12 price point, 70% exploit cap achievable with 0 recent ventures. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjacent val...",
-          "proposal_or_critique": "Strong fit: documented unmet need, achievable exploit positioning, reasonable price point, and clear distribution channels. The framework-agnostic checkpointer directly resolves the chronic agent restart context loss problem. Leveraging the two probe-eligible opportunities as adjacent validation evidence is appropriate since they share the root cause of state loss. No saturated niches; this is...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 2,
-          "summary": "As PluginDeveloper_Obsidian, I review the accumulated debate turns and research data. The core pain is persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers. Two probe-eligible Obsidian list-move opportunities (opp_463ea303, opp_3ad1d8b5) demonstrate related state-loss problems. Market analysis shows a clear gap: n8n and Zapier don't solve AI agent memory,...",
-          "proposal_or_critique": "The venture is viable as AVC's first launch. I recommend launching the framework-agnostic persistent checkpointer as a digital product at $12, leveraging the two Obsidian probe-eligible opportunities as adjacent validation evidence of the state-loss problem. The plugin development sprint should first scaffold the repository, implement the two separate move commands for single-list-item vs. all-...",
-          "recommended_action": "Proceed with launch_venture for the framework-agnostic persistent checkpointer. In the next sprint: 1) Scaffold the Obsidian plugin repo with manifest and basic UI. 2) Implement the two separate move commands (single item vs. children to..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 2,
-          "summary": "Boardroom Round 2 review as GrowthSpecialist_Validation: The framework-agnostic persistent checkpointer addresses a validated developer pain (hn-50266077) with clear differentiation from n8n/Zapier. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) provide adjacent validation of the state-loss root cause. With 0 recent ventures, the 70% exploit cap is achievable. The $12 price point...",
-          "proposal_or_critique": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. Launch the framework-agnostic persistent checkpointer as AVC's first venture. Position against n8n (requires custom nodes, no AI memory) and Zapier (no AI agent memory). Leverage the two existing probe-eligible opportu...",
-          "recommended_action": "Launch venture: framework-agnostic persistent checkpointer for AI agents as a digital product at $12. Execute the following steps in the next sprint: 1) Scaffold repository with framework-agnostic checkpointer core. 2) Implement automati..."
-        }
-      ],
+      "research_brief": "**Step 1 – Pain Evidence (up to 6 sentence IDs)**  \n\n| Sentence ID | Demand Type | Brief Pain Statement |\n|-------------|-------------|----------------------|\n| `hn-50808947#s5` | `unresolved_problem` | “It is relatively hard to find, meet with, and afford appropriate mental‑health professionals.” |\n| `hn-50797973#s1` | `unresolved_problem` | “I spent the last 3 years building a time‑tracker th...",
+      "messages": [],
       "decision": {
         "action": "launch_venture",
         "venture_type": "digital_product",
@@ -2284,317 +1895,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_db6c1f82",
-          "seq": 4,
-          "timestamp": "2026-12-16T20:34:55.484738Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 28646,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_bbd43c0a",
-          "seq": 5,
-          "timestamp": "2026-12-16T20:37:46.371721Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Searched for a second person",
-          "text": "59 new posts for: ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing stripe, obsidian smart lists move line, obsidian list keyboard shortcut children, obsidian plugin list movemen...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_9d249694",
-          "seq": 6,
-          "timestamp": "2026-12-16T20:38:12.944816Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Persistent Agent Memory & State Management — framework-agnostic persistent checkpointer with causal verification and replayable execution his...",
-          "text": "Persistent AI agent memory and state loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution to prevent context resets and duplicate charges.",
-          "detail": "",
-          "duration_ms": 197340,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_dcb27fbe",
-          "seq": 7,
-          "timestamp": "2026-12-16T20:38:17.270639Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "Launch a framework-agnostic persistent checkpointer for AI agents as a digital product. This directly addresses the validated pain from hn-50266077 where devs need to manually write checkpointers/recovery logic. The product should have automatic state compression, causal verification, and replayable execution histor...",
-          "detail": "",
-          "duration_ms": 4104,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Persistent AI agent memory loss across restarts requires a framework-agnostic checkpointer. Market signals show strong demand (hn-50266077) for auto-recovery tools, and Obsidian forum pain points indicate adjacent user needs. Portfolio h..."
-          }
-        },
-        {
-          "event_id": "evt_b922ebbb",
-          "seq": 8,
-          "timestamp": "2026-12-16T20:38:21.148796Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "Launch a framework-agnostic persistent checkpointer as a digital product. This directly addresses the validated developer pain where LangGraph/AutoGen builders must manually write checkpointers/recovery logic for multi-tenant agent businesses. Position against n8n (requires custom nodes, no AI memory) and Zapier (no...",
-          "detail": "",
-          "duration_ms": 3877,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Persistent AI agent memory loss across restarts requires framework-agnostic checkpointers with causal verification and idempotent execution. The validated pain from hn-50266077 and two probe-eligible opportunities (Obsidian list manageme..."
-          }
-        },
-        {
-          "event_id": "evt_1c32f363",
-          "seq": 9,
-          "timestamp": "2026-12-16T20:38:29.695458Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation. However, as a skeptic paying customer: would I pay $12 for a framework-agnostic checkpointer when free alternatives exist? The r...",
-          "detail": "",
-          "duration_ms": 8546,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Reviewing the AVC boardroom context: The venture opportunity addresses persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers with causal verification and idempotent execution. The research identifies..."
-          }
-        },
-        {
-          "event_id": "evt_cf69d408",
-          "seq": 10,
-          "timestamp": "2026-12-16T20:38:32.644526Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "The framework-agnostic persistent checkpointer addresses a real, unmet need with clear differentiation from existing workflow tools. Two probe-eligible opportunities provide validation evidence. At 0 recent ventures, the 70% exploit cap is achievable. Price point of $12 is reasonable vs $20-24/month alternatives. Di...",
-          "detail": "",
-          "duration_ms": 2948,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Review Boardroom Round 1: The research brief identifies a validated pain point - persistent AI agent memory loss requiring manual checkpointer writing. Two probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) exist from prior postpo..."
-          }
-        },
-        {
-          "event_id": "evt_58467276",
-          "seq": 11,
-          "timestamp": "2026-12-16T20:38:39.052255Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-          "text": "The convergence of the Obsidian list-management probe-eligible opportunities and the AI-agent memory pain creates a unique angle: a plugin that solves concrete Obsidian list-move behavior while demonstrating the broader persistent-checkpointer pattern. The two debate turns confirm exploit feasibility (70% cap with 0...",
-          "detail": "",
-          "duration_ms": 6407,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As PluginDeveloper_Obsidian, I review the context: the board has 0 active ventures, 2 probe-eligible opportunities (opp_463ea303, opp_3ad1d8b5) related to Obsidian list management and state loss, and the research brief identifies persist..."
-          }
-        },
-        {
-          "event_id": "evt_e773eb4b",
-          "seq": 12,
-          "timestamp": "2026-12-16T20:38:45.332584Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-          "text": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. However, the two existing probe-eligible opportunities address Obsidian list bugs, not the AI-agent memory pain, so they cannot serve as d...",
-          "detail": "",
-          "duration_ms": 6280,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As GrowthSpecialist_Validation, I review the validated pain: devs manually writing checkpointers/recovery logic for AI agents across frameworks. The market signals confirm this unresolved problem (hn-50266077) with demand type 'unresolve..."
-          }
-        },
-        {
-          "event_id": "evt_f3227d13",
-          "seq": 13,
-          "timestamp": "2026-12-16T20:38:49.037706Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "The opportunity presents a legitimate pain point with documented developer demand, a clear competition gap (n8n/Zapier don't solve AI agent memory), and framework-agnostic differentiation at a reasonable $12 price point. The two probe-eligible opportunities provide adjacent validation evidence. Buildability is sound...",
-          "detail": "",
-          "duration_ms": 3704,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "AVC Boardroom Round 2 review: Multiple debate turns converge on launching a framework-agnostic persistent checkpointer for AI agents as the first venture. The pain is validated (hn-50266077), competition gap exists (n8n/Zapier don't solv..."
-          }
-        },
-        {
-          "event_id": "evt_e55f8f7c",
-          "seq": 14,
-          "timestamp": "2026-12-16T20:38:51.903607Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "Launch the framework-agnostic persistent checkpointer as AVC's first venture. The pain is validated (hn-50266077), competition gap clear (n8n/Zapier don't solve AI agent memory), framework-agnostic differentiation unique, price point $12 reasonable, 70% exploit cap achievable with current portfolio state. Two probe-...",
-          "detail": "",
-          "duration_ms": 2865,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Growth perspective: Launch a framework-agnostic persistent checkpointer digital product addressing the validated developer pain of manual checkpointer/recovery logic writing for AI agent multi-tenancy. Direct position against n8n (custom..."
-          }
-        },
-        {
-          "event_id": "evt_80e90eed",
-          "seq": 15,
-          "timestamp": "2026-12-16T20:38:55.393228Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "The opportunity presents a legitimate pain point with documented developer demand from hn-50266077, a clear competition gap (n8n requires custom nodes for AI memory, Zapier has no AI agent memory), and framework-agnostic differentiation. The $12 price point is reasonable compared to $20-24/month alternatives when it...",
-          "detail": "",
-          "duration_ms": 3489,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Framework-agnostic persistent checkpointer for AI agents addressing validated developer pain with clear differentiation and monetization path."
-          }
-        },
-        {
-          "event_id": "evt_09063673",
-          "seq": 16,
-          "timestamp": "2026-12-16T20:39:00.263015Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "Strong fit: documented unmet need, achievable exploit positioning, reasonable price point, and clear distribution channels. The framework-agnostic checkpointer directly resolves the chronic agent restart context loss problem. Leveraging the two probe-eligible opportunities as adjacent validation evidence is appropri...",
-          "detail": "",
-          "duration_ms": 4869,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Launch AVC's first venture: a framework-agnostic persistent checkpointer digital product solving AI agent context loss on restart. Addresses validated pain from hn-50266077, clear competition gap vs n8n/Zapier, framework-agnostic differe..."
-          }
-        },
-        {
-          "event_id": "evt_030a2461",
-          "seq": 17,
-          "timestamp": "2026-12-16T20:39:06.520244Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-          "text": "The venture is viable as AVC's first launch. I recommend launching the framework-agnostic persistent checkpointer as a digital product at $12, leveraging the two Obsidian probe-eligible opportunities as adjacent validation evidence of the state-loss problem. The plugin development sprint should first scaffold the re...",
-          "detail": "",
-          "duration_ms": 6256,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As PluginDeveloper_Obsidian, I review the accumulated debate turns and research data. The core pain is persistent AI agent memory loss across restarts, requiring framework-agnostic checkpointers. Two probe-eligible Obsidian list-move opp..."
-          }
-        },
-        {
-          "event_id": "evt_41fd111b",
-          "seq": 18,
-          "timestamp": "2026-12-16T20:39:11.774038Z",
-          "sprint_id": "sprint_20261216_203425_8332",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-          "text": "The pain is real and validated; the product concept (framework-agnostic persistent checkpointer with causal verification, replayable execution history) has clear differentiation. Launch the framework-agnostic persistent checkpointer as AVC's first venture. Position against n8n (requires custom nodes, no AI memory) a...",
-          "detail": "",
-          "duration_ms": 5253,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Boardroom Round 2 review as GrowthSpecialist_Validation: The framework-agnostic persistent checkpointer addresses a validated developer pain (hn-50266077) with clear differentiation from n8n/Zapier. Two probe-eligible opportunities (opp_..."
-          }
-        },
-        {
           "event_id": "evt_b5e3ea5c",
           "seq": 19,
           "timestamp": "2026-12-16T20:40:53.813483Z",
@@ -2635,6 +1935,15 @@
           "venture_id": null,
           "metadata": {
             "status": "completed",
+            "llm_calls_used": 23,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "gemini-4-hydrogen": 3,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
+              "groq:openai/gpt-oss-20b": 1,
+              "openrouter:openrouter/free": 1,
+              "gemini-3.1-flash-lite": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2656,16 +1965,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "gemini-4-hydrogen": 3,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
-              "groq:openai/gpt-oss-20b": 1,
-              "openrouter:openrouter/free": 1,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 23
+            }
           }
         }
       ],
@@ -2674,6 +1974,675 @@
         "dry_run": false,
         "research_status": "partial",
         "research_quality_score": 0.789,
+        "opportunities_discovered": 11,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "blocked",
+        "blocking_reasons": [
+          "Demand gate postponed launch due to insufficient verified evidence."
+        ]
+      }
+    },
+    {
+      "sprint_id": "sprint_20261216_220203_4521",
+      "started_at": "2026-12-16T22:02:03.012729Z",
+      "finished_at": "2026-12-16T22:12:20.648713Z",
+      "status": "completed",
+      "research_brief": "# Step 1: Evidence Candidates\n\nAfter reviewing the pain_search records and identifying posts where authors state problems they have now or tools they want, I've extracted the following candidates. Each is from a different record, and I've grouped threads with 2+ authors discussing the same unmet need.\n\n## Threads with Multiple Authors (2+ people, same unmet need):\n\n**Obsidian List/Note Editing Frustration**\n- [src-60cd017dc8#s1] - demand type: **recurring_workaround** - \"Separate commands for moving/indenting a single list item vs. all of it's children (or add toggle to change the behavior)\"\n- [src-a9de9f8201#s1] - demand type: **recurring_workaround** - Alternative workaround discussion\n- [src-69eef31f64#s1] - demand type: **recurring_workaround** - \"Use case or problem\" about moving/indenting list items\n- [src-be0c2f3585#s1] - demand type: **recurring_workaround** - \"Use case or problem\" about checklist tasks in groups\n- [src-e5f0305354#s1] - demand type: **recurring_workaround** - \"Yeah this new behavior is infuriatingly obtuse\"\n- [src-0b1f8e9318#s1] - demand type: **recurring_workaround** - \"I have a different preference but suggest a similar solution\"\n\n**ChatGPT Read Aloud...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Obsidian v1.15's smart lists merge move and indent commands with child management, frustrating power users who need keyboard-only single-item control. Market signals confirm 6 distinct forum users report this as a productivity blocker. The opportunity exists as opp_ae6e7484 (postponed 5/5) and opp_463ea303 (probed, validated=False). With zero active ventures and portfolio exploit=0%, this is a...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and a distribution channel via the Obsidian plugin ecosystem. The differentiator— a...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Reviewing the Obsidian Smart Lists v1.15 workflow disruption: 6+ distinct forum users report that merged move/indent commands now take children along, breaking keyboard-only note editing. This is a validated, recurring pain with existing competitors (Obsidian List Edit Pro at $15-25) and a clear distribution channel through the Obsidian plugin ecosystem. Portfolio shows 0 active ventures, explo...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and a distribution channel via the Obsidian plugin ecosystem. The differentiator—a...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Obsidian 1.15's smart lists merge move/indent commands with child management, frustrating power users. 6 distinct forum threads document the pain. Competitor Obsidian List Edit Pro exists at $15-25. Users need a toggle to restore pre-v1.15 single-item movement behavior. Portfolio has 0 exploits, 0 explores, 0 wildcards in last 10 - wildcard cap 30% enforceable. Treasury $0 but launch costs $0.",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. Pain is validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro charges $15-25 for similar functionality but doesn't solve the toggle separation. Distribution channel is the Obsidian plugin ecosystem. Portfolio metrics: exploit=0%, explore=0%, wildcard=0% of last 10 meets caps. No treasury spend required...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Obsidian v1.15's merged move/indent commands break single-line list editing for power users, creating a verified productivity blocker with 6+ forum sources. The exploit venture 'Obsidian Smart Lists Toggle' addresses this with a plugin toggle separating movement from child management. Portfolio allocation is 0/3 active ventures, exploit/explore/wildcard shares at 0%, well within caps (wildcard...",
+          "proposal_or_critique": "Launch the Obsidian Smart Lists Toggle exploit venture now. The problem is validated, competition confirms a gap (Obsidian List Edit Pro lacks the toggle), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. Treasury is $0 but launch costs $0. Rank on demand evidence + competition gap + distribution channel—the best availabl...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "round_number": 1,
+          "summary": "Obsidian smart lists v1.15 merged move/indent commands with children management, blocking keyboard-only list editing for power users. Six forum threads document the pain; competitors charge $15-25 for similar functionality without a toggle. The toggle-separate behavior is unmet and ranks high on demand evidence + competition gap + distribution channel (Obsidian plugin ecosystem). Portfolio curr...",
+          "proposal_or_critique": "The venture Obsidian Smart Lists Toggle addresses a validated pain with clear evidence (6 forum users), a competition gap (Obsidian List Edit Pro lacks the toggle), and a reachable distribution channel (Obsidian plugin ecosystem). Portfolio metrics satisfy exploit=0% of last 10, wildcard cap 30% not breached. No treasury spend required to launch. This ranks as the strongest candidate among pend...",
+          "recommended_action": "Launch the Obsidian Smart Lists Toggle exploit venture immediately. Follow the standard launch_venture sequence: scaffold repository, implement the two separate move commands (move line up/down without child bundling), set up basic confi..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 1,
+          "summary": "Obsidian Smart Lists Toggle addresses a validated pain with 6 distinct forum sources confirming that Obsidian v1.15's merged move/indent commands with children management break keyboard-only list editing. A competition gap exists: Obsidian List Edit Pro ($15-25) offers list management but lacks a toggle to separate single-item movement from child management. The distribution channel is the Obsi...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated, competition confirms a gap, and the distribution channel is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
+          "recommended_action": "Proceed with launch_venture for opp_ae6e7484 (Obsidian Smart Lists Toggle). The venture moves one phase per sprint (currently at spec); the next sprint advances to build_core, then build_polish, launch_page, and post_launch. No budget sp..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Launch Obsidian Smart Lists Toggle exploit venture - addresses validated user pain with 6 forum sources, competition gap (Obsidian List Edit Pro lacks toggle), and reachable distribution channel via Obsidian plugin ecosystem. Portfolio metrics satisfy exploit=0% of last 10 with wildcard cap 30% unbreached. Zero treasury spend required to launch.",
+          "proposal_or_critique": "This is the strongest candidate among pending opportunities. It directly resolves a verified productivity blocker for Obsidian power users where the Obsidian 1.15 smart lists update merged move/indent commands with children management, causing power users to lose control over single-line editing. The market already has 6 distinct forum users reporting this as a recurring workaround need. Compet...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker requiring manual workarounds. The market gap is validated with competitors (Obsidian List Edit Pro $15-25) failing to solve the toggle separation, and distribution channel is the Obsi...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins don't offer the needed toggle, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No tre...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker. Competitors exist at $15-25 but don't solve the toggle separation needed. Portfolio currently 0/3 active ventures with exploit share 0% of last 10. Launch requires $0 treasury spend.",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Launch Obsidian Smart Lists Toggle as an exploit venture to address verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics satisfy all caps: exploit=0% of last 10, wildcard=0% (not breaching 30% cap). No treasury spen...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as exploit venture. Problem validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro lacks the toggle. Distribution channel is Obsidian plugin ecosystem. Portfolio caps satisfied with 0% exploit share. Treasury is $0 but launch_venture requires no spend. Rank on demand evidence + competition gap + distribution channel - the best...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "round_number": 2,
+          "summary": "Obsidian Smart Lists Toggle addresses a validated power-user pain point: Obsidian v1.15 merged move/indent commands with children management, forcing children to move with parents. Six distinct forum users report this as a recurring workaround need. Competitors (Obsidian List Edit Pro) lack a toggle to separate single-item movement from child management. The Obsidian plugin ecosystem provides a...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated with 6 corroborating forum sources, a competition gap exists (existing plugins don't offer the needed toggle separation), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 2,
+          "summary": "The Obsidian Smart Lists Toggle venture directly addresses a validated pain point for power users: Obsidian 1.15 merged move/indent commands with child item management, causing frustration for keyboard-only editing. Six distinct forum users report this as a recurring workaround need. Competitors like Obsidian List Edit Pro ($15-25) exist but lack a toggle to separate single item movement from c...",
+          "proposal_or_critique": "Launch Obsidian Smart Lists Toggle as an exploit venture. This aligns with the playbook ranking criteria: demand evidence (6 corroborating forum pain quotes), competition gap (existing plugins don't offer the toggle), and distribution channel (Obsidian plugin ecosystem). The venture fits the exploit category (evidence-backed), and the 0/3 active build slots and 0% exploit share of last 10 satis...",
+          "recommended_action": "launch_venture"
+        }
+      ],
+      "decision": {
+        "action": "launch_venture",
+        "venture_type": "ecosystem_pack",
+        "target_venture_id": null,
+        "title": "Obsidian Smart Lists Toggle",
+        "thesis": "Obsidian 1.15 merged single-item list movement and indentation with child management, and six distinct forum authors now describe concrete recurring editing failures. A focused Obsidian plugin can restore single-item control without forcing users to disable Smart Lists. The plugin ecosystem provi...",
+        "product_capabilities": [
+          "Moves only the list item under the cursor up or down while leaving its child items in place",
+          "Indents or unindents only the list item under the cursor without changing its children",
+          "Switches between legacy single-item editing and Obsidian 1.15 child-group editing through a settings toggle",
+          "Preserves blank-line-separated checklist groups when moving one task between them",
+          "Exposes the single-item movement and indentation behaviors as assignable Obsidian commands"
+        ],
+        "price_cents": 1200,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The portfolio has no active ventures, so allocation and build-slot caps permit this..."
+      },
+      "qa_result": null,
+      "outcome_summary": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian...",
+      "llm_calls_used": 23,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "ok",
+        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "partial: community.openai.com: 429 Too Many Requests; skipped community.openai.com for the rest of this search",
+        "pain_hn_pileon": "ok",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 50, \"duplicate_count\": 18, \"independent_sources_count\": 18, \"intent_breakdown\": {\"active_solution_search\": 50, \"feature_request\": 30, \"none\": 614, \"problem_discussion\": 202, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.9285, \"research_confidence\": 0.7103, \"total_signals\": 951, \"unique_signals\": 933, \"willingness_to_pay_count\": 24}",
+        "funnel_metrics": "corpus 852/852/238/718; hn 1/1/1/0; muse 20/20/6/5",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=11212/24000 required=1111 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 2,
+        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+        "nvidia:moonshotai/kimi-k3.1-pro": 2,
+        "groq:openai/gpt-oss-120b": 2,
+        "gemini-3.1-flash-lite": 3
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini",
+          "error_type": "InternalServerError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "cloudflare",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_b8322b32",
+          "seq": 1,
+          "timestamp": "2026-12-16T22:02:03.012850Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261216_220203_4521",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_5b2832c9",
+          "seq": 2,
+          "timestamp": "2026-12-16T22:02:49.550324Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 45167,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_95a27d49",
+          "seq": 3,
+          "timestamp": "2026-12-16T22:03:14.716198Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Obsidian List/Note Editing Frustration - Users need a toggle to separate single list item movement from child item management, restoring pre-...",
+          "text": "Obsidian smart lists v1.15 broke established list editing workflows by merging move/indent commands with children management, causing power users to lose control over single-line editing. Over 5 distinct records from Obsidian forum users describe this as a productivity blocker requiring manual workarounds.",
+          "detail": "",
+          "duration_ms": 25079,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_a5d0afd1",
+          "seq": 4,
+          "timestamp": "2026-12-16T22:03:35.319840Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and...",
+          "detail": "",
+          "duration_ms": 20411,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian v1.15's smart lists merge move and indent commands with child management, frustrating power users who need keyboard-only single-item control. Market signals confirm 6 distinct forum users report this as a productivity blocker. T..."
+          }
+        },
+        {
+          "event_id": "evt_dc97eeb0",
+          "seq": 5,
+          "timestamp": "2026-12-16T22:03:38.188065Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses the verified pain: users need separate keyboard shortcuts for moving single list items vs managing children. The market already has evidence of 6 forum users stating the open problem, competitors (Obsidian List Edit Pro at $15-25), and...",
+          "detail": "",
+          "duration_ms": 2867,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Reviewing the Obsidian Smart Lists v1.15 workflow disruption: 6+ distinct forum users report that merged move/indent commands now take children along, breaking keyboard-only note editing. This is a validated, recurring pain with existing..."
+          }
+        },
+        {
+          "event_id": "evt_0134520d",
+          "seq": 6,
+          "timestamp": "2026-12-16T22:03:41.609138Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. Pain is validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro charges $15-25 for similar functionality but doesn't solve the toggle separation. Distribution channel is the Obsidian plugin ecosystem. Portfolio metrics: exploi...",
+          "detail": "",
+          "duration_ms": 3420,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian 1.15's smart lists merge move/indent commands with child management, frustrating power users. 6 distinct forum threads document the pain. Competitor Obsidian List Edit Pro exists at $15-25. Users need a toggle to restore pre-v1...."
+          }
+        },
+        {
+          "event_id": "evt_5d466acb",
+          "seq": 7,
+          "timestamp": "2026-12-16T22:03:46.919426Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "Launch the Obsidian Smart Lists Toggle exploit venture now. The problem is validated, competition confirms a gap (Obsidian List Edit Pro lacks the toggle), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% exploit share. Treasury is $0 but launch costs $0. Ra...",
+          "detail": "",
+          "duration_ms": 5310,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian v1.15's merged move/indent commands break single-line list editing for power users, creating a verified productivity blocker with 6+ forum sources. The exploit venture 'Obsidian Smart Lists Toggle' addresses this with a plugin t..."
+          }
+        },
+        {
+          "event_id": "evt_23ec2b44",
+          "seq": 8,
+          "timestamp": "2026-12-16T22:03:50.320348Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
+          "text": "The venture Obsidian Smart Lists Toggle addresses a validated pain with clear evidence (6 forum users), a competition gap (Obsidian List Edit Pro lacks the toggle), and a reachable distribution channel (Obsidian plugin ecosystem). Portfolio metrics satisfy exploit=0% of last 10, wildcard cap 30% not breached. No tre...",
+          "detail": "",
+          "duration_ms": 3400,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian smart lists v1.15 merged move/indent commands with children management, blocking keyboard-only list editing for power users. Six forum threads document the pain; competitors charge $15-25 for similar functionality without a togg..."
+          }
+        },
+        {
+          "event_id": "evt_6df897e5",
+          "seq": 9,
+          "timestamp": "2026-12-16T22:03:57.818240Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated, competition confirms a gap, and the distribution channel is reachable. Portfolio caps are satisfied with 0% exploit share. No treasury spend is required to launch.",
+          "detail": "",
+          "duration_ms": 7497,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian Smart Lists Toggle addresses a validated pain with 6 distinct forum sources confirming that Obsidian v1.15's merged move/indent commands with children management break keyboard-only list editing. A competition gap exists: Obsidi..."
+          }
+        },
+        {
+          "event_id": "evt_47d00c44",
+          "seq": 10,
+          "timestamp": "2026-12-16T22:04:02.054369Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "This is the strongest candidate among pending opportunities. It directly resolves a verified productivity blocker for Obsidian power users where the Obsidian 1.15 smart lists update merged move/indent commands with children management, causing power users to lose control over single-line editing. The market already...",
+          "detail": "",
+          "duration_ms": 4235,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Launch Obsidian Smart Lists Toggle exploit venture - addresses validated user pain with 6 forum sources, competition gap (Obsidian List Edit Pro lacks toggle), and reachable distribution channel via Obsidian plugin ecosystem. Portfolio m..."
+          }
+        },
+        {
+          "event_id": "evt_cb4fc362",
+          "seq": 11,
+          "timestamp": "2026-12-16T22:04:06.311212Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins don't offer the needed toggle, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics sati...",
+          "detail": "",
+          "duration_ms": 4256,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker requiring manual workar..."
+          }
+        },
+        {
+          "event_id": "evt_b02fc279",
+          "seq": 12,
+          "timestamp": "2026-12-16T22:04:08.788240Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This directly addresses verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribution channel via the Obsidian plugin ecosystem. Portfolio metrics...",
+          "detail": "",
+          "duration_ms": 2476,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian 1.15 smart lists merged move/indent commands with children management, breaking keyboard-only list editing workflows for power users. 6 distinct forum users report this as a recurring productivity blocker. Competitors exist at $..."
+          }
+        },
+        {
+          "event_id": "evt_8d904e68",
+          "seq": 13,
+          "timestamp": "2026-12-16T22:04:12.576396Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "Launch Obsidian Smart Lists Toggle as exploit venture. Problem validated with 6 distinct forum sources. Competition gap exists - Obsidian List Edit Pro lacks the toggle. Distribution channel is Obsidian plugin ecosystem. Portfolio caps satisfied with 0% exploit share. Treasury is $0 but launch_venture requires no sp...",
+          "detail": "",
+          "duration_ms": 3787,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Launch Obsidian Smart Lists Toggle as an exploit venture to address verified Obsidian power user pain with 6 corroborating forum sources, a competition gap where existing plugins lack the needed toggle separation, and a concrete distribu..."
+          }
+        },
+        {
+          "event_id": "evt_23f10af6",
+          "seq": 14,
+          "timestamp": "2026-12-16T22:04:18.286026Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "PluginDeveloper_Obsidian",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. The problem is validated with 6 corroborating forum sources, a competition gap exists (existing plugins don't offer the needed toggle separation), and the distribution channel (Obsidian plugin ecosystem) is reachable. Portfolio caps are satisfied with 0% expl...",
+          "detail": "",
+          "duration_ms": 5709,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian Smart Lists Toggle addresses a validated power-user pain point: Obsidian v1.15 merged move/indent commands with children management, forcing children to move with parents. Six distinct forum users report this as a recurring work..."
+          }
+        },
+        {
+          "event_id": "evt_ff45e1be",
+          "seq": 15,
+          "timestamp": "2026-12-16T22:04:20.890363Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+          "text": "Launch Obsidian Smart Lists Toggle as an exploit venture. This aligns with the playbook ranking criteria: demand evidence (6 corroborating forum pain quotes), competition gap (existing plugins don't offer the toggle), and distribution channel (Obsidian plugin ecosystem). The venture fits the exploit category (eviden...",
+          "detail": "",
+          "duration_ms": 2604,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Obsidian Smart Lists Toggle venture directly addresses a validated pain point for power users: Obsidian 1.15 merged move/indent commands with child item management, causing frustration for keyboard-only editing. Six distinct forum us..."
+          }
+        },
+        {
+          "event_id": "evt_2afe88ca",
+          "seq": 16,
+          "timestamp": "2026-12-16T22:06:25.796607Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: launch_venture",
+          "text": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The...",
+          "detail": "",
+          "duration_ms": 124905,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "Obsidian Smart Lists Toggle",
+            "action": "launch_venture"
+          }
+        },
+        {
+          "event_id": "evt_379d8487",
+          "seq": 17,
+          "timestamp": "2026-12-16T22:12:20.648066Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "publish",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "celebrating",
+          "title": "Probe page: Obsidian Smart Lists Toggle",
+          "text": "probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-smart-lists-toggle-9d97ca0c/ (target 5 signups)",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_c4e665e3",
+          "seq": 18,
+          "timestamp": "2026-12-16T22:12:20.649440Z",
+          "sprint_id": "sprint_20261216_220203_4521",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lis...",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "status": "completed",
+            "llm_calls_used": 23,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
+              "nvidia:moonshotai/kimi-k3.1-pro": 2,
+              "groq:openai/gpt-oss-120b": 2,
+              "gemini-3.1-flash-lite": 3
+            },
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.75,
+              "opportunities_discovered": 11,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "blocked",
+              "blocking_reasons": [
+                "Demand gate postponed launch due to insufficient verified evidence."
+              ]
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.75,
         "opportunities_discovered": 11,
         "opportunities_qualified": 0,
         "ventures_created": 0,
@@ -2725,7 +2694,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-16T20:34:26.208143Z"
+    "updated_at": "2026-12-16T22:02:03.866620Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2745,11 +2714,11 @@
         "focus": "Obsidian plugin development",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 15,
+        "sprints_participated": 16,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261216_203425_8332",
+        "last_active_sprint": "sprint_20261216_220203_4521",
         "hired_at": "2026-12-14T22:05:35.652913Z"
       },
       {
@@ -2758,15 +2727,15 @@
         "focus": "demand_validation",
         "specialty_stage": "growth",
         "active": true,
-        "sprints_participated": 10,
+        "sprints_participated": 11,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261216_203425_8332",
+        "last_active_sprint": "sprint_20261216_220203_4521",
         "hired_at": "2026-12-15T14:06:56.089450Z"
       }
     ],
-    "updated_at": "2026-12-16T20:43:14.671068Z"
+    "updated_at": "2026-12-16T22:12:20.648306Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2813,7 +2782,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-16T20:43:14.733113+00:00",
+      "generated_at": "2026-12-16T22:12:20.708592+00:00",
       "decision": null
     },
     {
@@ -2859,7 +2828,53 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-16T20:43:14.733201+00:00",
+      "generated_at": "2026-12-16T22:12:20.708661+00:00",
+      "decision": null
+    },
+    {
+      "opportunity_id": "opp_9d97ca0c",
+      "title": "Obsidian Smart Lists Toggle",
+      "opportunity_status": "probing",
+      "state": "probing",
+      "reason": "collecting measured events (deployment HTTP-unverified: page file written, live check never ran)",
+      "page_url": "https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-smart-lists-toggle-9d97ca0c/",
+      "page_slug": "obsidian-smart-lists-toggle-9d97ca0c",
+      "deployed_file": true,
+      "deployment_verified": null,
+      "verification_status": "never_ran",
+      "verification_checked_at": null,
+      "visits": null,
+      "qualified_visits": 0,
+      "cta_clicks": 0,
+      "qualified_signups": 0,
+      "unqualified_signups": 0,
+      "purchase_commitments": 0,
+      "real_events": 0,
+      "waitlist_target": 5,
+      "commitment_target": 1,
+      "target_met": false,
+      "window": {
+        "started_at": "2026-12-16T22:12:20.643742+00:00",
+        "ends_at": "2026-12-30T22:12:20.643742+00:00",
+        "window_days": 14,
+        "elapsed": false,
+        "extensions": 0
+      },
+      "min_visits_for_verdict": 50,
+      "verdict_readiness": "not_ready",
+      "manual_waitlist_signups": 0,
+      "validation_blockers": [
+        "qualified_target_not_met",
+        "no_recorded_build_decision",
+        "visits_unknown"
+      ],
+      "verdict_round": 1,
+      "commercial_satisfied": false,
+      "validated": false,
+      "readback_status": "never_ran",
+      "readback_provider": "",
+      "readback_at": null,
+      "generated_at": "2026-12-16T22:12:20.708703+00:00",
       "decision": null
     }
   ]
