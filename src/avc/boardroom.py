@@ -4522,22 +4522,36 @@ class BoardroomOrchestrator:
                 + (f" {note}" if note else ""))
 
 
+    _PROBE_FAIL_VERDICT_RE = re.compile(
+        r"\b(?:fail(?:ed|ure|ing|s)?|kill(?:ed|ing|s)?|reject(?:ed|ing|ion|s)?|dead|no[- ]demand)\b"
+    )
+
     def _probe_failure_guard(self, decision: BoardroomDecision) -> Optional[str]:
         """No-data probe != failed probe. CEO verdicts declaring a probing
         opportunity failed/killed/rejected are refused (inconclusive) unless
         measured visit data at/above the verdict threshold exists."""
-        text = " ".join(str(x or "") for x in (
-            decision.title, decision.improve_title, decision.improve_goal,
-            decision.rationale, decision.target_venture_id)).lower()
-        if "probe" not in text and not (decision.target_venture_id or "").startswith("opp_"):
+        if decision.action in (
+            "launch_venture",
+            "hold_and_monitor",
+            "request_deep_think",
+            "reinvest_treasury",
+            "update_company_config",
+            "request_human_help",
+        ):
             return None
-        if not any(w in text for w in ("fail", "kill", "reject", "dead", "no demand", "no-demand")):
+        target_text = " ".join(str(x or "") for x in (
+            decision.title, decision.improve_title, decision.improve_goal,
+            decision.target_venture_id)).lower()
+        full_text = f"{target_text} {decision.rationale or ''}".lower()
+        if "probe" not in full_text and not (decision.target_venture_id or "").startswith("opp_"):
+            return None
+        if not self._PROBE_FAIL_VERDICT_RE.search(full_text):
             return None
         min_visits = int(getattr(self.settings, "probe_min_visits_for_verdict", 50) or 50)
         for opp in self.state_store.load_opportunities():
             if opp.status != "probing":
                 continue
-            if opp.opportunity_id not in text and opp.title.lower() not in text:
+            if opp.opportunity_id not in target_text and opp.title.lower() not in target_text:
                 continue
             summary = (opp.evidence or {}).get("probe_summary") or {}
             visits = summary.get("visits")

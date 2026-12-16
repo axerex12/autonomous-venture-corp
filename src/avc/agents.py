@@ -551,7 +551,9 @@ ROLE_INSTRUCTIONS = {
         "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly. "
         "Only use action='advance_venture' or 'iterate_venture' with an existing ven_* id from the Portfolio "
         "(never an opp_* postponed opportunity id). To re-attempt a postponed opportunity (opp_*), always use "
-        "action='launch_venture' with its exact title."
+        "action='launch_venture' with its exact title. Pending probing opportunities (opp_*) collect passive "
+        "waitlist traffic in the background and NEVER block action='launch_venture' for a different opportunity; "
+        "never use action='self_improve' to validate, fail, or resolve an opp_* probe or venture state."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "

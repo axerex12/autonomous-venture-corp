@@ -2803,8 +2803,12 @@ class MultiProviderLLMClient:
             try:
                 loaded = health_store.load_provider_health()
                 self._health = {str(k): dict(v) for k, v in loaded.items() if isinstance(v, dict)}
+                now = self._clock()
                 self._loaded_cooldown_names = {
-                    name for name, rec in self._health.items() if rec.get("cooldown_until")}
+                    name
+                    for name, rec in self._health.items()
+                    if (until := self._parse_iso_utc(rec.get("cooldown_until"))) is not None and until > now
+                }
             except Exception:  # noqa: BLE001 - corrupt health must never break a sprint
                 self._health = {}
         self.exhausted_indices: set[int] = set()
@@ -2907,8 +2911,8 @@ class MultiProviderLLMClient:
     def _provider_name(self, provider: LLMProtocol) -> str:
         return getattr(provider, "name", type(provider).__name__)
 
-    def _cooldown_until(self, provider: LLMProtocol) -> Optional[datetime]:
-        raw = (self._health.get(self._provider_name(provider)) or {}).get("cooldown_until")
+    @staticmethod
+    def _parse_iso_utc(raw: Any) -> Optional[datetime]:
         if not raw:
             return None
         try:
@@ -2916,6 +2920,16 @@ class MultiProviderLLMClient:
         except ValueError:
             return None
         return until if until.tzinfo else until.replace(tzinfo=timezone.utc)
+
+    def _cooldown_until(self, provider: LLMProtocol) -> Optional[datetime]:
+        raw = (self._health.get(self._provider_name(provider)) or {}).get("cooldown_until")
+        return self._parse_iso_utc(raw)
+
+    def _cooldown_sort_key(self, provider: LLMProtocol) -> tuple[bool, datetime]:
+        dt = self._cooldown_until(provider) or self._clock()
+        if isinstance(dt, datetime):
+            return (False, dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc))
+        return (True, datetime.min.replace(tzinfo=timezone.utc))
 
     def _in_cooldown(self, provider: LLMProtocol) -> bool:
         if self._provider_name(provider) not in self._loaded_cooldown_names:
@@ -2933,6 +2947,7 @@ class MultiProviderLLMClient:
 
     def _health_success(self, provider: LLMProtocol) -> None:
         name = self._provider_name(provider)
+        self._loaded_cooldown_names.discard(name)
         if name in self._health:
             del self._health[name]  # success resets consecutive failures and cooldown
             self._save_health()
@@ -2991,14 +3006,18 @@ class MultiProviderLLMClient:
         # Skip providers in persisted cooldown, but never skip ALL: if every candidate is cooling
         # down, try them earliest-cooldown-expiry first (least-recently-failed in effect).
         candidates = [p for p in pool if id(p) not in self._exhausted_ids]
-        healthy = [p for p in candidates if not self._in_cooldown(p)]
-        cooling = sorted(
-            (p for p in candidates if self._in_cooldown(p)),
-            key=lambda p: self._cooldown_until(p) or self._clock())
-        # Cooled providers are last resort, not excluded: if every healthy
-        # provider fails (2026-12-16 sprint: Gemini in cooldown, rest 429),
-        # a cooling provider beats a dead sprint.
-        pool = healthy + cooling if healthy else cooling
+        cloud_candidates = [p for p in candidates if self._provider_name(p) != "self_hosted"]
+        self_hosted = [p for p in candidates if self._provider_name(p) == "self_hosted"]
+        healthy_cloud = [p for p in cloud_candidates if not self._in_cooldown(p)]
+        cooling_cloud = sorted(
+            (p for p in cloud_candidates if self._in_cooldown(p)),
+            key=self._cooldown_sort_key,
+        )
+        # Cooled cloud providers are last-resort cloud fallbacks, not excluded:
+        # if every healthy cloud provider fails (2026-12-16 sprint: Gemini in
+        # cooldown, rest 429), try cooling cloud providers before waking the
+        # strictly last-resort self_hosted home-PC tunnel.
+        pool = healthy_cloud + cooling_cloud + self_hosted
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:

@@ -64,6 +64,120 @@ def test_probe_failure_allowed_with_measured_visits():
     assert o._probe_failure_guard(d) is None
 
 
+def test_probe_failure_guard_never_blocks_launch_or_deadlocked_rationale():
+    opp = OpportunityRecord(
+        opportunity_id="opp_463ea303", title="Obsidian Single-Line List Control",
+        venture_type=VentureType.DIGITAL_PRODUCT, thesis="x", status="probing",
+        evidence={"probe_summary": {"visits": None}})
+    o = _orch([opp])
+    launch_dec = BoardroomDecision(
+        action="launch_venture",
+        title="EmailShift – AI Account Email Migration Service",
+        rationale="Do not stay deadlocked on probe opp_463ea303 where support rejects email migration.",
+    )
+    assert o._probe_failure_guard(launch_dec) is None
+    unrelated_si = BoardroomDecision(
+        action="self_improve",
+        improve_title="Add Discourse retry helper",
+        rationale="Avoid staying deadlocked while probe opp_463ea303 collects visits.",
+    )
+    assert o._probe_failure_guard(unrelated_si) is None
+
+
+def test_expired_startup_cooldown_never_banishes_provider_mid_sprint(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from avc.llm import MultiProviderLLMClient
+    from avc.state import StateStore
+
+    now = datetime(2026, 12, 16, 19, 50, 45, tzinfo=timezone.utc)
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    store.save_provider_health({
+        "nvidia": {
+            "consecutive_failures": 1,
+            "cooldown_until": (now - timedelta(minutes=75)).isoformat(),
+        }
+    })
+
+    class ScriptedProvider:
+        def __init__(self, name, outcomes):
+            self.name = name
+            self._outcomes = list(outcomes)
+            self.calls = 0
+            self.calls_made_in_run = 0
+            self.model_usage = {}
+            self.telemetry = None
+
+        def generate_grounded_text(self, **kw):
+            self.calls += 1
+            self.calls_made_in_run += 1
+            out = self._outcomes.pop(0)
+            if isinstance(out, Exception):
+                raise out
+            return out
+
+    # Call 1: nvidia succeeds. Call 2: nvidia hits one transient timeout, groq answers.
+    # Call 3: nvidia (only 1 consecutive failure < max_consecutive_failures=2) MUST still be tried before failing groq.
+    nvidia = ScriptedProvider("nvidia", ["ok-1", TimeoutError("read timeout"), "ok-3"])
+    groq = ScriptedProvider("groq", ["ok-2", RuntimeError("429 Too Many Requests")])
+    pool = MultiProviderLLMClient(
+        [nvidia, groq],
+        max_consecutive_failures=2,
+        health_store=store,
+        clock=lambda: now,
+    )
+    assert pool.generate_grounded_text(system_instruction="s", prompt="p1") == "ok-1"
+    assert pool.generate_grounded_text(system_instruction="s", prompt="p2") == "ok-2"
+    assert pool._in_cooldown(nvidia) is False
+    assert pool.generate_grounded_text(system_instruction="s", prompt="p3") == "ok-3"
+    assert nvidia.calls == 3
+
+
+def test_cooling_cloud_tried_before_self_hosted(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from avc.llm import MultiProviderLLMClient
+    from avc.state import StateStore
+
+    now = datetime(2026, 12, 16, 19, 54, 0, tzinfo=timezone.utc)
+    store = StateStore(tmp_path / "state", tmp_path / "docs")
+    store.save_provider_health({
+        "gemini": {
+            "consecutive_failures": 3,
+            "cooldown_until": (now + timedelta(minutes=10)).isoformat(),
+        }
+    })
+
+    class P:
+        def __init__(self, name, ok):
+            self.name = name
+            self.ok = ok
+            self.calls = 0
+            self.calls_made_in_run = 0
+            self.model_usage = {}
+            self.telemetry = None
+
+        def generate_grounded_text(self, **kw):
+            self.calls += 1
+            self.calls_made_in_run += 1
+            if not self.ok:
+                raise RuntimeError("429 quota")
+            return f"from-{self.name}"
+
+    groq = P("groq", False)
+    gemini = P("gemini", True)
+    self_hosted = P("self_hosted", True)
+    pool = MultiProviderLLMClient(
+        [gemini, groq, self_hosted],
+        health_store=store,
+        clock=lambda: now,
+    )
+    assert pool.generate_grounded_text(system_instruction="s", prompt="p") == "from-gemini"
+    assert groq.calls == 1
+    assert gemini.calls == 1
+    assert self_hosted.calls == 0
+    # And gemini's success clears its startup cooldown flag for the rest of the sprint.
+    assert pool._in_cooldown(gemini) is False
+
+
 def test_cooled_provider_is_last_resort_not_excluded():
     from avc.llm import MultiProviderLLMClient
 

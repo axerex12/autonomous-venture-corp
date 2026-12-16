@@ -291,7 +291,7 @@ def allocation_context_text(
         f"- recent window: {len(recent)} venture(s), shares={shares}; "
         f"active builds {active}/{policy.max_concurrent_builds}, "
         f"probing {probing}/{policy.max_probing} "
-        f"(probing cap gates new probes, not builds)\n"
+        f"(probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)\n"
         "- exploit = evidence-backed (active-search-or-stronger or validated "
         "probe), explore = adjacent problem/workaround evidence, wildcard = "
         "wildcard_experiment/high-uncertainty; channel diversity cap counts "

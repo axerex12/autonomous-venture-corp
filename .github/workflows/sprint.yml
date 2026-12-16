@@ -215,8 +215,9 @@ jobs:
           echo "Production state/ and docs/ were only read; outputs went to .avc-dryrun/ on this runner and are discarded." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Commit & Push Updated State
-        # the only step that writes to the repo (and so triggers GitHub Pages): live mode only
-        if: ${{ env.AVC_DRY_RUN == 'false' }}
+        # the only step that writes to the repo (and so triggers GitHub Pages): live mode only;
+        # always() ensures probe pages, sprint error records, and provider_health still persist on exit 1
+        if: ${{ always() && env.AVC_DRY_RUN == 'false' }}
         run: |
           git config user.name "avc-bot"
           git config user.email "avc-bot@users.noreply.github.com"

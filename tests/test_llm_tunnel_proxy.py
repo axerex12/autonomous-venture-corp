@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from llm_tunnel_proxy import (  # noqa: E402
     TunnelGuardState,
+    WindowsHostController,
     handle_proxy_request,
     validate_loopback_bind,
 )
@@ -246,3 +247,73 @@ def test_idle_cleanup_unloads_models_and_resumes_clipforge_in_order() -> None:
     assert state.cleanup_if_idle() is True
     assert state.prepared is False
     assert ctrl.calls == ["unload_all_models", "resume_clipforge", "start_clipforge"]
+
+
+def test_windows_controller_starts_server_when_status_says_not_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    ctrl = WindowsHostController(upstream_port=1234)
+    lms_calls: list[list[str]] = []
+
+    def fake_run_lms(args: list[str], *, timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
+        lms_calls.append(list(args))
+        if args == ["server", "status"]:
+            return subprocess.CompletedProcess(args, 0, stdout="The server is not running.\n", stderr="")
+        return subprocess.CompletedProcess(args, 0, stdout="Started server.\n", stderr="")
+
+    monkeypatch.setattr(ctrl, "_run_lms", fake_run_lms)
+    assert ctrl.ensure_lmstudio_server() is True
+    assert lms_calls == [
+        ["server", "status"],
+        ["server", "start", "--port", "1234", "--bind", "127.0.0.1"],
+    ]
+
+
+def test_json_object_adapted_for_lmstudio_and_connect_error_resets_prepared() -> None:
+    ctrl = FakeHostController(clipforge_up=False, vram_gb=1.0)
+    state = TunnelGuardState(ctrl)
+    seen_payloads: list[dict] = []
+    should_fail = True
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if should_fail:
+            raise httpx.ConnectError("Connection refused", request=request)
+        seen_payloads.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    transport = httpx.MockTransport(upstream)
+    req_body = json.dumps({
+        "model": "qwen4-35b-a3b",
+        "messages": [{"role": "user", "content": "hi"}],
+        "response_format": {"type": "json_object"},
+    }).encode("utf-8")
+
+    status1, _, _ = handle_proxy_request(
+        method="POST",
+        path="/v1/chat/completions",
+        headers={"Content-Type": "application/json"},
+        body=req_body,
+        state=state,
+        upstream_base_url="http://127.0.0.1:1234",
+        transport=transport,
+    )
+    assert status1 == 502
+    assert state.prepared is False  # reset so next request re-runs ensure_lmstudio_server
+
+    should_fail = False
+    ctrl.calls.clear()
+    status2, _, _ = handle_proxy_request(
+        method="POST",
+        path="/v1/chat/completions",
+        headers={"Content-Type": "application/json"},
+        body=req_body,
+        state=state,
+        upstream_base_url="http://127.0.0.1:1234",
+        transport=transport,
+    )
+    assert status2 == 200
+    assert "ensure_lmstudio_server" in ctrl.calls
+    assert seen_payloads[0]["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {"name": "reply", "schema": {"type": "object"}},
+    }

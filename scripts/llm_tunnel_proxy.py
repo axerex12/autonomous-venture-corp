@@ -198,7 +198,9 @@ class WindowsHostController:
         try:
             status = self._run_lms(["server", "status"], timeout=15.0)
             combined = ((status.stdout or "") + "\n" + (status.stderr or "")).lower()
-            if "running" in combined:
+            # `lms server status` prints "The server is not running." when stopped,
+            # which contains the substring "running" — require "server is running".
+            if "server is running" in combined and "not running" not in combined:
                 return False
             self._run_lms(
                 ["server", "start", "--port", str(self.upstream_port), "--bind", "127.0.0.1"],
@@ -288,10 +290,14 @@ class TunnelGuardState:
             self.last_activity_monotonic = self.clock()
             return True, ""
 
-    def release_request(self) -> None:
+    def release_request(self, *, upstream_unreachable: bool = False) -> None:
         with self._lock:
             if self.active_requests > 0:
                 self.active_requests -= 1
+            if upstream_unreachable and self.active_requests == 0:
+                # Force next request to re-check/start LM Studio instead of caching a dead port.
+                self.prepared = False
+                self.started_server = False
             self.last_activity_monotonic = self.clock()
 
     def cleanup_if_idle(self, now: Optional[float] = None) -> bool:
@@ -330,6 +336,12 @@ class TunnelGuardState:
             }
 
 
+_LMSTUDIO_JSON_OBJECT = {
+    "type": "json_schema",
+    "json_schema": {"name": "reply", "schema": {"type": "object"}},
+}
+
+
 def _extract_requested_model(body: bytes) -> str:
     if not body:
         return ""
@@ -341,6 +353,24 @@ def _extract_requested_model(body: bytes) -> str:
         model = parsed.get("model")
         return model.strip() if isinstance(model, str) else ""
     return ""
+
+
+def _adapt_chat_body_for_lmstudio(path: str, body: bytes) -> bytes:
+    """LM Studio rejects OpenAI's `response_format: {type: json_object}` with HTTP 400;
+    translate it to LM Studio's equivalent `json_schema` object constraint."""
+    if not body or not path.split("?", 1)[0].rstrip("/").endswith("/chat/completions"):
+        return body
+    try:
+        parsed = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return body
+    if not isinstance(parsed, dict):
+        return body
+    rf = parsed.get("response_format")
+    if isinstance(rf, dict) and rf.get("type") == "json_object":
+        parsed["response_format"] = dict(_LMSTUDIO_JSON_OBJECT)
+        return json.dumps(parsed).encode("utf-8")
+    return body
 
 
 def _forward_headers(headers: Any) -> Dict[str, str]:
@@ -377,24 +407,30 @@ def handle_proxy_request(
 
     target_url = upstream_base_url.rstrip("/") + path
     fwd_headers = _forward_headers(headers)
+    fwd_body = _adapt_chat_body_for_lmstudio(path, body)
+    unreachable = False
     try:
         with httpx.Client(
             timeout=httpx.Timeout(upstream_timeout_seconds, connect=10.0),
             transport=transport,
             follow_redirects=False,
         ) as client:
-            resp = client.request(method.upper(), target_url, headers=fwd_headers, content=body)
+            resp = client.request(method.upper(), target_url, headers=fwd_headers, content=fwd_body)
         resp_headers = {
             k: v
             for k, v in resp.headers.items()
             if k.lower() not in ("transfer-encoding", "content-encoding", "content-length", "connection")
         }
         return resp.status_code, resp_headers, resp.content
+    except httpx.ConnectError as exc:
+        unreachable = True
+        payload = json.dumps({"error": f"Upstream LM Studio error: {exc}"}).encode("utf-8")
+        return HTTPStatus.BAD_GATEWAY.value, {"Content-Type": "application/json"}, payload
     except httpx.HTTPError as exc:
         payload = json.dumps({"error": f"Upstream LM Studio error: {exc}"}).encode("utf-8")
         return HTTPStatus.BAD_GATEWAY.value, {"Content-Type": "application/json"}, payload
     finally:
-        state.release_request()
+        state.release_request(upstream_unreachable=unreachable)
 
 
 def make_handler_class(
