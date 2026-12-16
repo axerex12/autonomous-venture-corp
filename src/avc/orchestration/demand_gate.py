@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ValidationError
@@ -26,6 +26,7 @@ from avc.research import (
     QUALIFYING_DEMAND_TYPES,
     CompetitorEvidence,
     LiveMarketDigest,
+    enrich_competitor_claims,
     normalize_author,
     normalize_quote,
 )
@@ -730,6 +731,131 @@ def probe_evaluation(record: Any, *, min_qualified_sources: int = 1, waitlist_ta
     }
 
 
+def _quality_assessments(
+    research: Optional[LiveMarketDigest],
+    source_quality: Optional[Mapping[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    """source_id -> assessment dict, from the caller's mapping when given
+    (values may be assessment dicts or bare overall scores), else from the
+    digest's quality_report — the production default, so existing callers
+    get quality recorded with no signature change at the call site."""
+    out: Dict[str, Dict[str, Any]] = {}
+    if source_quality:
+        for sid, value in source_quality.items():
+            if isinstance(value, Mapping):
+                out[str(sid)] = dict(value)
+            elif isinstance(value, (int, float)):
+                out[str(sid)] = {"overall_quality_score": float(value)}
+        return out
+    report = getattr(research, "quality_report", None) or {}
+    for assessment in report.get("assessments") or []:
+        if isinstance(assessment, dict) and assessment.get("source_id"):
+            out[str(assessment["source_id"])] = assessment
+    return out
+
+
+def _annotate_source_quality(
+    record: Dict[str, Any],
+    research: Optional[LiveMarketDigest],
+    gap: str,
+    source_quality: Optional[Mapping[str, Any]],
+) -> None:
+    """Record per-quote source quality/reliability + gate outcomes on the
+    evidence record (every return path), and fold gate outcomes into the
+    digest's in-memory reliability profiles.
+
+    Quality/reliability are reporting + ranking signals: they never change
+    the gate verdict and never establish willingness to pay. A quote's gate
+    outcome is gate_passed when it verified verbatim AND passed source
+    qualification, gate_rejected when qualification rejected it; quotes
+    never reached / rejected on form alone carry no outcome. Outcomes are
+    applied via apply_gate_outcome (deduped per evidence_id) to
+    research.source_reliability in memory and listed in
+    record["source_quality"]["reliability_updates"]; persisting them
+    across sprints needs the caller to save digest.source_reliability
+    AFTER the gate (boardroom currently saves before it)."""
+    assessments = _quality_assessments(research, source_quality)
+    per_quote: List[Dict[str, Any]] = []
+    updates: List[Dict[str, Any]] = []
+
+    def _note(quote: Dict[str, Any], outcome: str) -> None:
+        sid = str(quote.get("source_id") or "")
+        assessment = assessments.get(sid, {})
+        per_quote.append({
+            "source_id": sid,
+            "evidence_id": str(quote.get("evidence_id") or ""),
+            "overall_quality_score": assessment.get("overall_quality_score"),
+            "source_reliability": assessment.get("source_reliability"),
+            "intent_tier": assessment.get("intent_tier"),
+            "has_provenance": assessment.get("has_provenance"),
+            "gate_outcome": outcome or None,
+        })
+        if outcome and quote.get("source") and quote.get("evidence_id"):
+            updates.append({
+                "source": str(quote["source"]),
+                "domain": str(quote.get("domain") or ""),
+                "evidence_id": str(quote["evidence_id"]),
+                "outcome": outcome,
+            })
+
+    verified = (record.get("verified") or {}).get("pain_quotes") or []
+    unverified = (record.get("unverified") or {}).get("pain_quotes") or []
+    for quote in verified:
+        if isinstance(quote, dict):
+            _note(quote, "gate_passed" if "qualification" in quote else "")
+    for quote in unverified:
+        if not isinstance(quote, dict):
+            continue
+        reason = str(quote.get("reason") or "")
+        rejected = (reason.startswith("source qualification:")
+                    and "not reached" not in reason)
+        _note(quote, "gate_rejected" if rejected else "")
+
+    scores = [q["overall_quality_score"] for q in per_quote
+              if isinstance(q["overall_quality_score"], (int, float))]
+    reliabilities = [q["source_reliability"] for q in per_quote
+                     if isinstance(q["source_reliability"], (int, float))]
+    summary = {
+        "gate_passed": gap == "",
+        "assessed_quotes": len(scores),
+        "mean_overall_quality_score": round(sum(scores) / len(scores), 4) if scores else None,
+        "min_source_reliability": min(reliabilities) if reliabilities else None,
+        "per_quote": per_quote,
+        "reliability_updates": updates,
+        "note": "quality/reliability inform ranking and reporting only; they do not "
+                "change the gate verdict and never establish willingness to pay",
+    }
+    record["source_quality"] = summary
+    commercial = record.get("commercial")
+    if isinstance(commercial, dict):
+        commercial["source_quality"] = {
+            "mean_overall_quality_score": summary["mean_overall_quality_score"],
+            "min_source_reliability": summary["min_source_reliability"],
+            "assessed_quotes": summary["assessed_quotes"],
+        }
+    if research is not None and updates:
+        # Lazy import: source_quality imports research; demand_gate already
+        # imports research, keep the cycle out of module load.
+        from avc.intelligence.source_quality import (
+            SourceReliabilityProfile,
+            apply_gate_outcome,
+        )
+        profiles: Dict[str, SourceReliabilityProfile] = {}
+        for key, value in (research.source_reliability or {}).items():
+            try:
+                profiles[key] = (value if isinstance(value, SourceReliabilityProfile)
+                                 else SourceReliabilityProfile.model_validate(value))
+            except Exception:  # noqa: BLE001 - corrupt profile seeds nothing, never breaks the gate
+                continue
+        for update in updates:
+            apply_gate_outcome(
+                profiles, source=update["source"], domain=update["domain"],
+                evidence_id=update["evidence_id"],
+                passed=update["outcome"] == "gate_passed")
+        research.source_reliability = {
+            k: v.model_dump(mode="json") for k, v in profiles.items()}
+
+
 def verify_demand_evidence(
     brief: Optional[ResearchBrief],
     research: Optional[LiveMarketDigest],
@@ -745,6 +871,55 @@ def verify_demand_evidence(
     banked_quotes: Sequence[Dict[str, Any]] = (),
     qualify_below_build_minimum: bool = False,
     commercial_required: bool = False,
+    probe_commercial_satisfied: bool = False,
+    source_quality: Optional[Mapping[str, Any]] = None,
+) -> Tuple[Dict[str, Any], str]:
+    """Demand gate (see _verify_demand_evidence_impl) plus source-quality
+    recording on every return path.
+
+    source_quality optionally maps source_id -> assessment dict (or bare
+    overall_quality_score); when omitted it is read from
+    research.quality_report, which production assembly always populates,
+    so per-quote quality/reliability and gate outcomes land in
+    record["source_quality"] (and record["commercial"]["source_quality"])
+    with no caller change. Gate outcomes are also folded into
+    research.source_reliability in memory, deduped per evidence_id;
+    persisting them needs a save after the gate (see
+    _annotate_source_quality)."""
+    record, gap = _verify_demand_evidence_impl(
+        brief, research, verify_competitors,
+        judge_problem=judge_problem,
+        qualify_source=qualify_source,
+        judge_fit=judge_fit,
+        product_capabilities=product_capabilities,
+        owner_match_review=owner_match_review,
+        allow_synthetic=allow_synthetic,
+        competitor_required=competitor_required,
+        banked_quotes=banked_quotes,
+        qualify_below_build_minimum=qualify_below_build_minimum,
+        commercial_required=commercial_required,
+        probe_commercial_satisfied=probe_commercial_satisfied,
+    )
+    _annotate_source_quality(record, research, gap, source_quality)
+    return record, gap
+
+
+def _verify_demand_evidence_impl(
+    brief: Optional[ResearchBrief],
+    research: Optional[LiveMarketDigest],
+    verify_competitors: Callable[[List[CompetitorClaim]], List[CompetitorEvidence]],
+    *,
+    judge_problem: Callable[[List[Dict[str, Any]]], ProblemMatchJudgement],
+    qualify_source: Optional[Callable[[Dict[str, Any]], SourceQualification]] = None,
+    judge_fit: Optional[Callable[[List[Dict[str, Any]], List[str]], List[ProductFitVerdict]]] = None,
+    product_capabilities: Sequence[str] = (),
+    owner_match_review: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
+    allow_synthetic: bool = False,
+    competitor_required: bool = True,
+    banked_quotes: Sequence[Dict[str, Any]] = (),
+    qualify_below_build_minimum: bool = False,
+    commercial_required: bool = False,
+    probe_commercial_satisfied: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     """(evidence record, reason to postpone or '').
 
@@ -869,7 +1044,9 @@ def verify_demand_evidence(
         record["competitor_check"]["note"] = "no competitor named; advisory only, not required"
     else:
         try:
-            checks = verify_competitors(brief.competitors)
+            checks = verify_competitors(enrich_competitor_claims(
+                brief.competitors, opportunity=brief.top_opportunity,
+                target_audience=brief.target_audience))
         except Exception as exc:  # noqa: BLE001
             if competitor_required:
                 return record, f"competitor verification unavailable ({type(exc).__name__})"
@@ -917,7 +1094,9 @@ def verify_demand_evidence(
         return record, "product-fit check returned invalid output (not per-author verdicts)"
     if gap := product_fit_gap(record["verified"]["pain_quotes"], capabilities, record["product_fit"]["verdicts"]):
         return record, gap
-    if commercial_required and not record["commercial"]["active_search_established"]:
+    record["commercial"]["probe_satisfied"] = bool(probe_commercial_satisfied)
+    if commercial_required and not record["commercial"]["active_search_established"] \
+            and not probe_commercial_satisfied:
         return record, ("commercial evidence below active-search level "
                         f"(highest: {record['commercial']['highest_level']}); probe may still validate demand")
     # asked only once every automated check passes, so the owner never reviews a match that fails anyway

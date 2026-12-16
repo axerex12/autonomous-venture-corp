@@ -234,7 +234,8 @@ class StateStore:
 
     def load_external_evidence(self) -> List[Any]:
         """Raw external-evidence inbox entries (schema-validated in research.external_evidence_items).
-        A missing/corrupt file is an empty inbox, never a sprint failure."""
+        A missing/corrupt file is an empty inbox, never a sprint failure.
+        Read path only: merge_external_evidence parses strictly and raises."""
         if not self.external_evidence_path.exists():
             return []
         try:
@@ -243,28 +244,58 @@ class StateStore:
             return []
         return data if isinstance(data, list) else []
 
-    def merge_external_evidence(self, new_entries: List[Any]) -> Dict[str, int]:
+    def _load_external_evidence_strict(self) -> List[Dict[str, Any]]:
+        """Strict parse for read-modify-write: a malformed existing file raises
+        and is left byte-for-byte intact, never silently treated as empty and
+        clobbered by the merge. Missing file = empty inbox."""
+        if not self.external_evidence_path.exists():
+            return []
+        raw = self.external_evidence_path.read_text(encoding="utf-8")
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"external evidence file {self.external_evidence_path} is malformed "
+                f"JSON ({exc}); refusing to merge over it") from exc
+        if not isinstance(data, list):
+            raise ValueError(
+                f"external evidence file {self.external_evidence_path} must contain a "
+                f"JSON list, got {type(data).__name__}; refusing to merge over it")
+        for n, entry in enumerate(data):
+            if not isinstance(entry, dict):
+                raise ValueError(
+                    f"external evidence entry {n} in {self.external_evidence_path} is "
+                    f"not an object; refusing to merge over it")
+        return data
+
+    def merge_external_evidence(
+        self, new_entries: List[Any], *, dry_run: bool = False
+    ) -> Dict[str, int]:
         """Idempotent, concurrency-safe merge into the external-evidence inbox.
 
         Locked read-modify-write + atomic replace: concurrent Muse/sprint updates
         cannot silently overwrite each other, re-imports add nothing, and a failed
-        merge leaves the previous valid file intact. Returns added/duplicates/total."""
+        merge leaves the previous file intact. The existing file is parsed
+        STRICTLY: malformed JSON / non-list / non-object entries raise
+        ValueError and the prior file is untouched (never clobbered as if
+        empty). Malformed new entries raise too. Returns added/duplicates/total.
+        With dry_run=True the same strict parse and dedupe run under the lock
+        but nothing is written, so the stats are exactly what a real merge
+        would report."""
         from avc.contracts import evidence_from_external_entry
         from avc.locking import SprintProcessLock
+        for n, entry in enumerate(new_entries):
+            if not isinstance(entry, dict):
+                raise ValueError(f"new external evidence entry {n} is not an object")
         lock = SprintProcessLock(self.state_dir, lock_filename=".external_evidence.lock")
         if not lock.acquire(blocking=True):
             raise RuntimeError("external evidence lock unavailable")
         try:
-            existing = self.load_external_evidence()
-            seen = set()
-            for entry in existing:
-                if isinstance(entry, dict):
-                    seen.add(evidence_from_external_entry(entry).evidence_id)
+            existing = self._load_external_evidence_strict()
+            seen = {evidence_from_external_entry(entry).evidence_id for entry in existing}
             added = duplicates = 0
             merged = list(existing)
             for entry in new_entries:
-                if not isinstance(entry, dict):
-                    continue
                 eid = evidence_from_external_entry(entry).evidence_id
                 if eid in seen:
                     duplicates += 1
@@ -272,12 +303,32 @@ class StateStore:
                 seen.add(eid)
                 merged.append(entry)
                 added += 1
-            if added:
+            if added and not dry_run:
                 self._atomic_write_text(
                     self.external_evidence_path, json.dumps(merged, indent=2) + "\n")
             return {"added": added, "duplicates": duplicates, "total": len(merged)}
         finally:
             lock.release()
+
+    # --- Source reliability profiles (research quality, across sprints) ---
+    @property
+    def source_reliability_path(self) -> Path:
+        return self.state_dir / "source_reliability.json"
+
+    def load_source_reliability(self) -> Dict[str, Any]:
+        """Persisted source-reliability profiles (key -> profile dict) to seed
+        LiveMarketDigest.seed_source_reliability. Missing/corrupt = {}."""
+        if not self.source_reliability_path.exists():
+            return {}
+        try:
+            data = json.loads(self.source_reliability_path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_source_reliability(self, profiles: Dict[str, Any]) -> None:
+        self._atomic_write_text(
+            self.source_reliability_path, json.dumps(profiles, indent=2) + "\n")
 
     # --- Persistent provider health ---
     # Under state_dir like the corpus/funnel, so dry-run isolation covers it. A missing/corrupt
@@ -429,6 +480,7 @@ class StateStore:
         dry_run: bool,
         treasury_summary: dict[str, int],
         github_repo_slug: str = "",
+        probe_thresholds: Optional[Dict[str, int]] = None,
     ) -> Path:
         company = self.load_company_state()
         ventures = self.load_ventures()
@@ -458,6 +510,8 @@ class StateStore:
             playbook=playbook,
             company_config=company_config,
             colab_notebook_url=colab_url,
+            opportunities=self.load_opportunities(),
+            probe_thresholds=probe_thresholds,
         )
         out_path = self.docs_dir / "data" / "dashboard.json"
         self._write_model(out_path, snapshot)

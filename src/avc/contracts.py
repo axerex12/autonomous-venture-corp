@@ -12,7 +12,7 @@ import hashlib
 import re
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field
@@ -33,11 +33,19 @@ class EvidenceLevel(str, Enum):
 
 LEVEL_ORDER = {level: i for i, level in enumerate(EvidenceLevel)}
 
+# THE single commercial-intent classifier implementation. source_quality's
+# classify_commercial_intent delegates here (tier mapping only); do not add a
+# second pattern set elsewhere. Every pattern is negation-guarded: a match
+# preceded in its clause by a negator ("not paying", "no budget", "never
+# willing to pay") does not count, so refusal can never read as spend/commitment.
 _SPEND_RE = re.compile(
-    r"\b(?:i pay|we pay|paying|paid for|currently pay|subscription (?:costs|is)|"
-    r"spend(?:ing)? \$?\d+|costs? (?:me|us) \$?\d+|\$\d+\s*(?:/|per )?(?:mo|month|yr|year))\b", re.I)
+    r"\b(?:i pay|we pay|currently pay|paying for|paying \$\d+|"
+    r"(?:i(?:'m| am)|we(?:'re| are)|currently|now) paying|paid for|"
+    r"paid (?:tool|app|solution|software|plan|subscription)|"
+    r"subscription (?:costs|is)|spend(?:ing)? \$?\d+|costs? (?:me|us) \$?\d+)\b", re.I)
 _COMMIT_RE = re.compile(
-    r"\b(?:would pay|willing to pay|happy to pay|budget (?:for|approved)|paid pilot|"
+    r"\b(?:would (?:happily |gladly )?pay|willing to pay|happy to pay|gladly pay|"
+    r"budget (?:for|approved|of)|approved budget|paid pilot|pay up to \$\d+|"
     r"take my money|sign me up|pre-?order|deposit)\b", re.I)
 _SEARCH_RE = re.compile(
     r"\b(?:looking for|alternative to|recommend|anyone know|what do you use|"
@@ -45,21 +53,75 @@ _SEARCH_RE = re.compile(
 _WORKAROUND_RE = re.compile(
     r"\b(?:workaround|manually|by hand|spreadsheet|script(?:ed)? (?:it|my own)|"
     r"takes (?:me )?(?:hours|\d+ (?:hours|minutes))|every (?:day|week) i)\b", re.I)
+_PROBLEM_RE = re.compile(
+    r"\b(?:struggl\w*|frustrat\w*|broken|crash\w*|painful|tedious|wasting time|problem|issue|"
+    r"hate|annoy\w*|doesn't work|not working|unable|can't|cannot|fails?|missing)\b", re.I)
+
+# Commercial-tier negators. "nobody/noone/no one/unlikely" matter: "nobody
+# would pay for this" is refusal, not a purchase commitment. ("no one" is
+# also caught by "no"; the bigram is checked explicitly so the intent is
+# clear and survives any future narrowing of bare "no".)
+_NEGATORS = frozenset({
+    "not", "no", "never", "without", "unwilling", "refuse", "refuses", "refusing",
+    "zero", "none", "cannot", "nope", "hardly", "nobody", "noone", "unlikely",
+    "doubt", "doubtful",
+})
+_NEGATOR_BIGRAMS = (("no", "one"), ("no", "body"))
+
+
+def has_unnegated_match(pattern: "re.Pattern[str]", text: str, *, window: int = 6,
+                        separators: str = ".!?;\n") -> bool:
+    """True when `pattern` matches somewhere not negated in its clause.
+
+    Negation = a negator word (or "no one" bigram) within `window` words
+    before the match in the same clause (clauses split on `separators`), or
+    "nothing"/"zero" immediately after it ("would pay nothing"). Existential
+    "no alternative to X" is not intent negation and still counts as search.
+
+    Commercial tiers use the default wide window. The problem tier passes a
+    narrow window + comma clause breaks: a distant "no" ("no way to export,
+    it is broken") states the problem, it does not negate it; only an
+    adjacent negator ("no problem", "isn't broken", "never had an issue")
+    suppresses a problem match."""
+    t = text or ""
+    for match in pattern.finditer(t):
+        clause_start = max(t.rfind(c, 0, match.start()) for c in separators) + 1
+        words = [w.removesuffix("'s") for w in
+                 re.findall(r"[a-z']+", t[clause_start:match.start()].lower())][-window:]
+        negated = any(w in _NEGATORS or w.endswith("n't") for w in words)
+        if not negated:
+            negated = any(tuple(words[i:i + 2]) == bigram
+                          for bigram in _NEGATOR_BIGRAMS
+                          for i in range(len(words) - 1))
+        if negated and words and words[-1] == "no" and match.group(0).lower().startswith("alternative"):
+            negated = False
+        if negated:
+            continue
+        if re.match(r"\s+(?:nothing|zero)\b", t[match.end():match.end() + 20].lower()):
+            continue
+        return True
+    return False
 
 
 def classify_evidence_level(text: str) -> EvidenceLevel:
     """Deterministic commercial level of a quote/context. Never infers purchase
-    intent from popularity; only explicit words count."""
+    intent from popularity; only explicit, unnegated words count. Text with no
+    commercial/problem signal is NONE (hype is not a problem statement)."""
     t = text or ""
-    if _COMMIT_RE.search(t):
+    if has_unnegated_match(_COMMIT_RE, t):
         return EvidenceLevel.PURCHASE_COMMITMENT
-    if _SPEND_RE.search(t):
+    if has_unnegated_match(_SPEND_RE, t):
         return EvidenceLevel.EXISTING_SPEND
-    if _SEARCH_RE.search(t):
+    if has_unnegated_match(_SEARCH_RE, t):
         return EvidenceLevel.ACTIVE_SEARCH
-    if _WORKAROUND_RE.search(t):
+    if has_unnegated_match(_WORKAROUND_RE, t):
         return EvidenceLevel.WORKAROUND
-    return EvidenceLevel.PROBLEM if t.strip() else EvidenceLevel.NONE
+    # Problem tier: narrow negation window + comma clauses (see
+    # has_unnegated_match). "no way to export, it is broken" and "no export
+    # button and it crashes" are problem statements, not negated ones.
+    if has_unnegated_match(_PROBLEM_RE, t, window=3, separators=".!?;\n,"):
+        return EvidenceLevel.PROBLEM
+    return EvidenceLevel.NONE
 
 
 def _norm(text: Any) -> str:
@@ -255,3 +317,179 @@ def commercial_assessment(quotes: List[Dict[str, Any]]) -> Dict[str, Any]:
             v == EvidenceLevel.PURCHASE_COMMITMENT.value for v in per_author.values()),
         "note": "corroboration is not willingness to pay; levels from explicit quote words only",
     }
+
+
+# Commercial evidence dimensions the internal Researcher must fill (§5.5/§7.3).
+# Muse supplies broad discovery/corroboration weekly; AVC's Researcher fills
+# these gaps and verifies, instead of re-finding Muse's quotes.
+COMMERCIAL_GAP_DIMENSIONS = (
+    "active_search", "existing_spend", "willingness_to_pay", "buyer_segment",
+    "competitor_pricing",
+)
+
+
+def commercial_evidence_gaps(
+    *,
+    external_items: Any = (),
+    opportunity_records: Any = (),
+) -> Dict[str, Any]:
+    """Deterministic commercial-evidence gap summary for the Researcher context.
+
+    ``external_items`` are digest records (duck-typed: origin/evidence_id/
+    source_id/author/tags/summary); Muse-origin items are marked so the
+    Researcher reuses/verifies them instead of searching for the same quotes.
+    ``opportunity_records`` are queued opportunities (duck-typed title/evidence)
+    whose gate ``commercial`` assessment and competitor check are read.
+    """
+    muse_items: List[Dict[str, Any]] = []
+    levels: List[EvidenceLevel] = []
+    buyer_known = False
+    for item in external_items or ():
+        origin = str(getattr(item, "origin", "") or "")
+        tags = list(getattr(item, "tags", []) or [])
+        if origin == "muse" or "origin:muse" in tags:
+            level = classify_evidence_level(str(getattr(item, "summary", "") or ""))
+            levels.append(level)
+            muse_items.append({
+                "evidence_id": str(getattr(item, "evidence_id", "") or ""),
+                "source_id": str(getattr(item, "source_id", "") or ""),
+                "author": str(getattr(item, "author", "") or ""),
+                "level": level.value,
+                "origin": "muse",
+            })
+        if any(str(t).startswith("buyer_segment:") and str(t).split(":", 1)[1].strip()
+               for t in tags):
+            buyer_known = True
+    opportunities: List[Dict[str, Any]] = []
+    competitor_verified = False
+    for opp in opportunity_records or ():
+        evidence = getattr(opp, "evidence", None)
+        evidence = evidence if isinstance(evidence, dict) else {}
+        commercial = evidence.get("commercial") if isinstance(
+            evidence.get("commercial"), dict) else {}
+        opp_highest = str(commercial.get("highest_level") or "none")
+        try:
+            opp_level = EvidenceLevel(opp_highest)
+        except ValueError:
+            opp_level = EvidenceLevel.NONE
+            opp_highest = "none"
+        if commercial:
+            levels.append(opp_level)
+        check = evidence.get("competitor_check")
+        verified = evidence.get("verified")
+        opp_competitor = bool(
+            (isinstance(check, dict) and check.get("verified"))
+            or (isinstance(verified, dict) and verified.get("competitors")))
+        competitor_verified = competitor_verified or opp_competitor
+        # Explicit buyer_segment only: a model-claimed target audience in
+        # assumptions is not an identified buyer segment.
+        opp_buyer = bool(str(
+            getattr(opp, "buyer_segment", "") or evidence.get("buyer_segment")
+            or "").strip())
+        buyer_known = buyer_known or opp_buyer
+        # Per-opportunity breakdown: THIS opp's own evidence only. The pooled
+        # top-level established/gaps below mix Muse items and every queued
+        # opp, so one opp's spend must never read as another opp's gap filled.
+        opp_established = {
+            "active_search": bool(commercial.get("active_search_established"))
+                or LEVEL_ORDER[opp_level] >= LEVEL_ORDER[EvidenceLevel.ACTIVE_SEARCH],
+            "existing_spend": bool(commercial.get("existing_spend_established"))
+                or LEVEL_ORDER[opp_level] >= LEVEL_ORDER[EvidenceLevel.EXISTING_SPEND],
+            "willingness_to_pay": bool(commercial.get("willingness_to_pay_established"))
+                or opp_level == EvidenceLevel.PURCHASE_COMMITMENT,
+            "buyer_segment": opp_buyer,
+            "competitor_pricing": opp_competitor,
+        }
+        opportunities.append({
+            "title": str(getattr(opp, "title", "") or ""),
+            "opportunity_id": str(getattr(opp, "opportunity_id", "") or ""),
+            "highest_level": opp_highest,
+            "active_search_established": opp_established["active_search"],
+            "existing_spend_established": opp_established["existing_spend"],
+            "willingness_to_pay_established": opp_established["willingness_to_pay"],
+            "has_commercial_evidence": bool(commercial),
+            "established": opp_established,
+            "gaps": [d for d in COMMERCIAL_GAP_DIMENSIONS if not opp_established[d]],
+        })
+    highest = max(levels, key=lambda lv: LEVEL_ORDER[lv], default=EvidenceLevel.NONE)
+    established = {
+        "active_search": LEVEL_ORDER[highest] >= LEVEL_ORDER[EvidenceLevel.ACTIVE_SEARCH],
+        "existing_spend": LEVEL_ORDER[highest] >= LEVEL_ORDER[EvidenceLevel.EXISTING_SPEND],
+        "willingness_to_pay": highest == EvidenceLevel.PURCHASE_COMMITMENT,
+        "buyer_segment": buyer_known,
+        "competitor_pricing": competitor_verified,
+    }
+    return {
+        "muse_evidence": muse_items,
+        "muse_evidence_count": len(muse_items),
+        "opportunities": opportunities,
+        # Alias naming the per-opp view explicitly; same list as opportunities.
+        "per_opportunity": opportunities,
+        "highest_level": highest.value,
+        "established": established,
+        "gaps": [d for d in COMMERCIAL_GAP_DIMENSIONS if not established[d]],
+        "gaps_scope": "pooled across Muse evidence and all queued opportunities; "
+                      "see per_opportunity[].gaps for each opportunity's own gaps",
+    }
+
+
+def commercial_gap_context(summary: Mapping[str, Any]) -> str:
+    """Researcher prompt context: existing (Muse) evidence + gaps to fill.
+
+    AVC's own deterministic text (ids/levels only, no quote text), so it sits
+    outside the untrusted-data fences in the prompt.
+    """
+    muse = summary.get("muse_evidence") or []
+    lines = [
+        "Commercial evidence gaps (AVC's deterministic assessment; Muse does broad "
+        "weekly discovery, you fill gaps and verify — do not duplicate Muse):",
+        f"- Highest commercial level already established (pooled): {summary.get('highest_level', 'none')}",
+        "- Gaps to fill this sprint: "
+        + (", ".join(summary.get("gaps") or []) or "none")
+        + " (pooled across Muse evidence and all queued opportunities; "
+        "per-opportunity gaps are listed below — one opportunity's evidence "
+        "does not fill another's gap)",
+        "- For each opportunity, actively look for: people actively searching for a "
+        "solution/alternative, existing spend on a workaround or competitor, credible "
+        "willingness to pay (budget/paid pilot/commitment), the identifiable buyer "
+        "segment/role, and a same-job competitor with its paid plan price. A complaint "
+        "alone is problem evidence, not willingness to pay; corroboration is not WTP.",
+    ]
+    if muse:
+        lines.append(
+            f"- Muse already supplied {len(muse)} evidence item(s) below (origin=muse). "
+            "Reuse and verify these; do NOT search for the same quotes again or count "
+            "them as your own finds. They pass the same gate as any other evidence:")
+        for item in muse[:12]:
+            lines.append(
+                f"  - origin=muse evidence_id={item.get('evidence_id') or '?'} "
+                f"source_id={item.get('source_id') or '?'} author={item.get('author') or '?'} "
+                f"level={item.get('level') or 'problem'}")
+    opps = summary.get("opportunities") or []
+    # Titles are model-written and this text sits outside the untrusted-data
+    # fences: only opportunities with commercial evidence get a title line
+    # (the pre-existing surface, sanitised below). Opportunities without any
+    # commercial evidence are summarised by count + gaps, no title, so a
+    # queued title can never enter the prompt unfenced through here.
+    no_evidence = [o for o in opps if not o.get("has_commercial_evidence", True)]
+    if no_evidence:
+        union_gaps = [d for d in COMMERCIAL_GAP_DIMENSIONS
+                      if any(d in (o.get("gaps") or []) for o in no_evidence)]
+        lines.append(
+            f"- {len(no_evidence)} queued opportunity(ies) have no commercial "
+            "evidence yet; gaps among them: "
+            + (", ".join(union_gaps) or "none"))
+    for opp in [o for o in opps if o.get("has_commercial_evidence", True)][:6]:
+        # Title is model-written: sanitise to plain words before it enters the
+        # prompt outside the untrusted-data fences (no brackets/newlines/ids).
+        title = re.sub(r"[^A-Za-z0-9 ,.&'()/-]", " ", str(opp.get("title") or ""))
+        title = re.sub(r"\s+", " ", title).strip()[:80]
+        opp_gaps = ", ".join(opp.get("gaps") or []) or "none"
+        lines.append(
+            f"- Queued opportunity{(' ' + repr(title)) if title else ''} commercial level: "
+            f"{opp.get('highest_level')} "
+            f"(active_search={opp.get('active_search_established')}, "
+            f"spend={opp.get('existing_spend_established')}, "
+            f"wtp={opp.get('willingness_to_pay_established')}); "
+            f"gaps for this opportunity: {opp_gaps}")
+    return "\n".join(lines)

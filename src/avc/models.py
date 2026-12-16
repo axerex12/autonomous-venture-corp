@@ -489,13 +489,47 @@ class ProductFitVerdict(BaseModel):
 
 
 class CompetitorClaim(BaseModel):
-    """A model-generated competitor claim. Unverified until CompetitorVerifier checks its page."""
+    """A model-generated competitor claim. Unverified until CompetitorVerifier checks its page.
+
+    Verification fails closed: without job_terms (or a job they derive from)
+    naming the capability the paid plan must cover, a price on a page proves
+    nothing about the same job and the claim is NOT verified. A
+    free_substitute/manual_workaround can never verify as a paid competitor.
+    """
 
     name: str
     url: str = Field(default="", description="The competitor's own pricing or product page.")
     claimed_price: str = ""
-    job_terms: List[str] = Field(default_factory=list, description="Words naming the job/capability the paid plan must cover; verifier checks them near the price.")
-    relation: str = Field(default="unknown", description="direct | adjacent | free_substitute | manual_workaround | unknown (model claim, verified separately).")
+    job: str = Field(
+        default="",
+        description="The one job/capability this competitor's paid plan performs for the buyer, "
+                    "in a short phrase, e.g. 'invoice reconciliation'. Required for verification.")
+    job_terms: List[str] = Field(
+        default_factory=list,
+        description="1-4 short phrases naming that job/capability as the competitor's own pricing "
+                    "page would word it, e.g. ['invoice reconciliation', 'bank matching']. AVC checks "
+                    "a term appears near a price; leave empty only if you cannot name the job, "
+                    "in which case the competitor cannot be verified.")
+    relation: str = Field(
+        default="unknown",
+        description="direct (paid product doing the same job) | adjacent | free_substitute | "
+                    "manual_workaround | unknown. Only direct/adjacent paid products can verify.")
+    buyer_segment: str = Field(
+        default="",
+        description="Who pays for this competitor, e.g. 'freelancers', 'small business owners', "
+                    "'finance teams'. AVC records buyer signals on the pricing page against it.")
+
+    @model_validator(mode="after")
+    def _derive_job_terms_and_relation(self) -> "CompetitorClaim":
+        self.job_terms = list(dict.fromkeys(
+            str(t).strip().lower() for t in self.job_terms if str(t).strip()))[:4]
+        if not self.job_terms and self.job.strip():
+            self.job_terms = [self.job.strip().lower()]
+        relation = str(self.relation or "unknown").strip().lower().replace("-", "_").replace(" ", "_")
+        self.relation = relation if relation in (
+            "direct", "adjacent", "free_substitute", "manual_workaround") else "unknown"
+        self.buyer_segment = str(self.buyer_segment or "").strip()
+        return self
 
 
 class WatchEntry(BaseModel):
@@ -698,3 +732,6 @@ class DashboardSnapshot(BaseModel):
     playbook: Optional[CompanyPlaybook] = None
     company_config: Optional[CompanyConfig] = None
     colab_notebook_url: str = ""
+    # vNext Part 2: allowlisted probe summaries (state, page, verification,
+    # visits/signups/commitments, verdict readiness); [] on legacy snapshots.
+    probe_summaries: List[Dict[str, Any]] = Field(default_factory=list)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import inspect
 import json
@@ -19,6 +20,9 @@ from pydantic import BaseModel, ValidationError
 
 from avc.agents import (
     MAX_PAIN_CLAIMS,
+    SpecGateBlocked,
+    spec_blocking_gaps,
+    spec_missing_commercial_fields,
     BuilderAgent,
     CEOAgent,
     DebateParticipant,
@@ -33,6 +37,7 @@ from avc.agents import (
     judge_source_qualification,
 )
 from avc.config import Settings
+from avc.contracts import commercial_evidence_gaps, commercial_gap_context
 from avc.funnel import (
     PromoPublisher,
     deploy_product_landing_page,
@@ -53,8 +58,17 @@ from avc.llm import (
     llm_visual_attachments,
 )
 from avc.prescreen import LocalPrescreenJudge, find_local_provider
-from avc.probe_lifecycle import evaluate_probe
+from avc.probe_lifecycle import (
+    evaluate_probe,
+    probe_build_blocked_dedupe_key,
+    probe_commercial_satisfaction,
+    probe_summary,
+    probe_verdict_dedupe_key,
+    record_probe_decision,
+    recommended_status_transition,
+)
 from avc.probe_page import ensure_probe_pages
+from avc.probe_readback import run_probe_readback, verify_probe_page
 from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
     AgentEvent,
@@ -124,6 +138,7 @@ from avc.ventures import (
     WildcardExperimentPlugin,
     YouTubePublisher,
 )
+from avc.ventures.base import load_persisted_spec, promised_capabilities_of
 
 
 logger = logging.getLogger(__name__)
@@ -323,6 +338,7 @@ class BoardroomOrchestrator:
         promo_publisher: Optional[PromoPublisher] = None,
         self_improve_engine: Optional[SelfImprovementEngine] = None,
         event_sink: Optional[Callable[[AgentEvent], None]] = None,
+        probe_http_transport: Any = None,
     ) -> None:
         self.settings = settings
         self.state_store = state_store
@@ -330,6 +346,9 @@ class BoardroomOrchestrator:
         self.treasury = treasury
         self.telegram = telegram
         self.event_sink = event_sink
+        # Injectable HTTP transport for probe read-back/verification (tests use
+        # httpx.MockTransport; production leaves this None for real HTTPS).
+        self.probe_http_transport = probe_http_transport
         # Dry-run guard: nothing leaves the machine; skipped actions are reported per sprint. Watch mode (local
         # backend only) lets the owner's Telegram messages and commands through; everything else stays a dry-run.
         self._dry_run_actions: List[str] = []
@@ -345,6 +364,9 @@ class BoardroomOrchestrator:
             self.scraper = MarketResearchScraper(
                 discourse_topics_per_forum=settings.research_discourse_topics_per_forum,
                 discourse_posts_per_topic=settings.research_discourse_posts_per_topic,
+                buyer_communities_enabled=getattr(
+                    settings, "research_buyer_communities_enabled", False),
+                buyer_max_forums=getattr(settings, "research_buyer_max_forums", 3),
                 reddit_client_id=settings.reddit_client_id,
                 reddit_client_secret=settings.reddit_client_secret,
             )
@@ -889,7 +911,8 @@ class BoardroomOrchestrator:
         ventures = self.state_store.load_ventures()
         jobs = {j.job_id: j for j in self.state_store.load_gpu_queue()}
         for v in ventures:
-            if v.status == VentureStatus.AWAITING_GPU and v.gpu_job_id and not self._approval_gap(v):
+            if (v.status == VentureStatus.AWAITING_GPU and v.gpu_job_id
+                    and self._spec_block_cleared(v) and not self._approval_gap(v)):
                 job = jobs.get(v.gpu_job_id)
                 if job and job.status == GPUJobStatus.COMPLETED:
                     return v
@@ -901,6 +924,127 @@ class BoardroomOrchestrator:
         return demand_approval_gap(venture, allow_synthetic=isinstance(self.llm, MockLLMClient),
                                    owner_match_review=self._owner_match_review,
                                    competitor_required=getattr(self.settings, "gate_competitor_required", True))
+
+    def _spec_gate_gap(self, venture: VentureRecord) -> str:
+        """Batch 3: why this venture's persisted ProductSpec blocks build/publish
+        ('' = passes). Missing/unreadable spec blocks: never fabricated."""
+        artifact_dir = Path(venture.artifact_dir) if venture.artifact_dir else None
+        spec = load_persisted_spec(venture, artifact_dir)
+        if spec is None:
+            gaps = ["no ProductSpec: product cannot enter code generation without a gated spec"]
+        else:
+            gaps = spec_blocking_gaps(spec, promised_capabilities_of(venture))
+            venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec)
+        venture.metadata["spec_blocking_gaps"] = gaps
+        return "; ".join(gaps)
+
+    SPEC_BLOCKED_RETRY_CAP = 3
+
+    def _spec_fingerprint(self, venture: VentureRecord) -> str:
+        """Hash of the persisted spec + promised capabilities + thesis ('' = no spec).
+
+        Binds a cached cross-model review and a spec-blocked pause to the exact
+        spec they judged: an unchanged spec is never re-reviewed, and a paused
+        venture only un-pauses when the spec actually changes."""
+        artifact_dir = Path(venture.artifact_dir) if venture.artifact_dir else None
+        spec = load_persisted_spec(venture, artifact_dir)
+        if spec is None:
+            return ""
+        payload = json.dumps(
+            {"spec": spec.model_dump(mode="json"),
+             "promised": promised_capabilities_of(venture), "thesis": venture.thesis},
+            sort_keys=True, ensure_ascii=False, default=str)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def _cached_spec_review(self, venture: VentureRecord) -> Optional[Dict[str, Any]]:
+        """Prior cross-model review note iff it judged this exact spec, else None."""
+        note = venture.metadata.get("spec_review")
+        if not isinstance(note, dict) or not note:
+            return None
+        fingerprint = venture.metadata.get("spec_review_fingerprint")
+        if not fingerprint or fingerprint != self._spec_fingerprint(venture):
+            return None
+        return note
+
+    def _mark_spec_blocked(self, venture: VentureRecord, gaps: Sequence[str], *,
+                           immediate: bool = False) -> None:
+        """A spec-blocked venture must not loop forever starving the orchestrator.
+
+        ``immediate=True`` (deterministic gaps in BUILD_POLISH/LAUNCH_PAGE,
+        publish, single-shot/GPU-resume SpecGateBlocked): the spec cannot fix
+        itself in those phases, so pause NOW — AWAITING_HUMAN +
+        spec_blocked_paused (excluded from every finder) + a deduped human
+        request — instead of being reselected every sprint. Otherwise (the
+        BUILD_CORE cross-model review, which can be flaky) count blocks and
+        pause + request at the retry cap. The pause records the spec
+        fingerprint; finders un-pause only when the spec changes and the
+        deterministic gate passes (see _spec_block_cleared)."""
+        gaps = list(gaps)
+        count = int(venture.metadata.get("spec_blocked_count") or 0) + 1
+        venture.metadata["spec_blocked_count"] = count
+        venture.metadata["spec_blocked"] = True
+        venture.metadata["spec_blocking_gaps"] = gaps
+        if not immediate and count < self.SPEC_BLOCKED_RETRY_CAP:
+            return
+        venture.status = VentureStatus.AWAITING_HUMAN
+        venture.metadata["spec_blocked_paused"] = True
+        venture.metadata["spec_blocked_fingerprint"] = self._spec_fingerprint(venture)
+        venture.qa_feedback = (
+            f"Spec gate blocked {count}x; paused for owner/spec fix: " + "; ".join(gaps))
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=f"spec_blocked:{venture.venture_id}",
+            category=HumanRequestCategory.OTHER,
+            title=f"Spec gate blocked: {venture.title} (paused)",
+            why_needed=("The venture is paused (awaiting_human, excluded from sprint "
+                        "selection) because its ProductSpec fails the spec gate: "
+                        + "; ".join(gaps)[:700]),
+            instructions=("Fix the persisted ProductSpec (venture.spec / spec.json in the "
+                          "artifact dir) so the blocking gaps are resolved, then resolve "
+                          "this request. AVC un-pauses automatically once the spec has "
+                          "changed and passes the deterministic gate; resolving without "
+                          "changing the spec leaves it paused. Decline to leave it parked."),
+            venture_id=venture.venture_id,
+            metadata={"spec_blocking_gaps": gaps, "spec_blocked_count": count,
+                      "phase": venture.phase.value},
+        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+
+    def _spec_block_cleared(self, venture: VentureRecord) -> bool:
+        """True when a spec-blocked pause no longer applies.
+
+        Un-pauses (and persists) only when the spec fingerprint changed since
+        the block AND the deterministic gate now passes; an unchanged spec
+        stays paused and unselected, so it cannot starve the orchestrator or
+        burn specialist/review calls. A cached blocking review of the new
+        spec also keeps it paused."""
+        if not venture.metadata.get("spec_blocked_paused"):
+            return True
+        if self._spec_fingerprint(venture) == venture.metadata.get("spec_blocked_fingerprint", ""):
+            return False
+        if self._spec_gate_gap(venture):
+            return False
+        note = self._cached_spec_review(venture)
+        if note and (note.get("blocking_gaps") or not note.get("approved", True)):
+            return False
+        venture.metadata.pop("spec_blocked_paused", None)
+        venture.metadata.pop("spec_blocked", None)
+        venture.metadata.pop("spec_blocked_fingerprint", None)
+        venture.metadata["spec_blocked_count"] = 0
+        if venture.status == VentureStatus.AWAITING_HUMAN:
+            venture.status = VentureStatus.BUILDING
+        if (venture.phase == VenturePhase.SPEC
+                and venture.venture_type in (VentureType.DIGITAL_PRODUCT,
+                                             VentureType.WILDCARD_EXPERIMENT)):
+            # Single-shot block before any phase ran: resume via the multi-sprint
+            # BUILD_CORE gate (which re-checks the fixed spec) instead of
+            # stranding in SPEC, which no finder selects.
+            venture.phase = VenturePhase.BUILD_CORE
+        venture.updated_at = utc_now()
+        self.state_store.upsert_venture(venture)
+        logger.info("Spec-blocked venture %s un-paused: spec changed and gate passes",
+                    venture.venture_id)
+        return True
 
     def _owner_match_review(self, key: str) -> Optional[Dict[str, Any]]:
         """The owner's answer (avc resolve/decline or Telegram /resolve, /decline) to the same-problem request for
@@ -958,6 +1102,11 @@ class BoardroomOrchestrator:
 
     def _find_ready_human_venture(self) -> Optional[VentureRecord]:
         for v in self.state_store.load_ventures():
+            # A spec-blocked pause is not "ready after owner input": skip it
+            # (it must not starve the sprint) unless the spec changed and the
+            # gate passes, which un-pauses it to BUILDING for the finder below.
+            if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
+                continue
             if v.status == VentureStatus.AWAITING_HUMAN and not self._approval_gap(v) and not self._qa_approval_gap(v):
                 if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
                     return v
@@ -965,17 +1114,21 @@ class BoardroomOrchestrator:
 
     def _find_in_progress_venture(self) -> Optional[VentureRecord]:
         for v in self.state_store.load_ventures():
-            if (
-                v.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT)
-                and v.status == VentureStatus.BUILDING
-                and not self._approval_gap(v)
-                and v.phase
-                in (
-                    VenturePhase.BUILD_CORE,
-                    VenturePhase.BUILD_POLISH,
-                    VenturePhase.LAUNCH_PAGE,
-                )
+            if v.venture_type not in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT):
+                continue
+            # Spec-blocked ventures are parked AWAITING_HUMAN; only a changed,
+            # gate-passing spec un-pauses one back to BUILDING (see
+            # _spec_block_cleared; a SPEC-phase block resumes at BUILD_CORE).
+            # Unchanged = never reselected.
+            if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
+                continue
+            if v.phase not in (
+                VenturePhase.BUILD_CORE,
+                VenturePhase.BUILD_POLISH,
+                VenturePhase.LAUNCH_PAGE,
             ):
+                continue
+            if v.status == VentureStatus.BUILDING and not self._approval_gap(v):
                 return v
         return None
 
@@ -1054,6 +1207,7 @@ class BoardroomOrchestrator:
             dry_run=self.settings.dry_run,
             treasury_summary=self.treasury.summary(),
             github_repo_slug=self.settings.github_repo_slug,
+            probe_thresholds=self._probe_thresholds(),
         )
 
     def _build_qa_payload(self, venture: VentureRecord) -> str:
@@ -1105,12 +1259,31 @@ class BoardroomOrchestrator:
                 "artifact_files": artifact_files,
                 "file_previews": file_previews,
                 "metadata": qa_prompt_metadata(venture.metadata),
+                # Batch 3: QA sees the gated spec, incl. capability->acceptance-test mapping
+                "product_spec": (
+                    {
+                        k: venture.spec.get(k)
+                        for k in (
+                            "buyer", "end_user", "measurable_outcome",
+                            "defensible_reason_to_buy", "acceptance_criteria",
+                            "promised_capabilities", "capability_acceptance_tests",
+                        )
+                    }
+                    if isinstance(venture.spec, dict) and venture.spec
+                    else None
+                ),
             },
             indent=2,
         )
 
     def _try_repair(self, plugin: VenturePlugin, venture: VentureRecord, **feedback) -> Optional[VentureRecord]:
-        """A failed repair must not crash the sprint; None means the venture is unchanged."""
+        """A failed repair must not crash the sprint; None means the venture is unchanged.
+        Repair is code generation, so the Batch 3 spec gate applies here too."""
+        gate = getattr(self, "_spec_gate_gap", None)
+        if venture is not None and gate is not None and (gap := gate(venture)):
+            logger.warning("Repair blocked by spec gate for %s: %s", venture.venture_id, gap)
+            venture.qa_feedback = f"Spec gate blocked build: {gap}"
+            return None
         try:
             return plugin.repair(venture, **feedback)
         except (BudgetExceededError, SprintDeadlineExceeded):
@@ -1383,7 +1556,17 @@ class BoardroomOrchestrator:
         sprint: Optional[SprintMeeting] = None,
     ) -> str:
         # every action route publishes through here: demand approval and a QA approval of this exact product
-        if gap := self._approval_gap(venture) or self._qa_approval_gap(venture):
+        if gap := self._approval_gap(venture):
+            return f"Refused to publish {venture.title}: {gap}."
+        if gap := self._spec_gate_gap(venture):
+            # Pause + human request: otherwise the venture stays BUILDING and
+            # is reselected (specialists + QA) every sprint only to be refused.
+            venture.qa_feedback = f"Spec gate blocked publish: {gap}"
+            self._mark_spec_blocked(
+                venture, venture.metadata.get("spec_blocking_gaps") or [gap], immediate=True)
+            self.state_store.upsert_venture(venture)
+            return f"Refused to publish {venture.title}: {gap}."
+        if gap := self._qa_approval_gap(venture):
             return f"Refused to publish {venture.title}: {gap}."
         qa_score = venture.metadata["qa_approval"]["score"]
         if not self.settings.dry_run:
@@ -1501,15 +1684,23 @@ class BoardroomOrchestrator:
                     evidence = {**evidence, "banked_pain_quotes": merged}
             if probe is not None:
                 evidence = {**evidence, "probe": probe}
-            # vNext Batch 2: probe page/events/decision survive evidence replacement
-            for key in ("probe_page", "probe_events", "probe_decision", "probe_lifecycle"):
+            # vNext Batch 2 + Part 2: probe page/events/decision/read-back/
+            # verification/summary survive evidence replacement on re-queue
+            for key in ("probe_page", "probe_events", "probe_decision", "probe_decision_history",
+                        "probe_lifecycle", "probe_readback", "probe_verification", "probe_summary"):
                 if key not in evidence and isinstance(opp.evidence, dict) and key in opp.evidence:
                     evidence = {**evidence, key: opp.evidence[key]}
             opp.evidence = evidence
         max_postponements = getattr(self.settings, "gate_max_demand_postponements", MAX_POSTPONEMENTS)
         counted = demand_postponement_count(
             opp.postponements, count_infra=getattr(self.settings, "gate_infra_failures_count", False))
-        if counted >= max_postponements:
+        # Gemini review: a killed probe stays dead and a validated probe re-enters the
+        # build pool; postponement counting must not resurrect/demote either.
+        transition = recommended_status_transition(
+            opp.evidence or {}, current_status=opp.status, **self._probe_thresholds())
+        if transition.get("desired_opportunity_status") in ("rejected", "build_eligible"):
+            opp.status = transition["recommended_opportunity_status"]
+        elif counted >= max_postponements:
             opp.status = "expired"  # stop re-researching; the record and its reasons stay
         elif probe and probe.get("eligible"):
             opp.status = "probing"
@@ -1519,17 +1710,147 @@ class BoardroomOrchestrator:
         self.state_store.upsert_opportunity(opp)
         return opp
 
-    def _run_probe_page_stage(self, sprint: Optional[SprintMeeting] = None) -> List[str]:
-        """Publish waitlist pages for probing opportunities that have none yet.
+    def _probe_thresholds(self) -> Dict[str, int]:
+        return {
+            "waitlist_target": getattr(self.settings, "probe_waitlist_target", 5),
+            "commitment_target": getattr(self.settings, "probe_commitment_target", 1),
+            "min_visits_for_verdict": getattr(self.settings, "probe_min_visits_for_verdict", 50),
+            "window_days": getattr(self.settings, "probe_window_days", 14),
+        }
 
-        Runs at sprint start (opportunities that entered probing earlier) and again
-        after the decision executes (one that entered probing this sprint). A page is
-        evidence-grounded copy plus the existing email-capture form; it never builds,
-        charges or launches. Dry-run writes only inside the isolated sandbox docs/
-        tree: an unsandboxed dry-run records what it would publish and writes nothing.
+    def _apply_owner_probe_reply(self, opp: OpportunityRecord) -> str:
+        """Record the owner's explicit build/kill/extend reply as probe_decision.
+
+        Only an explicit first word in the owner's reply to the probe-verdict
+        human request counts; a bare resolve/decline decides nothing.
         """
-        if not getattr(self.settings, "probe_page_enabled", True):
-            return []
+        # Match the current verdict round (extend opens a new round with a new
+        # dedupe key); a terminal build/kill is never overwritten, extend is
+        # consumed into history and advances the window via
+        # record_probe_decision. The build-blocked request (build verdict,
+        # target not met) is checked second: its extend/kill reply supersedes
+        # that blocked build (archived, never deleted); "wait" decides nothing
+        # and the build stays recorded for when the target is met.
+        requests = self.state_store.load_human_requests()
+        notes: List[str] = []
+        for dedupe_key, supersede in (
+            (probe_verdict_dedupe_key(opp.opportunity_id, opp.evidence or {}), False),
+            (probe_build_blocked_dedupe_key(opp.opportunity_id, opp.evidence or {}), True),
+        ):
+            for req in requests:
+                if req.dedupe_key != dedupe_key or req.status != HumanRequestStatus.RESOLVED:
+                    continue
+                words = re.findall(r"[a-z]+", (req.human_reply or "").lower())
+                # owner may answer "yes, build" / "yes build it": first verdict
+                # word wins, a bare yes/no/wait decides nothing.
+                verdict = next((w for w in words if w in ("build", "kill", "extend")), "")
+                if not verdict or (supersede and verdict == "build"):
+                    continue
+                opp.evidence, info = record_probe_decision(
+                    opp.evidence or {}, verdict, by="owner",
+                    at=req.resolved_at or utc_now(), request_id=req.request_id,
+                    source="human_request_reply",
+                    window_days=self._probe_thresholds()["window_days"],
+                    supersede_blocked_build=supersede)
+                if info.get("recorded") or info.get("consumed_extend"):
+                    notes.append(
+                        f"owner probe decision recorded for {opp.title!r}: {verdict}")
+        return "; ".join(notes)
+
+    def _request_probe_verdict(self, opp: OpportunityRecord, summary: Dict[str, Any]) -> str:
+        """Ask the owner for a build/kill/extend decision exactly once per probe.
+
+        Never auto-decides: reaching a target or elapsing the window only
+        raises this request (existing human_requests + Telegram alert path).
+        """
+        if summary.get("verdict_readiness") not in ("verdict_ready", "inconclusive_needs_decision"):
+            return ""
+        dedupe_key = summary.get("verdict_dedupe_key") or probe_verdict_dedupe_key(
+            opp.opportunity_id, opp.evidence or {})
+        if any(r.dedupe_key == dedupe_key for r in self.state_store.load_human_requests()):
+            return ""  # exactly once per verdict round, even after the owner answers
+        visits = summary.get("visits")
+        lines = [
+            f"Probe {summary['state']} ({summary['verdict_readiness']}): {summary['reason']}",
+            f"Page: {summary.get('page_url') or 'none'} "
+            f"(deployment_verified={summary.get('deployment_verified')})",
+            f"Visits: {visits if visits is not None else 'unknown'}; "
+            f"qualified visits {summary['qualified_visits']}; CTA clicks {summary['cta_clicks']}",
+            f"Qualified signups {summary['qualified_signups']}/{summary['waitlist_target']}; "
+            f"unqualified {summary['unqualified_signups']}; "
+            f"purchase commitments {summary['purchase_commitments']}/{summary['commitment_target']}",
+            f"Window: {summary['window'].get('started_at')} -> {summary['window'].get('ends_at')} "
+            f"(elapsed={summary['window'].get('elapsed')})",
+        ]
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=dedupe_key,
+            category=HumanRequestCategory.APPROVAL,
+            title=f"Probe verdict needed: {opp.title} (build / kill / extend?)",
+            why_needed=" ".join(lines)[:900],
+            instructions=(
+                "Reply with one word first: build, kill or extend "
+                "(e.g. /resolve <request_id> build). AVC records that as the probe "
+                "decision and never decides by itself; a build still has to pass "
+                "the full demand/spec gates. Unqualified signups never count "
+                "toward the qualified target."),
+            metadata={"probe_summary": summary, "opportunity_id": opp.opportunity_id,
+                      "options": ["build", "kill", "extend"]},
+        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+            return f"probe verdict human request created for {opp.title!r} ({req.request_id})"
+        return ""
+
+    def _request_probe_build_blocked(self, opp: OpportunityRecord,
+                                     summary: Dict[str, Any]) -> str:
+        """Surface an owner build verdict that cannot validate yet.
+
+        Without this the probe strands silently in probing/probe_completed:
+        decision_recorded, never validated, never re-asked. Exactly once per
+        verdict round; extend/kill supersede the blocked build, wait keeps it
+        recorded for when the qualified target is met.
+        """
+        if summary.get("verdict_readiness") != "build_blocked_needs_decision":
+            return ""
+        dedupe_key = summary.get("build_blocked_dedupe_key") or probe_build_blocked_dedupe_key(
+            opp.opportunity_id, opp.evidence or {})
+        if any(r.dedupe_key == dedupe_key for r in self.state_store.load_human_requests()):
+            return ""  # exactly once per round, even after the owner answers
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=dedupe_key,
+            category=HumanRequestCategory.APPROVAL,
+            title=f"Probe build blocked (cannot validate yet): {opp.title} (extend / kill / wait?)",
+            why_needed=(
+                f"You recorded a build verdict, but the probe cannot validate yet "
+                f"(qualified signups {summary['qualified_signups']}/{summary['waitlist_target']}; "
+                f"purchase commitments {summary['purchase_commitments']}/"
+                f"{summary['commitment_target']}; visits "
+                f"{summary['visits'] if summary['visits'] is not None else 'unknown'}), so the "
+                "probe cannot validate or build yet and would otherwise stall silently. "
+                f"State: {summary['state']}; {summary['reason']}")[:900],
+            instructions=(
+                "Reply with one word first: extend (keep collecting; replaces the blocked "
+                "build), kill (stop probing), or wait (keep the build decision recorded; "
+                "it validates automatically once target + measured visits + deployed page all hold). "
+                "Unqualified signups never count toward the qualified target."),
+            metadata={"probe_summary": summary, "opportunity_id": opp.opportunity_id,
+                      "options": ["extend", "kill", "wait"]},
+        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+            return f"probe build-blocked human request created for {opp.title!r} ({req.request_id})"
+        return ""
+
+    def _run_probe_page_stage(self, sprint: Optional[SprintMeeting] = None) -> List[str]:
+        """Probe stage: pages, read-back, HTTP verification, lifecycle, summary, verdict request.
+
+        Runs at sprint start and again after the decision executes. A page is
+        evidence-grounded copy plus the existing email-capture form; it never
+        builds, charges or launches. Read-back/verification are config-gated
+        (default off, owner enables) and never touch the network in a dry-run
+        unless a mock transport was injected. An unsandboxed dry-run records
+        what it would publish and writes nothing.
+        """
         opps = [o for o in self.state_store.load_opportunities() if o.status == "probing"]
         if not opps:
             return []
@@ -1539,33 +1860,88 @@ class BoardroomOrchestrator:
                      if not ((o.evidence or {}).get("probe_page") or {}).get("path")]
             self._dry_run_actions.extend(notes)
             return notes
+        # Snapshot before any mutation so the persist check below can tell a
+        # real change (page/read-back/decision/status) from volatile
+        # lifecycle/summary timestamps, which otherwise upsert + touch
+        # updated_at every stage run (twice per sprint) for no change.
+        def _without_volatile(evidence: Dict[str, Any]) -> Dict[str, Any]:
+            stripped = copy.deepcopy(evidence or {})
+            for key, field in (("probe_lifecycle", "evaluated_at"),
+                               ("probe_summary", "generated_at")):
+                if isinstance(stripped.get(key), dict):
+                    stripped[key].pop(field, None)
+            return stripped
+
+        snapshots = {o.opportunity_id: _without_volatile(o.evidence or {}) for o in opps}
         changes = ensure_probe_pages(
             opps,
-            enabled=True,
+            enabled=getattr(self.settings, "probe_page_enabled", True),
             docs_dir=self.state_store.docs_dir,
             email_capture_endpoint=self.settings.email_capture_endpoint,
             waitlist_target=getattr(self.settings, "probe_waitlist_target", 5),
             github_repo_slug=self.settings.github_repo_slug,
             storefront_base_url=self.settings.storefront_base_url,
             allow_synthetic=isinstance(self.llm, MockLLMClient),
+            goatcounter_code=getattr(self.settings, "goatcounter_code", ""),
         )
-        # lifecycle evaluation for every probing opp (also those with an existing page)
+        notes: List[str] = [note for _, note in changes]
+        # Live HTTP (read-back/verification) only when not dry-running, or when
+        # a transport was injected (tests). Sandboxed dry-runs stay offline.
+        http_allowed = (not self.settings.dry_run) or self.probe_http_transport is not None
+        thresholds = self._probe_thresholds()
         for opp in opps:
-            lifecycle = evaluate_probe(
-                opp.evidence or {},
-                waitlist_target=getattr(self.settings, "probe_waitlist_target", 5),
-                commitment_target=getattr(self.settings, "probe_commitment_target", 1),
-                min_visits_for_verdict=getattr(self.settings, "probe_min_visits_for_verdict", 50),
-                window_days=getattr(self.settings, "probe_window_days", 14))
-            if (opp.evidence or {}).get("probe_lifecycle") != lifecycle:
-                opp.evidence = {**(opp.evidence or {}), "probe_lifecycle": lifecycle}
+            evidence = opp.evidence or {}
+            if http_allowed and getattr(self.settings, "probe_readback_enabled", False):
+                evidence, note = run_probe_readback(
+                    evidence, settings=self.settings, opportunity_id=opp.opportunity_id,
+                    transport=self.probe_http_transport)
+                if note:
+                    notes.append(note)
+            if http_allowed and getattr(self.settings, "probe_verify_enabled", False) \
+                    and ((evidence.get("probe_page") or {}).get("path")):
+                evidence, note = verify_probe_page(
+                    evidence, title=opp.title, transport=self.probe_http_transport,
+                    deployment_grace_minutes=getattr(
+                        self.settings, "probe_verify_grace_minutes", 60))
+                if note:
+                    notes.append(note)
+            opp.evidence = evidence
+            if note := self._apply_owner_probe_reply(opp):
+                notes.append(note)
+                evidence = opp.evidence or {}
+            lifecycle = evaluate_probe(evidence, **thresholds)
+            summary = probe_summary(
+                evidence, opportunity_id=opp.opportunity_id, title=opp.title,
+                opportunity_status=opp.status, **thresholds)
+            new_evidence = {**evidence, "probe_lifecycle": lifecycle, "probe_summary": summary}
+            # Gemini review: lifecycle drives status — kill stops probing (expired),
+            # validated re-enters the build pool (postponed/build_eligible desired).
+            transition = recommended_status_transition(
+                new_evidence, current_status=opp.status, **thresholds)
+            new_status = (transition["recommended_opportunity_status"]
+                          if transition.get("apply") else opp.status)
+            if (_without_volatile(new_evidence) != snapshots.get(opp.opportunity_id)
+                    or new_status != opp.status):
+                opp.evidence = new_evidence
+                if new_status != opp.status:
+                    notes.append(
+                        f"probe status for {opp.title!r}: {opp.status} -> {new_status} "
+                        f"({transition.get('reason', '')})")
+                    opp.status = new_status
                 opp.updated_at = utc_now()
                 self.state_store.upsert_opportunity(opp)
-        notes: List[str] = []
+            else:
+                # Nothing changed but volatile timestamps: keep the stored
+                # lifecycle/summary (and updated_at) exactly as they were.
+                opp.evidence = {**evidence,
+                                **{k: (opp.evidence or {})[k]
+                                   for k in ("probe_lifecycle", "probe_summary")
+                                   if k in (opp.evidence or {})}}
+            if note := self._request_probe_verdict(opp, summary):
+                notes.append(note)
+            if note := self._request_probe_build_blocked(opp, summary):
+                notes.append(note)
         for opp, note in changes:
-            opp.updated_at = utc_now()
-            self.state_store.upsert_opportunity(opp)
-            notes.append(note)
             logger.info("Probe page stage: %s", note)
             if sprint is not None:
                 self._emit_event(
@@ -1837,7 +2213,17 @@ class BoardroomOrchestrator:
             elif ready_human_venture:
                 self._auto_resolve_secret_request(ready_human_venture.venture_type)
                 plugin = self.registry.get(ready_human_venture.venture_type)
-                if plugin and (gap := self._qa_approval_gap(ready_human_venture)):
+                if plugin and (gap := self._spec_gate_gap(ready_human_venture)):
+                    # Pause + human request instead of holding (and starving)
+                    # every sprint; the finder skips spec-blocked pauses.
+                    ready_human_venture.qa_feedback = f"Spec gate blocked publish: {gap}"
+                    self._mark_spec_blocked(
+                        ready_human_venture,
+                        ready_human_venture.metadata.get("spec_blocking_gaps") or [gap],
+                        immediate=True)
+                    self.state_store.upsert_venture(ready_human_venture)
+                    sprint.outcome_summary = f"Held {ready_human_venture.title} after owner input: {gap}."
+                elif plugin and (gap := self._qa_approval_gap(ready_human_venture)):
                     sprint.outcome_summary = f"Held {ready_human_venture.title} after owner input: {gap}."
                 elif plugin:
                     published = plugin.publish(ready_human_venture)
@@ -1870,6 +2256,8 @@ class BoardroomOrchestrator:
                     t_sig = time.perf_counter()
                     try:
                         digest = self.scraper.gather_digest()
+                        digest.seed_source_reliability(
+                            self.state_store.load_source_reliability())
                         if self.settings.research_corpus_enabled:
                             # singletons from earlier sprints can corroborate today's posts; corpus
                             # records are ordinary pain records, prompt size stays capped below
@@ -1887,6 +2275,8 @@ class BoardroomOrchestrator:
                                         f"{len(ext_skipped)} skipped"
                                         + (f": {'; '.join(ext_skipped[:4])}" if ext_skipped else ""))
                         research = digest
+                        if not self.settings.dry_run or self.settings.dry_run_sandbox is not None:
+                            self.state_store.save_source_reliability(digest.source_reliability)
                         market_signals_text = digest.to_prompt_text(
                             max_items=self.settings.research_prompt_max_records,
                             max_chars=min(signals_budget, self.settings.research_prompt_max_chars),
@@ -1910,6 +2300,9 @@ class BoardroomOrchestrator:
                         sprint.evidence_records = _stored_records(digest)
                         if ext_note:
                             sprint.research_sources["external_evidence"] = ext_note
+                        if getattr(digest, "quality_report", None):
+                            sprint.research_sources["source_quality"] = json.dumps(
+                                digest.quality_report)[:500]
                         if self.settings.research_funnel_metrics_enabled:
                             funnel = digest.funnel_metrics()
                             sprint.research_sources["funnel_metrics"] = "; ".join(
@@ -1951,6 +2344,19 @@ class BoardroomOrchestrator:
                     combined_signals = (
                         f"{combined_signals}\n\nSpecialist Research Notes:\n{research_spec_notes}".strip()
                     )
+                # §5.5: internal Researcher fills commercial gaps vs duplicating
+                # Muse's weekly research. Existing external (Muse) evidence and
+                # queued opportunities' gate commercial levels go into its context.
+                gap_summary = commercial_evidence_gaps(
+                    external_items=research.items if research is not None else (),
+                    opportunity_records=[o for o in self.state_store.load_opportunities()
+                                         if o.status in ("postponed", "probing")],
+                )
+                gap_context = commercial_gap_context(gap_summary)
+                sprint.research_sources["commercial_gaps"] = (
+                    f"highest={gap_summary['highest_level']} "
+                    f"muse_evidence={gap_summary['muse_evidence_count']} "
+                    f"gaps={','.join(gap_summary['gaps']) or 'none'}")
                 logger.info("Running RESEARCHER brief...")
                 t_res = time.perf_counter()
                 raw_notes, brief = self.researcher.gather_brief(
@@ -1963,6 +2369,7 @@ class BoardroomOrchestrator:
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
                     max_evidence_chars=evidence_budget,
+                    commercial_gap_context=gap_context,
                 )
                 if research is not None and research.demand_research_available:
                     raw_notes, brief = self._second_person_search(
@@ -1976,6 +2383,7 @@ class BoardroomOrchestrator:
                             moonshot_ratio_note=moonshot_ratio_note,
                             evidence=research,
                             max_evidence_chars=evidence_budget,
+                            commercial_gap_context=gap_context,
                         ),
                     )
                 dt_res = int((time.perf_counter() - t_res) * 1000)
@@ -2417,48 +2825,83 @@ class BoardroomOrchestrator:
         playbook_text: str,
     ) -> Tuple[bool, VentureRecord, str]:
         if venture.phase == VenturePhase.BUILD_CORE:
+            # Gemini review: spec gate FIRST — specialists (LLM calls) run only after
+            # the gate passes, so a blocked venture burns no specialist calls per sprint.
+            eff_pb = playbook_text + _evidence_note(venture)
+            # Batch 3 spec gate: deterministic gaps ALWAYS block (incl. mock /
+            # single-provider runs); cross-model review blocking_gaps block too.
+            # Fail closed: an unreadable spec or a failed review stops the build.
+            spec_obj = load_persisted_spec(
+                venture, Path(venture.artifact_dir) if venture.artifact_dir else None
+            )
+            promised_caps = promised_capabilities_of(venture) or list(
+                spec_obj.promised_capabilities if spec_obj else []
+            )
+            if spec_obj is None:
+                blocking = ["no ProductSpec: product cannot enter code generation without a gated spec"]
+            else:
+                blocking = spec_blocking_gaps(spec_obj, promised_caps)
+                venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec_obj)
+            deterministic_blocking = bool(blocking)
+            multi_providers = (
+                isinstance(self.llm, MultiProviderLLMClient)
+                and len(self.llm._all_unique_providers()) >= 2
+            )
+            if (
+                not blocking
+                and (self.settings.enable_cross_model_review or multi_providers)
+                and not isinstance(self.llm, MockLLMClient)
+            ):
+                # Cheap: an unchanged spec is never re-reviewed (GPU/resume
+                # polls and retry sprints reuse the cached note bound to the
+                # spec fingerprint). A failed review is never cached.
+                cached = self._cached_spec_review(venture)
+                if cached is not None:
+                    blocking += list(cached.get("blocking_gaps") or []) + (
+                        [] if cached.get("approved") else ["spec review not approved"]
+                    )
+                    if not blocking and (cached.get("gaps")
+                                         or cached.get("implementation_guidance")):
+                        eff_pb += "\n\n" + fence_untrusted(
+                            "cross-model spec review",
+                            json.dumps(cached, indent=1, ensure_ascii=False),
+                        )
+                else:
+                    try:
+                        note = self.qa_critic.review_spec(spec_obj, promised_caps, venture.thesis)
+                    except (BudgetExceededError, SprintDeadlineExceeded):
+                        raise
+                    except Exception as exc:  # noqa: BLE001 - fail closed, never skip review silently
+                        blocking = [f"spec review could not run ({type(exc).__name__}: {exc})"]
+                    else:
+                        venture.metadata["spec_review"] = note.model_dump(mode="json")
+                        venture.metadata["spec_review_fingerprint"] = self._spec_fingerprint(venture)
+                        blocking += list(note.blocking_gaps) + (
+                            [] if note.approved else ["spec review not approved"]
+                        )
+                        if not blocking and (note.gaps or note.implementation_guidance):
+                            eff_pb += "\n\n" + fence_untrusted(
+                                "cross-model spec review",
+                                json.dumps(note.model_dump(), indent=1, ensure_ascii=False),
+                            )
+            venture.metadata["spec_blocking_gaps"] = blocking
+            if blocking:
+                venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
+                # Deterministic gaps cannot self-fix in this phase: pause +
+                # human request now. Review-derived blocks keep the retry cap
+                # (a flaky reviewer gets bounded retries, then the same pause).
+                self._mark_spec_blocked(venture, blocking, immediate=deterministic_blocking)
+                self.state_store.upsert_venture(venture)
+                return False, venture, venture.qa_feedback
+            venture.metadata.pop("spec_blocked", None)
+            venture.metadata["spec_blocked_count"] = 0
             build_notes, build_names = self._run_stage_specialists(
                 SpecialtyStage.BUILD,
                 f"Building core files for {venture.title}: {venture.thesis}",
                 sprint=sprint,
             )
             self._record_venture_contributors(venture, build_names)
-            eff_pb = _with_specialist_notes(playbook_text, build_notes)
-            eff_pb += _evidence_note(venture)
-            multi_providers = (
-                isinstance(self.llm, MultiProviderLLMClient)
-                and len(self.llm._all_unique_providers()) >= 2
-            )
-            if (self.settings.enable_cross_model_review or multi_providers) and not isinstance(
-                self.llm, MockLLMClient
-            ):
-                try:
-                    spec_obj = plugin._load_spec(venture, Path(venture.artifact_dir))
-                    promised_caps = list(
-                        ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get(
-                            "capabilities"
-                        )
-                        or spec_obj.promised_capabilities
-                        or []
-                    )
-                    from avc.agents import spec_blocking_gaps
-                    blocking = spec_blocking_gaps(spec_obj, promised_caps)
-                    note = self.qa_critic.review_spec(spec_obj, promised_caps, venture.thesis)
-                    blocking += list(note.blocking_gaps) + ([] if note.approved else ["spec review not approved"])
-                    if blocking:
-                        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
-                        venture.metadata["spec_blocking_gaps"] = blocking
-                        self.state_store.upsert_venture(venture)
-                        return False, venture, venture.qa_feedback
-                    if note.gaps or note.implementation_guidance:
-                        eff_pb += "\n\n" + fence_untrusted(
-                            "cross-model spec review",
-                            json.dumps(note.model_dump(), indent=1, ensure_ascii=False),
-                        )
-                except (BudgetExceededError, SprintDeadlineExceeded):
-                    raise
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("Cross-model spec review skipped: %s", exc)
+            eff_pb = _with_specialist_notes(eff_pb, build_notes)
             self._emit_event(
                 sprint,
                 actor_role="BUILDER",
@@ -2493,6 +2936,16 @@ class BoardroomOrchestrator:
             return True, venture, f"Built core files for {venture.title}; next phase: {venture.phase.value}."
 
         if venture.phase == VenturePhase.BUILD_POLISH:
+            if gap := self._spec_gate_gap(venture):
+                # Round-2: mark spec-blocked (pause + human request) instead of
+                # returning unmarked — an unmarked BUILDING venture is reselected
+                # every sprint and starves the orchestrator.
+                venture.qa_feedback = f"Spec gate blocked build: {gap}"
+                self._mark_spec_blocked(
+                    venture, venture.metadata.get("spec_blocking_gaps") or [gap],
+                    immediate=True)
+                self.state_store.upsert_venture(venture)
+                return False, venture, venture.qa_feedback
             build_notes, build_names = self._run_stage_specialists(
                 SpecialtyStage.BUILD,
                 f"Polishing {venture.title}: {venture.thesis}",
@@ -2535,6 +2988,16 @@ class BoardroomOrchestrator:
             return True, venture, f"Polished and packaged {venture.title}; next phase: {venture.phase.value}."
 
         if venture.phase == VenturePhase.LAUNCH_PAGE:
+            if gap := self._spec_gate_gap(venture):
+                # Round-2: mark spec-blocked (pause + human request) instead of
+                # returning unmarked — an unmarked BUILDING venture is reselected
+                # every sprint and starves the orchestrator.
+                venture.qa_feedback = f"Spec gate blocked build: {gap}"
+                self._mark_spec_blocked(
+                    venture, venture.metadata.get("spec_blocking_gaps") or [gap],
+                    immediate=True)
+                self.state_store.upsert_venture(venture)
+                return False, venture, venture.qa_feedback
             growth_notes, growth_names = self._run_stage_specialists(
                 SpecialtyStage.GROWTH,
                 f"Preparing launch & conversion copy for {venture.title}: {venture.thesis}",
@@ -2906,6 +3369,9 @@ class BoardroomOrchestrator:
             else:
                 if gap := self._approval_gap(venture):
                     return f"Refused to advance {venture.venture_id}: {gap}."
+                if venture.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(venture):
+                    return (f"Refused to advance {venture.venture_id}: spec-blocked and paused "
+                            "for owner/spec fix (spec unchanged).")
                 if venture.status != VentureStatus.BUILDING:
                     return f"Refused to advance {venture.venture_id}: it is {venture.status.value}, not building."
                 plugin = self.registry.get(venture.venture_type)
@@ -2981,6 +3447,9 @@ class BoardroomOrchestrator:
                 return f"GPU venture {decision.target_venture_id} not found."
             if gap := self._approval_gap(venture):
                 return f"Refused to resume {venture.venture_id}: {gap}."
+            if venture.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(venture):
+                return (f"Refused to resume {venture.venture_id}: spec-blocked and paused "
+                        "for owner/spec fix (spec unchanged).")
             job = next((j for j in self.state_store.load_gpu_queue() if j.job_id == venture.gpu_job_id), None)
             if venture.status != VentureStatus.AWAITING_GPU or not job or job.status != GPUJobStatus.COMPLETED:
                 return f"Refused to resume {venture.venture_id}: it is not waiting on a completed GPU job."
@@ -2998,13 +3467,18 @@ class BoardroomOrchestrator:
             # Banked qualified quotes from this opportunity's earlier sprints count toward the build
             # gate, so evidence accumulates instead of being re-derived every sprint.
             banked = []
-            if getattr(self.settings, "gate_bank_evidence", True):
-                existing = find_duplicate_venture(
-                    title, [o for o in self.state_store.load_opportunities()
-                            if o.status in ("postponed", "probing")])
-                if existing is not None:
-                    banked = banked_qualified_quotes(
-                        existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
+            existing = find_duplicate_venture(
+                title, [o for o in self.state_store.load_opportunities()
+                        if o.status in ("postponed", "probing")])
+            if existing is not None and getattr(self.settings, "gate_bank_evidence", True):
+                banked = banked_qualified_quotes(
+                    existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
+            # Gemini review: a validated probe (real visits + qualified signups/commitment
+            # + owner build decision) satisfies commercial-required; lifecycle is read by
+            # the gate, not write-only.
+            probe_satisfied = bool(existing is not None and probe_commercial_satisfaction(
+                existing.evidence or {}, **self._probe_thresholds()
+            )["satisfies_commercial_required"])
             # Local pre-screen (opt-in): calibrated local judge answers first, accepts are trusted,
             # rejects escalate to the smart pool. No local provider reachable (e.g. GitHub Actions
             # without the tunnel) degrades to normal routing, never a sprint failure.
@@ -3028,7 +3502,15 @@ class BoardroomOrchestrator:
                 banked_quotes=banked,
                 qualify_below_build_minimum=getattr(self.settings, "probe_gate_enabled", False),
                 commercial_required=getattr(self.settings, "gate_commercial_required", False),
+                probe_commercial_satisfied=probe_satisfied,
             )
+            # Round-2: gate outcomes folded into digest.source_reliability by
+            # verify_demand_evidence must persist, or reliability never moves
+            # on gate outcomes across sprints (seen-id dedupe alone only
+            # prevents inflation).
+            if (not self.settings.dry_run or self.settings.dry_run_sandbox is not None) \
+                    and getattr(research, "source_reliability", None):
+                self.state_store.save_source_reliability(research.source_reliability)
             if prescreen is not None and prescreen.audit:
                 evidence["prescreen_audit"] = prescreen.audit
                 sprint.research_sources["local_prescreen"] = prescreen.summary()
@@ -3109,6 +3591,28 @@ class BoardroomOrchestrator:
             self.state_store.upsert_venture(venture)
             return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
 
+        # Round-2 single-shot/GPU-resume pre-gate: when a spec is already
+        # persisted (resume, retry, GPU poll), gate BEFORE specialists burn
+        # LLM calls. A fresh launch has no spec yet — the plugin generates
+        # and gates it inside build(), and SpecGateBlocked below pauses
+        # immediately instead of orphaning a BUILDING venture at count=1.
+        artifact_dir = Path(venture.artifact_dir) if venture.artifact_dir else None
+        if load_persisted_spec(venture, artifact_dir) is not None:
+            pre_gaps: List[str] = []
+            if gap := self._spec_gate_gap(venture):
+                pre_gaps = list(venture.metadata.get("spec_blocking_gaps") or [gap])
+            else:
+                cached = self._cached_spec_review(venture)
+                if cached is not None and (cached.get("blocking_gaps")
+                                           or not cached.get("approved", True)):
+                    pre_gaps = list(cached.get("blocking_gaps") or []) + (
+                        [] if cached.get("approved") else ["spec review not approved"])
+            if pre_gaps:
+                venture.qa_feedback = "Spec gate blocked build: " + "; ".join(pre_gaps)
+                self._mark_spec_blocked(venture, pre_gaps, immediate=True)
+                self.state_store.upsert_venture(venture)
+                return f"Spec gate blocked build of {venture.title}: {'; '.join(pre_gaps)}"
+
         build_notes, build_names = self._run_stage_specialists(
             SpecialtyStage.BUILD,
             f"Building {venture.title}: {venture.thesis}",
@@ -3138,10 +3642,18 @@ class BoardroomOrchestrator:
         eff_pb = _with_specialist_notes(playbook_text, build_notes)
         eff_pb += _evidence_note(venture)
         t_bld = time.perf_counter()
-        if isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
-            venture = plugin.build(venture, playbook_text=eff_pb)
-        else:
-            venture = plugin.build(venture)
+        try:
+            if isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin)):
+                venture = plugin.build(venture, playbook_text=eff_pb)
+            else:
+                venture = plugin.build(venture)
+        except SpecGateBlocked as exc:
+            # Immediate pause + human request: never orphan a BUILDING venture
+            # at spec_blocked_count=1 for the finders to reselect every sprint.
+            venture.qa_feedback = str(exc)
+            self._mark_spec_blocked(venture, exc.gaps, immediate=True)
+            self.state_store.upsert_venture(venture)
+            return f"Spec gate blocked build of {venture.title}: {'; '.join(exc.gaps)}"
         self._emit_event(
             sprint,
             actor_role="BUILDER",

@@ -16,6 +16,7 @@ from avc.models import (
     GPUJob,
     HumanRequest,
     LedgerEntry,
+    OpportunityRecord,
     PlaybookLesson,
     SpecialistAgentConfig,
     SprintMeeting,
@@ -312,6 +313,44 @@ def _sanitize_playbook(pb: CompanyPlaybook) -> CompanyPlaybook:
     )
 
 
+# Allowlisted probe-summary fields for the public dashboard: counts/state only,
+# never signup identities, provider tokens or raw evidence.
+_PROBE_SUMMARY_KEYS = (
+    "opportunity_id", "title", "opportunity_status", "state", "reason", "page_url",
+    "page_slug", "deployed_file", "deployment_verified", "verification_status",
+    "verification_checked_at", "visits", "qualified_visits", "cta_clicks",
+    "qualified_signups", "unqualified_signups", "purchase_commitments", "real_events",
+    "waitlist_target", "commitment_target", "target_met", "window",
+    "min_visits_for_verdict", "verdict_readiness", "manual_waitlist_signups", "validation_blockers", "verdict_round", "commercial_satisfied", "validated", "readback_status",
+    "readback_provider", "readback_at", "generated_at",
+)
+
+
+def _sanitize_probe_summaries(
+    opportunities: List[OpportunityRecord], thresholds: Dict[str, int],
+) -> List[Dict[str, Any]]:
+    from avc.probe_lifecycle import probe_summary
+
+    out: List[Dict[str, Any]] = []
+    for opp in opportunities:
+        evidence = opp.evidence if isinstance(opp.evidence, dict) else {}
+        if opp.status != "probing" and not evidence.get("probe_page") \
+                and not evidence.get("probe_summary"):
+            continue
+        summary = probe_summary(
+            evidence, opportunity_id=opp.opportunity_id, title=opp.title,
+            opportunity_status=opp.status, **thresholds)
+        clean = {k: summary.get(k) for k in _PROBE_SUMMARY_KEYS}
+        clean["title"] = sanitize_public_text(str(clean.get("title") or ""), max_len=200)
+        clean["reason"] = sanitize_public_text(str(clean.get("reason") or ""), max_len=300)
+        decision = summary.get("decision")
+        clean["decision"] = (
+            {"verdict": str(decision.get("verdict") or "")}
+            if isinstance(decision, dict) and decision.get("verdict") else None)
+        out.append(clean)
+    return out
+
+
 def build_public_dashboard_snapshot(
     *,
     dry_run: bool,
@@ -326,6 +365,8 @@ def build_public_dashboard_snapshot(
     company_config: CompanyConfig,
     colab_notebook_url: str = "",
     max_recent_sprints: int = 6,
+    opportunities: Optional[List[OpportunityRecord]] = None,
+    probe_thresholds: Optional[Dict[str, int]] = None,
 ) -> DashboardSnapshot:
     """Build a minimized, allowlisted public DashboardSnapshot safe for GitHub Pages."""
     trimmed_sprints = recent_sprints[-max(1, max_recent_sprints):]
@@ -349,4 +390,8 @@ def build_public_dashboard_snapshot(
         playbook=_sanitize_playbook(playbook),
         company_config=_sanitize_company_config(company_config),
         colab_notebook_url=colab_notebook_url,
+        probe_summaries=_sanitize_probe_summaries(
+            opportunities or [],
+            probe_thresholds or {"waitlist_target": 5, "commitment_target": 1,
+                                 "min_visits_for_verdict": 50, "window_days": 14}),
     )

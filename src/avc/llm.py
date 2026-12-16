@@ -1461,25 +1461,63 @@ class MockLLMClient:
             )
 
         if name == "ProductSpec":
+            # Complete Batch 3 spec: commercial fields + capability test mapping,
+            # so mock flows pass the same deterministic spec gate as real ones.
             candidates = {
-                "product_name": "Freelance Runway & Pricing Calculator Pro",
-                "tagline": "Offline-first rate, tax-buffer, and runway planner for solo builders.",
-                "target_audience": "Freelance developers, designers, and solo founders",
-                "description": "Self-contained HTML/JS toolkit with localStorage persistence and CSV/JSON export.",
-                "price_cents": 1200,
-                "core_features": [
-                    "Sustainable hourly rate & tax buffer calculator",
-                    "Cash runway projection with scenario history in localStorage",
-                    "10+ pre-built freelancer & consultant templates",
-                    "One-click CSV and JSON export via Blob download",
-                ],
-                "file_plan": ["index.html", "styles.css", "app.js", "data.js", "guide.md", "README.md"],
-                "success_criteria": [
-                    "Zero external network dependencies",
-                    "All inputs have clear placeholder attributes",
-                    "Valid JS with no syntax errors",
-                ],
+                    "product_name": "Freelance Runway & Pricing Calculator Pro",
+                    "tagline": "Offline-first rate, tax-buffer, and runway planner for solo builders.",
+                    "target_audience": "Freelance developers, designers, and solo founders",
+                    "price_cents": 1200,
+                    "features": [
+                        "Calculates a freelancer's monthly runway from bank balance and expenses",
+                        "Suggests an hourly rate from target income and billable hours",
+                        "Sustainable hourly rate & tax buffer calculator",
+                        "Cash runway projection with scenario history in localStorage",
+                        "10+ pre-built freelancer & consultant templates",
+                        "One-click CSV and JSON export via Blob download",
+                    ],
+                    "file_layout": ["index.html", "styles.css", "app.js", "data.js", "guide.md", "README.md"],
+                    "acceptance_criteria": [
+                        "Entering bank balance and monthly expenses shows runway in months",
+                        "Entering target income and billable hours shows a suggested hourly rate",
+                        "Zero external network dependencies",
+                        "All inputs have clear placeholder attributes",
+                        "Valid JS with no syntax errors",
+                    ],
+                    "demo_limits": ["Max 3 sample presets in preview", "Bulk export gated in preview"],
+                    "promised_capabilities": list(MOCK_PRODUCT_CAPABILITIES),
+                    "architecture_notes": "Offline-first modular HTML/CSS/JS toolkit.",
+                    "buyer": "Solo freelance developers and designers who price their own client work",
+                    "end_user": "The same freelancer, at quote/invoice time",
+                    "problem_workflow": "Quoting a project without knowing runway or a sustainable rate",
+                    "current_alternatives": ["Spreadsheet templates", "General-purpose AI chat estimates"],
+                    "existing_spending": "About 2 hours per quote rebuilding spreadsheet formulas",
+                    "defensible_reason_to_buy": (
+                        "Pre-built freelancer tax-buffer and runway model with saved scenarios and export, "
+                        "instead of rebuilding spreadsheet formulas or trusting generic AI arithmetic"
+                    ),
+                    "measurable_outcome": "Produces a runway figure and hourly rate in under 5 minutes per quote",
+                    "pricing_model": "One-time purchase",
+                    "distribution_channel": "Freelancer communities and search for rate calculators",
+                    "supporting_evidence_ids": [],
+                    "capability_acceptance_tests": [
+                        {
+                            "capability": MOCK_PRODUCT_CAPABILITIES[0],
+                            "acceptance_test": "Enter bank balance 12000 and monthly expenses 3000, submit the form",
+                            "expected_result": "Runway displayed as 4 months",
+                            "verification_method": "Automated browser journey reading the runway output",
+                        },
+                        {
+                            "capability": MOCK_PRODUCT_CAPABILITIES[1],
+                            "acceptance_test": "Enter target income 6000 and billable hours 100, submit the form",
+                            "expected_result": "Suggested hourly rate displayed at or above 60 per hour",
+                            "verification_method": "Automated browser journey reading the rate output",
+                        },
+                    ],
             }
+            candidates["core_features"] = candidates["features"]
+            candidates["file_plan"] = candidates["file_layout"]
+            candidates["success_criteria"] = candidates["acceptance_criteria"]
             return response_model.model_validate(_adapt_payload_for_model(response_model, candidates))
 
         if name == "MultiFileProductCode":

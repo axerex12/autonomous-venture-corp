@@ -42,10 +42,12 @@ from avc.intelligence.source_quality import (
     ResearchQualityReport,
     SignalQualityAssessment,
     SourceReliabilityProfile,
+    apply_gate_outcome,
     classify_commercial_intent,
     deduplicate_signals_across_domains,
     evaluate_research_digest,
     recency_weight,
+    signal_identity,
     update_source_reliability,
 )
 
@@ -82,6 +84,7 @@ __all__ = [
     "VentureOutcomeRecord",
     "aggregate_funnel_metrics",
     "anonymize_visitor_id",
+    "apply_gate_outcome",
     "classify_commercial_intent",
     "compute_agent_scorecards",
     "deduplicate_signals_across_domains",
@@ -92,6 +95,7 @@ __all__ = [
     "evaluate_research_digest",
     "recency_weight",
     "score_opportunity",
+    "signal_identity",
     "two_proportion_p_value",
     "update_source_reliability",
     "wilson_interval",

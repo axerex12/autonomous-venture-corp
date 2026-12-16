@@ -203,7 +203,8 @@ def test_competitor_verifier_js_fallback_recovers_rendered_prices() -> None:
         transport=httpx.MockTransport(handler),
         js_fetcher=lambda url: "Acme Pro Plan $29/month or $290/year",
     )
-    res = verifier.verify([CompetitorClaim(name="Acme", url="https://acme.example.com/pricing", claimed_price="$29")])
+    res = verifier.verify([CompetitorClaim(name="Acme", url="https://acme.example.com/pricing",
+                                       claimed_price="$29", job_terms=["pro plan"])])
     assert len(res) == 1
     assert res[0].status == "verified"
     assert "js-rendered" in res[0].detail

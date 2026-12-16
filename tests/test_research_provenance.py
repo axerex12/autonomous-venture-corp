@@ -151,6 +151,10 @@ def test_valid_sentence_ids_are_accepted_and_avc_fills_the_exact_text() -> None:
                                 "source qualification: not reached"]
     first, second = [{k: v for k, v in q.items() if k not in ("reason", "qualification")}
                      for q in record["unverified"]["pain_quotes"]]
+    # AVC-scraped provenance is populated at creation (evidence_id/retrieved_at
+    # are real values, asserted by shape; the rest of the record is exact)
+    assert first.pop("evidence_id").startswith("ev-")
+    assert first.pop("retrieved_at") is not None
     assert first == {
         "source_id": "hn-101",
         "sentence_id": "hn-101#s2",
@@ -166,6 +170,9 @@ def test_valid_sentence_ids_are_accepted_and_avc_fills_the_exact_text() -> None:
         "synthetic": False,
         "need_claim_unverified": "states a pain",
         "demand_type_unverified": "unresolved_problem",
+        # vNext Batch 0 provenance carried on every gate quote
+        "origin": "avc_researcher",
+        "created_at": None,
     }
     assert POSTS["hn-101"][48:80] == first["quote"]
     assert second["sentence_id"] == "hn-102#s1" and second["quote"] == POSTS["hn-102"]

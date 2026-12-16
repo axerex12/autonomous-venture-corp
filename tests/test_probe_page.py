@@ -90,8 +90,11 @@ def test_waitlist_target_reached_flagged_from_manual_count(tmp_path: Path) -> No
     _ensure([opp], tmp_path)
     opp.evidence["probe_page"]["waitlist_signups"] = 5
     changes = _ensure([opp], tmp_path)
-    assert len(changes) == 1 and "target reached" in changes[0][1]
-    assert opp.evidence["probe_page"]["waitlist_target_reached"] is True
+    # Manual count is unqualified: it sets only the manual flag, never the
+    # qualified waitlist_target_reached (that would contradict the lifecycle).
+    assert len(changes) == 1 and "unqualified" in changes[0][1]
+    assert opp.evidence["probe_page"]["manual_waitlist_target_reached"] is True
+    assert opp.evidence["probe_page"]["waitlist_target_reached"] is False
     assert opp.status == "probing"  # bookkeeping only: never auto-launches
     assert _ensure([opp], tmp_path) == []  # flagged once
 

@@ -101,6 +101,43 @@ class Settings(BaseSettings):
     probe_window_days: int = Field(default=14, ge=1, validation_alias="AVC_PROBE_WINDOW_DAYS")
     probe_min_visits_for_verdict: int = Field(default=50, ge=0, validation_alias="AVC_PROBE_MIN_VISITS_FOR_VERDICT")
     probe_commitment_target: int = Field(default=1, ge=1, validation_alias="AVC_PROBE_COMMITMENT_TARGET")
+    # vNext Part 2 probe event read-back (Formspree/GoatCounter-style aggregates -> probe_events).
+    # Default OFF: enabling it is an owner action (it reads live signup/visit data with a provider
+    # token). The token itself is never a setting: only the NAME of the env var holding it is
+    # configured here, and the value is read from the environment at call time, never stored/logged.
+    probe_readback_enabled: bool = Field(default=False, validation_alias="AVC_PROBE_READBACK_ENABLED")
+    probe_readback_provider: str = Field(default="", validation_alias="AVC_PROBE_READBACK_PROVIDER")
+    probe_readback_endpoint: str = Field(default="", validation_alias="AVC_PROBE_READBACK_ENDPOINT")
+    probe_readback_form_id: str = Field(default="", validation_alias="AVC_PROBE_READBACK_FORM_ID")
+    probe_readback_token_env: str = Field(
+        default="AVC_PROBE_READBACK_TOKEN", validation_alias="AVC_PROBE_READBACK_TOKEN_ENV")
+    # Gemini review: visits and signups may come from different providers (e.g. GoatCounter
+    # visits + Formspree signups); each falls back to the legacy single-provider keys above.
+    probe_readback_signups_provider: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_SIGNUPS_PROVIDER")
+    probe_readback_visits_provider: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_VISITS_PROVIDER")
+    probe_readback_signups_endpoint: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_SIGNUPS_ENDPOINT")
+    probe_readback_visits_endpoint: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_VISITS_ENDPOINT")
+    probe_readback_signups_form_id: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_SIGNUPS_FORM_ID")
+    probe_readback_signups_token_env: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_SIGNUPS_TOKEN_ENV")
+    probe_readback_visits_token_env: str = Field(
+        default="", validation_alias="AVC_PROBE_READBACK_VISITS_TOKEN_ENV")
+    probe_verify_grace_minutes: int = Field(
+        default=60, ge=0, validation_alias="AVC_PROBE_VERIFY_GRACE_MINUTES")
+    # vNext Part 2 deployed-probe HTTP verification (read-only GET of the probe page).
+    # Default OFF: a page file written is "deployed (unverified)" until the owner enables this.
+    probe_verify_enabled: bool = Field(default=False, validation_alias="AVC_PROBE_VERIFY_ENABLED")
+    # vNext Part 2 buyer-community research coverage (operator/business-owner/review-comparison
+    # sources beyond the dev-heavy defaults). Default OFF, capped; enabling is an owner action.
+    research_buyer_communities_enabled: bool = Field(
+        default=False, validation_alias="AVC_RESEARCH_BUYER_COMMUNITIES_ENABLED")
+    research_buyer_max_forums: int = Field(
+        default=3, ge=1, le=6, validation_alias="AVC_RESEARCH_BUYER_MAX_FORUMS")
     # Research upgrade (2026-12-16): corroboration is the bottleneck, fetching is plain HTTP (no LLM
     # tokens), so breadth grows deterministically while prompt size stays capped. Code defaults preserve
     # pre-upgrade behaviour for tests/local runs; .env.example and the sprint workflow ship the wider

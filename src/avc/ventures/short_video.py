@@ -21,7 +21,7 @@ from avc.models import (
     utc_now,
 )
 from avc.state import StateStore
-from avc.ventures.base import VenturePlugin
+from avc.ventures.base import VenturePlugin, enforce_spec_gate, load_persisted_spec, prepare_gated_spec, review_gated_spec, spec_review_guidance
 from avc.ventures.digital_product import LemonSqueezyPublisher, StripePublisher
 from avc.ventures.polar import PolarPublisher
 
@@ -162,6 +162,8 @@ class ShortVideoPlugin(VenturePlugin):
 
         # If a GPU job was already queued and completed, advance directly to QA_REVIEW
         if venture.gpu_job_id:
+            gated_spec = enforce_spec_gate(venture, load_persisted_spec(venture, artifact_dir))
+            review_gated_spec(venture, gated_spec, self.builder)
             jobs = self.state_store.load_gpu_queue()
             matching = next((j for j in jobs if j.job_id == venture.gpu_job_id), None)
             if matching and matching.status == GPUJobStatus.COMPLETED:
@@ -173,7 +175,9 @@ class ShortVideoPlugin(VenturePlugin):
             venture.updated_at = utc_now()
             return venture
 
-        blueprint = self.builder.build_short_video(title=venture.title, thesis=venture.thesis)
+        spec = prepare_gated_spec(venture, self.builder, artifact_dir, price_cents=max(venture.price_cents, 100))
+        blueprint = self.builder.build_short_video(title=venture.title, thesis=venture.thesis, spec=spec,
+                                                  playbook_text=spec_review_guidance(venture))
         growth_kit = self.growth.create_growth_kit(
             title=blueprint.title,
             thesis=venture.thesis,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import datetime, timezone
 from enum import Enum
@@ -10,6 +11,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field
 
+from avc.contracts import EvidenceLevel, classify_evidence_level, has_unnegated_match
 from avc.models import utc_now
 from avc.research import LiveMarketDigest, MarketSignalItem
 
@@ -22,6 +24,13 @@ class CommercialIntentTier(str, Enum):
     WILLINGNESS_TO_PAY = "willingness_to_pay"
 
 
+# Cap on remembered evidence identities per profile: enough to stop the
+# corpus/external set (re-added every sprint) recounting, bounded so the
+# persisted JSON cannot grow without limit. Oldest identities fall off first;
+# an identity that old recounting once is harmless.
+MAX_SEEN_EVIDENCE_IDS = 1000
+
+
 class SourceReliabilityProfile(BaseModel):
     source: str
     domain: str = ""
@@ -30,6 +39,21 @@ class SourceReliabilityProfile(BaseModel):
     rejected_quotes: int = Field(default=0, ge=0)
     commercial_hits: int = Field(default=0, ge=0)
     reliability_score: float = Field(default=0.5, ge=0.0, le=1.0)
+    # Round-2: identities already folded into the counters above. The digest
+    # re-includes corpus + external items every sprint and boardroom seeds
+    # the persisted profiles, so without this the same items recounted
+    # (signals/verified/commercial) each sprint and reliability self-inflated
+    # toward the cap with no new evidence. Default empty = old persisted
+    # JSON loads unchanged (its counters stand; items recount at most once
+    # more, then are remembered).
+    seen_evidence_ids: List[str] = Field(default_factory=list)
+    # Gate outcomes are the stronger signal (verbatim + qualification judge,
+    # or qualification rejection) and move reliability with extra weight;
+    # deduped separately so a quote counted for provenance can still count
+    # once for its gate outcome. See apply_gate_outcome.
+    gate_passes: int = Field(default=0, ge=0)
+    gate_rejections: int = Field(default=0, ge=0)
+    seen_gate_evidence_ids: List[str] = Field(default_factory=list)
 
 
 class SignalQualityAssessment(BaseModel):
@@ -47,6 +71,13 @@ class SignalQualityAssessment(BaseModel):
     problem_strength_score: float = Field(ge=0.0, le=1.0)
     duplicate_of: Optional[str] = None
     overall_quality_score: float = Field(ge=0.0, le=1.0)
+    evidence_id: str = ""  # stable provenance identity, preserved end-to-end
+    origin: str = ""  # muse | avc_researcher | external | synthetic
+    retrieved_at: Optional[datetime] = None
+    # True when this identity was already in the seeded reliability profile
+    # (corpus/external re-inclusion): assessed for ranking, but NOT recounted
+    # into signals/verified/commercial.
+    already_seen: bool = False
 
 
 class ResearchQualityReport(BaseModel):
@@ -60,25 +91,16 @@ class ResearchQualityReport(BaseModel):
     active_search_count: int = 0
     research_confidence: float = Field(ge=0.0, le=1.0)
     assessments: List[SignalQualityAssessment] = Field(default_factory=list)
+    # Reliability profiles after this digest's signals were folded in
+    # (update_source_reliability); persist via StateStore to carry across sprints.
+    source_reliability: Dict[str, SourceReliabilityProfile] = Field(default_factory=dict)
 
 
-_WTP_RE = re.compile(
-    r"\b(?:would\s+pay|willing\s+to\s+pay|happy\s+to\s+pay|budget\s+for|pay\s+\$?\d+|"
-    r"paid\s+(?:tool|app|solution|software)|subscription\s+for|shut\s+up\s+and\s+take\s+my\s+money)\b",
-    re.IGNORECASE,
-)
-_SEARCH_RE = re.compile(
-    r"\b(?:looking\s+for\s+(?:a|an)\s+\w+|is\s+there\s+(?:a|an)\s+(?:tool|app|service|way)|"
-    r"alternative\s+to|recommend\s+(?:a|an)\s+\w+|anyone\s+know\s+(?:a|an)\s+\w+|what\s+do\s+you\s+use\s+for)\b",
-    re.IGNORECASE,
-)
+# Feature-request is a sub-classification of problem-level text only; all
+# spend/commitment/search/workaround/problem detection lives in the single
+# negation-guarded classifier in avc.contracts.
 _FEATURE_RE = re.compile(
     r"\b(?:feature\s+request|wish\s+there\s+was|please\s+add|would\s+be\s+nice\s+if|upvote\s+this\s+request)\b",
-    re.IGNORECASE,
-)
-_PROBLEM_RE = re.compile(
-    r"\b(?:struggling\s+with|frustrated\s+(?:with|by)|manual\s+workaround|takes\s+hours|"
-    r"broken|cannot\s+export|can't\s+export|painful|tedious|wasting\s+time)\b",
     re.IGNORECASE,
 )
 
@@ -89,18 +111,23 @@ _STOP_WORDS = frozenset({"the", "and", "for", "with", "that", "this", "from", "a
 def classify_commercial_intent(title: str, summary: str) -> Tuple[CommercialIntentTier, bool]:
     """Classify signal text into explicit intent tiers.
 
-    Returns (tier, social_engagement_only). Never infers purchase intent from upvotes/comments.
+    Delegates to the single negation-guarded classifier in avc.contracts
+    (classify_evidence_level); this only maps its level to a tier, refining
+    problem-level text into feature requests. Returns
+    (tier, social_engagement_only). Never infers purchase intent from
+    upvotes/comments, and refusal ("not paying", "no budget") is never WTP.
     """
     text = f"{title or ''} {summary or ''}".strip()
     if not text:
         return CommercialIntentTier.NONE, True
-    if _WTP_RE.search(text):
+    level = classify_evidence_level(text)
+    if level in (EvidenceLevel.PURCHASE_COMMITMENT, EvidenceLevel.EXISTING_SPEND):
         return CommercialIntentTier.WILLINGNESS_TO_PAY, False
-    if _SEARCH_RE.search(text):
+    if level == EvidenceLevel.ACTIVE_SEARCH:
         return CommercialIntentTier.ACTIVE_SOLUTION_SEARCH, False
-    if _FEATURE_RE.search(text):
+    if has_unnegated_match(_FEATURE_RE, text):
         return CommercialIntentTier.FEATURE_REQUEST, False
-    if _PROBLEM_RE.search(text):
+    if level in (EvidenceLevel.WORKAROUND, EvidenceLevel.PROBLEM):
         return CommercialIntentTier.PROBLEM_DISCUSSION, False
     return CommercialIntentTier.NONE, True
 
@@ -127,7 +154,9 @@ def _canonical_url(url: str) -> str:
     if not raw:
         return ""
     parts = urlsplit(raw)
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), "", ""))
+    # Keep the query: HN/GitHub item identity lives there (item?id=1 != id=2);
+    # dropping it deduped every HN post into one signal.
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, ""))
 
 
 def _norm_tokens(text: str) -> set[str]:
@@ -177,6 +206,54 @@ def deduplicate_signals_across_domains(
     return unique, duplicate_map
 
 
+def signal_identity(sig: MarketSignalItem) -> str:
+    """Stable identity for reliability dedupe: evidence_id first (preserved
+    for muse/external/corpus items), then source_id (stable per fetched
+    post), then a url+author+title hash for records carrying neither."""
+    identity = (sig.evidence_id or "").strip() or (sig.source_id or "").strip()
+    if identity:
+        return identity
+    digest = hashlib.sha256(
+        f"{_canonical_url(sig.url)}\n{(sig.author or '').strip().lower()}\n"
+        f"{(sig.title or '').strip().lower()}".encode()).hexdigest()
+    return f"sig-{digest[:16]}"
+
+
+def _remember(seen: List[str], identity: str) -> bool:
+    """Append identity to a capped seen list; False when already present."""
+    if identity in seen:
+        return False
+    seen.append(identity)
+    if len(seen) > MAX_SEEN_EVIDENCE_IDS:
+        del seen[: len(seen) - MAX_SEEN_EVIDENCE_IDS]
+    return True
+
+
+# A gate outcome (verbatim quote + qualification judge) is stronger evidence
+# about a source than provenance alone, so it weighs double in the score.
+_GATE_OUTCOME_WEIGHT = 2
+
+
+def _recompute_reliability(prof: SourceReliabilityProfile) -> None:
+    verified = prof.verified_quotes + _GATE_OUTCOME_WEIGHT * prof.gate_passes
+    rejected = prof.rejected_quotes + _GATE_OUTCOME_WEIGHT * prof.gate_rejections
+    # Laplace smoothing: starts at 0.5, rises toward 1.0 with verified quotes & commercial hits.
+    base = (verified + 1) / (verified + rejected + 2)
+    # commercial hits add a capped bonus: repeated similar content cannot max reliability alone
+    bonus = min(0.1, 0.02 * prof.commercial_hits) if verified > rejected else 0.0
+    prof.reliability_score = round(min(0.95, base + bonus), 4)
+
+
+def _profile_for(profiles: Dict[str, SourceReliabilityProfile], source: str,
+                 domain: str) -> SourceReliabilityProfile:
+    key = f"{source}:{domain}".lower()
+    prof = profiles.get(key)
+    if prof is None:
+        prof = SourceReliabilityProfile(source=source, domain=domain)
+        profiles[key] = prof
+    return prof
+
+
 def update_source_reliability(
     profiles: Dict[str, SourceReliabilityProfile],
     *,
@@ -184,12 +261,18 @@ def update_source_reliability(
     domain: str = "",
     verified: bool,
     commercial_hit: bool = False,
+    evidence_id: str = "",
 ) -> SourceReliabilityProfile:
-    """Update Laplace-smoothed reliability score for a source/domain pair."""
-    key = f"{source}:{domain}".lower()
-    prof = profiles.get(key)
-    if prof is None:
-        prof = SourceReliabilityProfile(source=source, domain=domain)
+    """Update Laplace-smoothed reliability score for a source/domain pair.
+
+    Idempotent per evidence identity: when `evidence_id` is already in the
+    profile's seen list (corpus/external items re-included next sprint) the
+    profile is returned unchanged — no recount of signals/verified/
+    commercial. Callers without an identity (legacy) always count, so pass
+    signal_identity(sig) wherever one exists."""
+    prof = _profile_for(profiles, source, domain)
+    if evidence_id and not _remember(prof.seen_evidence_ids, evidence_id):
+        return prof
     prof.signals_seen += 1
     if verified:
         prof.verified_quotes += 1
@@ -197,13 +280,36 @@ def update_source_reliability(
         prof.rejected_quotes += 1
     if commercial_hit:
         prof.commercial_hits += 1
-    # Laplace smoothing: starts at 0.5, rises toward 1.0 with verified quotes & commercial hits.
-    denom = prof.verified_quotes + prof.rejected_quotes + 2
-    base = (prof.verified_quotes + 1) / denom
-    # commercial hits add a capped bonus: repeated similar content cannot max reliability alone
-    bonus = min(0.1, 0.02 * prof.commercial_hits) if prof.verified_quotes > prof.rejected_quotes else 0.0
-    prof.reliability_score = round(min(0.95, base + bonus), 4)
-    profiles[key] = prof
+    _recompute_reliability(prof)
+    return prof
+
+
+def apply_gate_outcome(
+    profiles: Dict[str, SourceReliabilityProfile],
+    *,
+    source: str,
+    domain: str = "",
+    evidence_id: str = "",
+    passed: bool,
+) -> SourceReliabilityProfile:
+    """Fold one demand-gate outcome into a source's reliability.
+
+    `passed` = the quote verified verbatim AND passed source qualification;
+    not passed = qualification rejected it. This is the path reliability
+    should mainly move on: provenance alone (update_source_reliability)
+    only says a record is well-formed, the gate says it stated a real
+    problem. Deduped per evidence identity (separately from provenance
+    counting), so re-running the gate on banked/corpus quotes each sprint
+    cannot inflate or deflate a source. Without an identity it counts
+    every call — gate callers always have one (quote evidence_id)."""
+    prof = _profile_for(profiles, source, domain)
+    if evidence_id and not _remember(prof.seen_gate_evidence_ids, evidence_id):
+        return prof
+    if passed:
+        prof.gate_passes += 1
+    else:
+        prof.gate_rejections += 1
+    _recompute_reliability(prof)
     return prof
 
 
@@ -227,8 +333,17 @@ def evaluate_research_digest(
     reliability_profiles: Optional[Dict[str, SourceReliabilityProfile]] = None,
     now: Optional[datetime] = None,
 ) -> ResearchQualityReport:
-    """Assess signal provenance, deduplication, commercial intent, and overall confidence."""
-    profiles = reliability_profiles or {}
+    """Assess signal provenance, deduplication, commercial intent, and overall confidence.
+
+    Each unique signal is folded into the reliability profiles via
+    update_source_reliability (verified = full provenance, commercial_hit =
+    active-search/WTP intent), deduped by signal_identity: corpus/external
+    items re-included every sprint are assessed (already_seen=True) but
+    never recounted, so persisted reliability cannot self-inflate. Scoring
+    uses the profile as it stood before this signal, and the updated
+    profiles ride on the report so the caller can persist them across
+    sprints. Input profiles are copied, never mutated."""
+    profiles = {k: v.model_copy(deep=True) for k, v in (reliability_profiles or {}).items()}
     _, dup_map = deduplicate_signals_across_domains(digest.items)
     assessments: List[SignalQualityAssessment] = []
     intent_counts: Dict[str, int] = {t.value: 0 for t in CommercialIntentTier}
@@ -246,10 +361,18 @@ def evaluate_research_digest(
         rec = recency_weight(sig.created_at, now=now)  # original creation, never retrieval time
         strength = _problem_strength(sig, intent)
         dup_of = dup_map.get(sid)
+        identity = signal_identity(sig)
+        already_seen = bool(
+            prof_key in profiles and identity in profiles[prof_key].seen_evidence_ids)
 
         if dup_of is not None:
             overall = round(0.1 * strength, 4)
         else:
+            update_source_reliability(
+                profiles, source=sig.source, domain=domain, verified=has_provenance,
+                commercial_hit=intent in (CommercialIntentTier.WILLINGNESS_TO_PAY,
+                                          CommercialIntentTier.ACTIVE_SOLUTION_SEARCH),
+                evidence_id=identity)
             intent_counts[intent.value] = intent_counts.get(intent.value, 0) + 1
             distinct_sources.add(domain or sig.source)
             overall = round(
@@ -273,6 +396,10 @@ def evaluate_research_digest(
                 problem_strength_score=strength,
                 duplicate_of=dup_of,
                 overall_quality_score=overall,
+                evidence_id=sig.evidence_id,
+                origin=sig.origin,
+                retrieved_at=sig.retrieved_at,
+                already_seen=already_seen,
             )
         )
 
@@ -301,4 +428,5 @@ def evaluate_research_digest(
         active_search_count=search_count,
         research_confidence=confidence,
         assessments=assessments,
+        source_reliability=profiles,
     )

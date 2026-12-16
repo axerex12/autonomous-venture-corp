@@ -14,8 +14,9 @@ from urllib.parse import quote
 from xml.etree.ElementTree import Element
 
 import httpx
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
+from avc.contracts import stable_evidence_id
 from avc.models import utc_now
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -43,7 +44,42 @@ PAIN_SOURCES = (
     "pain_lobsters",
     "pain_discourse",
     "pain_hn_pileon",
+    "pain_buyer",
 )
+# vNext Part 2 (§7.3): buyer-community coverage beyond dev sources. Operator /
+# business-owner / no-code-builder Discourse forums where customers discuss
+# alternatives, workarounds and budgets. NOT live-verified like DISCOURSE_FORUMS:
+# the source is config-gated (AVC_RESEARCH_BUYER_COMMUNITIES_ENABLED, default
+# off), capped per sprint, rotates forums/queries deterministically, and a
+# forum that 403/429s is recorded and skipped, never fatal. Search JSON only
+# (the existing Discourse mechanism); no new scraping infrastructure.
+BUYER_DISCOURSE_FORUMS = (
+    "forum.bubble.io",
+    "community.make.com",
+    "forum.webflow.com",
+    "community.retool.com",
+    "forum.glideapps.com",
+    "community.airtable.com",
+)
+# Commercial-intent query shaping for buyer communities: alternatives/reviews,
+# active search and willingness-to-pay phrasing, not generic complaints.
+BUYER_PAIN_QUERIES = (
+    "alternative to",
+    "looking for a tool",
+    "recommend a tool",
+    "would pay for",
+    "workaround spreadsheet",
+)
+BUYER_MAX_RECORDS = 12
+# Business-owner/operator subreddits added to the existing Reddit OAuth search
+# (one request total, same rate-limit budget) when buyer coverage is enabled.
+BUYER_SUBREDDITS = (
+    "smallbusiness", "Entrepreneur", "bookkeeping", "ecommerce",
+    "restaurateur", "realtors", "propertymanagement",
+)
+# Operator Stack Exchange sites added to the main fetch only (not corroboration,
+# whose per-query budget stays as-is): +3 requests/sprint, far under 300/day/IP.
+BUYER_STACKEXCHANGE_SITES = ("freelancing", "workplace", "money")
 # Second-person search (2026-12-14): 9 watch sprints each fetched up to ~300 pain posts yet never 2 people with one
 # problem; this searches for the problems seen once. Its records are ordinary pain_search records.
 MAX_WATCH_QUERIES = 4
@@ -285,14 +321,30 @@ class MarketSignalItem(BaseModel):
     created_at: Optional[datetime] = None  # source-side creation time when the API gives one; ranking only
     # vNext Batch 0 provenance (optional, back-compat): who supplied it, when AVC retrieved it,
     # and its stable evidence identity. created_at is NEVER copied from retrieved_at.
-    origin: str = ""  # muse | avc_researcher | external
+    # Populated at creation for AVC-scraped items too (validator below), so
+    # gate records and evidence_ids_of never see blank provenance for real items.
+    origin: str = ""  # muse | avc_researcher | external | synthetic
     retrieved_at: Optional[datetime] = None
     evidence_id: str = ""
+    # External-evidence provenance preserved end-to-end (never stripped to tags only):
+    context: str = ""  # surrounding text supplied with an external quote
+    buyer_segment: str = ""
+    existing_solution: str = ""
+    classification: str = ""  # supplier's original classification/reasoning
+    problem_hint: str = ""  # supplier's interpretation, separate from the quote
+    research_priority: Optional[float] = None  # prioritisation signal only, never a probability
 
     @model_validator(mode="after")
     def _assign_source_id(self) -> "MarketSignalItem":
         if not self.source_id:
             self.source_id = source_id_for(self.url)
+        if not self.origin:
+            self.origin = "synthetic" if self.synthetic else "avc_researcher"
+        if self.retrieved_at is None:
+            self.retrieved_at = utc_now()
+        if not self.evidence_id:
+            self.evidence_id = stable_evidence_id(
+                author=self.author or "", url=self.url, quote=self.summary or self.title)
         return self
 
     def sentences(self) -> Dict[str, Dict[str, object]]:
@@ -451,8 +503,26 @@ def merge_corpus(existing: List[Dict[str, Any]], new_items: List["MarketSignalIt
             continue
         prior = by_id.get(item.source_id)
         merged_tags = [t for t in dict.fromkeys((prior["item"].get("tags") or []) + item.tags) if t != "corpus"] if prior else [t for t in item.tags if t != "corpus"]
+        merged = item.model_copy(update={"tags": merged_tags})
+        if prior:
+            # A fresh scrape must not strip richer provenance an earlier copy
+            # carried (external/muse origin, buyer segment, classification...).
+            prior_item = prior["item"]
+            updates: Dict[str, Any] = {}
+            if prior_item.get("origin") in ("muse", "external") and merged.origin == "avc_researcher":
+                updates["origin"] = prior_item["origin"]
+                if prior_item.get("evidence_id"):
+                    updates["evidence_id"] = prior_item["evidence_id"]
+                if prior_item.get("retrieved_at"):
+                    updates["retrieved_at"] = _created_at(prior_item["retrieved_at"])
+            for field in ("context", "buyer_segment", "existing_solution",
+                          "classification", "problem_hint", "research_priority"):
+                if not getattr(merged, field) and prior_item.get(field):
+                    updates[field] = prior_item[field]
+            if updates:
+                merged = merged.model_copy(update=updates)
         by_id[item.source_id] = {
-            "item": item.model_copy(update={"tags": merged_tags}).model_dump(mode="json"),
+            "item": merged.model_dump(mode="json"),
             "first_seen_at": (prior or {}).get("first_seen_at") or stamp,
             "last_seen_at": stamp,
             "times_seen": int((prior or {}).get("times_seen") or 0) + 1,
@@ -509,13 +579,19 @@ def external_evidence_items(entries: List[Any]) -> Tuple[List["MarketSignalItem"
         seen_ids.add(rec.evidence_id)
         tags = ["external_evidence", f"source:{source}", f"origin:{rec.origin}",
                 f"evidence:{rec.evidence_id}", f"level:{rec.level.value}"]
-        for key in ("problem_hint", "opportunity_id"):
+        for key in ("problem_hint", "opportunity_id", "buyer_segment"):
             if str(entry.get(key) or "").strip():
                 tags.append(f"{key}:{str(entry[key]).strip()[:80]}")
-        items.append(MarketSignalItem(source="pain_search", title="", summary=quote, url=url,
-                                      tags=tags, author=author, created_at=rec.created_at,
-                                      origin=rec.origin, retrieved_at=fetched_at,
-                                      evidence_id=rec.evidence_id))
+        items.append(MarketSignalItem(
+            source="pain_search", title="", summary=quote, url=url,
+            tags=tags, author=author, created_at=rec.created_at,
+            origin=rec.origin, retrieved_at=fetched_at,
+            evidence_id=rec.evidence_id,
+            # provenance preserved end-to-end, not stripped to tags:
+            context=rec.context, buyer_segment=rec.buyer_segment or "",
+            existing_solution=rec.existing_solution or "",
+            classification=rec.classification, problem_hint=rec.problem_hint,
+            research_priority=rec.research_priority))
     return items, skipped
 
 
@@ -524,12 +600,20 @@ def corpus_items(entries: List[Dict[str, Any]]) -> List["MarketSignalItem"]:
     synthetic entries are skipped, never trusted."""
     out: List[MarketSignalItem] = []
     for entry in entries:
+        raw = entry.get("item") or {}
         try:
-            item = MarketSignalItem.model_validate(entry.get("item") or {})
+            item = MarketSignalItem.model_validate(raw)
         except Exception:  # noqa: BLE001
             continue
         if item.source == "pain_search" and not item.synthetic and item.source_id and item.url:
-            out.append(item.model_copy(update={"tags": list(dict.fromkeys(item.tags + ["corpus"]))}))
+            updates: Dict[str, Any] = {"tags": list(dict.fromkeys(item.tags + ["corpus"]))}
+            if not (isinstance(raw, dict) and raw.get("retrieved_at")):
+                # Legacy corpus entry: retrieval time is when AVC last saw it,
+                # not the moment this read-back happened to construct the item.
+                seen = _created_at(entry.get("last_seen_at") or entry.get("first_seen_at"))
+                if seen is not None:
+                    updates["retrieved_at"] = seen
+            out.append(item.model_copy(update=updates))
     return out
 
 
@@ -579,8 +663,35 @@ def thread_summary_stats(items: List["MarketSignalItem"]) -> Dict[str, Any]:
     }
 
 
-def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> List["MarketSignalItem"]:
-    """Site-interleaved round-robin over query queues, highest pre_score first within each queue.
+# Weight of overall_quality_score in prompt ranking (see LiveMarketDigest.
+# _rank_score): centred on 0.5, so an assessed record moves at most ±1
+# against pre_score's demand/WTP terms — quality breaks ties and demotes
+# duplicates/provenance-free records, it never outranks a stated need.
+QUALITY_RANK_WEIGHT = 2.0
+
+
+def _quality_bonus(item: "MarketSignalItem", quality: Optional[Dict[str, float]]) -> float:
+    if not quality:
+        return 0.0  # unassessed (stale/absent report) is neutral, never penalised
+    score = quality.get(item.source_id) if item.source_id else None
+    if score is None:
+        score = quality.get(item.evidence_id) if item.evidence_id else None
+    if score is None:
+        return 0.0
+    return QUALITY_RANK_WEIGHT * (score - 0.5)
+
+
+def _rank_score(item: "MarketSignalItem", quality: Optional[Dict[str, float]] = None) -> float:
+    """Prompt-ranking score: pre_score plus the source-quality bonus. This is
+    where quality_report/overall_quality_score enters the production
+    decision path — what the Researcher is shown, in what order."""
+    return pre_score(item) + _quality_bonus(item, quality)
+
+
+def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int,
+                              quality: Optional[Dict[str, float]] = None) -> List["MarketSignalItem"]:
+    """Site-interleaved round-robin over query queues, highest rank score
+    (pre_score + quality bonus) first within each queue.
     First pass caps records per author at 2 (one prolific poster must not fill the prompt); a second
     uncapped pass fills any remaining slots, so the cap never shrinks the selection."""
     if limit <= 0 or not records:
@@ -594,7 +705,7 @@ def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> 
     rank = {q: sum(1 for p in list(queues)[:n] if site[p] == site[q]) for n, q in enumerate(queues)}
     queues = {q: queues[q] for q in sorted(queues, key=lambda q: rank[q])}
     for queue in queues.values():
-        queue.sort(key=pre_score, reverse=True)
+        queue.sort(key=lambda r: _rank_score(r, quality), reverse=True)
     picked: Dict[str, MarketSignalItem] = {}
     per_author: Dict[str, int] = {}
     for author_cap in (2, limit):
@@ -618,7 +729,7 @@ def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> 
                 progressed = True
             if not progressed:
                 break
-    return sorted(picked.values(), key=pre_score, reverse=True)
+    return sorted(picked.values(), key=lambda r: _rank_score(r, quality), reverse=True)
 
 class LiveMarketDigest(BaseModel):
     """Aggregated market signals from all configured public sources."""
@@ -629,6 +740,75 @@ class LiveMarketDigest(BaseModel):
     # Per source: "ok" (items), "empty" (answered, zero items), "partial" (some queries failed), "unavailable"
     source_status: Dict[str, str] = Field(default_factory=dict)
     items: List[MarketSignalItem] = Field(default_factory=list)
+    # Source-quality evaluation of the assembled digest (see refresh_quality):
+    # summary of evaluate_research_digest + updated per-source reliability
+    # profiles, refreshed wherever research results are assembled in this
+    # module (gather_digest, add_items). Plain dicts so the digest stays
+    # serialisable without importing intelligence.source_quality (which
+    # imports this module).
+    quality_report: Dict[str, Any] = Field(default_factory=dict)
+    source_reliability: Dict[str, Any] = Field(default_factory=dict)
+    _reliability_base: Dict[str, Any] = PrivateAttr(default_factory=dict)
+
+    def seed_source_reliability(self, profiles: Dict[str, Any]) -> None:
+        """Seed cross-sprint reliability profiles (e.g. StateStore.load_source_reliability)
+        before assembly; refresh_quality folds this digest's signals into them."""
+        self._reliability_base = dict(profiles or {})
+        self.refresh_quality()
+
+    def refresh_quality(self, now: Optional[datetime] = None) -> Dict[str, Any]:
+        """Evaluate digest quality + update source reliability (production path).
+
+        Called at every assembly point in this module. Recomputed from the
+        seeded base each time, so repeated add_items calls never double-count
+        a signal. Returns the quality summary stored on the digest."""
+        from avc.intelligence.source_quality import (
+            SourceReliabilityProfile,
+            evaluate_research_digest,
+        )
+        base = {}
+        for key, value in self._reliability_base.items():
+            try:
+                base[key] = (value if isinstance(value, SourceReliabilityProfile)
+                             else SourceReliabilityProfile.model_validate(value))
+            except Exception:  # noqa: BLE001 - a corrupt profile seeds nothing, never breaks research
+                continue
+        report = evaluate_research_digest(self, reliability_profiles=base, now=now)
+        self.source_reliability = {
+            k: v.model_dump(mode="json") for k, v in report.source_reliability.items()}
+        self.quality_report = report.model_dump(
+            mode="json", exclude={"assessments", "source_reliability"})
+        self.quality_report["assessments"] = [
+            a.model_dump(mode="json") for a in report.assessments]
+        return self.quality_report
+
+    def quality_by_source_id(self) -> Dict[str, float]:
+        """source_id (and evidence_id) -> overall_quality_score from the last
+        refresh_quality. Evidence_id keys cover records with no source_id
+        (assessment falls back to sig_<n>, unjoinable by source_id). Empty
+        when never refreshed; ranking treats missing as neutral."""
+        out: Dict[str, float] = {}
+        for assessment in (self.quality_report or {}).get("assessments") or []:
+            if not isinstance(assessment, dict):
+                continue
+            score = assessment.get("overall_quality_score")
+            if not isinstance(score, (int, float)):
+                continue
+            for key in (assessment.get("source_id"), assessment.get("evidence_id")):
+                key = str(key or "")
+                if key:
+                    out[key] = max(out.get(key, 0.0), float(score))
+        return out
+
+    def _ensure_quality(self) -> Dict[str, float]:
+        """Quality map for ranking, refreshing once if this digest was built
+        by hand (e.g. boardroom's cited-records digest) and never assembled
+        through gather_digest/add_items/seed_source_reliability. Refreshing
+        a hand-built digest folds into an empty reliability base; nothing is
+        persisted from here."""
+        if self.items and not self.quality_report:
+            self.refresh_quality()
+        return self.quality_by_source_id()
 
     @property
     def demand_research_available(self) -> bool:
@@ -637,16 +817,34 @@ class LiveMarketDigest(BaseModel):
             self.source_status.get(s) in ("ok", "partial") for s in PAIN_SOURCES)
 
     def add_items(self, items: List[MarketSignalItem]) -> List[MarketSignalItem]:
-        """Merge more fetched records, one per post (a repeat only adds its query tag); returns the new ones."""
+        """Merge more fetched records, one per post (a repeat only adds its query tag); returns the new ones.
+
+        A duplicate's richer provenance is never stripped: an external/muse
+        copy of a scraped post upgrades the kept record's origin/evidence_id/
+        retrieved_at, and blank provenance fields are filled from the repeat.
+        Quality/reliability are re-evaluated after assembly."""
         known = {i.source_id: i for i in self.items if i.source == "pain_search"}
         added: List[MarketSignalItem] = []
         for item in items:
             if item.source_id in known:
-                known[item.source_id].tags += [t for t in item.tags if t not in known[item.source_id].tags]
+                kept = known[item.source_id]
+                kept.tags += [t for t in item.tags if t not in kept.tags]
+                if item.origin in ("muse", "external") and kept.origin == "avc_researcher":
+                    kept.origin = item.origin
+                    kept.evidence_id = item.evidence_id or kept.evidence_id
+                    kept.retrieved_at = item.retrieved_at or kept.retrieved_at
+                for field in ("context", "buyer_segment", "existing_solution",
+                              "classification", "problem_hint", "research_priority"):
+                    if not getattr(kept, field) and getattr(item, field):
+                        setattr(kept, field, getattr(item, field))
+                if kept.created_at is None and item.created_at is not None:
+                    kept.created_at = item.created_at
             elif item.source_id and item.url:
                 known[item.source_id] = item
                 added.append(item)
         self.items += added
+        if items:
+            self.refresh_quality()
         return added
 
     def evidence_sources(self) -> Dict[str, MarketSignalItem]:
@@ -673,9 +871,10 @@ class LiveMarketDigest(BaseModel):
                 continue
             seen_threads.add(tid)
             used_authors = {normalize_author(c.author) for c in cited if thread_id_of(c) == tid and normalize_author(c.author)}
+            quality = self._ensure_quality()
             candidates = sorted(
                 by_thread.get(tid, []),
-                key=lambda x: (not record_states_need(x), -pre_score(x)),
+                key=lambda x: (not record_states_need(x), -_rank_score(x, quality)),
             )
             added_from_thread = 0
             for cand in candidates:
@@ -703,10 +902,12 @@ class LiveMarketDigest(BaseModel):
         return text[:max_chars] if max_chars > 0 else text  # hard cap: corpus size can never grow the prompt
 
     def select_pain_records(self, limit: int = 20) -> List[MarketSignalItem]:
-        """Up to `limit` pain records: multi-author threads ranked by distinct need-stating authors first,
-        then remaining singletons by site-interleaved round-robin."""
+        """Up to `limit` pain records: multi-author threads ranked by distinct need-stating authors first
+        (mean overall_quality_score breaks ties), then remaining singletons by site-interleaved
+        round-robin on rank score (pre_score + quality bonus)."""
         if limit <= 0:
             return []
+        quality = self._ensure_quality()
         records = list(self.evidence_sources().values())
         by_thread: Dict[str, List[MarketSignalItem]] = {}
         singletons: List[MarketSignalItem] = []
@@ -726,12 +927,17 @@ class LiveMarketDigest(BaseModel):
                 singletons.extend(group)
 
         if not multi_threads:
-            return _round_robin_pain_records(singletons, limit)
+            return _round_robin_pain_records(singletons, limit, quality)
+
+        def _mean_quality(group: List[MarketSignalItem]) -> float:
+            scores = [quality[r.source_id] for r in group if r.source_id in quality]
+            return sum(scores) / len(scores) if scores else 0.5
 
         multi_threads.sort(
             key=lambda pair: (
                 -int(pair[0]["need_authors"] >= 2),
                 -pair[0]["need_authors"],
+                -_mean_quality(pair[1]),
                 -pair[0]["standalone_score"],
                 -pair[0]["distinct_authors"],
                 -pair[0]["max_score"],
@@ -754,7 +960,7 @@ class LiveMarketDigest(BaseModel):
                 if op_author:
                     used_authors.add(op_author)
             rest = [r for r in group if opener is None or r.source_id != opener.source_id]
-            rest.sort(key=lambda r: (not record_states_need(r), -pre_score(r)))
+            rest.sort(key=lambda r: (not record_states_need(r), -_rank_score(r, quality)))
             for cand in rest:
                 if len(chosen) >= cap:
                     break
@@ -770,7 +976,7 @@ class LiveMarketDigest(BaseModel):
 
         remaining_slots = limit - len(picked_threads)
         singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
-        return picked_threads + _round_robin_pain_records(singleton_pool, remaining_slots)
+        return picked_threads + _round_robin_pain_records(singleton_pool, remaining_slots, quality)
 
     def funnel_metrics(self) -> Dict[str, Dict[str, int]]:
         """Per-origin deterministic funnel counts: fetched -> verbatim-citable -> need-stating ->
@@ -786,7 +992,9 @@ class LiveMarketDigest(BaseModel):
         out: Dict[str, Dict[str, int]] = {}
         for r in self.evidence_sources().values():
             tags = set(r.tags)
-            origin = ("external" if "external_evidence" in tags else
+            origin = ("muse" if r.origin == "muse" or "origin:muse" in tags else
+                      "external" if "external_evidence" in tags else
+                      "buyer_community" if "buyer_community" in tags else
                       "corpus" if "corpus" in tags else
                       "discourse" if "forum" in tags else
                       "github" if tags & {"github_issue", "github_comment"} else
@@ -807,7 +1015,21 @@ class LiveMarketDigest(BaseModel):
             return "No live market signals available."
 
         pain = self.select_pain_records(max_items)
-        others = [i for i in self.items if i.source != "pain_search"]
+        quality = self.quality_by_source_id()
+        # Non-pain records: rank by quality within each source, then
+        # round-robin across sources so one source's high scores cannot
+        # crowd every other source out of the prompt.
+        by_source: Dict[str, List[MarketSignalItem]] = {}
+        for item in self.items:
+            if item.source != "pain_search":
+                by_source.setdefault(item.source, []).append(item)
+        for group in by_source.values():
+            group.sort(key=lambda i: -_rank_score(i, quality))
+        others: List[MarketSignalItem] = []
+        while any(by_source.values()):
+            for group in by_source.values():
+                if group:
+                    others.append(group.pop(0))
         selected = pain + others[: max(0, max_items - len(pain))]
         grouped: Dict[str, List[MarketSignalItem]] = {}
         for item in selected:
@@ -1010,6 +1232,8 @@ class MarketResearchScraper:
         reddit_client_secret: str = "",
         discourse_topics_per_forum: int = DISCOURSE_TOPICS_PER_FORUM,
         discourse_posts_per_topic: int = DISCOURSE_MAX_POSTS_PER_TOPIC,
+        buyer_communities_enabled: bool = False,
+        buyer_max_forums: int = 3,
     ) -> None:
         self.timeout = timeout
         self.transport = transport
@@ -1018,6 +1242,8 @@ class MarketResearchScraper:
         self.reddit_client_secret = reddit_client_secret.strip()
         self.discourse_topics_per_forum = discourse_topics_per_forum
         self.discourse_posts_per_topic = discourse_posts_per_topic
+        self.buyer_communities_enabled = buyer_communities_enabled
+        self.buyer_max_forums = max(1, min(buyer_max_forums, len(BUYER_DISCOURSE_FORUMS)))
         self.partial_errors: Dict[str, List[str]] = {}
         self._fetched_hn_threads: set[str] = set()
 
@@ -1195,9 +1421,87 @@ class MarketResearchScraper:
             resp.raise_for_status()
             if isinstance(resp.json(), dict) and resp.json().get("backoff"):
                 backoff.append(_parse_int_score(resp.json()["backoff"]))
-            return _stackexchange_items(resp, f"query:stackexchange {site}")
+            items = _stackexchange_items(resp, f"query:stackexchange {site}")
+            if site in BUYER_STACKEXCHANGE_SITES:
+                for item in items:
+                    item.tags.append("buyer_community")
+            return items
 
-        return self._each(STACKEXCHANGE_SITES, one, "pain_stackexchange")
+        sites = STACKEXCHANGE_SITES + (
+            BUYER_STACKEXCHANGE_SITES if self.buyer_communities_enabled else ())
+        return self._each(sites, one, "pain_stackexchange")
+
+    def fetch_buyer_communities(
+        self, client: httpx.Client, deadline: float | None = None,
+        *, today: Any = None,
+    ) -> List[MarketSignalItem]:
+        """Buyer/operator Discourse forums via the existing search.json mechanism.
+
+        Deterministic rotation: each day a different capped slice of forums and
+        one commercial-intent query per forum, so coverage spreads without
+        raising per-sprint request budgets. A forum that errors/429s is
+        recorded in partial_errors and skipped; all forums failing raises so
+        the source reads unavailable, never "no demand".
+        """
+        if not self.buyer_communities_enabled:
+            return []
+        day = (today or datetime.now(timezone.utc).date()).toordinal()
+        forums = [BUYER_DISCOURSE_FORUMS[(day + i) % len(BUYER_DISCOURSE_FORUMS)]
+                  for i in range(self.buyer_max_forums)]
+        items: List[MarketSignalItem] = []
+        errors: List[str] = []
+        forums_failed = 0
+        limited: set[str] = set()
+        for i, forum in enumerate(forums):
+            if len(items) >= BUYER_MAX_RECORDS:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                errors.append("buyer-community time budget reached")
+                forums_failed += len(forums) - i
+                break
+            query = BUYER_PAIN_QUERIES[(day + i) % len(BUYER_PAIN_QUERIES)]
+            tag = f"query:buyer {forum} {query}"
+            try:
+                resp = client.get(f"https://{forum}/search.json", params={"q": query},
+                                  timeout=min(self.timeout, DISCOURSE_TIMEOUT_SECONDS))
+                resp.raise_for_status()
+                found = resp.json()
+                if not isinstance(found, dict):
+                    raise ValueError("search response is not a JSON object")
+            except Exception as exc:  # noqa: BLE001 - one forum must not drop the rest
+                forums_failed += 1
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                    limited.add(forum)
+                    errors.append(f"{forum}: 429 Too Many Requests; skipped for this search")
+                else:
+                    errors.append(f"{forum}: {type(exc).__name__}: {exc}")
+                continue
+            titles = {t.get("id"): t.get("title") for t in found.get("topics") or []
+                      if isinstance(t, dict)}
+            posts = [p for p in found.get("posts") or []
+                     if isinstance(p, dict) and str(p.get("id", "")).isdigit()]
+            for post in posts[:FORUM_POSTS_PER_QUERY]:
+                if len(items) >= BUYER_MAX_RECORDS:
+                    break
+                try:
+                    full = client.get(f"https://{forum}/posts/{post['id']}.json",
+                                      timeout=min(self.timeout, DISCOURSE_TIMEOUT_SECONDS))
+                    full.raise_for_status()
+                    records = _discourse_item(full.json(), forum, titles, tag)
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"{forum} post {post['id']}: {type(exc).__name__}: {exc}")
+                    if isinstance(exc, httpx.HTTPStatusError) \
+                            and exc.response.status_code == 429:
+                        limited.add(forum)
+                        break
+                    continue
+                for record in records:
+                    record.tags.append("buyer_community")
+                items += records
+        self.partial_errors["pain_buyer"] = errors
+        if forums_failed >= len(forums) and not items:
+            raise RuntimeError("all buyer-community forums failed: " + "; ".join(errors))
+        return items[:BUYER_MAX_RECORDS]
 
     def fetch_lobsters(self, client: httpx.Client) -> List[MarketSignalItem]:
         """Recent 'ask' posts on Lobsters, a small tech forum."""
@@ -1768,14 +2072,21 @@ class MarketResearchScraper:
         if not access_token:
             return []
 
+        # Buyer coverage adds business-owner/operator subreddits and
+        # alternative/comparison phrasing to the SAME single search request.
+        subs = "ObsidianMD+n8n+freelance+shopify+SaaS+excel"
+        query = '"is there a tool" OR "looking for a tool" OR "would pay for"'
+        if self.buyer_communities_enabled:
+            subs += "+" + "+".join(BUYER_SUBREDDITS)
+            query += ' OR "alternative to" OR "what do you use" OR "recommend a tool"'
         search_resp = client.get(
-            "https://oauth.reddit.com/r/ObsidianMD+n8n+freelance+shopify+SaaS+excel/search",
+            f"https://oauth.reddit.com/r/{subs}/search",
             params={
-                "q": '"is there a tool" OR "looking for a tool" OR "would pay for"',
+                "q": query,
                 "restrict_sr": "on",
                 "sort": "new",
                 "t": "month",
-                "limit": "25",
+                "limit": "50" if self.buyer_communities_enabled else "25",
             },
             headers={
                 "Authorization": f"Bearer {access_token}",
@@ -1806,8 +2117,13 @@ class MarketResearchScraper:
                     url=f"https://www.reddit.com{permalink}",
                     summary=summary,
                     score=_parse_int_score(post.get("score")),
-                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
+                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"]
+                    + (["buyer_community"]
+                       # Reddit returns canonical case ("SmallBusiness"); compare case-insensitively
+                       if str(post.get("subreddit") or "").casefold()
+                       in {s.casefold() for s in BUYER_SUBREDDITS} else []),
                     author=author,
+                    created_at=_created_at(post.get("created_utc")),
                 )
             )
         return items
@@ -1863,6 +2179,9 @@ class MarketResearchScraper:
                     client, seen_threads=self._fetched_hn_threads, deadline=deadline
                 )),
             ]
+            if self.buyer_communities_enabled:
+                extra_sources.append(
+                    ("pain_buyer", lambda: self.fetch_buyer_communities(client, deadline=deadline)))
             for source_name, fetcher in extra_sources:
                 try:
                     fetched = fetcher()
@@ -1888,13 +2207,15 @@ class MarketResearchScraper:
                 continue
             deduped[key] = item
 
-        return LiveMarketDigest(
+        digest = LiveMarketDigest(
             fetched_at=utc_now(),
             sources_succeeded=sources_succeeded,
             sources_failed=sources_failed,
             source_status=source_status,
             items=list(deduped.values()),
         )
+        digest.refresh_quality()  # source-quality + reliability on the production path
+        return digest
 
 
 def normalize_url(url: str) -> str:
@@ -1931,11 +2252,13 @@ class MockMarketResearchScraper(MarketResearchScraper):
             )
             for n, text in MOCK_PAIN_TEXTS.items()
         ]
-        return LiveMarketDigest(
+        digest = LiveMarketDigest(
             sources_succeeded=["pain_search"],
             source_status={"pain_search": "ok"},
             items=items,
         )
+        digest.refresh_quality()
+        return digest
 
 
 # --- Competitor payment evidence -------------------------------------------------------------------
@@ -1952,18 +2275,30 @@ _MAX_PAGE_BYTES = 600_000
 
 
 class CompetitorEvidence(BaseModel):
-    """What was actually observed for one competitor claim. Only status "verified" counts as a fact."""
+    """What was actually observed for one competitor claim. Only status "verified" counts as a fact.
+
+    Verification fails closed: empty job_terms, a free_substitute/
+    manual_workaround relation, a determinable buyer mismatch, or a
+    determinably stale page can never produce status "verified"."""
 
     name: str
     url: str
     claimed_price: str = ""  # the model's claim; never evidence by itself
-    status: str  # verified | no_price_found | not_identified | unreachable | invalid_url
+    # verified | no_price_found | not_identified | unreachable | invalid_url |
+    # price_unrelated | same_job_unproven | not_paid_competitor |
+    # buyer_mismatch | stale_page
+    status: str
     detail: str = ""
     price_evidence: List[str] = Field(default_factory=list)  # price strings found on the fetched page
     checked_at: datetime = Field(default_factory=utc_now)
     # vNext Batch 1: a price somewhere on a page is not proof the paid plan solves the same job.
     relation: str = "unknown"  # direct | adjacent | free_substitute | manual_workaround | unknown
     same_job_evidence: List[str] = Field(default_factory=list)  # job terms found near a price
+    job_terms: List[str] = Field(default_factory=list)  # terms actually checked (claim/derived)
+    buyer_segment: str = ""  # claimed buyer, recorded against page signals
+    buyer_signals: List[str] = Field(default_factory=list)  # buyer words found on the page
+    recency_signals: List[str] = Field(default_factory=list)  # year/copyright/update words found
+    latest_page_year: Optional[int] = None  # newest year on the page; None = not determinable
 
 
 def _url_problem(url: str) -> str:
@@ -2001,8 +2336,132 @@ def _fetch_rendered_text_playwright(url: str) -> str:
         return ""
 
 
+# Buyer words a pricing page uses to name who pays. Presence makes the buyer
+# determinable; absence means "unknown", never a mismatch by itself.
+_BUYER_VOCAB = (
+    "freelancer", "freelancers", "solo", "small business", "business owner",
+    "business owners", "teams", "team", "enterprise", "companies", "company",
+    "agencies", "agency", "creators", "creator", "developers", "developer",
+    "founders", "founder", "startups", "startup", "professionals", "stores",
+    "sellers", "restaurants", "realtors", "accountants", "bookkeepers",
+    "students", "individuals", "personal", "hobbyists", "operators",
+    "buyer", "buyers",
+)
+_YEAR_RE = re.compile(r"\b(20[0-9]{2})\b")
+_RECENCY_CONTEXT_RE = re.compile(
+    r"(?:©|copyright|last updated|updated|since)\s*(?:in\s*)?(20[0-9]{2})", re.I)
+# A page whose newest year is this old (and no newer year anywhere) is
+# determinably stale: the "competitor" may be dead, so it cannot verify.
+_STALE_PAGE_YEARS = 4
+
+
+def _buyer_signals(page_low: str) -> List[str]:
+    return [w for w in _BUYER_VOCAB if re.search(rf"\b{re.escape(w)}\b", page_low)]
+
+
+def _stem_word(word: str) -> str:
+    """Crude singular stem for buyer matching: buyers->buyer,
+    agencies->agency, businesses->business, owners->owner. Only used to
+    compare claimed segment vs page signals, never as evidence text."""
+    w = word.lower().removesuffix("'s")
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith(("ses", "xes", "zes", "ches", "shes")):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
+def _term_pattern(term: str) -> "re.Pattern[str]":
+    """Word-boundary pattern for a job term on a competitor page: substring
+    search let "art" match inside "start" and "invoice" inside unrelated
+    words. Words may be joined by space/hyphen and carry a plural s, so
+    "client invoice" still matches "client invoices"."""
+    parts = [re.escape(w) + r"(?:e?s)?" for w in term.lower().split() if w]
+    return re.compile(r"\b" + r"[\s-]+".join(parts) + r"\b")
+
+
+def _recency_signals(page: str) -> Tuple[List[str], Optional[int]]:
+    years = [int(y) for y in _YEAR_RE.findall(page)]
+    signals = list(dict.fromkeys(
+        f"{m.group(0).strip().lower()}" for m in _RECENCY_CONTEXT_RE.finditer(page)))[:4]
+    return signals, (max(years) if years else None)
+
+
+_JOB_TERM_STOP = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "your", "you", "tool",
+    "app", "apps", "software", "platform", "service", "solution", "automated",
+    "automatic", "simple", "easy", "best", "online", "free", "paid", "pro",
+    # Generic filler that made bigrams like "reconciliation small" /
+    # "payments every" — phrases no pricing page contains, wasting the
+    # term budget that a specific unigram could have used.
+    "every", "each", "other", "more", "most", "many", "much", "using", "used",
+    "uses", "via", "per", "all", "any", "new", "better", "faster", "easier",
+    "small", "large", "big", "little", "first", "own", "same", "different",
+    "various", "several", "including", "across", "within", "without", "about",
+    "into", "over", "under", "their", "them", "they", "people", "users",
+    "user", "work", "working", "time", "day", "days", "week", "weeks",
+    "daily", "weekly", "monthly", "really", "just", "also", "when", "what",
+    "helps", "help", "make", "makes", "made", "get", "gets", "one", "two",
+})
+
+
+def derive_job_terms(context_text: str, *, limit: int = 4) -> List[str]:
+    """Job terms derived deterministically from opportunity/problem text:
+    adjacent content-word bigrams first (generic filler filtered, so no
+    "payments every"), with the longest content word kept as a unigram
+    fallback — a pricing page may name the job in one word even when no
+    derived bigram appears verbatim. Used to populate claims the
+    Researcher left without job_terms; a term still has to appear near a
+    price on the competitor's page to verify."""
+    if limit <= 0:
+        return []
+    words = [w for w in re.findall(r"[a-z][a-z0-9-]{2,}", (context_text or "").lower())
+             if w not in _JOB_TERM_STOP and len(w) >= 4]
+    bigrams: List[str] = []
+    for a, b in zip(words, words[1:]):
+        bigram = f"{a} {b}"
+        if bigram not in bigrams:
+            bigrams.append(bigram)
+    unigrams = sorted(dict.fromkeys(words), key=len, reverse=True)
+    terms = bigrams[: max(1, limit - 1)] if len(words) > 1 else []
+    for w in unigrams:
+        if len(terms) >= limit:
+            break
+        if w not in terms:
+            terms.append(w)
+    for bigram in bigrams:  # fill any remaining slots (few unigrams)
+        if len(terms) >= limit:
+            break
+        if bigram not in terms:
+            terms.append(bigram)
+    return terms[:limit]
+
+
+def enrich_competitor_claims(claims, *, opportunity: str = "", target_audience: str = ""):
+    """Fill job_terms/buyer_segment the Researcher left empty, from the brief's
+    own opportunity/audience text. Returns copies; claims already populated
+    are untouched. Callers (boardroom/demand gate) should run this before
+    verification so derivation is explicit, not hidden inside the verifier."""
+    enriched = []
+    for claim in claims:
+        updates: Dict[str, Any] = {}
+        if not (getattr(claim, "job_terms", None) or []):
+            terms = derive_job_terms(f"{getattr(claim, 'job', '')} {opportunity}")
+            if terms:
+                updates["job_terms"] = terms
+        if not str(getattr(claim, "buyer_segment", "") or "").strip() and target_audience.strip():
+            updates["buyer_segment"] = target_audience.strip()[:80]
+        enriched.append(claim.model_copy(update=updates) if updates else claim)
+    return enriched
+
+
 class CompetitorVerifier:
-    """Fetches each claimed competitor page (read-only GET) and checks existence, identity and pricing."""
+    """Fetches each claimed competitor page (read-only GET) and checks existence, identity and pricing.
+
+    Fails closed (see CompetitorEvidence): no job terms, free/manual
+    relation, determinable buyer mismatch or stale page => not verified."""
 
     def __init__(
         self,
@@ -2031,10 +2490,27 @@ class CompetitorVerifier:
         return results
 
     def _verify_one(self, claim, client: httpx.Client) -> CompetitorEvidence:
-        base = {"name": claim.name, "url": claim.url, "claimed_price": claim.claimed_price}
+        job_terms = list(dict.fromkeys(
+            str(t).strip().lower() for t in (getattr(claim, "job_terms", None) or [])
+            if str(t).strip()))
+        if not job_terms and str(getattr(claim, "job", "") or "").strip():
+            job_terms = [str(claim.job).strip().lower()]
+        relation = str(getattr(claim, "relation", "") or "unknown").strip().lower()
+        if relation not in ("direct", "adjacent", "free_substitute", "manual_workaround"):
+            relation = "unknown"
+        buyer_segment = str(getattr(claim, "buyer_segment", "") or "").strip()
+        base = {"name": claim.name, "url": claim.url, "claimed_price": claim.claimed_price,
+                "relation": relation, "job_terms": job_terms, "buyer_segment": buyer_segment}
         problem = _url_problem(claim.url.strip())
         if problem:
             return CompetitorEvidence(**base, status="invalid_url", detail=problem)
+        if relation in ("free_substitute", "manual_workaround"):
+            # A free tool or a manual process proves a workaround exists, never
+            # that anyone pays for this job: it cannot verify as a paid competitor.
+            return CompetitorEvidence(
+                **base, status="not_paid_competitor",
+                detail=f"relation={relation}: free/manual alternatives cannot verify "
+                       "as a paid competitor")
         try:
             resp = client.get(claim.url.strip())
             resp.raise_for_status()
@@ -2043,60 +2519,92 @@ class CompetitorVerifier:
         page = _clean_text(resp.content[:_MAX_PAGE_BYTES].decode(resp.encoding or "utf-8", "ignore"), _NO_TRUNCATION)
         host = resp.url.host.lower()
         tokens = _name_tokens(claim.name)
-        if not tokens or not any(t in host or t in page.lower() for t in tokens):
+        if not tokens or not any(
+                t in host or re.search(rf"\b{re.escape(t)}\b", page.lower())
+                for t in tokens):
             return CompetitorEvidence(**base, status="not_identified", detail=f"name not found on {host}")
         prices = list(dict.fromkeys(m.group(0).strip() for m in _PRICE_RE.finditer(page)))[:5]
+        rendered_note = ""
         if not prices and (self.js_fetcher is not None or self.enable_playwright_fallback):
             fetcher = self.js_fetcher or _fetch_rendered_text_playwright
             rendered = fetcher(str(resp.url)) or ""
             js_prices = list(dict.fromkeys(m.group(0).strip() for m in _PRICE_RE.finditer(rendered)))[:5]
             if js_prices:
-                return CompetitorEvidence(
-                    **base,
-                    status="verified",
-                    detail=f"prices found on {host} (js-rendered)",
-                    price_evidence=js_prices,
-                )
+                # JS-rendered text goes through the SAME fail-closed checks below;
+                # a rendered price alone never verifies.
+                page = f"{page} {rendered}"
+                prices = js_prices
+                rendered_note = " (js-rendered)"
         if not prices:
             return CompetitorEvidence(
                 **base, status="no_price_found",
                 detail="page loaded but shows no price (it may render prices with JavaScript)",
             )
-        job_terms = [str(t).strip().lower() for t in (getattr(claim, "job_terms", None) or []) if str(t).strip()]
-        relation = str(getattr(claim, "relation", "") or "unknown")
-        if job_terms:
-            low = page.lower()
-            near = []
-            for term in job_terms:
-                idx = low.find(term)
-                while idx != -1:
-                    window = low[max(0, idx - 400): idx + 400]
-                    if _PRICE_RE.search(window):
-                        near.append(term)
-                        break
-                    idx = low.find(term, idx + 1)
-            if not near:
+        low = page.lower()
+        buyer_signals = _buyer_signals(low)
+        recency_signals, latest_year = _recency_signals(page)
+        observed = {"price_evidence": prices, "buyer_signals": buyer_signals,
+                    "recency_signals": recency_signals, "latest_page_year": latest_year}
+        if not job_terms:
+            return CompetitorEvidence(
+                **base, **observed, status="same_job_unproven",
+                detail=f"prices on {host}{rendered_note} but no job terms supplied or "
+                       "derivable; same-job paid plan unproven (fail closed)")
+        near = []
+        for term in job_terms:
+            # Word-boundary match: a term appearing only as a substring of
+            # another word ("art" in "start") is not same-job evidence.
+            for match in _term_pattern(term).finditer(low):
+                window = low[max(0, match.start() - 400): match.start() + 400]
+                if _PRICE_RE.search(window):
+                    near.append(term)
+                    break
+        if not near:
+            return CompetitorEvidence(
+                **base, **observed, status="price_unrelated",
+                detail=f"prices on {host} but none near job terms {job_terms[:3]}; "
+                       "same-job paid plan unproven")
+        if buyer_segment and buyer_signals:
+            # Buyer is determinable (page names who it is for) and a segment was
+            # claimed: require overlap, else the paid plan is for someone else.
+            # Stemmed comparison: claimed "buyers"/"agencies" matches page
+            # signals "buyer"/"agency" (and vice versa), not a mismatch.
+            segment_words = {_stem_word(w)
+                             for w in re.findall(r"[a-z]{3,}", buyer_segment.lower())}
+            signal_words = {_stem_word(w) for s in buyer_signals for w in s.split()}
+            if segment_words and not (segment_words & signal_words) and not any(
+                    s in buyer_segment.lower() for s in buyer_signals):
                 return CompetitorEvidence(
-                    **base, status="price_unrelated",
-                    detail=f"prices on {host} but none near job terms {job_terms[:3]}; same-job paid plan unproven",
-                    price_evidence=prices, relation=relation)
-            return CompetitorEvidence(**base, status="verified",
-                                      detail=f"price near job term(s) {near[:3]} on {host}",
-                                      price_evidence=prices, relation=relation if relation != "unknown" else "direct",
-                                      same_job_evidence=near)
-        return CompetitorEvidence(**base, status="verified",
-                                  detail=f"prices found on {host} (same-job plan unproven: no job terms supplied)",
-                                  price_evidence=prices, relation=relation)
-
+                    **base, **observed, status="buyer_mismatch",
+                    detail=f"page buyer signals {buyer_signals[:4]} do not match claimed "
+                           f"buyer segment {buyer_segment!r}; paid plan buyer unproven",
+                    same_job_evidence=near)
+        if latest_year is not None and latest_year <= utc_now().year - _STALE_PAGE_YEARS:
+            return CompetitorEvidence(
+                **base, **observed, status="stale_page",
+                detail=f"newest year on {host} is {latest_year}; page is determinably "
+                       "stale, current paid offering unproven",
+                same_job_evidence=near)
+        return CompetitorEvidence(
+            **{**base, "relation": relation if relation != "unknown" else "direct"},
+            **observed, status="verified",
+            detail=f"price near job term(s) {near[:3]} on {host}{rendered_note}",
+            same_job_evidence=near)
 
 class MockCompetitorVerifier(CompetitorVerifier):
-    """Offline stand-in for --mock-llm runs: reports claims as verified without any network access."""
+    """Offline stand-in for --mock-llm runs: reports claims as verified without any network access.
+
+    Synthetic only (never production evidence); claim job_terms/relation/buyer
+    are still recorded so mock records show what production would check."""
 
     def verify(self, claims) -> List[CompetitorEvidence]:
         return [
             CompetitorEvidence(
                 name=c.name, url=c.url, claimed_price=c.claimed_price, status="verified",
                 detail="mock verifier (offline run)", price_evidence=[c.claimed_price or "$1"],
+                relation=str(getattr(c, "relation", "") or "unknown"),
+                job_terms=list(getattr(c, "job_terms", []) or []),
+                buyer_segment=str(getattr(c, "buyer_segment", "") or ""),
             )
             for c in claims[:3]
         ]

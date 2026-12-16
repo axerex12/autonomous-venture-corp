@@ -23,7 +23,7 @@ from avc.validator import (
     _is_stub_python,
     check_js_syntax,
 )
-from avc.ventures.base import VenturePlugin
+from avc.ventures.base import VenturePlugin, prepare_gated_spec, spec_review_guidance
 from avc.ventures.digital_product import (
     LemonSqueezyPublisher,
     StripePublisher,
@@ -156,12 +156,15 @@ class MicroSaaSPlugin(VenturePlugin):
         promised_caps = list(
             ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get("capabilities") or []
         )
+        spec = prepare_gated_spec(venture, self.builder, artifact_dir, playbook_text=playbook_text,
+                                  price_cents=venture.price_cents or 1500)
         blueprint = self.builder.build_micro_saas(
             title=venture.title,
             thesis=venture.thesis,
             price_cents=venture.price_cents or 1500,
-            playbook_text=playbook_text,
-            promised_capabilities=promised_caps,
+            playbook_text=playbook_text + spec_review_guidance(venture),
+            promised_capabilities=promised_caps or list(spec.promised_capabilities),
+            spec=spec,
         )
         growth_kit = self.growth.create_growth_kit(
             title=blueprint.product_name,

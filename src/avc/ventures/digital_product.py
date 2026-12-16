@@ -43,7 +43,7 @@ from avc.validator import (
     validate_artifact_dir,
     validate_bundle_zip,
 )
-from avc.ventures.base import VenturePlugin
+from avc.ventures.base import VenturePlugin, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
 from avc.ventures.polar import PolarPublisher
 
 
@@ -693,11 +693,13 @@ class DigitalProductPlugin(VenturePlugin):
             product_name=venture.title,
             tagline=str(venture.metadata.get("tagline") or venture.thesis or venture.title),
             price_cents=venture.price_cents or 1200,
-            target_audience="Solo builders and creators",
+            # No fabricated buyer/audience/acceptance filler: a missing spec
+            # stays explicitly unknown so the Batch 3 gate blocks building.
+            target_audience="",
             features=list(venture.metadata.get("features") or []),
             file_layout=["index.html", "styles.css", "app.js", "data.js", "guide.md", "README.md"],
-            acceptance_criteria=["Zero external dependencies", "localStorage persistence", "CSV/JSON export"],
-            architecture_notes="Offline-first modular HTML/CSS/JS toolkit.",
+            acceptance_criteria=[],
+            architecture_notes="",
         )
 
     def build(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
@@ -705,11 +707,13 @@ class DigitalProductPlugin(VenturePlugin):
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
 
+        spec = prepare_gated_spec(venture, self.builder, artifact_dir, playbook_text=playbook_text)
         blueprint = self.builder.build_digital_product(
             title=venture.title,
             thesis=venture.thesis,
             price_cents=venture.price_cents or 1200,
-            playbook_text=playbook_text,
+            playbook_text=playbook_text + spec_review_guidance(venture),
+            spec=spec,
         )
         growth_kit = self.growth.create_growth_kit(
             title=blueprint.product_name,
@@ -754,12 +758,14 @@ class DigitalProductPlugin(VenturePlugin):
             price_cents=venture.price_cents or 1200,
             playbook_text=playbook_text,
             promised_capabilities=promised_caps,
+            supporting_evidence_ids=evidence_ids_of(venture),
         )
         if promised_caps:
             spec.promised_capabilities = promised_caps
         (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
         venture.spec = spec.model_dump(mode="json")
+        record_spec_gaps(venture, spec)
         venture.title = spec.product_name
         if not venture.slug:
             venture.slug = slugify_title(spec.product_name, venture.venture_id)
@@ -776,7 +782,7 @@ class DigitalProductPlugin(VenturePlugin):
     def run_build_core_phase(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
-        spec = self._load_spec(venture, artifact_dir)
+        spec = enforce_spec_gate(venture, self._load_spec(venture, artifact_dir))
 
         if self.enable_iterative_builder:
             from avc.builder_loop import IterativeBuilderLoop
@@ -822,7 +828,7 @@ class DigitalProductPlugin(VenturePlugin):
     def run_build_polish_phase(self, venture: VentureRecord) -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
-        spec = self._load_spec(venture, artifact_dir)
+        spec = enforce_spec_gate(venture, self._load_spec(venture, artifact_dir))
         existing_files = self._load_artifact_files(artifact_dir)
         validation_summary = json.dumps(
             {

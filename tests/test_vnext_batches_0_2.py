@@ -109,6 +109,8 @@ def test_completion_requires_real_data_and_decision():
         ev = record_probe_event(ev, FunnelEvent(
             opportunity_id="opp_1", stage=FunnelStage.SIGNUP_OR_LEAD,
             visitor_hash=f"q{i}", qualified=True, source="form"))
+    assert not evaluate_probe(ev, waitlist_target=5)["validated"]  # visits unknown
+    ev["probe_page"]["visits"] = 80
     result = evaluate_probe(ev, waitlist_target=5)
     assert result["state"] == "build_eligible" and result["validated"]
     # commitments are separate from signups
@@ -157,6 +159,19 @@ def test_spec_gate_blocks_missing_capability_and_acceptance():
     assert any("buyer" in g for g in gaps)
     assert any("acceptance" in g for g in gaps)
     assert any("export invoices" in g for g in gaps)
-    ok = ProductSpec(product_name="X", tagline="t", target_audience="bookkeepers",
-                     features=["export invoices to CSV"], acceptance_criteria=["CSV downloads"])
+    # Batch 3 completion: a passing spec also needs buyer, defensible reason,
+    # measurable outcome, and a capability->acceptance-test mapping.
+    ok = ProductSpec(
+        product_name="X", tagline="t", target_audience="bookkeepers",
+        features=["export invoices to CSV"], acceptance_criteria=["CSV downloads"],
+        buyer="Solo bookkeepers who bill clients monthly",
+        defensible_reason_to_buy="Maps this firm's invoice schema to accountant-ready CSV that generic AI exports get wrong",
+        measurable_outcome="Exports 500 invoices in under 2 minutes",
+        capability_acceptance_tests=[{
+            "capability": "export invoices to CSV",
+            "acceptance_test": "Load 3 invoices and click Export CSV",
+            "expected_result": "CSV downloads with 3 invoice rows",
+            "verification_method": "Automated browser journey inspecting the downloaded file",
+        }],
+    )
     assert spec_blocking_gaps(ok, ["export invoices to CSV"]) == []

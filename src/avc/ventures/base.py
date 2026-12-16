@@ -2,10 +2,218 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
+from avc.agents import (
+    ProductSpec,
+    QACriticAgent,
+    SpecGateBlocked,
+    spec_blocking_gaps,
+    spec_missing_commercial_fields,
+)
+from avc.llm import BudgetExceededError, SprintDeadlineExceeded
 from avc.models import VentureRecord, VentureType
+from avc.research import fence_untrusted
+
+
+def promised_capabilities_of(venture: VentureRecord) -> List[str]:
+    caps = ((venture.metadata.get("demand_evidence") or {}).get("product_fit") or {}).get(
+        "capabilities"
+    ) or []
+    return [str(c).strip() for c in caps if str(c).strip()]
+
+
+def evidence_ids_of(venture: VentureRecord) -> List[str]:
+    """Every evidence_id recorded in demand evidence (the only citable ids)."""
+    found: List[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "evidence_id" and isinstance(value, str) and value.strip():
+                    if value.strip() not in found:
+                        found.append(value.strip())
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(venture.metadata.get("demand_evidence") or {})
+    return found
+
+
+def load_persisted_spec(venture: VentureRecord, artifact_dir: Optional[Path] = None) -> Optional[ProductSpec]:
+    """Persisted spec only; None when absent/unreadable (never fabricated)."""
+    try:
+        if venture.spec:
+            return ProductSpec.model_validate(venture.spec)
+        if artifact_dir is not None:
+            spec_path = Path(artifact_dir) / "spec.json"
+            if spec_path.exists():
+                return ProductSpec.model_validate_json(spec_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - unreadable spec must fail closed at the gate
+        return None
+    return None
+
+
+def enforce_spec_gate(
+    venture: VentureRecord,
+    spec: Optional[ProductSpec],
+    promised_capabilities: Optional[List[str]] = None,
+) -> ProductSpec:
+    """Batch 3 gate for every build/publish path. Records gaps on the venture
+    and raises SpecGateBlocked (fail closed) before any code generation."""
+    if spec is None:
+        gaps = ["no ProductSpec: product cannot enter code generation without a gated spec"]
+    else:
+        gaps = spec_blocking_gaps(
+            spec,
+            promised_capabilities if promised_capabilities is not None else promised_capabilities_of(venture),
+        )
+    venture.metadata["spec_blocking_gaps"] = gaps
+    if spec is not None:
+        venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec)
+    if gaps:
+        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(gaps)
+        raise SpecGateBlocked(gaps)
+    return spec
+
+
+def record_spec_gaps(venture: VentureRecord, spec: ProductSpec) -> List[str]:
+    """Surface blocking/missing commercial fields at spec creation (no raise:
+    the gate itself fires before code generation)."""
+    gaps = spec_blocking_gaps(spec, promised_capabilities_of(venture))
+    venture.metadata["spec_blocking_gaps"] = gaps
+    venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec)
+    return gaps
+
+
+def review_gated_spec(
+    venture: VentureRecord,
+    spec: ProductSpec,
+    builder: Any,
+    promised_capabilities: Optional[List[str]] = None,
+    *,
+    qa_critic: Any = None,
+) -> ProductSpec:
+    """QACriticAgent.review_spec on an already deterministically gated spec,
+    for every fallback build path (mirrors the BUILD_CORE review): blocking
+    gaps / not-approved / a review that cannot run all fail closed with
+    SpecGateBlocked before any blueprint/code generation. Budget/deadline
+    exhaustion propagates so the sprint can stop and retry.
+
+    The reviewer defaults to QACriticAgent(builder.llm) — the same LLM the
+    boardroom's qa_critic wraps; callers may inject their own qa_critic."""
+    promised = (
+        promised_capabilities
+        if promised_capabilities is not None
+        else promised_capabilities_of(venture) or list(spec.promised_capabilities)
+    )
+    # Round-2: honor the cached review of this exact spec (same fingerprint
+    # formula as boardroom) — single-shot/GPU-resume retries must not burn a
+    # fresh review_spec LLM call on an unchanged, already-approved spec.
+    fingerprint = hashlib.sha256(json.dumps(
+        {"spec": spec.model_dump(mode="json"), "promised": promised,
+         "thesis": venture.thesis},
+        sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+    cached = venture.metadata.get("spec_review")
+    if (isinstance(cached, dict) and cached
+            and venture.metadata.get("spec_review_fingerprint") == fingerprint):
+        blocking = list(cached.get("blocking_gaps") or []) + (
+            [] if cached.get("approved", True) else ["spec review not approved"])
+        venture.metadata["spec_blocking_gaps"] = blocking
+        if blocking:
+            venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
+            raise SpecGateBlocked(blocking)
+        return spec
+    reviewer = qa_critic
+    if reviewer is None:
+        llm = getattr(builder, "llm", None)
+        if llm is None:
+            gaps = ["spec review could not run (no LLM available for QACriticAgent.review_spec)"]
+            venture.metadata["spec_blocking_gaps"] = gaps
+            venture.qa_feedback = "Spec gate blocked build: " + "; ".join(gaps)
+            raise SpecGateBlocked(gaps)
+        reviewer = QACriticAgent(llm)
+    try:
+        note = reviewer.review_spec(spec, promised, venture.thesis)
+    except (BudgetExceededError, SprintDeadlineExceeded):
+        raise
+    except SpecGateBlocked:
+        raise
+    except Exception as exc:  # noqa: BLE001 - fail closed, never skip review silently
+        gaps = [f"spec review could not run ({type(exc).__name__}: {exc})"]
+        venture.metadata["spec_blocking_gaps"] = gaps
+        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(gaps)
+        raise SpecGateBlocked(gaps) from exc
+    venture.metadata["spec_review"] = note.model_dump(mode="json")
+    venture.metadata["spec_review_fingerprint"] = fingerprint
+    blocking = list(note.blocking_gaps) + ([] if note.approved else ["spec review not approved"])
+    venture.metadata["spec_blocking_gaps"] = blocking
+    if blocking:
+        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
+        raise SpecGateBlocked(blocking)
+    return spec
+
+
+def spec_review_guidance(venture: VentureRecord) -> str:
+    """Non-blocking review gaps/guidance from review_gated_spec, fenced as
+    data for the blueprint prompt (mirrors BUILD_CORE appending the note to
+    its playbook). Empty when the review had nothing to add."""
+    note = venture.metadata.get("spec_review") or {}
+    if not (note.get("gaps") or note.get("implementation_guidance")):
+        return ""
+    return "\n\n" + fence_untrusted(
+        "cross-model spec review",
+        json.dumps(
+            {"gaps": note.get("gaps") or [],
+             "implementation_guidance": note.get("implementation_guidance") or ""},
+            indent=1, ensure_ascii=False,
+        ),
+    )
+
+
+def prepare_gated_spec(
+    venture: VentureRecord,
+    builder: Any,
+    artifact_dir: Path,
+    *,
+    playbook_text: str = "",
+    price_cents: Optional[int] = None,
+    qa_critic: Any = None,
+) -> ProductSpec:
+    """Single-shot/fallback paths: reuse a persisted spec or generate one,
+    persist it, then enforce the same gate as the multi-sprint BUILD_CORE path
+    (deterministic spec_blocking_gaps, then QACriticAgent.review_spec).
+    Raises SpecGateBlocked before any blueprint/code generation; callers must
+    pass the returned spec into their blueprint builder."""
+    artifact_dir = Path(artifact_dir)
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    promised = promised_capabilities_of(venture)
+    spec = load_persisted_spec(venture, artifact_dir)
+    if spec is None:
+        spec = builder.create_product_spec(
+            title=venture.title,
+            thesis=venture.thesis,
+            price_cents=price_cents or venture.price_cents or 1200,
+            playbook_text=playbook_text,
+            venture_type=venture.venture_type,
+            promised_capabilities=promised,
+            supporting_evidence_ids=evidence_ids_of(venture),
+        )
+    if promised:
+        spec.promised_capabilities = promised
+    venture.spec = spec.model_dump(mode="json")
+    (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    # Deterministic gate first: a blocked spec never reaches review_spec or
+    # blueprint generation. Then the QA spec review, same as BUILD_CORE.
+    gated = enforce_spec_gate(venture, spec, promised)
+    return review_gated_spec(venture, gated, builder, promised, qa_critic=qa_critic)
 
 
 class VenturePlugin(ABC):

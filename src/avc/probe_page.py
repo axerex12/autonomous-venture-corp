@@ -13,11 +13,19 @@ https endpoint no page is generated, because a waitlist page that cannot collect
 emails would also block regeneration once the endpoint is configured (pages are
 idempotent: an existing page is never overwritten).
 
-Signup counts cannot be read back from a plain form endpoint, so they are manual for
-now: the owner records the count in evidence["probe_page"]["waitlist_signups"] in
-state/opportunities.json, and the stage flags waitlist_target_reached once that count
-meets the target. Reaching the target never launches anything by itself; only the
-full build gate can launch a venture.
+Signup counts are manual by default: the owner records the count in
+evidence["probe_page"]["waitlist_signups"] in state/opportunities.json (unqualified by
+definition). A manual count therefore only sets ``manual_waitlist_target_reached``;
+``waitlist_target_reached`` is reserved for the QUALIFIED target (qualified signup
+events), so the two can never contradict the lifecycle. The capture form asks a
+required qualification question (``has_this_problem``) plus an optional purchase-
+commitment checkbox (``commitment``) — the exact field names probe_readback parses
+back into qualified/commitment events, which is what makes the qualified target
+reachable at all. The GoatCounter script is rendered only when a code is
+configured. The optional, owner-enabled read-back adapter (avc.probe_readback,
+AVC_PROBE_READBACK_ENABLED, default off) can instead convert provider aggregates into
+probe events. Reaching the target never launches anything by itself; only the full
+build gate can launch a venture.
 """
 
 from __future__ import annotations
@@ -29,8 +37,17 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from avc.funnel import rebuild_seo_sitemap, slugify_title
+from avc.funnel import goatcounter_script_tag, rebuild_seo_sitemap, slugify_title
 from avc.models import OpportunityRecord
+from avc.probe_lifecycle import (
+    FORM_FIELD_COMMITMENT,
+    FORM_FIELD_COMMITMENT_DETAIL,
+    FORM_FIELD_EMAIL,
+    FORM_FIELD_OPPORTUNITY_ID,
+    FORM_FIELD_QUALIFICATION,
+    FORM_FIELD_QUALIFICATION_FREQUENCY,
+    probe_metrics,
+)
 
 MAX_QUOTES_ON_PAGE = 5
 
@@ -114,8 +131,19 @@ def render_probe_page_html(
     email_capture_endpoint: str,
     waitlist_target: int,
     allow_synthetic: bool = False,
+    goatcounter_code: str = "",
+    slug: str = "",
 ) -> str:
-    """Static validation page: problem quotes + waitlist form, nothing for sale."""
+    """Static validation page: problem quotes + waitlist form, nothing for sale.
+
+    The form carries the qualification question + commitment checkbox whose
+    field names probe_readback understands (see probe_lifecycle.PROBE_FORM_FIELDS);
+    without them every signup would read back unqualified and the qualified
+    target would be unreachable. The GoatCounter script (and its qualified/CTA
+    click events, which read-back looks up as ``probe-qualified-<slug>`` /
+    ``probe-cta-<slug>``) is emitted only when ``goatcounter_code`` is a valid
+    configured code.
+    """
     esc = lambda value: html.escape(str(value), quote=True)  # noqa: E731
     title = esc(opp.title)
     quotes = evidence_quotes(opp, allow_synthetic=allow_synthetic)
@@ -140,19 +168,55 @@ def render_probe_page_html(
         "threads; we are checking how many others have it too.</p>"
     )
     endpoint = valid_capture_endpoint(email_capture_endpoint)
+    analytics_script = goatcounter_script_tag(goatcounter_code)
+    slug = slug or probe_slug(opp)
+    qualified_event = f' data-goatcounter-click="probe-qualified-{esc(slug)}"' \
+        if analytics_script else ""
+    cta_event = f' data-goatcounter-click="probe-cta-{esc(slug)}"' if analytics_script else ""
+    input_style = ('padding:12px 14px;border-radius:10px;border:1px solid var(--border);'
+                   'background:var(--surface);color:var(--text);')
     form_html = ""
     if endpoint:
         form_html = (
             f'      <form action="{esc(endpoint)}" method="post" '
-            'style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">\n'
-            f'        <input type="hidden" name="opportunity_id" value="{esc(opp.opportunity_id)}" />\n'
+            'style="display:flex;flex-direction:column;gap:14px;">\n'
+            f'        <input type="hidden" name="{FORM_FIELD_OPPORTUNITY_ID}" '
+            f'value="{esc(opp.opportunity_id)}" />\n'
             f'        <input type="hidden" name="probe_title" value="{title}" />\n'
-            '        <input type="email" name="email" required placeholder="you@example.com" '
-            'aria-label="Email address" style="flex:1 1 240px;padding:12px 14px;border-radius:10px;'
-            'border:1px solid var(--border);background:var(--surface);color:var(--text);" />\n'
-            '        <button type="submit" style="background:var(--accent);color:#0b0f19;'
-            'padding:12px 18px;border:0;border-radius:10px;font-weight:700;cursor:pointer;">'
-            "Join the waitlist</button>\n"
+            '        <fieldset style="border:1px solid var(--border);border-radius:10px;'
+            'padding:12px 14px;margin:0;">\n'
+            '          <legend style="padding:0 6px;">Do you currently have this problem?'
+            "</legend>\n"
+            f'          <label style="display:block;margin:6px 0;"><input type="radio" '
+            f'name="{FORM_FIELD_QUALIFICATION}" value="yes" required{qualified_event} /> '
+            "Yes, this affects me now</label>\n"
+            f'          <label style="display:block;margin:6px 0;"><input type="radio" '
+            f'name="{FORM_FIELD_QUALIFICATION}" value="no" required /> '
+            "No, just curious</label>\n"
+            f'          <label style="display:block;margin:10px 0 2px;">How often does it '
+            f'hit you? <select name="{FORM_FIELD_QUALIFICATION_FREQUENCY}" '
+            f'style="{input_style}">'
+            '<option value="">Prefer not to say</option>'
+            '<option value="daily">Daily</option>'
+            '<option value="weekly">Weekly</option>'
+            '<option value="monthly">Monthly</option>'
+            '<option value="rarely">Rarely</option></select></label>\n'
+            "        </fieldset>\n"
+            f'        <label style="display:block;"><input type="checkbox" '
+            f'name="{FORM_FIELD_COMMITMENT}" value="true" /> '
+            "I would pay for a fix for this &mdash; contact me about a paid pilot "
+            "or pre-order (no charge today)</label>\n"
+            f'        <input type="text" name="{FORM_FIELD_COMMITMENT_DETAIL}" '
+            'placeholder="Optional: what would a fix need to do for you?" '
+            f'aria-label="What would a fix need to do for you" style="{input_style}" />\n'
+            '        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">\n'
+            f'          <input type="email" name="{FORM_FIELD_EMAIL}" required '
+            'placeholder="you@example.com" aria-label="Email address" '
+            f'style="flex:1 1 240px;{input_style}" />\n'
+            f'          <button type="submit"{cta_event} style="background:var(--accent);'
+            'color:#0b0f19;padding:12px 18px;border:0;border-radius:10px;font-weight:700;'
+            'cursor:pointer;">Join the waitlist</button>\n'
+            "        </div>\n"
             "      </form>\n"
             '      <p style="color: var(--muted); font-size: 0.9rem;">One email if this gets '
             "built. No spam, no charge, nothing to buy today.</p>"
@@ -166,7 +230,7 @@ def render_probe_page_html(
   <meta name="description" content="We are checking whether enough people have this problem to build a fix. Join the waitlist." />
   <meta property="og:title" content="{title} — waitlist" />
   <meta property="og:type" content="website" />
-  <style>
+{analytics_script}  <style>
     :root {{ --bg: #0b0f19; --surface: #111827; --border: #334155; --text: #f8fafc; --muted: #cbd5e1; --accent: #38bdf8; }}
     body {{ margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }}
     main {{ max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }}
@@ -180,8 +244,9 @@ def render_probe_page_html(
     <h1>{title}</h1>
     <p>We keep seeing people run into this problem, so we are checking whether enough
     people have it to justify building a fix. Nothing is built yet and nothing is for
-    sale: this page is the demand test. If at least {int(waitlist_target)} people join
-    the waitlist, we will take that as a signal to build it.</p>
+    sale: this page is the demand test. If at least {int(waitlist_target)} people who
+    currently have this problem join the waitlist, we will take that as a signal to
+    build it.</p>
     <h2>What people have said</h2>
 {quotes_html}
     <h2>Have this problem too?</h2>
@@ -208,6 +273,7 @@ def ensure_probe_pages(
     github_repo_slug: str = "",
     storefront_base_url: str = "",
     allow_synthetic: bool = False,
+    goatcounter_code: str = "",
     now: Optional[datetime] = None,
 ) -> List[Tuple[OpportunityRecord, str]]:
     """Generate missing probe pages; returns (opportunity, note) for each change.
@@ -215,7 +281,10 @@ def ensure_probe_pages(
     Mutates opp.evidence["probe_page"] for changed opportunities; the caller persists
     them. Idempotent: an opportunity whose page file already exists is left untouched
     (its record, including a manually entered signup count, is preserved), apart from
-    flagging the waitlist target once a manual count reaches it.
+    target flagging and injecting the GoatCounter script when a code is configured
+    after the page was generated. A manual (unqualified) count only sets
+    ``manual_waitlist_target_reached``; ``waitlist_target_reached`` means the
+    qualified-signup target, matching the lifecycle.
     """
     if not enabled:
         return []
@@ -231,13 +300,43 @@ def ensure_probe_pages(
         if page_path.is_file():
             signups = record.get("waitlist_signups")
             target = int(record.get("waitlist_target") or waitlist_target)
-            if (isinstance(signups, int) and signups >= target
-                    and not record.get("waitlist_target_reached")):
-                record["waitlist_target_reached"] = True
-                record["waitlist_target_reached_at"] = _utc_iso(now)
-                opp.evidence = {**(opp.evidence or {}), "probe_page": record}
-                changes.append((opp, f"probe waitlist target reached for {opp.title!r} "
-                                     f"({signups}/{target} signups, counted manually)"))
+            manual_reached = (isinstance(signups, int) and not isinstance(signups, bool)
+                              and signups >= target)
+            qualified_reached = probe_metrics(opp.evidence or {})["qualified_signups"] >= target
+            updated = dict(record)
+            notes: List[str] = []
+            if manual_reached and not updated.get("manual_waitlist_target_reached"):
+                updated["manual_waitlist_target_reached"] = True
+                updated["manual_waitlist_target_reached_at"] = _utc_iso(now)
+                notes.append(
+                    f"probe manual waitlist count reached numeric target for {opp.title!r} "
+                    f"({signups}/{target}, counted manually = unqualified; qualified "
+                    "target not established)")
+            if qualified_reached and not updated.get("waitlist_target_reached"):
+                updated["waitlist_target_reached"] = True
+                updated["waitlist_target_reached_at"] = _utc_iso(now)
+                notes.append(f"probe qualified waitlist target reached for {opp.title!r}")
+            elif not qualified_reached and updated.get("waitlist_target_reached"):
+                # Legacy contradiction: the flag was set from a manual count.
+                updated["waitlist_target_reached"] = False
+                updated.pop("waitlist_target_reached_at", None)
+                if not notes:
+                    notes.append(
+                        f"probe waitlist_target_reached cleared for {opp.title!r}: "
+                        "manual count is unqualified, qualified target not met")
+            # Retrofit analytics when the code was configured after generation
+            # (form fields cannot be retrofitted safely; new pages carry them).
+            script = goatcounter_script_tag(goatcounter_code)
+            if script:
+                text = page_path.read_text(encoding="utf-8", errors="ignore")
+                if "data-goatcounter=" not in text and "</head>" in text:
+                    page_path.write_text(text.replace("</head>", script + "</head>", 1),
+                                         encoding="utf-8")
+                    updated["goatcounter_enabled"] = True
+                    notes.append(f"probe page analytics injected for {opp.title!r}")
+            if updated != record:
+                opp.evidence = {**(opp.evidence or {}), "probe_page": updated}
+                changes.append((opp, "; ".join(notes)))
             continue
         if not endpoint:
             # No capture, no page: a formless page could never collect the waitlist,
@@ -255,7 +354,8 @@ def ensure_probe_pages(
         page_path.write_text(
             render_probe_page_html(opp, email_capture_endpoint=endpoint,
                                    waitlist_target=waitlist_target,
-                                   allow_synthetic=allow_synthetic),
+                                   allow_synthetic=allow_synthetic,
+                                   goatcounter_code=goatcounter_code, slug=slug),
             encoding="utf-8",
         )
         url = probe_page_url(slug, github_repo_slug=github_repo_slug,
@@ -267,11 +367,21 @@ def ensure_probe_pages(
             "url": url,
             "created_at": record.get("created_at") or _utc_iso(now),
             "waitlist_target": int(waitlist_target),
-            # No read-back exists for a plain form endpoint; the owner enters the
-            # count from the capture provider here. Never overwritten by this stage.
+            # Manual count (owner-entered) and any read-back visit aggregate are
+            # preserved, never overwritten by page (re)generation.
             "waitlist_signups": record.get("waitlist_signups"),
             "signups_source": "manual",
-            "waitlist_target_reached": bool(record.get("waitlist_target_reached")),
+            "visits": record.get("visits"),
+            "visits_source": record.get("visits_source"),
+            # qualified-target flag only; manual count has its own flag
+            "waitlist_target_reached": bool(record.get("waitlist_target_reached"))
+            and probe_metrics(opp.evidence or {})["qualified_signups"] >= int(waitlist_target),
+            "manual_waitlist_target_reached": bool(
+                record.get("manual_waitlist_target_reached"))
+            or (isinstance(record.get("waitlist_signups"), int)
+                and not isinstance(record.get("waitlist_signups"), bool)
+                and record["waitlist_signups"] >= int(waitlist_target)),
+            "goatcounter_enabled": bool(goatcounter_script_tag(goatcounter_code)),
             "capture": "AVC_EMAIL_CAPTURE_ENDPOINT",
         }
         (page_path.parent / "meta.json").write_text(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -43,7 +44,7 @@ class ResearchBrief(BaseModel):
     )
     competitors: List[CompetitorClaim] = Field(
         default_factory=list,
-        description="Existing paid products in this niche: name, their own pricing page URL, and the price shown there.",
+        description=("Existing paid products in this niche: name, their own pricing page URL, price shown there, ""job (the job it does for the buyer), job_terms (words from that job expected near the price), ""relation (direct/adjacent/free_substitute/manual_workaround), buyer_segment."),
     )
     differentiator: str = Field(default="", description="Why a buyer picks ours over those competitors.")
     watch_queries: List[str] = Field(
@@ -103,6 +104,27 @@ class GrowthKit(BaseModel):
     keywords: List[str] = Field(default_factory=list)
 
 
+class CapabilityAcceptanceTest(BaseModel):
+    """vNext Batch 3: one must-have capability mapped to how it is proven."""
+
+    capability: str = ""
+    acceptance_test: str = Field(
+        default="",
+        description="Concrete test steps that exercise this capability end to end.",
+    )
+    expected_result: str = Field(
+        default="",
+        description="Observable result that proves the capability works.",
+    )
+    verification_method: str = Field(
+        default="",
+        description="How the result is checked (e.g. automated browser journey, unit test, manual inspection of output file).",
+    )
+
+
+_UNKNOWN = "Leave empty (\"\") when the evidence does not support a specific answer; never invent plausible filler."
+
+
 class ProductSpec(BaseModel):
     product_name: str
     tagline: str
@@ -110,27 +132,58 @@ class ProductSpec(BaseModel):
     target_audience: str
     features: List[str] = Field(default_factory=list)
     file_layout: List[str] = Field(default_factory=list)
-    acceptance_criteria: List[str] = Field(default_factory=list)
+    acceptance_criteria: List[str] = Field(
+        default_factory=list,
+        description="Testable criteria proving the promised outcome; empty blocks building.",
+    )
     demo_limits: List[str] = Field(
         default_factory=list,
-        description="2-3 concrete limits for the free browser preview vs. the paid Full Kit (e.g. max 3 sample presets, export gated).",
+        description="2-3 concrete limits distinguishing the free preview/sample/tier from the paid full version, appropriate to the venture type (e.g. max 3 sample presets, export gated, free-tier quota).",
     )
     promised_capabilities: List[str] = Field(
         default_factory=list,
         description="Concrete demand-gate capabilities that the built product MUST implement.",
     )
     architecture_notes: str = ""
-    # vNext Batch 0 contract fields (optional; empty = unknown, never invented)
-    buyer: str = ""
-    end_user: str = ""
-    problem_workflow: str = ""
-    current_alternatives: List[str] = Field(default_factory=list)
-    existing_spending: str = ""
-    defensible_reason_to_buy: str = ""
-    measurable_outcome: str = ""
-    pricing_model: str = ""
-    distribution_channel: str = ""
-    supporting_evidence_ids: List[str] = Field(default_factory=list)
+    # vNext Batch 0 contract fields (optional; empty = unknown, never invented).
+    # Batch 3: buyer / defensible_reason_to_buy / measurable_outcome are
+    # blocking when empty or generic (see spec_blocking_gaps); the rest are
+    # surfaced via spec_missing_commercial_fields.
+    buyer: str = Field(default="", description=f"Who pays. {_UNKNOWN}")
+    end_user: str = Field(default="", description=f"Who uses it (may differ from buyer). {_UNKNOWN}")
+    problem_workflow: str = Field(
+        default="", description=f"Situation/workflow that makes the buyer need this. {_UNKNOWN}"
+    )
+    current_alternatives: List[str] = Field(
+        default_factory=list,
+        description="What they currently use instead (incl. free/general-purpose AI). Empty list = unknown.",
+    )
+    existing_spending: str = Field(
+        default="", description=f"What the current solution costs in time or money. {_UNKNOWN}"
+    )
+    defensible_reason_to_buy: str = Field(
+        default="",
+        description=(
+            "Specific reason this buyer pays instead of using a free alternative or general-purpose AI "
+            f"(specialised data/integration/workflow, reliability, large time/cost saving). {_UNKNOWN}"
+        ),
+    )
+    measurable_outcome: str = Field(
+        default="",
+        description=f"Measurable result delivered, with a number/unit (e.g. 'reconciles 200 lines in under 5 minutes'). {_UNKNOWN}",
+    )
+    pricing_model: str = Field(default="", description=f"e.g. one-time, monthly subscription. {_UNKNOWN}")
+    distribution_channel: str = Field(
+        default="", description=f"Where this buyer is reached. {_UNKNOWN}"
+    )
+    supporting_evidence_ids: List[str] = Field(
+        default_factory=list,
+        description="Only evidence ids explicitly supplied in the prompt; never invent ids. Empty = none supplied.",
+    )
+    capability_acceptance_tests: List[CapabilityAcceptanceTest] = Field(
+        default_factory=list,
+        description="One entry per must-have/promised capability: capability, acceptance_test, expected_result, verification_method.",
+    )
 
 
 class SpecReviewNote(BaseModel):
@@ -140,34 +193,247 @@ class SpecReviewNote(BaseModel):
     implementation_guidance: str = ""
 
 
-_WEAK_DIFFERENTIATION = ("uses ai", "ai-powered", "many features", "looks polished",
-                         "has a chatbot", "generic output", "modern interface")
+_WEAK_DIFFERENTIATION = ("uses ai", "ai-powered", "ai powered", "many features", "looks polished",
+                         "has a chatbot", "generic output", "modern interface", "easy to use",
+                         "user-friendly", "user friendly", "all-in-one", "powerful tool")
+
+_UNKNOWN_MARKERS = {
+    "", "unknown", "n/a", "na", "tbd", "none", "unspecified", "not specified",
+    "not known", "not determined", "to be determined", "various", "anyone",
+    "everyone", "general audience", "general public", "users", "customers",
+}
 
 
-def spec_blocking_gaps(spec: ProductSpec, promised_capabilities: List[str]) -> List[str]:
-    """Deterministic Batch 3 spec gate: unresolved buyer, unclear outcome, missing
-    critical capability or absent acceptance criteria block code generation.
-    Legacy specs without vNext fields fall back to target_audience/features."""
+def _is_unknown(value: str) -> bool:
+    return (value or "").strip().strip(".").lower() in _UNKNOWN_MARKERS
+
+
+_CAPABILITY_STOPWORDS = {
+    "the", "and", "for", "with", "from", "into", "that", "this",
+    "your", "are", "can", "per", "via",
+}
+
+
+def _capability_tokens(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
+def _significant_tokens(text: str) -> set:
+    """Tokens that can carry a capability match: >=3 chars, not stopwords.
+
+    Short/function tokens ("a", "to", "ai") never match on their own, so a
+    feature or acceptance-test entry of "to" cannot cover a capability that
+    merely contains the word "to"."""
+    return {
+        t for t in _capability_tokens(text)
+        if len(t) >= 3 and t not in _CAPABILITY_STOPWORDS
+    }
+
+
+def _capability_matches(capability: str, candidate: str) -> bool:
+    """Candidate covers capability if it is the same text (token-for-token),
+    contains every significant capability token, or shares at least half of
+    them (and at least two, so one shared word never covers a capability).
+
+    No raw substring matching: "to"/"a" inside a longer capability is not
+    coverage, and a single shared word ("export") does not cover
+    "export invoices to CSV"."""
+    cap_tokens, cand_tokens = _capability_tokens(capability), _capability_tokens(candidate)
+    if not cap_tokens or not cand_tokens:
+        return False
+    if cap_tokens == cand_tokens:
+        return True
+    cap_words = _significant_tokens(capability)
+    cand_words = _significant_tokens(candidate)
+    if not cap_words or not cand_words:
+        return False
+    if cap_words <= cand_words:
+        return True
+    overlap = len(cap_words & cand_words)
+    return overlap >= 2 and overlap >= (len(cap_words) + 1) // 2
+
+
+def _is_weak_differentiation(reason: str) -> bool:
+    """Generic differentiation, however padded: strip the weak phrases and
+    block when little substantive content remains. A long, specific reason
+    that merely also says "easy to use" still passes; a >60-char string of
+    weak phrases does not."""
+    lowered = reason.lower().strip(".")
+    if lowered in _WEAK_DIFFERENTIATION:
+        return True
+    if not any(w in lowered for w in _WEAK_DIFFERENTIATION):
+        return False
+    remainder = lowered
+    for phrase in _WEAK_DIFFERENTIATION:
+        remainder = remainder.replace(phrase, " ")
+    substantive = [
+        t for t in _capability_tokens(remainder)
+        if len(t) >= 3 and t not in _CAPABILITY_STOPWORDS
+        and t not in {"has", "have", "that", "everyone", "everywhere", "daily", "really", "very"}
+    ]
+    return len(substantive) < 4
+
+
+# A measurable outcome needs a QUANTITY tied to a unit/countable noun, not
+# just any digit or unit word: "v2", "launches in 2026", "super fast",
+# "developer friendly", "saves hours", "fewer clicks", "delight per user"
+# and a bare "%" are not measurable. "200 bank lines", "under 5 minutes",
+# "30% fewer", "one clean export per month-end close", "under an hour" and
+# "zero manual reformatting steps" are. Word boundaries throughout, so
+# "hourly"/"secondhand"/"percentage-ish"/"super"/"developer" never match.
+_MEASURABLE_UNITS = {
+    "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days",
+    "week", "weeks", "month", "months", "year", "years", "percent",
+    "dollar", "dollars", "euro", "euros", "cent", "cents", "time", "cost",
+}
+_TIME_UNITS = {"second", "minute", "hour", "day", "week", "month", "year"}
+_NUMBER_WORDS = {
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+    "nine", "ten", "eleven", "twelve", "dozen", "hundred", "thousand",
+}
+# Plural-looking tokens that are not countable nouns after a quantity.
+_NON_COUNTABLE = {
+    "this", "its", "yes", "plus", "across", "less", "fewer", "more",
+    "business", "process", "access", "success", "always", "unless",
+}
+# Letter-first tokens keep glued digits inside the word ("v2", "mp4" are
+# never quantities); digit-first tokens keep a glued unit suffix ("5minutes").
+_TOKEN_RE = re.compile(
+    r"\$|€|£|%|[a-z][a-z0-9]*(?:-[a-z0-9]+)*|\d[\d,]*(?:\.\d+)?[a-z]*")
+
+
+def _quantity_followed_by_unit(tokens: List[str], start: int) -> bool:
+    """True if a unit/countable noun (or `per <word>`) follows within 3 tokens."""
+    window = tokens[start:start + 3]
+    for i, tok in enumerate(window):
+        if tok == "per" and i + 1 < len(window) \
+                and window[i + 1].replace("-", "").isalpha():
+            return True  # quantity per <word>, word-boundary by tokenisation
+        if tok in _MEASURABLE_UNITS:
+            return True
+        if len(tok) >= 3 and tok.endswith("s") and tok not in _NON_COUNTABLE \
+                and tok.isalpha():
+            return True  # countable plural: lines, invoices, steps, users...
+    return False
+
+
+def _is_measurable_outcome(outcome: str) -> bool:
+    tokens = _TOKEN_RE.findall((outcome or "").lower())
+    for i, tok in enumerate(tokens):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
+        if tok[0].isdigit():
+            # A bare 4-digit year (1900-2099) is a date, not a quantity,
+            # unless it carries %/currency. Digits glued to letters ("v2",
+            # "mp4") never tokenise as a number at all.
+            number = re.match(r"\d[\d,]*(?:\.\d+)?", tok).group(0)
+            suffix = tok[len(number):]
+            is_year = bool(re.fullmatch(r"(?:19|20)\d\d", number))
+            if suffix in _MEASURABLE_UNITS or suffix in ("x", "min", "mins", "hr", "hrs", "sec", "secs"):
+                return True
+            if nxt in ("%", "percent") or (i > 0 and tokens[i - 1] in ("$", "€", "£")):
+                return True
+            if nxt in ("x", "times"):
+                return True
+            if not is_year and _quantity_followed_by_unit(tokens, i + 1):
+                return True
+        elif tok in _NUMBER_WORDS:
+            if _quantity_followed_by_unit(tokens, i + 1):
+                return True
+            # "one clean export per close": singular noun + per-<word> rate.
+            if "per" in tokens[i + 1:i + 5]:
+                j = tokens.index("per", i + 1, i + 5)
+                if j + 1 < len(tokens) and tokens[j + 1].replace("-", "").isalpha():
+                    return True
+        elif tok in ("a", "an") and nxt in _TIME_UNITS:
+            return True  # "under an hour" = a one-hour bound
+        elif tok == "half" and any(t in ("time", "cost", "effort", "price")
+                                   for t in tokens[i + 1:i + 3]):
+            return True
+    return False
+
+
+def spec_missing_commercial_fields(spec: ProductSpec) -> List[str]:
+    """Non-blocking commercial fields that are unknown; surfaced, never filled in."""
+    missing = []
+    for name in ("end_user", "problem_workflow", "existing_spending",
+                 "pricing_model", "distribution_channel"):
+        if _is_unknown(getattr(spec, name)):
+            missing.append(name)
+    if not [a for a in spec.current_alternatives if not _is_unknown(a)]:
+        missing.append("current_alternatives")
+    if not [e for e in spec.supporting_evidence_ids if e.strip()]:
+        missing.append("supporting_evidence_ids")
+    return missing
+
+
+def spec_blocking_gaps(
+    spec: ProductSpec, promised_capabilities: Optional[List[str]] = None
+) -> List[str]:
+    """Deterministic Batch 3 spec gate (§9.2): no product enters code generation
+    with an unresolved buyer, unclear promised outcome, missing critical
+    capability, absent acceptance criteria, or a must-have capability with no
+    mapped acceptance test. Empty/unknown critical fields block; they are
+    never silently defaulted to plausible filler."""
     gaps: List[str] = []
-    if not (spec.buyer or spec.target_audience).strip():
-        gaps.append("buyer unresolved: no buyer/target_audience")
-    if not spec.acceptance_criteria:
+    if _is_unknown(spec.buyer):
+        gaps.append("buyer unresolved: spec.buyer is empty/unknown (target_audience alone does not name who pays)")
+    reason = spec.defensible_reason_to_buy.strip()
+    if _is_unknown(reason):
+        gaps.append("defensible reason to buy missing: why pay instead of a free alternative/general-purpose AI is unstated")
+    elif _is_weak_differentiation(reason):
+        gaps.append(f"defensible reason to buy is generic: {reason}")
+    outcome = spec.measurable_outcome.strip()
+    if _is_unknown(outcome):
+        gaps.append("measurable outcome missing: promised outcome is unclear")
+    elif not _is_measurable_outcome(outcome):
+        gaps.append(f"measurable outcome is not measurable (no quantity tied to a unit): {outcome}")
+    if not [c for c in spec.acceptance_criteria if c.strip() and not _is_unknown(c)]:
         gaps.append("no acceptance criteria: promised outcome is untestable")
-    covered = " ".join(spec.promised_capabilities + spec.features).lower()
-    for cap in promised_capabilities:
-        words = [w for w in cap.lower().split() if len(w) > 3]
-        if words and not any(w in covered for w in words):
-            gaps.append(f"promised capability not covered by spec: {cap}")
-    reason = spec.defensible_reason_to_buy.strip().lower()
-    if reason and reason in _WEAK_DIFFERENTIATION:
-        gaps.append(f"defensible reason to buy is generic: {spec.defensible_reason_to_buy}")
+
+    must_have: List[str] = []
+    for cap in list(promised_capabilities or []) + list(spec.promised_capabilities):
+        cap = (cap or "").strip()
+        if cap and not any(_capability_matches(cap, seen) for seen in must_have):
+            must_have.append(cap)
+    # Coverage must come from features only: spec.promised_capabilities is
+    # overwritten with the mandatory list on the spec-generation paths, so
+    # matching against it would let every capability match itself.
+    for cap in must_have:
+        if not any(_capability_matches(cap, text) for text in spec.features):
+            gaps.append(f"promised capability not covered by spec features: {cap}")
+
+    mapping = spec.capability_acceptance_tests or []
+    if not mapping:
+        gaps.append("no capability-to-acceptance-test mapping: capability_acceptance_tests is empty")
+    for entry in mapping:
+        if _is_unknown(entry.capability):
+            gaps.append("capability_acceptance_tests entry has no capability")
+            continue
+        if _is_unknown(entry.acceptance_test) or _is_unknown(entry.expected_result):
+            gaps.append(
+                "capability has no acceptance test/expected result "
+                f"(both acceptance_test and expected_result are required): {entry.capability}"
+            )
+        if _is_unknown(entry.verification_method):
+            gaps.append(f"capability acceptance test has no verification method: {entry.capability}")
+    for cap in must_have:
+        if mapping and not any(_capability_matches(cap, e.capability) for e in mapping):
+            gaps.append(f"must-have capability has no mapped acceptance test: {cap}")
     return gaps
+
+
+class SpecGateBlocked(RuntimeError):
+    """Raised before code generation/publish when the Batch 3 spec gate blocks."""
+
+    def __init__(self, gaps: List[str]) -> None:
+        self.gaps = list(gaps)
+        super().__init__("Spec gate blocked build: " + "; ".join(self.gaps))
 
 
 class MultiFileProductCode(BaseModel):
     files: Dict[str, str] = Field(
         default_factory=dict,
-        description="Map of relative filenames (index.html, styles.css, app.js, data.js) to file contents.",
+        description="Map of relative filenames appropriate to the venture type (e.g. index.html/styles.css/app.js/data.js for web products) to file contents.",
     )
 
 
@@ -310,6 +576,24 @@ def _model_fields(**fields: object) -> str:
     return fence_untrusted("fields written by a model", "\n".join(f"{k}: {v}" for k, v in fields.items()))
 
 
+def _spec_prompt_section(spec: Optional[ProductSpec]) -> str:
+    """Gated ProductSpec for a fallback blueprint prompt: the builder must
+    implement this spec (not invent a product from title/thesis alone),
+    including every capability_acceptance_tests entry."""
+    if spec is None:
+        return ""
+    return (
+        "\nGATED ProductSpec (implement exactly this spec; do not drop or "
+        "substitute features):\n"
+        "You MUST implement every item in ProductSpec.promised_capabilities as real "
+        "functionality, satisfying every ProductSpec.capability_acceptance_tests entry "
+        "(its acceptance_test must produce its expected_result under its "
+        "verification_method) and the acceptance_criteria, for the spec's buyer and "
+        "measurable_outcome.\n"
+        f"{_model_fields(ProductSpec=spec.model_dump_json(indent=2))}\n"
+    )
+
+
 # Hired specialists' role briefs are model-written (BoardroomDecision.hire_specialist_instruction), so they never
 # become a system prompt: every specialist gets this one, and its stored brief goes into the prompt as data.
 SPECIALIST_SYSTEM_INSTRUCTION = (
@@ -346,6 +630,7 @@ class ResearcherAgent:
         postponed_opportunities: str = "",
         evidence_max_items: int = 24,
         max_evidence_chars: int = 18_000,
+        commercial_gap_context: str = "",
     ) -> tuple[str, ResearchBrief]:
         prompt_parts = [
             "Step 1, evidence candidates: list up to 6 sentence ids (e.g. [hn-123#s2]) from the [pain_search] "
@@ -380,6 +665,8 @@ class ResearcherAgent:
             )
         if postponed_opportunities:  # AVC's instruction with its own fenced list, outside the signals fence
             prompt_parts.append(postponed_opportunities)
+        if commercial_gap_context:  # AVC's deterministic gap assessment (ids/levels, no quote text)
+            prompt_parts.append(commercial_gap_context)
         if playbook_text:
             prompt_parts.append(f"Company Playbook & Lessons:\n{playbook_text}")
 
@@ -404,7 +691,9 @@ class ResearcherAgent:
                 "(a post announcing what the author built is announcement_or_solved even if it describes a need). "
                 "Only unresolved_problem and recurring_workaround count, and AVC checks the post text too. "
                 "For competitors give the product's own "
-                "pricing page URL (not a review site or forum). Leave fields empty rather than invent them; "
+                "pricing page URL (not a review site or forum), plus job, job_terms (words from that job "
+                "expected near the price), relation (direct/adjacent/free_substitute/manual_workaround) and "
+                "buyer_segment. Leave fields empty rather than invent them; "
                 "every quote and URL is checked. Fill watch_queries for the problems only one person wrote "
                 "about, so AVC can search for a second person.\n\n"
                 f"{fence_untrusted('research notes written from web data', raw_notes)}"
@@ -714,15 +1003,17 @@ class BuilderAgent:
         thesis: str,
         price_cents: int,
         playbook_text: str = "",
+        spec: Optional[ProductSpec] = None,
     ) -> DigitalProductBlueprint:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        spec_section = _spec_prompt_section(spec)
         with llm_task_role(self.llm, "builder"):
             return self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     f"Build a complete, high-utility digital product.\n"
                     f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
-                    f"{playbook_section}"
+                    f"{spec_section}{playbook_section}"
                     "Requirements: html_tool must be a complete, working, offline-first HTML5+CSS+JS app "
                     "with real interactive functionality, localStorage persistence, and CSV/JSON export "
                     "(no TODOs or placeholders). Honor `window.AVC_DEMO_MODE`: when truthy, enforce a preview "
@@ -742,44 +1033,133 @@ class BuilderAgent:
         playbook_text: str = "",
         venture_type: VentureType = VentureType.DIGITAL_PRODUCT,
         promised_capabilities: Optional[List[str]] = None,
+        supporting_evidence_ids: Optional[List[str]] = None,
     ) -> ProductSpec:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
         caps_list = [c.strip() for c in (promised_capabilities or []) if c and c.strip()]
         caps_section = (
-            "\nMANDATORY Promised Capabilities (features and acceptance_criteria MUST cover every one verbatim or directly):\n"
+            "\nMANDATORY Promised Capabilities (features, acceptance_criteria AND capability_acceptance_tests "
+            "MUST cover every one verbatim or directly):\n"
             + "\n".join(f"{i}. {c}" for i, c in enumerate(caps_list, 1))
             + "\n"
             if caps_list
             else ""
         )
-        if venture_type == VentureType.WILDCARD_EXPERIMENT:
-            kind_prompt = (
+        evidence_ids = [e.strip() for e in (supporting_evidence_ids or []) if e and e.strip()]
+        evidence_section = (
+            "\nSupporting evidence ids you may cite in supporting_evidence_ids (cite only these, never invent ids): "
+            + ", ".join(evidence_ids) + "\n"
+            if evidence_ids
+            else "\nNo supporting evidence ids are supplied: supporting_evidence_ids MUST be [].\n"
+        )
+        # File/stack guidance must match the venture type: prescribing the
+        # digital-product web toolkit layout (index.html/styles.css/app.js,
+        # localStorage, browser preview) for a micro-SaaS, ecosystem pack or
+        # short-video spec produces a spec for the wrong product.
+        kind_prompt, layout_guidance, scope_guidance = {
+            VentureType.WILDCARD_EXPERIMENT: (
                 "Design a detailed technical specification for a bold, multi-file wildcard experiment "
-                "(e.g., HTML5 game, viral interactive web app, Chrome extension, or niche directory).\n"
-            )
-        else:
-            kind_prompt = (
-                "Design a detailed technical specification for a multi-file offline-first web toolkit.\n"
-            )
+                "(e.g., HTML5 game, viral interactive web app, Chrome extension, or niche directory).\n",
+                "file_layout (the files the chosen experiment kind actually needs, plus guide.md, README.md)",
+                "demo_limits (2-3 concrete boundaries distinguishing the free preview/sample from the paid "
+                "full version), promised_capabilities (copying the mandatory list above; if none is given, "
+                "list the must-have capabilities yourself), and architecture_notes. Scope it as something "
+                "worth paying for: at least 5 features that directly solve the pain in the thesis, saved "
+                "state in whatever storage the experiment kind provides, import/export where relevant, and "
+                "real data, not a single-purpose toy.\n",
+            ),
+            VentureType.ECOSYSTEM_PACK: (
+                "Design a detailed technical specification for an ecosystem pack (Chrome extension, Obsidian "
+                "plugin, n8n workflow, MCP server, or CLI tool) in its target environment.\n",
+                "file_layout (the target environment's own files, e.g. manifest.json + content/background "
+                "scripts for a Chrome extension, main.ts + manifest.json for an Obsidian plugin, workflow "
+                "JSON for n8n, server entrypoint + pyproject.toml/package.json for an MCP server or CLI, "
+                "plus guide.md, README.md)",
+                "demo_limits (2-3 concrete boundaries distinguishing the free version from the paid full "
+                "version inside the host environment, e.g. limited templates or gated bulk actions), "
+                "promised_capabilities (copying the mandatory list above; if none is given, list the "
+                "must-have capabilities yourself), and architecture_notes (host APIs/permissions used). "
+                "Scope it as something worth paying for: at least 5 features that directly solve the pain "
+                "in the thesis, saved state via the host environment's storage API, import/export where "
+                "relevant, and real data, not a single-purpose toy.\n",
+            ),
+            VentureType.MICRO_SAAS: (
+                "Design a detailed technical specification for a deployable micro-SaaS service.\n",
+                "file_layout (service entrypoint and deployment config for the chosen target, e.g. "
+                "worker.js + wrangler.toml for a Cloudflare Worker or app.py + Dockerfile + requirements "
+                "for a VPS service, plus API routes, persistence schema, guide.md, README.md)",
+                "demo_limits (2-3 concrete free-tier vs paid-plan boundaries, e.g. monthly quota, seats, "
+                "or gated export), promised_capabilities (copying the mandatory list above; if none is "
+                "given, list the must-have capabilities yourself), and architecture_notes (hosting target, "
+                "server-side persistence, auth and billing hooks). Scope it as something worth paying for: "
+                "at least 5 features that directly solve the pain in the thesis, server-side saved state, "
+                "import/export, and real data, not a single-purpose toy.\n",
+            ),
+            VentureType.SHORT_VIDEO: (
+                "Design a detailed specification for a short-form video product (script, render, distribution).\n",
+                "file_layout (production assets, e.g. script.md, storyboard/shot list, voiceover script, "
+                "captions .srt, render config, thumbnail brief, distribution checklist, README.md)",
+                "demo_limits (2-3 concrete boundaries distinguishing the free sample/preview from the paid "
+                "full pack, e.g. watermarked sample or limited templates), promised_capabilities (copying "
+                "the mandatory list above; if none is given, list the must-have capabilities yourself), "
+                "and architecture_notes (render pipeline, formats/resolutions, distribution channels). "
+                "Scope it as something worth paying for: at least 5 concrete production/content features "
+                "that directly solve the pain in the thesis, reusable templates/assets, and real examples, "
+                "not a single-purpose toy.\n",
+            ),
+        }.get(
+            venture_type,
+            (
+                "Design a detailed technical specification for a multi-file offline-first web toolkit.\n",
+                "file_layout (index.html, styles.css, app.js, data.js, guide.md, README.md)",
+                "demo_limits (2-3 concrete boundaries distinguishing the free browser preview from the "
+                "paid Full Kit, e.g. limited sample presets or gated bulk export), promised_capabilities "
+                "(copying the mandatory list above; if none is given, list the must-have capabilities "
+                "yourself), and architecture_notes. Scope it as something worth paying for: at least 5 "
+                "features that directly solve the pain in the thesis, saved state (localStorage), "
+                "import/export, and real data, not a single-purpose toy.\n",
+            ),
+        )
         with llm_task_role(self.llm, "builder"):
-            return self.llm.generate_structured(
+            spec = self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     f"{kind_prompt}"
                     f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
                     f"{caps_section}"
+                    f"{evidence_section}"
                     f"{playbook_section}"
-                    "Specify target_audience, concrete features, file_layout (index.html, styles.css, app.js, data.js, "
-                    "guide.md, README.md), acceptance_criteria, demo_limits (2-3 concrete boundaries distinguishing "
-                    "the free browser preview from the paid Full Kit, e.g. limited sample presets or gated bulk export), "
-                    "promised_capabilities (copying the mandatory list above), "
-                    "and architecture_notes. Scope it as something worth "
-                    "paying for: at least 5 features that directly solve the pain in the thesis, saved state "
-                    "(localStorage), import/export, and real data, not a single-purpose toy."
+                    f"Specify target_audience, concrete features, {layout_guidance}, acceptance_criteria, "
+                    f"{scope_guidance}"
+                    "COMMERCIAL FIELDS (all required in the output): buyer (who pays), end_user (who uses it), "
+                    "problem_workflow (situation that makes them need it), current_alternatives (what they use now, "
+                    "including free/general-purpose AI), existing_spending (what that costs in time or money), "
+                    "defensible_reason_to_buy (specific reason to pay instead of a free alternative or general-purpose "
+                    "AI; 'uses AI', 'many features', 'looks polished', 'has a chatbot', 'generic output' and 'modern "
+                    "interface' are NOT sufficient), measurable_outcome (a quantity tied to a unit, e.g. '200 lines in under 5 minutes'; a version number or year alone is not measurable), pricing_model, "
+                    "distribution_channel, supporting_evidence_ids. Where the thesis/evidence does not support a "
+                    "field, leave it empty (\"\" or []) as an explicit unknown: NEVER invent a plausible buyer, "
+                    "spending figure, channel, or evidence id. Unknown buyer, defensible reason, or measurable "
+                    "outcome will block building, which is preferable to filler.\n"
+                    "CAPABILITY TESTS: capability_acceptance_tests must contain one entry per must-have/promised "
+                    "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
+                    "and verification_method (how it is checked)."
                 ),
                 response_model=ProductSpec,
                 fast=False,
             )
+        # Surface unknowns explicitly instead of keeping plausible filler, and
+        # never let invented evidence ids through.
+        for name in ("buyer", "end_user", "problem_workflow", "existing_spending",
+                     "defensible_reason_to_buy", "measurable_outcome",
+                     "pricing_model", "distribution_channel"):
+            if _is_unknown(getattr(spec, name)):
+                setattr(spec, name, "")
+        spec.current_alternatives = [a for a in spec.current_alternatives if not _is_unknown(a)]
+        spec.supporting_evidence_ids = [e for e in spec.supporting_evidence_ids if e in evidence_ids]
+        if caps_list:
+            spec.promised_capabilities = caps_list
+        return spec
 
     def build_core_files(
         self,
@@ -815,7 +1195,9 @@ class BuilderAgent:
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     f"{impl_guidance}"
-                    "You MUST implement every item in ProductSpec.promised_capabilities as real interactive functionality. "
+                    "You MUST implement every item in ProductSpec.promised_capabilities as real interactive functionality, "
+                    "satisfying every ProductSpec.capability_acceptance_tests entry (its acceptance_test must produce its "
+                    "expected_result under its verification_method) and the acceptance_criteria. "
                     "Zero external network dependencies, zero TODO/FIXME/placeholder markers.\n\n"
                     f"ProductSpec:\n{_model_fields(ProductSpec=spec.model_dump_json(indent=2), Thesis=thesis)}\n"
                     f"{playbook_section}"
@@ -829,15 +1211,17 @@ class BuilderAgent:
         title: str,
         thesis: str,
         playbook_text: str = "",
+        spec: Optional[ProductSpec] = None,
     ) -> WildcardExperimentBlueprint:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        spec_section = _spec_prompt_section(spec)
         return self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
             prompt=(
                 "Build a complete, working, creative multi-file wildcard experiment "
                 "(e.g., HTML5 game, interactive web app, Chrome extension, or niche directory).\n"
                 f"{_model_fields(Title=title, Thesis=thesis)}\n"
-                f"{playbook_section}"
+                f"{spec_section}{playbook_section}"
                 "Requirements: provide `files` with index.html, styles.css, app.js, and data.js (plus any "
                 "extra assets), zero external network dependencies, all inputs with placeholder attributes, "
                 "real interactive event listeners, zero TODO/FIXME markers, plus `readme_markdown` and "
@@ -907,14 +1291,16 @@ class BuilderAgent:
         title: str,
         thesis: str,
         playbook_text: str = "",
+        spec: Optional[ProductSpec] = None,
     ) -> ShortVideoBlueprint:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        spec_section = _spec_prompt_section(spec)
         return self.llm.generate_structured(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
             prompt=(
                 f"Create a production-ready short-form vertical video blueprint (20-45 seconds total).\n"
                 f"{_model_fields(Title=title, Thesis=thesis)}\n"
-                f"{playbook_section}"
+                f"{spec_section}{playbook_section}"
                 "Provide tight, engaging script_segments with narration and visual_prompt for GPU rendering."
             ),
             response_model=ShortVideoBlueprint,
@@ -974,8 +1360,12 @@ class BuilderAgent:
         price_cents: int,
         playbook_text: str = "",
         promised_capabilities: Optional[List[str]] = None,
+        spec: Optional[ProductSpec] = None,
     ) -> EcosystemPackBlueprint:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        spec_section = _spec_prompt_section(spec)
+        if not promised_capabilities and spec is not None:
+            promised_capabilities = list(spec.promised_capabilities)
         caps_section = (
             "\nPromised Capabilities (MUST be implemented):\n"
             + "\n".join(f"{i}. {c}" for i, c in enumerate(promised_capabilities or [], 1))
@@ -990,7 +1380,7 @@ class BuilderAgent:
                     "chrome_extension with MV3 manifest.json + popup/background JS, obsidian_plugin with manifest.json + main.js, "
                     "n8n_workflow with real nodes/connections JSON, mcp_server, or cli_tool with Python/JS + tests).\n"
                     f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
-                    f"{caps_section}{playbook_section}"
+                    f"{spec_section}{caps_section}{playbook_section}"
                     "Zero TODO/FIXME/placeholder markers. Include thorough guide_markdown (>=400 chars) and readme_markdown."
                 ),
                 response_model=EcosystemPackBlueprint,
@@ -1004,8 +1394,12 @@ class BuilderAgent:
         price_cents: int,
         playbook_text: str = "",
         promised_capabilities: Optional[List[str]] = None,
+        spec: Optional[ProductSpec] = None,
     ) -> MicroSaaSBlueprint:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
+        spec_section = _spec_prompt_section(spec)
+        if not promised_capabilities and spec is not None:
+            promised_capabilities = list(spec.promised_capabilities)
         caps_section = (
             "\nPromised Capabilities (MUST be implemented):\n"
             + "\n".join(f"{i}. {c}" for i, c in enumerate(promised_capabilities or [], 1))
@@ -1019,7 +1413,7 @@ class BuilderAgent:
                     "Build a complete, deployable micro_saas app targeting cloudflare_worker (worker.js, wrangler.toml, index.html) "
                     "or vps_docker (app.py FastAPI service, index.html, Dockerfile).\n"
                     f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
-                    f"{caps_section}{playbook_section}"
+                    f"{spec_section}{caps_section}{playbook_section}"
                     "Zero TODO/FIXME/placeholder markers. Include thorough guide_markdown (>=400 chars) and readme_markdown."
                 ),
                 response_model=MicroSaaSBlueprint,
@@ -1094,7 +1488,12 @@ class QACriticAgent:
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.QA_CRITIC],
                 prompt=(
                     "Review this ProductSpec BEFORE code is written. Check whether the architecture, file layout, "
-                    "and features genuinely cover every promised capability and whether any stub/placeholder risk exists.\n"
+                    "and features genuinely cover every promised capability and whether any stub/placeholder risk exists. "
+                    "Put in blocking_gaps (and set approved=false) anything that must stop the build: unresolved/unknown "
+                    "buyer, missing or generic defensible_reason_to_buy, missing/unmeasurable measurable_outcome, absent "
+                    "acceptance_criteria, a promised capability not covered by features, or a must-have capability with "
+                    "no capability_acceptance_tests entry (capability + acceptance_test + expected_result + "
+                    "verification_method). Non-blocking improvements go in gaps.\n"
                     + _model_fields(
                         Thesis=thesis,
                         PromisedCapabilities=json.dumps(promised_capabilities),

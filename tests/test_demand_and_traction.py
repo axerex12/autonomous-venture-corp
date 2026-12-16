@@ -170,7 +170,8 @@ def _page(html: str, status: int = 200):
     ],
 )
 def test_competitor_verifier_statuses(claim_url, transport, status) -> None:
-    claim = CompetitorClaim(name="Bonsai", url=claim_url, claimed_price="$21/mo")
+    claim = CompetitorClaim(name="Bonsai", url=claim_url, claimed_price="$21/mo",
+                            job_terms=["pricing"])  # fail-closed: no job terms, no verification
     result = CompetitorVerifier(transport=transport).verify([claim])[0]
     assert result.status == status
     if status == "verified":

@@ -760,15 +760,26 @@ def deploy_product_landing_page(
 _GOATCOUNTER_CODE_RE = re.compile(r"^[a-z0-9-]{2,50}$")
 
 
-def inject_analytics(docs_dir: Path, goatcounter_code: str) -> int:
-    """Add the free GoatCounter tracking script to every docs/ page missing it; returns pages changed."""
-    code = goatcounter_code.strip().lower()
+def goatcounter_script_tag(goatcounter_code: str) -> str:
+    """GoatCounter tracking script tag, or '' when no valid code is configured.
+
+    Config-gated by construction: callers pass the configured code (possibly
+    empty) and only a syntactically valid code ever reaches a public page.
+    """
+    code = (goatcounter_code or "").strip().lower()
     if not _GOATCOUNTER_CODE_RE.match(code):
-        return 0
-    snippet = (
+        return ""
+    return (
         f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
         'async src="//gc.zgo.at/count.js"></script>\n'
     )
+
+
+def inject_analytics(docs_dir: Path, goatcounter_code: str) -> int:
+    """Add the free GoatCounter tracking script to every docs/ page missing it; returns pages changed."""
+    snippet = goatcounter_script_tag(goatcounter_code)
+    if not snippet:
+        return 0
     changed = 0
     for page in Path(docs_dir).rglob("*.html"):
         text = page.read_text(encoding="utf-8", errors="ignore")
@@ -802,7 +813,9 @@ def fetch_goatcounter_visits(
     params: Dict[str, Any] = {"start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "limit": 100}
     visits: Dict[str, int] = {}
     seen_path_ids: List[str] = []
-    with httpx.Client(timeout=20.0, transport=transport) as client:
+    # trust_env=False: the bearer token must never route through an ambient
+    # proxy from the environment.
+    with httpx.Client(timeout=20.0, transport=transport, trust_env=False) as client:
         for page in range(max_pages):
             if page:
                 time.sleep(page_delay)  # documented limit: 4 requests/second

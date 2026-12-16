@@ -29,7 +29,7 @@ from avc.locking import SprintProcessLock
 from avc.migrations import CorruptedLedgerError, migrate_state_dir, validate_state_dir
 from avc.models import GPUJobStatus, HumanRequestStatus, utc_now
 from avc.playbook import PlaybookManager
-from avc.research import MarketResearchScraper
+from avc.research import MarketResearchScraper, external_evidence_items
 from avc.scaling import CompanyScaler
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
@@ -156,6 +156,76 @@ def _build_runtime(
     return settings, state_store, treasury, telegram, orchestrator
 
 
+def _load_external_evidence_file(path: Path) -> list:
+    """Entries from a Muse evidence file: a JSON list of entries, an object
+    with an entries/items/external_evidence list, or one entry object.
+    Raises ValueError with a caller-facing message on any other shape."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read {path}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not valid JSON: {exc}") from exc
+    if isinstance(data, dict):
+        for key in ("entries", "items", "external_evidence"):
+            if isinstance(data.get(key), list):
+                data = data[key]
+                break
+        else:
+            data = [data] if "quote" in data else None
+    if not isinstance(data, list):
+        raise ValueError(
+            f"{path} must contain a JSON list of evidence entries "
+            "(or an object with an entries/items/external_evidence list)")
+    for n, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            raise ValueError(f"entry {n} in {path} is not an object")
+    return data
+
+
+def _merge_external_evidence_command(args: argparse.Namespace) -> int:
+    """`avc merge-external-evidence <file.json> [--dry-run]`: the supported
+    way for an outside researcher (Muse) to add evidence — locked, idempotent
+    merge via StateStore, never a direct overwrite of the inbox file.
+    Malformed entries refuse the whole merge before anything is written;
+    duplicates (in-file or already merged) are counted, not errors.
+    Prints one JSON stats object; exit 1 on any refusal."""
+    path = Path(args.file)
+    try:
+        entries = _load_external_evidence_file(path)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    _, skipped = external_evidence_items(entries)
+    invalid = [s for s in skipped if ": duplicate evidence " not in s]
+    if invalid:
+        print(f"refusing to merge {path}: invalid evidence entries: "
+              + "; ".join(invalid), file=sys.stderr)
+        return 1
+    if args.state_dir and args.docs_dir:
+        state_store = StateStore(Path(args.state_dir), Path(args.docs_dir))
+    else:
+        settings = Settings()
+        state_store = StateStore(
+            Path(args.state_dir) if args.state_dir else settings.resolved_state_dir,
+            Path(args.docs_dir) if args.docs_dir else settings.resolved_docs_dir,
+        )
+    try:
+        stats = state_store.merge_external_evidence(entries, dry_run=args.dry_run)
+    except (ValueError, RuntimeError) as exc:
+        print(f"merge refused: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({
+        **stats,
+        "dry_run": bool(args.dry_run),
+        "file": str(path),
+        "state_file": str(state_store.external_evidence_path),
+    }, indent=2))
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="avc", description="Autonomous Venture Corp CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -209,7 +279,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     p_aut.add_argument("--json", action="store_true", help="Print output as JSON.")
 
+    p_merge = sub.add_parser(
+        "merge-external-evidence",
+        help="Merge a JSON file of external evidence entries into "
+             "state/external_evidence.json (locked, idempotent; prints JSON stats).",
+    )
+    p_merge.add_argument("file", help="JSON list of evidence entries (quote/url/author/source/fetched_at).")
+    p_merge.add_argument("--dry-run", action="store_true",
+                         help="Validate and print the stats a real merge would report, writing nothing.")
+    p_merge.add_argument("--state-dir", default=None,
+                         help="State directory override (default: AVC_STATE_DIR or <root>/state).")
+    p_merge.add_argument("--docs-dir", default=None,
+                         help="Docs directory override (default: AVC_DOCS_DIR or <root>/docs).")
+
     args = parser.parse_args(argv)
+
+    if args.command == "merge-external-evidence":
+        return _merge_external_evidence_command(args)
 
     if args.command == "sprint":
         _configure_logging()
