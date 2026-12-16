@@ -88,6 +88,21 @@ class Settings(BaseSettings):
     # the owner should make explicitly via AVC_GATE_COMPETITOR_REQUIRED=false.
     gate_competitor_required: bool = Field(default=True, validation_alias="AVC_GATE_COMPETITOR_REQUIRED")
     gate_max_demand_postponements: int = Field(default=5, ge=1, validation_alias="AVC_GATE_MAX_DEMAND_POSTPONEMENTS")
+    # Research upgrade (2026-12-16): corroboration is the bottleneck, fetching is plain HTTP (no LLM
+    # tokens), so breadth grows deterministically while prompt size stays capped. Code defaults preserve
+    # pre-upgrade behaviour for tests/local runs; .env.example and the sprint workflow ship the wider
+    # production values (30-day watch, 12 queries, variants on, deeper pile-ons).
+    research_corpus_enabled: bool = Field(default=True, validation_alias="AVC_RESEARCH_CORPUS_ENABLED")
+    research_corpus_max_records: int = Field(default=2000, ge=10, validation_alias="AVC_RESEARCH_CORPUS_MAX_RECORDS")
+    research_watch_days: int = Field(default=7, ge=1, validation_alias="AVC_RESEARCH_WATCH_DAYS")
+    research_max_watch_queries: int = Field(default=4, ge=1, le=24, validation_alias="AVC_RESEARCH_MAX_WATCH_QUERIES")
+    research_query_variants_enabled: bool = Field(default=False, validation_alias="AVC_RESEARCH_QUERY_VARIANTS_ENABLED")
+    research_prompt_max_records: int = Field(default=48, ge=1, le=96, validation_alias="AVC_RESEARCH_PROMPT_MAX_RECORDS")
+    research_prompt_max_chars: int = Field(default=36000, ge=1000, validation_alias="AVC_RESEARCH_PROMPT_MAX_CHARS")
+    research_discourse_topics_per_forum: int = Field(default=3, ge=1, le=10, validation_alias="AVC_RESEARCH_DISCOURSE_TOPICS_PER_FORUM")
+    research_discourse_posts_per_topic: int = Field(default=20, ge=1, le=60, validation_alias="AVC_RESEARCH_DISCOURSE_POSTS_PER_TOPIC")
+    research_funnel_metrics_enabled: bool = Field(default=True, validation_alias="AVC_RESEARCH_FUNNEL_METRICS_ENABLED")
+    external_evidence_enabled: bool = Field(default=True, validation_alias="AVC_EXTERNAL_EVIDENCE_ENABLED")
     max_repair_passes: int = Field(default=2, ge=0, le=5, validation_alias="AVC_MAX_REPAIR_PASSES")
     multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")

@@ -251,6 +251,18 @@ def normalize_author(name: str | None) -> str:
     return "".join(unicodedata.normalize("NFKC", name or "").split()).casefold()
 
 
+def _created_at(value: object) -> Optional[datetime]:
+    """Source creation time from epoch seconds or an ISO string; None when absent/unparseable."""
+    try:
+        if isinstance(value, (int, float)) and value > 0:
+            return datetime.fromtimestamp(value, tz=timezone.utc)
+        if isinstance(value, str) and value.strip():
+            return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except (ValueError, OverflowError, OSError):
+        return None
+    return None
+
+
 def _hit_author(hit: Dict[str, object]) -> Optional[str]:
     """The username exactly as the fetched record gives it; None (explicitly unknown) when absent or blank."""
     author = hit.get("author")
@@ -270,6 +282,7 @@ class MarketSignalItem(BaseModel):
     synthetic: bool = False  # offline/test record: never market evidence in production
     # set by AVC from the fetched record, never by a model; None = the source gave no author
     author: Optional[str] = None
+    created_at: Optional[datetime] = None  # source-side creation time when the API gives one; ranking only
 
     @model_validator(mode="after")
     def _assign_source_id(self) -> "MarketSignalItem":
@@ -363,6 +376,145 @@ def demand_signal(item: "MarketSignalItem") -> int:
     return 2 * (not record_disqualifier(item)) + any(states_need(str(s["text"])) for s in item.sentences().values())
 
 
+_WTP_RE = re.compile(
+    r"\b(?:would (?:happily )?pay|willing to pay|pay for (?:a|an|this)|shut up and take my money|"
+    r"take my money|happy to pay|gladly pay|budget (?:of|for)|\$\d+\s*(?:/|per )?(?:mo|month))\b", re.IGNORECASE)
+_WORKAROUND_COST_RE = re.compile(
+    r"\b(?:manually|by hand|workaround|spreadsheet|copy[- ]?paste|every (?:day|week|morning)|"
+    r"hours? (?:a|per|every) (?:day|week)|takes (?:me )?(?:hours|forever)|tedious|repetitive)\b", re.IGNORECASE)
+
+
+def pre_score(item: "MarketSignalItem", now: Optional[datetime] = None) -> float:
+    """Deterministic ranking score (never evidence): demand signal, willingness-to-pay and workaround-cost
+    phrases, standalone-tool fit, vendor-internal penalty, capped popularity, recency. This is what keeps
+    LLM spend flat as fetching grows: only the top of this ranking ever reaches a prompt."""
+    text = f"{item.title}. {item.summary}"
+    score = 3.0 * demand_signal(item)
+    score += 4.0 * bool(_WTP_RE.search(text))
+    score += 2.0 * bool(_WORKAROUND_COST_RE.search(text))
+    score += 1.5 * standalone_text_score(text)
+    score += min(max(item.score, 0), 50) / 25.0  # popularity, capped at +2
+    if item.created_at is not None:
+        age_days = max(0.0, ((now or utc_now()) - item.created_at).total_seconds() / 86400)
+        score += 2.0 if age_days <= 30 else 1.0 if age_days <= 180 else 0.0
+    if record_disqualifier(item):
+        score -= 6.0
+    return score
+
+
+_SYNONYMS = {"tool": "app", "app": "tool", "plugin": "extension", "extension": "plugin",
+             "automate": "automation", "automation": "automate", "sync": "import", "export": "convert"}
+
+
+def expand_watch_queries(queries: List[str], max_queries: int) -> List[str]:
+    """Deterministic query variants (no LLM): each cleaned query, a synonym swap, and workaround/alternative
+    phrasings, interleaved so every original problem gets variants before any gets a third. Capped."""
+    cleaned = list(dict.fromkeys(q for q in map(clean_watch_query, queries) if q))
+    variants: List[List[str]] = []
+    for query in cleaned:
+        words = query.split()
+        swapped = " ".join(_SYNONYMS.get(w, w) for w in words)
+        options = [query]
+        if swapped != query:
+            options.append(clean_watch_query(swapped))
+        options.append(clean_watch_query(f"{query} workaround"))
+        options.append(clean_watch_query(f"{query} alternative"))
+        variants.append([o for o in dict.fromkeys(options) if o])
+    out: List[str] = []
+    for round_no in range(4):
+        for options in variants:
+            if round_no < len(options) and options[round_no] not in out:
+                out.append(options[round_no])
+            if len(out) >= max_queries:
+                return out
+    return out[:max_queries]
+
+
+def merge_corpus(existing: List[Dict[str, Any]], new_items: List["MarketSignalItem"], *,
+                 max_records: int, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """Merge fetched pain records into the persistent corpus (dedupe by source_id, fresh copy wins, tags
+    union, seen counts kept), then evict oldest/lowest-pre_score beyond the cap. Synthetic records and
+    non-pain records never enter. Pure function: storage lives in StateStore."""
+    stamp = (now or utc_now()).isoformat()
+    by_id: Dict[str, Dict[str, Any]] = {}
+    for entry in existing:
+        item = entry.get("item") if isinstance(entry, dict) else None
+        if isinstance(item, dict) and item.get("source_id"):
+            by_id[str(item["source_id"])] = entry
+    for item in new_items:
+        if item.source != "pain_search" or item.synthetic or not item.source_id or not item.url:
+            continue
+        prior = by_id.get(item.source_id)
+        merged_tags = [t for t in dict.fromkeys((prior["item"].get("tags") or []) + item.tags) if t != "corpus"] if prior else [t for t in item.tags if t != "corpus"]
+        by_id[item.source_id] = {
+            "item": item.model_copy(update={"tags": merged_tags}).model_dump(mode="json"),
+            "first_seen_at": (prior or {}).get("first_seen_at") or stamp,
+            "last_seen_at": stamp,
+            "times_seen": int((prior or {}).get("times_seen") or 0) + 1,
+        }
+    entries = list(by_id.values())
+    if len(entries) > max_records:
+        def keep_key(entry: Dict[str, Any]) -> Tuple[float, str]:
+            try:
+                item = MarketSignalItem.model_validate(entry["item"])
+                score = pre_score(item, now=now) + min(int(entry.get("times_seen") or 1), 5) * 0.5
+            except Exception:  # noqa: BLE001 - a corrupt entry evicts first
+                score = -999.0
+            return score, str(entry.get("last_seen_at") or "")
+        entries = sorted(entries, key=keep_key, reverse=True)[:max_records]
+    return sorted(entries, key=lambda e: str(e.get("last_seen_at") or ""), reverse=True)
+
+
+def external_evidence_items(entries: List[Any]) -> Tuple[List["MarketSignalItem"], List[str]]:
+    """(records, skip reasons) from the external evidence inbox (state/external_evidence.json).
+
+    An outside researcher (e.g. Muse, weekly) commits verbatim pain quotes there; AVC treats each as an
+    ordinary fetched pain_search record, so every demand-gate check applies unchanged. Required per entry:
+    quote (verbatim, >= MIN_QUOTE_CHARS), https url, author, source, fetched_at (ISO). Optional:
+    problem_hint / opportunity_id (stored as tags only, never as the record title: the hint is the
+    researcher's words, not the author's). Malformed entries are skipped with a reason, never trusted."""
+    items: List[MarketSignalItem] = []
+    skipped: List[str] = []
+    for n, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            skipped.append(f"entry {n}: not an object")
+            continue
+        quote = str(entry.get("quote") or "").strip()
+        url = str(entry.get("url") or "").strip()
+        author = str(entry.get("author") or "").strip()
+        source = str(entry.get("source") or "").strip()
+        fetched_at = _created_at(entry.get("fetched_at"))
+        problem = ("quote too short" if len(quote) < MIN_QUOTE_CHARS else
+                   "url not https" if not url.startswith("https://") else
+                   "author missing" if not author else
+                   "source missing" if not source else
+                   "fetched_at missing/unparseable" if fetched_at is None else "")
+        if problem:
+            skipped.append(f"entry {n}: {problem}")
+            continue
+        tags = ["external_evidence", f"source:{source}"]
+        for key in ("problem_hint", "opportunity_id"):
+            if str(entry.get(key) or "").strip():
+                tags.append(f"{key}:{str(entry[key]).strip()[:80]}")
+        items.append(MarketSignalItem(source="pain_search", title="", summary=quote, url=url,
+                                      tags=tags, author=author, created_at=fetched_at))
+    return items, skipped
+
+
+def corpus_items(entries: List[Dict[str, Any]]) -> List["MarketSignalItem"]:
+    """Corpus entries back as pain records, tagged so prompts/metrics can tell their origin. Corrupt or
+    synthetic entries are skipped, never trusted."""
+    out: List[MarketSignalItem] = []
+    for entry in entries:
+        try:
+            item = MarketSignalItem.model_validate(entry.get("item") or {})
+        except Exception:  # noqa: BLE001
+            continue
+        if item.source == "pain_search" and not item.synthetic and item.source_id and item.url:
+            out.append(item.model_copy(update={"tags": list(dict.fromkeys(item.tags + ["corpus"]))}))
+    return out
+
+
 def thread_tag_for_github(url: str) -> str:
     """Canonical thread tag for a GitHub issue or issue comment URL, or ''."""
     match = _GITHUB_ISSUE_URL_RE.search(url or "")
@@ -410,7 +562,9 @@ def thread_summary_stats(items: List["MarketSignalItem"]) -> Dict[str, Any]:
 
 
 def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> List["MarketSignalItem"]:
-    """Site-interleaved round-robin over query queues, highest demand_signal first within each queue."""
+    """Site-interleaved round-robin over query queues, highest pre_score first within each queue.
+    First pass caps records per author at 2 (one prolific poster must not fill the prompt); a second
+    uncapped pass fills any remaining slots, so the cap never shrinks the selection."""
     if limit <= 0 or not records:
         return []
     queues: Dict[str, List[MarketSignalItem]] = {}
@@ -422,17 +576,31 @@ def _round_robin_pain_records(records: List["MarketSignalItem"], limit: int) -> 
     rank = {q: sum(1 for p in list(queues)[:n] if site[p] == site[q]) for n, q in enumerate(queues)}
     queues = {q: queues[q] for q in sorted(queues, key=lambda q: rank[q])}
     for queue in queues.values():
-        queue.sort(key=demand_signal, reverse=True)
+        queue.sort(key=pre_score, reverse=True)
     picked: Dict[str, MarketSignalItem] = {}
-    while len(picked) < limit and any(queues.values()):
-        for queue in queues.values():
-            while queue and queue[0].source_id in picked:
-                queue.pop(0)
-            if queue and len(picked) < limit:
-                record = queue.pop(0)
+    per_author: Dict[str, int] = {}
+    for author_cap in (2, limit):
+        while len(picked) < limit:
+            progressed = False
+            for queue in queues.values():
+                queue[:] = [r for r in queue if r.source_id not in picked]
+                if not queue or len(picked) >= limit:
+                    continue
+                # first record in this queue whose author is under the cap (capped ones stay queued)
+                idx = next((i for i, r in enumerate(queue)
+                            if not normalize_author(r.author)
+                            or per_author.get(normalize_author(r.author), 0) < author_cap), None)
+                if idx is None:
+                    continue
+                record = queue.pop(idx)
                 picked[record.source_id] = record
-    return sorted(picked.values(), key=demand_signal, reverse=True)
-
+                author = normalize_author(record.author)
+                if author:
+                    per_author[author] = per_author.get(author, 0) + 1
+                progressed = True
+            if not progressed:
+                break
+    return sorted(picked.values(), key=pre_score, reverse=True)
 
 class LiveMarketDigest(BaseModel):
     """Aggregated market signals from all configured public sources."""
@@ -489,7 +657,7 @@ class LiveMarketDigest(BaseModel):
             used_authors = {normalize_author(c.author) for c in cited if thread_id_of(c) == tid and normalize_author(c.author)}
             candidates = sorted(
                 by_thread.get(tid, []),
-                key=lambda x: (not record_states_need(x), -demand_signal(x), -x.score),
+                key=lambda x: (not record_states_need(x), -pre_score(x)),
             )
             added_from_thread = 0
             for cand in candidates:
@@ -513,7 +681,8 @@ class LiveMarketDigest(BaseModel):
                 break
             lines.append(line)
             used_chars += len(line) + 1
-        return "\n".join(lines)
+        text = "\n".join(lines)
+        return text[:max_chars] if max_chars > 0 else text  # hard cap: corpus size can never grow the prompt
 
     def select_pain_records(self, limit: int = 20) -> List[MarketSignalItem]:
         """Up to `limit` pain records: multi-author threads ranked by distinct need-stating authors first,
@@ -567,7 +736,7 @@ class LiveMarketDigest(BaseModel):
                 if op_author:
                     used_authors.add(op_author)
             rest = [r for r in group if opener is None or r.source_id != opener.source_id]
-            rest.sort(key=lambda r: (not record_states_need(r), -demand_signal(r), -r.score))
+            rest.sort(key=lambda r: (not record_states_need(r), -pre_score(r)))
             for cand in rest:
                 if len(chosen) >= cap:
                     break
@@ -584,6 +753,35 @@ class LiveMarketDigest(BaseModel):
         remaining_slots = limit - len(picked_threads)
         singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
         return picked_threads + _round_robin_pain_records(singleton_pool, remaining_slots)
+
+    def funnel_metrics(self) -> Dict[str, Dict[str, int]]:
+        """Per-origin deterministic funnel counts: fetched -> verbatim-citable -> need-stating ->
+        in a multi-author thread (corroboration proxy). No LLM calls; recorded per sprint so source
+        quality is measured, not guessed. Origin comes from tags (the digest merges sources)."""
+        by_thread: Dict[str, List[MarketSignalItem]] = {}
+        for r in self.evidence_sources().values():
+            tid = thread_id_of(r)
+            if tid:
+                by_thread.setdefault(tid, []).append(r)
+        multi = {tid for tid, group in by_thread.items()
+                 if len({normalize_author(r.author) for r in group if normalize_author(r.author)}) >= 2}
+        out: Dict[str, Dict[str, int]] = {}
+        for r in self.evidence_sources().values():
+            tags = set(r.tags)
+            origin = ("external" if "external_evidence" in tags else
+                      "corpus" if "corpus" in tags else
+                      "discourse" if "forum" in tags else
+                      "github" if tags & {"github_issue", "github_comment"} else
+                      "stackexchange" if "stackexchange" in tags else
+                      "lobsters" if "lobsters" in tags else
+                      "reddit" if "reddit_oauth" in tags else "hn")
+            bucket = out.setdefault(origin, {"fetched": 0, "verbatim": 0, "need_stating": 0,
+                                             "multi_author_thread": 0})
+            bucket["fetched"] += 1
+            bucket["verbatim"] += bool(r.sentences())
+            bucket["need_stating"] += record_states_need(r)
+            bucket["multi_author_thread"] += thread_id_of(r) in multi
+        return out
 
     def to_prompt_text(self, max_items: int = PROMPT_MAX_RECORDS, max_chars: int = 0) -> str:
         """Render a clean, compact brief: multi-author threads grouped and ranked first, then single posts."""
@@ -679,7 +877,8 @@ class LiveMarketDigest(BaseModel):
             failed_list = ", ".join(sorted(self.sources_failed.keys()))
             lines.append(f"\nUnavailable sources: {failed_list}")
 
-        return "\n".join(lines)
+        text = "\n".join(lines)
+        return text[:max_chars] if max_chars > 0 else text  # hard cap regardless of corpus/fetch size
 
 
 def _github_issue_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem]:
@@ -690,6 +889,7 @@ def _github_issue_items(resp: httpx.Response, tag: str) -> List[MarketSignalItem
             score=_parse_int_score((i.get("reactions") or {}).get("total_count")),
             tags=[t for t in ("github_issue", tag, thread_tag_for_github(i["html_url"])) if t],
             author=_hit_author({"author": (i.get("user") or {}).get("login")}),
+            created_at=_created_at(i.get("created_at")),
         )
         for i in _json_list(resp, "items")
         # bots file issues for nobody's need; a pull request is not a request for a tool
@@ -709,6 +909,7 @@ def _stackexchange_items(resp: httpx.Response, tag: str) -> List[MarketSignalIte
             # shortcut: display names are not unique, so two people may merge into one; that only ever
             # costs an independent source. Use owner.user_id if that turns out to drop real matches.
             author=_hit_author({"author": html.unescape(str((q.get("owner") or {}).get("display_name") or ""))}),
+            created_at=_created_at(q.get("creation_date")),
         )
         for q in _json_list(resp, "items")
         if isinstance(q, dict) and str(q.get("link", "")).startswith("https://")
@@ -754,7 +955,8 @@ def _discourse_item(
     t_tag = thread_tag or f"thread:discourse:{forum}:{topic}"
     return [MarketSignalItem(source="pain_search", title=title, summary=text,
                              url=f"https://{forum}/t/{topic}/{number}", tags=["forum", tag, t_tag],
-                             author=_hit_author({"author": post.get("username")}))]
+                             author=_hit_author({"author": post.get("username")}),
+                             created_at=_created_at(post.get("created_at")))]
 
 
 def _hn_hits(hits: List[Any], tag: str) -> List[MarketSignalItem]:
@@ -772,7 +974,7 @@ def _hn_hits(hits: List[Any], tag: str) -> List[MarketSignalItem]:
                 source="pain_search", title=title, summary=text,
                 url=f"https://news.ycombinator.com/item?id={hit['objectID']}",
                 score=_parse_int_score(hit.get("points")), tags=["comment" if comment else "hn_story", tag],
-                author=_hit_author(hit),
+                author=_hit_author(hit), created_at=_created_at(hit.get("created_at_i")),
             ))
     return items
 
@@ -788,12 +990,16 @@ class MarketResearchScraper:
         user_agent: str = "autonomous-venture-corp/0.2 (+https://github.com/autonomous-venture-corp)",
         reddit_client_id: str = "",
         reddit_client_secret: str = "",
+        discourse_topics_per_forum: int = DISCOURSE_TOPICS_PER_FORUM,
+        discourse_posts_per_topic: int = DISCOURSE_MAX_POSTS_PER_TOPIC,
     ) -> None:
         self.timeout = timeout
         self.transport = transport
         self.user_agent = user_agent
         self.reddit_client_id = reddit_client_id.strip()
         self.reddit_client_secret = reddit_client_secret.strip()
+        self.discourse_topics_per_forum = discourse_topics_per_forum
+        self.discourse_posts_per_topic = discourse_posts_per_topic
         self.partial_errors: Dict[str, List[str]] = {}
         self._fetched_hn_threads: set[str] = set()
 
@@ -1127,7 +1333,7 @@ class MarketResearchScraper:
                 ),
                 reverse=True,
             )
-            for topic in candidates[:DISCOURSE_TOPICS_PER_FORUM]:
+            for topic in candidates[:self.discourse_topics_per_forum]:
                 tid = str(topic["id"])
                 t_resp = _get(host, f"https://{host}/t/{tid}.json", include_raw="true")
                 if t_resp is None:
@@ -1145,7 +1351,7 @@ class MarketResearchScraper:
                 topic_title = str(t_payload.get("title") or topic.get("title") or "")
                 titles = {tid: topic_title, int(tid): topic_title}
                 t_tag = f"thread:discourse:{host}:{tid}"
-                for post in posts[:DISCOURSE_MAX_POSTS_PER_TOPIC]:
+                for post in posts[:self.discourse_posts_per_topic]:
                     items += _discourse_item(post, host, titles, f"query:discourse {host}", thread_tag=t_tag)
 
         self.partial_errors["pain_discourse"] = errors
@@ -1433,10 +1639,17 @@ class MarketResearchScraper:
             )
         return items
 
-    def corroborate(self, queries: List[str], hn_ids: List[str] = ()) -> Tuple[List[MarketSignalItem], List[str]]:
-        """(records, errors) for the second-person search: each query on HN (posts AND comments), GitHub issues
-        and Stack Exchange, plus a fresh copy of each earlier HN post being watched. Every record is an ordinary
-        fetched pain_search record, so the demand gate checks it exactly like any other. Never raises."""
+    def corroborate(self, queries: List[str], hn_ids: List[str] = (), *,
+                    max_queries: int = MAX_WATCH_QUERIES, github_query_budget: int = 6,
+                    stackexchange_query_budget: int = 4, discourse_pair_budget: int = 25,
+                    include_lobsters: bool = False) -> Tuple[List[MarketSignalItem], List[str]]:
+        """(records, errors) for the second-person search: each query on HN (posts AND comments), GitHub issues,
+        Stack Exchange and Discourse forums (Lobsters search when enabled), plus a fresh copy of each earlier
+        HN post being watched. Per-source budgets keep wider searches inside free rate limits: GitHub search
+        allows 10/min unauthenticated (the main fetch already spends ~4), Stack Exchange 300/day/IP, and
+        Discourse pairs rotate forums instead of asking every forum every query. HN Algolia takes all queries.
+        Every record is an ordinary fetched pain_search record, so the demand gate checks it exactly like any
+        other. Never raises."""
         since_dt = datetime.now(timezone.utc) - timedelta(days=CORROBORATION_DAYS)
         since, since_day = int(since_dt.timestamp()), since_dt.date().isoformat()
         items: List[MarketSignalItem] = []
@@ -1461,20 +1674,24 @@ class MarketResearchScraper:
                         errors.append(f"{label}: {exc}")
                     return None
 
-            for hn_id in [i for i in hn_ids if str(i).isdigit()][:MAX_WATCH_QUERIES]:
+            for hn_id in [i for i in hn_ids if str(i).isdigit()][:max_queries]:
                 if (resp := get(f"hn item {hn_id}", f"https://hn.algolia.com/api/v1/items/{hn_id}")) is not None:
                     hit = resp.json() if isinstance(resp.json(), dict) else {}
                     items += _hn_hits([{**hit, "objectID": hit.get("id"), "story_text": hit.get("text"),
                                         "comment_text": hit.get("text") if hit.get("type") == "comment" else None,
                                         "_tags": [hit.get("type") or "story"]}], f"query:watch hn-{hn_id}")
-            for query in [q for q in (clean_watch_query(q) for q in queries) if q][:MAX_WATCH_QUERIES]:
+            cleaned = [q for q in (clean_watch_query(q) for q in queries) if q][:max_queries]
+            github_spent = stackexchange_spent = discourse_spent = 0
+            for query_index, query in enumerate(cleaned):
                 tag = f"query:second person {query}"
                 if (resp := get(f"hn {query!r}", "https://hn.algolia.com/api/v1/search", query=query,
                                 tags="(story,comment)", hitsPerPage="8",
                                 numericFilters=f"created_at_i>{since}")) is not None:
                     items += _hn_hits(_json_list(resp, "hits"), tag)
-                if (resp := get(f"github {query!r}", "https://api.github.com/search/issues",
-                                q=f"{query} is:issue created:>{since_day}", sort="reactions", per_page="5")) is not None:
+                github_spent += github_spent < github_query_budget
+                if github_spent <= github_query_budget and query_index < github_query_budget and (resp := get(
+                        f"github {query!r}", "https://api.github.com/search/issues",
+                        q=f"{query} is:issue created:>{since_day}", sort="reactions", per_page="5")) is not None:
                     items += _github_issue_items(resp, tag)
                     # "same here, I need this too" lives in the comments, each by its own author
                     discussed = [i["comments_url"] for i in _json_list(resp, "items") if isinstance(i, dict)
@@ -1483,12 +1700,18 @@ class MarketResearchScraper:
                     for url in discussed[:ISSUES_WITH_COMMENTS_PER_QUERY]:
                         if (comments := get(f"github comments {url}", url, per_page="10")) is not None:
                             items += _github_comment_items(comments, tag)
-                for site in STACKEXCHANGE_SITES:
+                for site in STACKEXCHANGE_SITES if query_index < stackexchange_query_budget else ():
                     if (resp := get(f"stackexchange {site} {query!r}", "https://api.stackexchange.com/2.3/search/advanced",
                                     q=query, site=site, order="desc", sort="relevance", pagesize="5",
                                     filter="withbody")) is not None:
                         items += _stackexchange_items(resp, tag)
-                for forum in DISCOURSE_FORUMS:
+                # rotate forums per query so a wide search spreads load; budget caps total pairs
+                forums = DISCOURSE_FORUMS[query_index % len(DISCOURSE_FORUMS):] + DISCOURSE_FORUMS[:query_index % len(DISCOURSE_FORUMS)] \
+                    if len(cleaned) > MAX_WATCH_QUERIES else DISCOURSE_FORUMS
+                for forum in forums:
+                    if discourse_spent >= discourse_pair_budget:
+                        break
+                    discourse_spent += 1
                     if (resp := get(f"{forum} {query!r}", f"https://{forum}/search.json", q=query)) is None:
                         continue
                     found = resp.json() if isinstance(resp.json(), dict) else {}
@@ -1497,6 +1720,19 @@ class MarketResearchScraper:
                     for post in posts[:FORUM_POSTS_PER_QUERY]:
                         if (full := get(f"{forum} post {post['id']}", f"https://{forum}/posts/{post['id']}.json")) is not None:
                             items += _discourse_item(full.json(), forum, titles, tag)
+                if include_lobsters and (resp := get(f"lobsters {query!r}", "https://lobste.rs/search.json",
+                                                     q=query, what="stories", order="newest")) is not None:
+                    for story in _json_list(resp):
+                        user = story.get("submitter_user") if isinstance(story, dict) else None
+                        user = user.get("username") if isinstance(user, dict) else user
+                        if isinstance(story, dict) and str(story.get("short_id_url", "")).startswith("https://lobste.rs/"):
+                            items.append(MarketSignalItem(
+                                source="pain_search", title=_clean_text(story.get("title"), max_len=300),
+                                url=story["short_id_url"],
+                                summary=_clean_markdown(story.get("description_plain")),
+                                score=_parse_int_score(story.get("score")), tags=["lobsters", tag],
+                                author=_hit_author({"author": user}),
+                                created_at=_created_at(story.get("created_at"))))
         return items, errors
 
     def fetch_reddit_oauth(self, client: httpx.Client) -> List[MarketSignalItem]:

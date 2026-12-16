@@ -189,6 +189,58 @@ class StateStore:
     def save_watchlist(self, entries: List[WatchEntry]) -> None:
         self._write_list(self.watchlist_path, entries)
 
+    # --- Persistent research corpus + funnel metrics ---
+    # Both live under state_dir like every other state file, so dry-run isolation (which copies state/
+    # into a sandbox and repoints state_dir) covers them with no special casing.
+    @property
+    def research_corpus_path(self) -> Path:
+        return self.state_dir / "research_corpus.json"
+
+    def load_research_corpus(self) -> List[Dict[str, Any]]:
+        if not self.research_corpus_path.exists():
+            return []
+        raw = self.research_corpus_path.read_text(encoding="utf-8").strip()
+        if not raw:
+            return []
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            return []  # a corrupt corpus must never break a sprint; it rebuilds from fresh fetches
+        return [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
+
+    def save_research_corpus(self, entries: List[Dict[str, Any]]) -> None:
+        self._atomic_write_text(self.research_corpus_path, json.dumps(entries, indent=2) + "\n")
+
+    @property
+    def research_funnel_path(self) -> Path:
+        return self.state_dir / "research_funnel.json"
+
+    def append_research_funnel(self, entry: Dict[str, Any], *, keep: int = 60) -> None:
+        history: List[Dict[str, Any]] = []
+        if self.research_funnel_path.exists():
+            try:
+                data = json.loads(self.research_funnel_path.read_text(encoding="utf-8") or "[]")
+                history = [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
+            except json.JSONDecodeError:
+                history = []
+        history.append(entry)
+        self._atomic_write_text(self.research_funnel_path, json.dumps(history[-keep:], indent=2) + "\n")
+
+    @property
+    def external_evidence_path(self) -> Path:
+        return self.state_dir / "external_evidence.json"
+
+    def load_external_evidence(self) -> List[Any]:
+        """Raw external-evidence inbox entries (schema-validated in research.external_evidence_items).
+        A missing/corrupt file is an empty inbox, never a sprint failure."""
+        if not self.external_evidence_path.exists():
+            return []
+        try:
+            data = json.loads(self.external_evidence_path.read_text(encoding="utf-8") or "[]")
+        except json.JSONDecodeError:
+            return []
+        return data if isinstance(data, list) else []
+
     # --- Opportunity queue ---
     @property
     def opportunities_path(self) -> Path:

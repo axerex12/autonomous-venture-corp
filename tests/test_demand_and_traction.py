@@ -263,7 +263,9 @@ def test_launch_with_evidence_persists_sources_and_full_records(tmp_path: Path) 
     assert len(evidence["verified"]["pain_quotes"]) == 2
     assert evidence["verified"]["competitors"][0]["status"] == "verified"
     assert "differentiator" in evidence["assumptions"]
-    assert sprint.research_sources == {"pain_search": "ok"}
+    assert sprint.research_sources["pain_search"] == "ok"
+    assert sprint.research_sources["funnel_metrics"].startswith("hn ")
+    assert sprint.research_sources["external_evidence"].endswith("0 skipped")
     assert [r["url"] for r in sprint.evidence_records] == [
         f"https://news.ycombinator.com/item?id={n}" for n in (9001, 9002, 9003, 9004)
     ]

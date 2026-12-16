@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import logging
 import re
@@ -94,7 +95,11 @@ from avc.research import (
     MAX_WATCH_QUERIES,
     PROMPT_MAX_RECORDS,
     clean_watch_query,
+    corpus_items,
+    expand_watch_queries,
+    external_evidence_items,
     fence_untrusted,
+    merge_corpus,
     normalize_author,
     normalize_quote,
 )
@@ -334,6 +339,8 @@ class BoardroomOrchestrator:
             self.scraper = MockMarketResearchScraper()
         elif settings.enable_live_research:
             self.scraper = MarketResearchScraper(
+                discourse_topics_per_forum=settings.research_discourse_topics_per_forum,
+                discourse_posts_per_topic=settings.research_discourse_posts_per_topic,
                 reddit_client_id=settings.reddit_client_id,
                 reddit_client_secret=settings.reddit_client_secret,
             )
@@ -697,28 +704,35 @@ class BoardroomOrchestrator:
         first = people(brief)
         if first >= 2 or self.scraper is None:
             return raw_notes, brief
-        cutoff = utc_now() - timedelta(days=WATCH_DAYS)
+        cutoff = utc_now() - timedelta(days=self.settings.research_watch_days)
         older = [w for w in self.state_store.load_watchlist() if w.seen_at > cutoff]
         known = research.evidence_sources()
         own_ids = [sid[3:] for sid in dict.fromkeys(c.source_id.strip().strip("[]") for c in brief.pain_quotes)
                    if sid.startswith("hn-") and sid in known]
-        queries = list(dict.fromkeys(q for q in map(clean_watch_query, brief.watch_queries) if q))[:MAX_WATCH_QUERIES]
+        max_queries = self.settings.research_max_watch_queries
+        queries = list(dict.fromkeys(q for q in map(clean_watch_query, brief.watch_queries) if q))[:max_queries]
         if queries or own_ids:
-            self.state_store.save_watchlist((older + [WatchEntry(queries=queries, hn_ids=own_ids[:MAX_WATCH_QUERIES])])
+            self.state_store.save_watchlist((older + [WatchEntry(queries=queries, hn_ids=own_ids[:max_queries])])
                                             [-WATCH_MAX_ENTRIES:])
         # newest first: this sprint's problems, then the most recently seen earlier ones
-        queries = list(dict.fromkeys(queries + [q for w in reversed(older) for q in w.queries]))[:MAX_WATCH_QUERIES]
+        queries = list(dict.fromkeys(queries + [q for w in reversed(older) for q in w.queries]))[:max_queries]
         old_ids = list(dict.fromkeys(i for w in reversed(older) for i in w.hn_ids if f"hn-{i}" not in known))
         if not queries and not old_ids:
             return raw_notes, brief
-        records, errors = self.scraper.corroborate(queries, old_ids[:MAX_WATCH_QUERIES])
+        search_queries = (expand_watch_queries(queries, max_queries)
+                          if self.settings.research_query_variants_enabled else queries)
+        corroborate_kwargs: Dict[str, Any] = {}
+        if "max_queries" in inspect.signature(self.scraper.corroborate).parameters:
+            corroborate_kwargs = {"max_queries": max_queries,
+                                  "include_lobsters": self.settings.research_query_variants_enabled}
+        records, errors = self.scraper.corroborate(search_queries, old_ids[:max_queries], **corroborate_kwargs)
         new = research.add_items(records)
         sprint.research_sources["second_person_search"] = (
             ("partial: " if records else "unavailable: ") + "; ".join(errors[:4]) if errors
             else "ok" if new else "empty"
         )
         logger.info("Second-person search: %d queries, %d earlier posts, %d new records", len(queries),
-                    len(old_ids[:MAX_WATCH_QUERIES]), len(new))
+                    len(old_ids[:max_queries]), len(new))
         self._emit_event(sprint, actor_role="RESEARCHER", kind="research_signals", bubble_type="thought",
                          room="research_desk", mood="thinking", title="Searched for a second person",
                          text=f"{len(new)} new posts for: {', '.join(queries) or 'earlier posts only'}")
@@ -1783,10 +1797,26 @@ class BoardroomOrchestrator:
                     t_sig = time.perf_counter()
                     try:
                         digest = self.scraper.gather_digest()
+                        if self.settings.research_corpus_enabled:
+                            # singletons from earlier sprints can corroborate today's posts; corpus
+                            # records are ordinary pain records, prompt size stays capped below
+                            digest.add_items(corpus_items(self.state_store.load_research_corpus()))
+                            if not self.settings.dry_run or self.settings.dry_run_sandbox is not None:
+                                self.state_store.save_research_corpus(merge_corpus(
+                                    self.state_store.load_research_corpus(), digest.items,
+                                    max_records=self.settings.research_corpus_max_records))
+                        ext_note = ""
+                        if self.settings.external_evidence_enabled:
+                            ext_items, ext_skipped = external_evidence_items(
+                                self.state_store.load_external_evidence())
+                            added_ext = digest.add_items(ext_items)  # dedupes vs fetched by source_id
+                            ext_note = (f"{len(added_ext)} merged, {len(ext_items) - len(added_ext)} duplicates, "
+                                        f"{len(ext_skipped)} skipped"
+                                        + (f": {'; '.join(ext_skipped[:4])}" if ext_skipped else ""))
                         research = digest
                         market_signals_text = digest.to_prompt_text(
-                            max_items=PROMPT_MAX_RECORDS,
-                            max_chars=signals_budget,
+                            max_items=self.settings.research_prompt_max_records,
+                            max_chars=min(signals_budget, self.settings.research_prompt_max_chars),
                         )
                         sprint.market_signals = [
                             item.model_dump(mode="json") for item in digest.items[:10]
@@ -1805,6 +1835,16 @@ class BoardroomOrchestrator:
                             for name, status in digest.source_status.items()
                         }
                         sprint.evidence_records = _stored_records(digest)
+                        if ext_note:
+                            sprint.research_sources["external_evidence"] = ext_note
+                        if self.settings.research_funnel_metrics_enabled:
+                            funnel = digest.funnel_metrics()
+                            sprint.research_sources["funnel_metrics"] = "; ".join(
+                                f"{origin} {c['fetched']}/{c['verbatim']}/{c['need_stating']}/"
+                                f"{c['multi_author_thread']}" for origin, c in sorted(funnel.items()))
+                            if not self.settings.dry_run or self.settings.dry_run_sandbox is not None:
+                                self.state_store.append_research_funnel(
+                                    {"at": utc_now().isoformat(), "sprint_id": sprint.sprint_id, "funnel": funnel})
                         try:
                             self._run_buyer_radar(digest.items, ventures)
                         except Exception as radar_exc:

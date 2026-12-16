@@ -318,7 +318,7 @@ def test_prompts_show_sentence_ids_and_the_brief_step_gets_the_cited_records() -
             "[hn-101#s2] Is there a simple tool for that? (https://news.ycombinator.com/item?id=101)") in digest.to_prompt_text()
     cited = digest.evidence_prompt_text(cited_in="notes cite [hn-103#s1] only")
     # the cited record comes first; the others follow so the brief can still reach independent sources
-    assert [line.split("#")[0] for line in cited.splitlines()] == ["[hn-103", "[hn-101", "[hn-102"]
+    assert [line.split("#")[0] for line in cited.splitlines()] == ["[hn-103", "[hn-102", "[hn-101"]  # would-pay pre-scores first
     assert digest.evidence_prompt_text(cited_in="no ids").count("\n") == 2  # none cited: all records
 
 
