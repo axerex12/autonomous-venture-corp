@@ -347,7 +347,8 @@ def test_dry_run_with_polar_token_makes_zero_network_calls(
 
     assert cli.main(["sprint", "--mock-llm"]) == 0
     assert no_network == []
-    sandbox = next((root / ".avc-dryrun").glob("*"))
-    polar_audits = list((sandbox / "state" / "artifacts").rglob("polar_dryrun.json"))
+    # Search every sandbox dir, not an arbitrary first glob entry: the
+    # audit must exist inside *a* dry-run sandbox (and none in production).
+    polar_audits = list((root / ".avc-dryrun").rglob("polar_dryrun.json"))
     assert len(polar_audits) >= 1
     assert list((root / "state").rglob("polar_dryrun.json")) == []
