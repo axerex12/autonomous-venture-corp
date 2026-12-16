@@ -187,6 +187,7 @@ def test_the_ceo_sees_its_recent_sprints_and_what_actions_can_do(tmp_path: Path,
     assert "self_improve (completed) -> Dry-run: self-improvement skipped" in history
     note = seen[1].split("AVC action check (written by AVC, not a model): ", 1)[1].split("\n", 1)[0]
     assert "practice run" in note and "treasury is $0" in note and "one phase per sprint" in note
+    assert "no active venture, so advance_venture has nothing to advance" in note
 
 
 def test_dry_run_publish_is_reported_not_performed(tmp_path: Path, no_network: list[str]) -> None:

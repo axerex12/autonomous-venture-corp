@@ -54,7 +54,7 @@ def sprint_tally_text(sprints: List[SprintMeeting]) -> str:
             + "; ".join(parts) + ".")
 
 
-def action_status_note(settings: Settings, treasury: Dict[str, int], open_requests: int) -> str:
+def action_status_note(settings: Settings, treasury: Dict[str, int], open_requests: int, active_ventures: int) -> str:
     """AVC's own line on what each kind of action can achieve right now. Information only: every action stays
     allowed, and every gate still runs."""
     parts: List[str] = []
@@ -65,6 +65,9 @@ def action_status_note(settings: Settings, treasury: Dict[str, int], open_reques
         parts.append("request_deep_think is skipped too: no Colab worker reads this practice run's queue")
     if treasury.get("available_balance_cents", 0) <= 0:
         parts.append("the treasury is $0, so reinvest_treasury has nothing to spend")
+    if not active_ventures:  # cloud sprint 2026-12-14 22:01 spent itself advancing a queued opportunity id
+        parts.append("there is no active venture, so advance_venture has nothing to advance; a queued opportunity "
+                     "(opp_...) starts only through launch_venture")
     if open_requests:
         parts.append(f"{open_requests} owner request(s) are still open; asking again does not make the owner "
                      "answer sooner")
@@ -120,10 +123,13 @@ def launch_readiness_note(
         why = "demand research is unavailable this sprint, so no quote can be verified"
     else:
         people = len(_check_pain_quotes(brief, research, allow_synthetic=allow_synthetic)[0])
-        if people >= 2:
+        if people < 2:
+            why = (f"the research brief has {people} verified quote(s) from different people, and a new venture "
+                   "needs at least 2")
+        elif not brief.competitors:  # the gate's competitor step postpones this with no model call
+            why = "the research brief names no competitor with its own pricing page, and a new venture needs one"
+        else:
             return ""
-        why = (f"the research brief has {people} verified quote(s) from different people, and a new venture needs "
-               "at least 2")
     # the owner lets the agents choose any other action they think can succeed (2026-12-12)
     return (f"AVC launch check (written by AVC, not a model): {why}. Do not choose launch_venture this sprint; it "
             "would only be postponed. Choose whichever other action you think is most likely to succeed.")

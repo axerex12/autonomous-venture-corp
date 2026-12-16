@@ -27,6 +27,13 @@ def test_one_person_or_a_repeated_person_tells_the_ceo_not_to_launch() -> None:
                                                               allow_synthetic=False)
 
 
+def test_two_people_but_no_competitor_tells_the_ceo_not_to_launch() -> None:
+    # cloud sprint 2026-12-15 04:01 launched anyway and was postponed: "no competitor named with its own pricing page"
+    brief = _brief("hn-201", "hn-202").model_copy(update={"competitors": []})
+    note = launch_readiness_note(brief, _digest(), allow_synthetic=False)
+    assert "names no competitor" in note and "Do not choose launch_venture" in note
+
+
 def test_unavailable_research_says_so_instead_of_counting_people() -> None:
     for research in (None, LiveMarketDigest(source_status={"pain_search": "unavailable"})):
         note = launch_readiness_note(_brief("hn-201", "hn-202"), research, allow_synthetic=False)

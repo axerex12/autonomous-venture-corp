@@ -1878,7 +1878,8 @@ class BoardroomOrchestrator:
                     recent_sprints_text(past[-RECENT_SPRINTS_IN_CONTEXT:]),
                 )
                 open_requests = sum(r.status == HumanRequestStatus.OPEN for r in recent_requests)
-                debate_context += "\n\n" + action_status_note(self.settings, self.treasury.summary(), open_requests)
+                debate_context += "\n\n" + action_status_note(self.settings, self.treasury.summary(), open_requests,
+                                                           len(active_ventures))
                 practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
                 if practice_note:  # AVC's own text, outside every fence
                     debate_context += "\n\n" + practice_note
