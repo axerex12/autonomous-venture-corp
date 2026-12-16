@@ -36,6 +36,17 @@ from avc.intelligence.experiments import (
 )
 from avc.intelligence.learning import CategoryPerformance, IntelligenceRecommendation, VentureIntelligenceEngine
 from avc.intelligence.outcomes import OutcomeStore, VentureOutcomeRecord
+from avc.intelligence.predictions import (
+    ActualOutcomeRecord,
+    ActualOutcomeStore,
+    PredictionImmutabilityError,
+    PredictionRecord,
+    PredictionStore,
+    calibration_context_text,
+    calibration_report,
+    derive_actual_outcome,
+    prediction_from_gate,
+)
 from avc.intelligence.scoring import (
     CalibratedOpportunityScore,
     FactorBreakdown,
@@ -58,6 +69,15 @@ from avc.intelligence.source_quality import (
 )
 
 __all__ = [
+    "prediction_from_gate",
+    "derive_actual_outcome",
+    "calibration_report",
+    "calibration_context_text",
+    "PredictionStore",
+    "PredictionRecord",
+    "PredictionImmutabilityError",
+    "ActualOutcomeStore",
+    "ActualOutcomeRecord",
     "AgentScorecardReport",
     "CalibratedOpportunityScore",
     "CalibrationBin",

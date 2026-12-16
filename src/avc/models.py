@@ -702,12 +702,33 @@ class PlaybookLesson(BaseModel):
         "kill",
         "self_improve",
         "deep_think",
+        "outcome",
+        "calibration",
+        "allocation",
     ]
     venture_id: Optional[str] = None
     title: str = ""
     lesson: str
     tags: List[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utc_now)
+    # Batch 7 playbook learning: provenance + lifecycle. Legacy lessons load
+    # with defaults; observed facts require evidence_refs, hypotheses and
+    # model recommendations are labelled as such and never authoritative.
+    evidence_refs: List[str] = Field(default_factory=list)
+    origin: Literal["observed", "hypothesis", "model_recommendation", "muse",
+                    "owner_principle", "legacy"] = "legacy"
+    status: Literal["active", "stale", "retired", "contradicted"] = "active"
+    support_count: int = Field(default=0, ge=0)
+    contradiction_count: int = Field(default=0, ge=0)
+    # Exact IDs behind the counts (venture ids from outcome derivation, or
+    # caller evidence refs). Counts are derived from these sets so re-deriving
+    # the same outcomes is idempotent; evidence_refs above is a capped
+    # provenance display list and must never drive the counts (refs past the
+    # cap would look "new" on every re-derive and inflate support forever).
+    support_refs: List[str] = Field(default_factory=list)
+    contradiction_refs: List[str] = Field(default_factory=list)
+    last_supported_at: Optional[datetime] = None
+    protected: bool = False  # owner principle: never decays/retires/trims away
 
 
 class CompanyPlaybook(BaseModel):

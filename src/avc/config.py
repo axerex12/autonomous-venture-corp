@@ -314,6 +314,46 @@ class Settings(BaseSettings):
         default=False, validation_alias="AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED")
     cro_min_sample_per_variant: int = Field(
         default=100, ge=1, validation_alias="AVC_CRO_MIN_SAMPLE_PER_VARIANT")
+    # Batch 7 outcomes/calibration/playbook/portfolio (§13). Predictions are
+    # recorded before building and are immutable; disabling the requirement
+    # is an explicit owner policy change (ventures then carry no prediction
+    # and can never train calibration). Portfolio allocation is enforced in
+    # code at launch (replacing the old moonshot prompt hint): target mix
+    # 70/20/10 exploit/explore/wildcard with hard caps, all owner-tunable.
+    prediction_required: bool = Field(
+        default=True, validation_alias="AVC_PREDICTION_REQUIRED")
+    calibration_min_samples: int = Field(
+        default=5, ge=1, validation_alias="AVC_CALIBRATION_MIN_SAMPLES")
+    playbook_lesson_stale_days: int = Field(
+        default=90, ge=1, validation_alias="AVC_PLAYBOOK_LESSON_STALE_DAYS")
+    portfolio_allocation_enabled: bool = Field(
+        default=True, validation_alias="AVC_PORTFOLIO_ALLOCATION_ENABLED")
+    portfolio_window: int = Field(
+        default=10, ge=1, validation_alias="AVC_PORTFOLIO_WINDOW")
+    portfolio_min_window: int = Field(
+        default=4, ge=1, validation_alias="AVC_PORTFOLIO_MIN_WINDOW")
+    portfolio_exploit_target_share: float = Field(
+        default=0.7, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_EXPLOIT_TARGET_SHARE")
+    portfolio_explore_target_share: float = Field(
+        default=0.2, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_EXPLORE_TARGET_SHARE")
+    portfolio_wildcard_target_share: float = Field(
+        default=0.1, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_WILDCARD_TARGET_SHARE")
+    portfolio_wildcard_max_share: float = Field(
+        default=0.3, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_WILDCARD_MAX_SHARE")
+    portfolio_explore_max_share: float = Field(
+        default=0.5, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_EXPLORE_MAX_SHARE")
+    portfolio_max_venture_type_share: float = Field(
+        default=0.6, ge=0.0, le=1.0, validation_alias="AVC_PORTFOLIO_MAX_VENTURE_TYPE_SHARE")
+    portfolio_max_same_channel: int = Field(
+        default=3, ge=1, validation_alias="AVC_PORTFOLIO_MAX_SAME_CHANNEL")
+    portfolio_max_concurrent_builds: int = Field(
+        default=3, ge=1, validation_alias="AVC_PORTFOLIO_MAX_CONCURRENT_BUILDS")
+    portfolio_max_probing: int = Field(
+        default=5, ge=0, validation_alias="AVC_PORTFOLIO_MAX_PROBING")
+    portfolio_max_venture_budget_cents: int | None = Field(
+        default=None, ge=0, validation_alias="AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS")
+    portfolio_max_build_hours: float = Field(
+        default=40.0, gt=0.0, validation_alias="AVC_PORTFOLIO_MAX_BUILD_HOURS")
 
     @field_validator("allowed_vendors", mode="before")
     @classmethod
@@ -323,6 +363,14 @@ class Settings(BaseSettings):
         if isinstance(value, list):
             return [str(v).strip() for v in value if str(v).strip()]
         return list(DEFAULT_ALLOWED_VENDORS)
+
+    @field_validator("portfolio_max_venture_budget_cents", mode="before")
+    @classmethod
+    def _empty_budget_is_unset(cls, value: object) -> object:
+        # .env.example / workflow ship this empty = no per-venture cash cap
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("state_dir", "docs_dir", "dry_run_dir", "dry_run_sandbox", mode="before")
     @classmethod

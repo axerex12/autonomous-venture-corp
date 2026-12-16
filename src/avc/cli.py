@@ -23,6 +23,12 @@ from avc.dryrun import isolate_dry_run_storage
 from avc.intelligence.agent_metrics import compute_agent_scorecards
 from avc.intelligence.learning import VentureIntelligenceEngine
 from avc.intelligence.outcomes import OutcomeStore
+from avc.intelligence.predictions import (
+    ActualOutcomeStore,
+    PredictionStore,
+    calibration_report,
+)
+from avc.portfolio import AllocationPolicy, allocation_context_text
 from avc.llm import LocalLLMUnavailable, MockLLMClient, build_free_llm_pool
 from avc.llm_benchmark import run_llm_benchmark
 from avc.locking import SprintProcessLock
@@ -500,9 +506,23 @@ def main(argv: Optional[List[str]] = None) -> int:
             OutcomeStore(state_store.state_dir).load_all(),
             state_store.load_ledger(),
         )
+        predictions, prediction_errors = PredictionStore(
+            state_store.state_dir).load_all_with_errors()
+        calibration = calibration_report(
+            predictions,
+            ActualOutcomeStore(state_store.state_dir).load_all(),
+            min_samples=int(getattr(settings, "calibration_min_samples", 5)))
         payload = {
             "intelligence": intel_summary,
             "agent_scorecards": scorecards.model_dump(mode="json"),
+            "predictions": {
+                "stored": len(predictions),
+                "integrity_errors": prediction_errors,
+            },
+            "calibration": calibration,
+            "portfolio_allocation": allocation_context_text(
+                state_store.load_ventures(), state_store.load_opportunities(),
+                AllocationPolicy.from_settings(settings)),
         }
         if args.json:
             print(json.dumps(payload, indent=2))
@@ -513,6 +533,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"calibrator_fitted={intel_summary['calibrator_fitted']}"
             )
             print(f"Agent Scorecards: sprints_analyzed={scorecards.sprints_analyzed}, self_graded={scorecards.self_graded}")
+            print(f"Calibration: pairs={calibration['pairs']}, excluded={calibration['excluded']}")
+            print(payload["portfolio_allocation"])
         return 0
 
     if args.command == "autonomy":

@@ -614,6 +614,10 @@ _INFRA_REASON_MARKERS = (
     "providerresponseerror",
     "timeout",
     "timed out",
+    # Batch 7: allocation/prediction parks are policy/infra, not demand
+    # evidence; they must never expire an opportunity.
+    "portfolio allocation",
+    "prediction recording failed",
 )
 
 

@@ -56,6 +56,20 @@ from avc.intelligence.experiments import (
     stop_experiment,
 )
 from avc.contracts import commercial_evidence_gaps, commercial_gap_context
+from avc.intelligence.predictions import (
+    ActualOutcomeStore,
+    PredictionStore,
+    calibration_context_text,
+    calibration_report,
+    derive_actual_outcome,
+    prediction_from_gate,
+)
+from avc.portfolio import (
+    AllocationPolicy,
+    allocation_context_text,
+    bucket_for,
+    evaluate_allocation,
+)
 from avc.funnel import (
     PromoPublisher,
     deploy_product_landing_page,
@@ -985,6 +999,15 @@ class BoardroomOrchestrator:
             # never un-pause it once the spec is fixed.
             if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
                 continue
+            job = jobs.get(v.gpu_job_id) if v.gpu_job_id else None
+            gpu_ready = (v.status == VentureStatus.AWAITING_GPU and job is not None
+                         and job.status == GPUJobStatus.COMPLETED)
+            # Prediction park/un-park before selection: a missing prediction
+            # parks + skips (never starves/resumes), a restored one un-parks
+            # back to AWAITING_GPU and is selectable in this same pass.
+            if (v.metadata.get("prediction_blocked_paused") or gpu_ready) \
+                    and self._prediction_gap(v):
+                continue
             if (v.status == VentureStatus.AWAITING_GPU and v.gpu_job_id
                     and not self._approval_gap(v)):
                 job = jobs.get(v.gpu_job_id)
@@ -1307,6 +1330,13 @@ class BoardroomOrchestrator:
                 continue
             if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
                 continue
+            # A prediction-parked venture is also AWAITING_HUMAN but is not
+            # "ready after owner input": park/skip it (owner request filed)
+            # unless the prediction was restored, which un-parks it here.
+            if (v.metadata.get("prediction_blocked_paused")
+                    or v.status == VentureStatus.AWAITING_HUMAN) \
+                    and self._prediction_gap(v):
+                continue
             if v.status == VentureStatus.AWAITING_HUMAN and not self._approval_gap(v) and not self._qa_approval_gap(v):
                 if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
                     return v
@@ -1326,6 +1356,13 @@ class BoardroomOrchestrator:
             if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
                 continue
             if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
+                continue
+            # Prediction-missing candidates park + skip instead of being
+            # resumed every sprint; restored predictions un-park to
+            # BUILDING/QA_REVIEW and are selectable in this same pass.
+            if (v.metadata.get("prediction_blocked_paused")
+                    or v.status in (VentureStatus.BUILDING, VentureStatus.QA_REVIEW)) \
+                    and self._prediction_gap(v):
                 continue
             if v.status not in (VentureStatus.BUILDING, VentureStatus.QA_REVIEW):
                 continue  # incl. un-pause restoring e.g. awaiting_gpu; its finder owns it
@@ -1386,6 +1423,9 @@ class BoardroomOrchestrator:
         artifact exists, then validate -> QA -> publish. A SpecGateBlocked
         build pauses the venture immediately (same as the launch path)
         instead of orphaning it for reselection every sprint."""
+        if gap := self._prediction_gap(venture):
+            return (f"Refused to resume {venture.title}: {gap} "
+                    "(parked awaiting owner fix).")
         if not self._has_built_artifacts(venture):
             try:
                 venture = self._call_plugin_build(plugin, venture, playbook_text)
@@ -1418,39 +1458,208 @@ class BoardroomOrchestrator:
                 continue
             if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
                 continue
+            # Parked check BEFORE the phase filter (a park can strand the
+            # venture in SPEC); candidate check after it parks + skips a
+            # prediction-missing BUILDING venture instead of starving every
+            # sprint on a refused advance. Restored = un-parked + selectable.
+            if v.metadata.get("prediction_blocked_paused") and self._prediction_gap(v):
+                continue
             if v.phase not in (
                 VenturePhase.BUILD_CORE,
                 VenturePhase.BUILD_POLISH,
                 VenturePhase.LAUNCH_PAGE,
             ):
                 continue
+            if v.status == VentureStatus.BUILDING and self._prediction_gap(v):
+                continue
             if v.status == VentureStatus.BUILDING and not self._approval_gap(v):
                 return v
         return None
 
-    @staticmethod
-    def _compute_moonshot_ratio_note(ventures: List[VentureRecord]) -> str:
-        recent = ventures[-10:]
-        if not recent:
-            return (
-                "Recent moonshot ratio is 0% (0/0), below the ~30% wildcard_experiment target. "
-                "Consider a bold wildcard_experiment moonshot alongside core revenue bets."
-            )
-        wildcard_count = sum(
-            1 for v in recent if v.venture_type == VentureType.WILDCARD_EXPERIMENT
+    def _allocation_policy(self) -> AllocationPolicy:
+        return AllocationPolicy.from_settings(self.settings)
+
+    def _calibration_report(self) -> Dict[str, Any]:
+        predictions, _errors = PredictionStore(
+            self.state_store.state_dir).load_all_with_errors()
+        outcomes = ActualOutcomeStore(self.state_store.state_dir).load_all()
+        return calibration_report(
+            predictions, outcomes,
+            min_samples=int(getattr(self.settings, "calibration_min_samples", 5)))
+
+    def _learning_context(self) -> str:
+        """Batch 7: decay/derive playbook lessons from real outcomes and
+        return the calibration signal for CEO/research ranking. Deterministic
+        AVC text (counts/status only); a failure here never blocks a sprint."""
+        try:
+            predictions, integrity_errors = PredictionStore(
+                self.state_store.state_dir).load_all_with_errors()
+            outcomes = ActualOutcomeStore(self.state_store.state_dir).load_all()
+            report = calibration_report(
+                predictions, outcomes,
+                min_samples=int(getattr(self.settings, "calibration_min_samples", 5)))
+            # Derive BEFORE decay: a lesson first derived from an old outcome
+            # carries that outcome's observed_at as last_supported_at, so the
+            # decay pass right after marks it stale in the same sprint.
+            # (Decay-first + a now-stamp on re-derive meant lessons derived
+            # from old outcomes stayed active forever.)
+            self.playbook.derive_lessons_from_outcomes(predictions, outcomes, report)
+            self.playbook.apply_lesson_decay(
+                stale_days=int(getattr(self.settings,
+                                       "playbook_lesson_stale_days", 90)))
+            text = calibration_context_text(report)
+            # Integrity failures are surfaced, never silently dropped: a
+            # tampered/unreadable prediction excluded from learning must be
+            # visible in the same context that reports calibration.
+            if integrity_errors:
+                logger.warning("Prediction store integrity errors: %s",
+                               "; ".join(integrity_errors))
+                text += ("\n- prediction store integrity errors "
+                         f"({len(integrity_errors)} record(s) excluded): "
+                         + "; ".join(integrity_errors[:3]))
+            # Calibrated stats (only where the sample earned a mean) ride
+            # along; small samples stay ranges-only in the base text.
+            overall = (report.get("overall") or {}).get("metrics") or {}
+            for metric in ("conversion_rate", "revenue_cents", "traffic"):
+                summary = overall.get(metric) or {}
+                if summary.get("status") == "ok":
+                    text += (f"\n- {metric} calibrated: n={summary.get('n')} "
+                             f"mean_predicted={summary.get('mean_predicted')} "
+                             f"mean_actual={summary.get('mean_actual')} "
+                             f"actual_to_predicted_ratio="
+                             f"{summary.get('actual_to_predicted_ratio')}")
+            return text
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Outcome learning context failed (continuing): %s", exc)
+            return ""
+
+    def _prediction_gap(self, venture: VentureRecord) -> str:
+        """Batch 7: a venture created under the prediction requirement whose
+        stored prediction is missing/unreadable may not build, resume or
+        publish (fail closed). The gap is real parking, not just a refusal
+        string: the venture is parked AWAITING_HUMAN (prediction_blocked_
+        paused, excluded from every finder so it cannot starve the sprint)
+        with a deduped owner request. Finders call this before their status
+        filter, so restoring the prediction record un-parks the venture back
+        to its pre-park status in the same finder pass. Legacy ventures
+        (created before Batch 7, no prediction_required flag) are labelled
+        legacy_no_prediction and proceed — never backfilled or backdated,
+        and excluded from calibration — so they cannot starve."""
+        flag = venture.metadata.get("prediction_required")
+        if flag is None or flag is False:
+            # Only an explicit bool False / absent flag is legacy; a corrupted
+            # non-bool value (0, "false", ...) fails closed as required.
+            if venture.metadata.get("prediction_blocked_paused"):
+                self._unpark_prediction(venture, status="legacy_no_prediction")
+            elif venture.metadata.get("prediction_status") != "recorded":
+                venture.metadata.setdefault(
+                    "prediction_status", "legacy_no_prediction")
+            return ""
+        try:
+            stored = PredictionStore(
+                self.state_store.state_dir).for_venture(venture.venture_id)
+        except Exception as exc:  # noqa: BLE001 - integrity failure = fail closed
+            gap = f"stored prediction unreadable ({exc}); refusing to build"
+            self._park_prediction_missing(venture, gap)
+            return gap
+        if stored is None:
+            gap = ("no stored pre-build prediction for this venture; parked "
+                   "until the prediction record is restored (predictions are "
+                   "never reconstructed after the fact)")
+            self._park_prediction_missing(venture, gap)
+            return gap
+        if venture.metadata.get("prediction_blocked_paused"):
+            self._unpark_prediction(venture, status="recorded")
+        return ""
+
+    def _park_prediction_missing(self, venture: VentureRecord, gap: str) -> None:
+        """Park a prediction-missing venture AWAITING_HUMAN + owner request.
+
+        Idempotent while parked (pre-park status is preserved, no repeat
+        alert; an owner decline leaves it parked without re-asking), and
+        self-healing if a crash left it parked with no request on file.
+        Terminal ventures are refused by the caller but never un-published/
+        un-killed into the park."""
+        if venture.status in (VentureStatus.PUBLISHED, VentureStatus.KILLED):
+            return
+        already_parked = bool(venture.metadata.get("prediction_blocked_paused"))
+        if not already_parked:
+            venture.metadata["prediction_blocked_prev_status"] = venture.status.value
+            venture.qa_feedback = f"Prediction missing: {gap}"
+        venture.status = VentureStatus.AWAITING_HUMAN
+        venture.metadata["prediction_blocked_paused"] = True
+        venture.metadata["prediction_blocked_reason"] = gap
+        venture.metadata["prediction_status"] = "missing_parked"
+        venture.updated_at = utc_now()
+        self.state_store.upsert_venture(venture)
+        dedupe_key = f"prediction_blocked:{venture.venture_id}"
+        if already_parked and any(
+                r.dedupe_key == dedupe_key
+                for r in self.state_store.load_human_requests()):
+            return  # owner already asked (open, resolved or declined)
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=dedupe_key,
+            category=HumanRequestCategory.OTHER,
+            title=f"Prediction missing: {venture.title} (parked)",
+            why_needed=("The venture is parked (awaiting_human, excluded from "
+                        "sprint selection) because its stored pre-build "
+                        f"prediction is missing/unreadable: {gap}"[:700]),
+            instructions=("Restore the original prediction record "
+                          "(state/predictions.json) for this venture, then "
+                          "resolve this request. AVC un-parks automatically "
+                          "once a valid stored prediction is present; "
+                          "resolving without restoring it leaves it parked, "
+                          "and predictions are never reconstructed after "
+                          "the fact. Decline to leave it parked."),
+            venture_id=venture.venture_id,
+            metadata={"prediction_blocked_reason": gap},
         )
-        ratio = wildcard_count / len(recent)
-        pct = round(ratio * 100)
-        if ratio < 0.30:
-            return (
-                f"Recent moonshot ratio is {pct}% ({wildcard_count}/{len(recent)}), "
-                "below the ~30% wildcard_experiment target. Prioritize a bold, unconventional "
-                "wildcard_experiment moonshot this sprint."
-            )
-        return (
-            f"Recent moonshot ratio is {pct}% ({wildcard_count}/{len(recent)}), "
-            "meeting the ~30% wildcard_experiment target. Balance core revenue bets with creative experiments."
-        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+
+    def _unpark_prediction(self, venture: VentureRecord, *, status: str) -> None:
+        """Un-park once the prediction is restored (or the owner policy no
+        longer requires one): restore the pre-park status so a finder can
+        select the venture again, and auto-resolve the owner request."""
+        reason = venture.metadata.pop("prediction_blocked_reason", "")
+        venture.metadata.pop("prediction_blocked_paused", None)
+        prev = venture.metadata.pop("prediction_blocked_prev_status", None)
+        venture.metadata["prediction_status"] = status
+        if venture.status == VentureStatus.AWAITING_HUMAN:
+            try:
+                restored = VentureStatus(prev) if prev else None
+            except ValueError:
+                restored = None
+            if restored is None or restored in (
+                    VentureStatus.PUBLISHED, VentureStatus.KILLED):
+                restored = (VentureStatus.BUILDING
+                            if venture.venture_type in (
+                                VentureType.DIGITAL_PRODUCT,
+                                VentureType.WILDCARD_EXPERIMENT)
+                            else VentureStatus.QA_REVIEW)
+            venture.status = restored
+            if (venture.phase == VenturePhase.SPEC
+                    and venture.status == VentureStatus.BUILDING
+                    and venture.venture_type in (
+                        VentureType.DIGITAL_PRODUCT,
+                        VentureType.WILDCARD_EXPERIMENT)):
+                venture.phase = VenturePhase.BUILD_CORE
+        venture.qa_feedback = f"Prediction restored; un-parked (was: {reason})"
+        venture.updated_at = utc_now()
+        self.state_store.upsert_venture(venture)
+        dedupe_key = f"prediction_blocked:{venture.venture_id}"
+        requests = self.state_store.load_human_requests()
+        changed = False
+        for req in requests:
+            if req.dedupe_key == dedupe_key and req.status == HumanRequestStatus.OPEN:
+                req.status = HumanRequestStatus.RESOLVED
+                req.human_reply = "Stored prediction restored; venture un-parked."
+                req.resolved_at = utc_now()
+                changed = True
+        if changed:
+            self.state_store.save_human_requests(requests)
+        logger.info("Prediction-parked venture %s un-parked: prediction present",
+                    venture.venture_id)
 
     def _auto_resolve_secret_request(self, venture_type: VentureType) -> None:
         dedupe_key = f"missing_secrets:{venture_type.value}"
@@ -2002,7 +2211,11 @@ class BoardroomOrchestrator:
         venture: VentureRecord,
         sprint: Optional[SprintMeeting] = None,
     ) -> str:
-        # every action route publishes through here: demand approval and a QA approval of this exact product
+        # every action route publishes through here: stored pre-build
+        # prediction, demand approval and a QA approval of this exact product
+        if gap := self._prediction_gap(venture):
+            return (f"Refused to publish {venture.title}: {gap} "
+                    "(parked awaiting owner fix).")
         if gap := self._approval_gap(venture):
             return f"Refused to publish {venture.title}: {gap}."
         if gap := self._spec_gate_gap(venture):
@@ -2134,10 +2347,20 @@ class BoardroomOrchestrator:
             opp = OpportunityRecord(
                 opportunity_id=f"opp_{uuid.uuid4().hex[:8]}", title=title, venture_type=vtype, thesis=thesis
             )
-        opp.postponements.append(
-            {"at": utc_now().isoformat(), "sprint_id": sprint.sprint_id if sprint else "", "reason": reason,
-             "infra": is_infra_postponement(reason)}
-        )
+        # No duplicate postponement: re-queueing under the identical
+        # allocation park (infra, never counts toward expiry) is the same
+        # park repeated, not a new postponement. Demand reasons still append
+        # every sprint — that counting is what expires stale opportunities.
+        appended_postponement = not (
+            "portfolio allocation" in reason
+            and opp.postponements
+            and isinstance(opp.postponements[-1], dict)
+            and opp.postponements[-1].get("reason") == reason)
+        if appended_postponement:
+            opp.postponements.append(
+                {"at": utc_now().isoformat(), "sprint_id": sprint.sprint_id if sprint else "", "reason": reason,
+                 "infra": is_infra_postponement(reason)}
+            )
         if evidence:
             if getattr(self.settings, "gate_bank_evidence", True):
                 banked = banked_qualified_quotes(opp.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
@@ -2171,6 +2394,27 @@ class BoardroomOrchestrator:
             opp.status = transition["recommended_opportunity_status"]
         elif counted >= max_postponements:
             opp.status = "expired"  # stop re-researching; the record and its reasons stay
+        elif probe and probe.get("eligible") and self._allocation_policy().enabled and sum(
+                1 for o in opps if o.status == "probing"
+                and o.opportunity_id != opp.opportunity_id) >= (
+                self._allocation_policy().max_probing):
+            # Batch 7 allocation: probe cap reached; park as postponed (the
+            # probe evidence is kept and it re-enters when a slot frees).
+            # Gated on the allocation policy being enabled: an owner who
+            # disabled allocation must not still be probe-capped. One
+            # queueing = one postponement: fold the cap into the entry just
+            # appended instead of appending a duplicate second entry (the
+            # merged reason is an infra/policy park, so it does not count
+            # toward demand expiry while waiting for a probe slot).
+            opp.status = "postponed"
+            merged_reason = f"{reason}; portfolio allocation: probing cap reached"
+            if (appended_postponement and len(opp.postponements) >= 2
+                    and isinstance(opp.postponements[-2], dict)
+                    and opp.postponements[-2].get("reason") == merged_reason):
+                opp.postponements.pop()  # identical park already recorded
+            elif appended_postponement and opp.postponements:
+                opp.postponements[-1]["reason"] = merged_reason
+                opp.postponements[-1]["infra"] = True
         elif probe and probe.get("eligible"):
             opp.status = "probing"
         else:
@@ -2638,6 +2882,7 @@ class BoardroomOrchestrator:
         before_ventures = {v.venture_id: (v.status, v.phase) for v in ventures}
         before_opps = len(self.state_store.load_opportunities())
         self.playbook.bootstrap_from_ventures(ventures)
+        learning_context = self._learning_context()
         saturated_niches = self.playbook.detect_saturated_niches(ventures)
         # stored lessons are model text (QA feedback, kill reasons, deep-think output): prompts get a fenced copy
         playbook_text = fence_untrusted("company playbook lessons", self.playbook.format_for_prompt())
@@ -2829,7 +3074,16 @@ class BoardroomOrchestrator:
                         logger.warning("Live market scraper failed (continuing): %s", exc)
                         market_signals_text = ""
 
-                moonshot_ratio_note = self._compute_moonshot_ratio_note(ventures)
+                allocation_context = allocation_context_text(
+                    ventures, self.state_store.load_opportunities(),
+                    self._allocation_policy())
+                sprint.research_sources["portfolio_allocation"] = (
+                    allocation_context.splitlines()[2] if len(
+                        allocation_context.splitlines()) > 2 else "")
+                if learning_context:
+                    sprint.research_sources["calibration"] = (
+                        learning_context.splitlines()[1]
+                        if len(learning_context.splitlines()) > 1 else "")
                 research_spec_notes, _ = self._run_stage_specialists(
                     SpecialtyStage.RESEARCH,
                     f"Portfolio: {portfolio_summary}\nSignals:\n{market_signals_text}",  # the researcher's records too
@@ -2862,7 +3116,8 @@ class BoardroomOrchestrator:
                     use_search=self.settings.use_search_grounding,
                     market_signals_text=combined_signals,
                     playbook_text=playbook_text,
-                    moonshot_ratio_note=moonshot_ratio_note,
+                    allocation_context=allocation_context,
+                    learning_context=learning_context,
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
                     max_evidence_chars=evidence_budget,
@@ -2877,7 +3132,8 @@ class BoardroomOrchestrator:
                             use_search=self.settings.use_search_grounding,
                             market_signals_text=signals,
                             playbook_text=playbook_text,
-                            moonshot_ratio_note=moonshot_ratio_note,
+                            allocation_context=allocation_context,
+                    learning_context=learning_context,
                             evidence=research,
                             max_evidence_chars=evidence_budget,
                             commercial_gap_context=gap_context,
@@ -2917,8 +3173,9 @@ class BoardroomOrchestrator:
                     "qa_rejected ventures take no slot):\n"
                     f"{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}\n"
                     f"{fence_untrusted('specialist roster', self.scaler.format_for_prompt(company_config))}\n"
-                    f"Moonshot Portfolio Ratio: {moonshot_ratio_note}\n"
-                    f"Treasury: {treasury_summary}\n"
+                    f"{allocation_context}\n"
+                    + (f"{learning_context}\n" if learning_context else "")
+                    + f"Treasury: {treasury_summary}\n"
                     f"Owner Requests History:\n{fence_untrusted('owner request titles (model-written)', human_reqs_summary)}\n"
                     f"Owner Replies (written by the company owner; follow them): {owner_replies}\n"
                     f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
@@ -3124,18 +3381,38 @@ class BoardroomOrchestrator:
         return sprint
 
     def _record_venture_outcomes_snapshot(self) -> None:
-        """Persist lifecycle VentureOutcomeRecord snapshots (strictly tagged simulated in dry-run)."""
+        """Persist actual outcomes (Batch 7) + legacy lifecycle snapshots.
+
+        Actuals are derived from funnel events/revenue ledger (unknown stays
+        None, simulated excluded from calibration); the legacy record copies
+        predicted_* ONLY from a stored pre-build prediction, never rebuilt."""
         try:
             from avc.intelligence.outcomes import OutcomeStore
 
             store = OutcomeStore(self.state_store.state_dir)
+            actual_store = ActualOutcomeStore(self.state_store.state_dir)
+            predictions, _errors = PredictionStore(
+                self.state_store.state_dir).load_all_with_errors()
+            pred_by_venture = {p.venture_id: p for p in predictions if p.venture_id}
+            try:
+                funnel_events = FunnelEventStore(
+                    self.state_store.state_dir).load_all()
+            except Exception:  # noqa: BLE001
+                funnel_events = []
             ventures = self.state_store.load_ventures()
             ledger = self.state_store.load_ledger()
             for venture in ventures:
+                prediction = pred_by_venture.get(venture.venture_id)
+                actual = derive_actual_outcome(
+                    venture, funnel_events=funnel_events, ledger=ledger,
+                    prediction=prediction, dry_run=self.settings.dry_run)
+                actual_store.append(actual)
                 rec = OutcomeStore.record_from_venture(
                     venture,
                     ledger=ledger,
                     dry_run=self.settings.dry_run,
+                    prediction=prediction,
+                    actual=actual,
                 )
                 store.upsert(rec)
         except Exception as exc:  # noqa: BLE001
@@ -4284,6 +4561,8 @@ class BoardroomOrchestrator:
             else:
                 if gap := self._approval_gap(venture):
                     return f"Refused to advance {venture.venture_id}: {gap}."
+                if gap := self._prediction_gap(venture):
+                    return f"Refused to advance {venture.venture_id}: {gap}."
                 if venture.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(venture):
                     return (f"Refused to advance {venture.venture_id}: spec-blocked and paused "
                             "for owner/spec fix (spec unchanged).")
@@ -4318,6 +4597,8 @@ class BoardroomOrchestrator:
             if not venture:
                 return f"Target venture {decision.target_venture_id} not found to iterate."
             if gap := self._approval_gap(venture):
+                return f"Refused to iterate {venture.venture_id}: {gap}."
+            if gap := self._prediction_gap(venture):
                 return f"Refused to iterate {venture.venture_id}: {gap}."
             if venture.status != VentureStatus.QA_REJECTED:
                 # allowlist: building -> advance_venture, awaiting_gpu -> resume_gpu_venture, awaiting_human -> the
@@ -4361,6 +4642,8 @@ class BoardroomOrchestrator:
             if not venture:
                 return f"GPU venture {decision.target_venture_id} not found."
             if gap := self._approval_gap(venture):
+                return f"Refused to resume {venture.venture_id}: {gap}."
+            if gap := self._prediction_gap(venture):
                 return f"Refused to resume {venture.venture_id}: {gap}."
             if venture.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(venture):
                 return (f"Refused to resume {venture.venture_id}: spec-blocked and paused "
@@ -4456,8 +4739,68 @@ class BoardroomOrchestrator:
                     f"Postponed launch of '{title}': {gap}. Queued as {opp.opportunity_id} "
                     f"(postponement {counted}/{max_postponements}).{probe_note}"
                 )
+            # Batch 7 (§13.1/13.5): allocation is enforced and the pre-build
+            # prediction is recorded immutably BEFORE the venture exists.
+            # A cap violation parks the opportunity with a reason; a missing/
+            # failed prediction recording fails closed (unless the owner
+            # disabled AVC_PREDICTION_REQUIRED, an explicit policy change).
+            venture_id = f"ven_{uuid.uuid4().hex[:8]}"
+            commercial = evidence.get("commercial") or {}
+            evidence_level = str(commercial.get("highest_level") or "none")
+            bucket = bucket_for(
+                venture_type=vtype.value, evidence_level=evidence_level,
+                probe_validated=probe_satisfied)
+            prediction = prediction_from_gate(
+                venture_id=venture_id, title=title, venture_type=vtype.value,
+                price_cents=decision.price_cents, evidence=evidence,
+                segment=(brief.target_audience if brief is not None else None),
+                allocation_bucket=bucket,
+                opportunity_id=(existing.opportunity_id if existing else None),
+                is_simulated=self.settings.dry_run)
+            # Channel diversity caps explicit distribution only. Never pass
+            # prediction.expected_channel: it is derived from the scraper/
+            # evidence source the pain quotes came from, not a distribution
+            # commitment, and hard-capping on it blocked launches for merely
+            # sharing an evidence source. No explicit channel is known at
+            # launch unless the gate evidence carries one.
+            explicit_channel = evidence.get("distribution_channel")
+            explicit_channel = (explicit_channel.strip()
+                                if isinstance(explicit_channel, str)
+                                and explicit_channel.strip() else None)
+            allocation = evaluate_allocation(
+                venture_type=vtype.value, evidence_level=evidence_level,
+                channel=explicit_channel,
+                expected_cost_cents=prediction.expected_cost_cents,
+                expected_build_hours=prediction.expected_build_hours,
+                probe_validated=probe_satisfied,
+                ventures=self.state_store.load_ventures(),
+                opportunities=self.state_store.load_opportunities(),
+                policy=self._allocation_policy())
+            if not allocation.allowed:
+                reason = ("portfolio allocation blocked launch: "
+                          + "; ".join(allocation.reasons))
+                opp = self._queue_opportunity(
+                    title, vtype, decision.thesis or decision.rationale,
+                    reason, evidence, sprint)
+                return (f"Parked launch of '{title}': {reason}. Queued as "
+                        f"{opp.opportunity_id}; it re-enters when the "
+                        "portfolio window/caps allow (other buckets remain open).")
+            stored_prediction = None
+            try:
+                stored_prediction = PredictionStore(
+                    self.state_store.state_dir).append(prediction)
+            except Exception as exc:  # noqa: BLE001
+                if getattr(self.settings, "prediction_required", True):
+                    reason = (f"prediction recording failed ({exc}); launch "
+                              "parked fail-closed, no venture created")
+                    opp = self._queue_opportunity(
+                        title, vtype, decision.thesis or decision.rationale,
+                        reason, evidence, sprint)
+                    return f"Parked launch of '{title}': {reason}. Queued as {opp.opportunity_id}."
+                logger.warning("Prediction recording failed, owner policy "
+                               "allows proceeding without one: %s", exc)
             venture = VentureRecord(
-                venture_id=f"ven_{uuid.uuid4().hex[:8]}",
+                venture_id=venture_id,
                 title=title,
                 venture_type=vtype,
                 phase=VenturePhase.SPEC,
@@ -4467,6 +4810,28 @@ class BoardroomOrchestrator:
             )
             venture.metadata["demand_evidence"] = evidence
             venture.metadata["demand_approval"] = demand_approval_record(venture.venture_id, evidence)
+            venture.metadata["allocation_bucket"] = bucket
+            venture.metadata["allocation"] = {
+                "bucket": bucket, "shares_after": allocation.shares_after,
+                "window_size": allocation.window_size,
+                "distribution_channel": explicit_channel}
+            if explicit_channel:
+                venture.metadata["distribution_channel"] = explicit_channel
+            if stored_prediction is not None:
+                venture.metadata["prediction_required"] = True
+                venture.metadata["prediction_status"] = "recorded"
+                venture.metadata["prediction"] = {
+                    "prediction_id": stored_prediction.prediction_id,
+                    "content_hash": stored_prediction.content_hash,
+                    "recorded_at": (stored_prediction.recorded_at.isoformat()
+                                    if stored_prediction.recorded_at else None),
+                    "evidence_level": stored_prediction.evidence_level,
+                    "expected_segment": stored_prediction.expected_segment,
+                    "expected_channel": stored_prediction.expected_channel,
+                    "allocation_bucket": bucket,
+                }
+            else:
+                venture.metadata["prediction_status"] = "missing_owner_policy"
             self.state_store.upsert_venture(venture)
             self._mark_opportunity_launched(venture)
 

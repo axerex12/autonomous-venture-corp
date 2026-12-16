@@ -259,9 +259,19 @@ class FunnelEvent(BaseModel):
 
 
 class PredictionOutcome(BaseModel):
-    """Predictions recorded before building; actuals later. Missing = None."""
+    """Predictions recorded before building; actuals later. Missing = None.
+
+    Batch 7: the production record is intelligence.predictions.PredictionRecord
+    + ActualOutcomeRecord (immutable append-only store); this contract remains
+    the compact interchange shape and now carries segment/channel/basis."""
     venture_id: Optional[str] = None
     opportunity_id: Optional[str] = None
+    prediction_id: Optional[str] = None
+    expected_segment: Optional[str] = None
+    expected_channel: Optional[str] = None
+    evidence_level: Optional[str] = None
+    evidence_basis: List[str] = Field(default_factory=list)
+    uncertainty: Optional[str] = None
     predicted_viability: Optional[float] = None
     predicted_demand: Optional[float] = None
     predicted_conversion: Optional[float] = None
@@ -278,7 +288,10 @@ class PredictionOutcome(BaseModel):
     purchases: Optional[int] = None
     gross_revenue_cents: Optional[int] = None
     refunds_cents: Optional[int] = None
+    refunds_count: Optional[int] = None
     operating_costs_cents: Optional[int] = None
+    support_tickets: Optional[int] = None
+    failure_stage: Optional[str] = None
 
     def calibration_pair(self, predicted: str, actual: str) -> Optional[tuple]:
         """(predicted, actual) only when BOTH exist; otherwise not trainable."""

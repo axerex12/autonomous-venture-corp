@@ -159,6 +159,8 @@ class OutcomeStore:
         *,
         ledger: Sequence[LedgerEntry] = (),
         dry_run: bool = True,
+        prediction: Any = None,
+        actual: Any = None,
     ) -> VentureOutcomeRecord:
         """Build a VentureOutcomeRecord snapshot from a VentureRecord and matching ledger entries."""
         meta = venture.metadata if isinstance(venture.metadata, dict) else {}
@@ -197,10 +199,18 @@ class OutcomeStore:
         qa_failures = 1 if venture.status == VentureStatus.QA_REJECTED else 0
         published_live = (not is_sim) and (venture.status == VentureStatus.PUBLISHED)
 
-        raw_visits = meta.get("visits")
+        # Batch 7 metadata-mismatch fix: traction writes visits_30d (Batch 6),
+        # not the never-written meta["visits"]; derived actuals win when known.
+        traction = meta.get("traction") if isinstance(meta.get("traction"), dict) else {}
+        raw_visits = traction.get("visits_30d", meta.get("visits"))
         visits = int(raw_visits) if isinstance(raw_visits, int) and raw_visits >= 0 else None
         raw_sales = meta.get("sales_count")
         sales_count = int(raw_sales) if isinstance(raw_sales, int) and raw_sales >= 0 else 0
+        if actual is not None:
+            if actual.traffic is not None:
+                visits = int(actual.traffic)
+            if actual.purchases is not None:
+                sales_count = int(actual.purchases)
 
         return VentureOutcomeRecord(
             venture_id=venture.venture_id,
@@ -212,6 +222,24 @@ class OutcomeStore:
             research_sources=sources,
             demand_signals_count=len(pain_quotes) if isinstance(pain_quotes, list) else 0,
             competitors_verified_count=len(competitors) if isinstance(competitors, list) else 0,
+            # Batch 7: predicted_* copied ONLY from the stored pre-build
+            # prediction (never reconstructed from results); absent = None,
+            # so the record can never become a calibration training pair.
+            predicted_demand_score=None,
+            predicted_viability_score=(
+                prediction.predicted_viability if prediction is not None else None),
+            predicted_conversion_rate=(
+                prediction.expected_conversion_rate if prediction is not None else None),
+            predicted_revenue_cents=(
+                int(prediction.expected_revenue_cents_30d)
+                if prediction is not None
+                and prediction.expected_revenue_cents_30d is not None else None),
+            estimated_build_cost_cents=(
+                prediction.expected_cost_cents if prediction is not None else None),
+            estimated_build_minutes=(
+                prediction.expected_build_hours * 60.0
+                if prediction is not None
+                and prediction.expected_build_hours is not None else None),
             price_cents=int(venture.price_cents or 0),
             spec_summary=venture.thesis[:300],
             qa_passes=qa_passes,
@@ -219,7 +247,13 @@ class OutcomeStore:
             qa_score=venture.qa_score,
             published_live=published_live,
             visits=visits,
+            checkout_starts=(int(actual.checkout_starts)
+                             if actual is not None
+                             and actual.checkout_starts is not None else None),
             sales_count=sales_count,
+            refunds_count=(int(actual.refunds_count)
+                           if actual is not None
+                           and actual.refunds_count is not None else 0),
             revenue_cents=rev_cents,
             expenses_cents=exp_cents,
         )

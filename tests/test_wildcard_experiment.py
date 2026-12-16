@@ -155,7 +155,7 @@ def test_wildcard_experiment_self_healing_qa_repair_loop(tmp_path: Path) -> None
     assert (state_store.docs_dir / "experiments" / v.venture_id / "app" / "index.html").is_file()
 
 
-def test_creative_independence_prompts_and_moonshot_ratio_injection(tmp_path: Path) -> None:
+def test_creative_independence_prompts_and_allocation_context_injection(tmp_path: Path) -> None:
     researcher_prompt = ROLE_INSTRUCTIONS[AgentRole.RESEARCHER].lower()
     assert "lemon squeezy" not in researcher_prompt
     assert "demand evidence" in researcher_prompt
@@ -165,7 +165,9 @@ def test_creative_independence_prompts_and_moonshot_ratio_injection(tmp_path: Pa
     assert "copyright" in researcher_prompt
 
     ceo_prompt = ROLE_INSTRUCTIONS[AgentRole.CEO].lower()
-    assert "30%" in ceo_prompt
+    # Batch 7: no moonshot prompt hint/target; allocation is code-enforced.
+    assert "moonshot" not in ceo_prompt and "30%" not in ceo_prompt
+    assert "portfolio allocation" in ceo_prompt
     assert "request_human_help" in ceo_prompt
     assert "stale" in ceo_prompt or "saturated" in ceo_prompt
     assert "$0" in ceo_prompt
@@ -174,7 +176,7 @@ def test_creative_independence_prompts_and_moonshot_ratio_injection(tmp_path: Pa
     llm = _PromptCapturingMockLLM(preferred_venture_type="wildcard_experiment")
     orchestrator, state_store = _make_orchestrator(tmp_path, llm=llm, multi_sprint_mode=False)
 
-    # Seed 4 digital_product ventures so wildcard ratio is 0/4 (< 30%)
+    # Seed 4 digital_product ventures; allocation state goes to the researcher
     for i in range(4):
         state_store.upsert_venture(
             VentureRecord(
@@ -189,6 +191,6 @@ def test_creative_independence_prompts_and_moonshot_ratio_injection(tmp_path: Pa
     orchestrator.run_sprint()
     assert llm.grounded_prompts
     captured = llm.grounded_prompts[0]
-    assert "30%" in captured
-    assert "wildcard_experiment" in captured
-    assert "0% (0/4)" in captured
+    assert "moonshot" not in captured.lower()
+    assert "Portfolio allocation (enforced in code at launch" in captured
+    assert "wildcard" in captured

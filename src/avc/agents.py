@@ -516,8 +516,9 @@ ROLE_INSTRUCTIONS = {
         "them better or cheaper (digital_product, short_video, ecosystem_pack such as Chrome extensions, "
         "Obsidian plugins, n8n workflow bundles, MCP servers, or CLI tools, micro_saas on Cloudflare Workers/VPS, "
         "or wildcard_experiment). Never propose something a "
-        "free top Google result already does. Never repeat stale or saturated niches. Keep moonshot bets "
-        "to the portfolio ratio you are given. Solve obstacles yourself first (new code, scrapers, or wildcard experiments) "
+        "free top Google result already does. Never repeat stale or saturated niches. Portfolio allocation "
+        "(exploit/explore/wildcard caps) is enforced in code at launch; rank candidates by demand evidence + "
+        "competition gap + distribution channel. Solve obstacles yourself first (new code, scrapers, or wildcard experiments) "
         "before asking the owner. Strict guardrails: $0 starting budget, 100% legal/non-scam/ToS-compliant, "
         "and zero copyright infringement."
     ),
@@ -525,7 +526,8 @@ ROLE_INSTRUCTIONS = {
         "You are CEO of Autonomous Venture Corp. Maximize long-term net profit with a strict $0 starting "
         "treasury floor. Pursue creative, high-upside ventures across digital_product, ecosystem_pack "
         "(Chrome/Obsidian plugins, n8n workflow packs, MCP servers, CLI tools), micro_saas (Cloudflare Workers/VPS), "
-        "short_video, and unconventional wildcard_experiment moonshots (~30% portfolio target). Explicitly ban repeating "
+        "short_video, and unconventional wildcard_experiment bets within the code-enforced portfolio allocation "
+        "caps (exploit/explore/wildcard); a launch that would breach a cap is parked with a reason. Explicitly ban repeating "
         "stale or saturated niches. Keep discussions concise and ship high-quality ventures. "
         "SOLVE FIRST, ASK ONLY WHEN TRULY IMPOSSIBLE: always attempt to solve obstacles autonomously first "
         "(via code repair, wildcard_experiment, action='self_improve' to write new Python tools/plugins in "
@@ -625,7 +627,8 @@ class ResearcherAgent:
         use_search: bool = False,
         market_signals_text: str = "",
         playbook_text: str = "",
-        moonshot_ratio_note: str = "",
+        allocation_context: str = "",
+        learning_context: str = "",
         evidence: Optional[LiveMarketDigest] = None,
         postponed_opportunities: str = "",
         evidence_max_items: int = 24,
@@ -657,8 +660,10 @@ class ResearcherAgent:
             f"Current Portfolio:\n{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}",
             f"Treasury: {treasury_summary}",
         ]
-        if moonshot_ratio_note:
-            prompt_parts.append(f"Moonshot Portfolio Guidance: {moonshot_ratio_note}")
+        if allocation_context:  # AVC's enforced policy state, not a hint
+            prompt_parts.append(allocation_context)
+        if learning_context:  # calibration + outcome lessons: signal, not guarantee
+            prompt_parts.append(learning_context)
         if market_signals_text:
             prompt_parts.append(
                 f"Live Market Signals:\n{fence_untrusted('market signals, queued opportunities and notes', market_signals_text)}"
