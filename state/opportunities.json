@@ -4,7 +4,7 @@
     "title": "Obsidian Single-Line List Control",
     "venture_type": "ecosystem_pack",
     "thesis": "Obsidian 1.15 Smart Lists broke keyboard-only Move Line Up and Move Line Down workflows by forcing subtree moves and pulling items across blank-line task groups (verified by 6 users on forum.obsidian.md/t/121647). We will ship an open-source core plugin that restores single-line list movement and indentation commands, paired with a $9 one-time Pro Pack license for advanced list refactoring commands.",
-    "status": "postponed",
+    "status": "probing",
     "postponements": [
       {
         "at": "2026-12-14T20:55:07.130765+00:00",
@@ -20,11 +20,119 @@
         "at": "2026-12-15T18:16:36.281816+00:00",
         "sprint_id": "sprint_20261215_180141_e958",
         "reason": "same-problem check unavailable (ReadTimeout)"
+      },
+      {
+        "at": "2026-12-16T13:22:52.087910+00:00",
+        "sprint_id": "sprint_20261216_131435_cf66",
+        "reason": "needs 2+ distinct sources by distinct authors stating the same specific problem, has 0",
+        "infra": false
       }
     ],
     "evidence": {
       "verified": {
+        "pain_quotes": [],
+        "competitors": []
+      },
+      "unverified": {
         "pain_quotes": [
+          {
+            "source_id": "hn-50806197",
+            "sentence_id": "hn-50806197#s1",
+            "why_unmet_need": "Diagnosed with ADHD and mild depression, seeking treatment.",
+            "demand_type": "unresolved_problem",
+            "author": "protocolture",
+            "reason": "cited sentence is quoted from someone else (starts with '>')"
+          },
+          {
+            "source_id": "hn-50808947",
+            "sentence_id": "hn-50808947#s4",
+            "quote": "Yes, it is relatively hard to find, meet with, and afford appropriate mental health professionals.",
+            "field": "summary",
+            "start": 341,
+            "end": 439,
+            "url": "https://news.ycombinator.com/item?id=50808947",
+            "title": "",
+            "author": "ufocia",
+            "domain": "news.ycombinator.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "need_claim_unverified": "Hard to find, meet with, and afford appropriate mental health professionals.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "hn-50808947",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "people_or_users_in_general",
+              "specificity": "general_criticism",
+              "kind": "general_opinion",
+              "experience_evidence": "",
+              "actor": "people seeking mental health care",
+              "task": "find and afford mental health care",
+              "obstacle": "high costs and difficulty finding suitable professionals",
+              "desired_outcome": "access affordable and appropriate mental health care easily"
+            },
+            "reason": "source qualification: does not say its author has the problem (people_or_users_in_general)"
+          },
+          {
+            "source_id": "hn-50806331",
+            "sentence_id": "hn-50806331#s3",
+            "quote": "I think often though about how my lifelong mild to moderate struggles with my mental health would have been so very much worse if I were mid-career or earlier.",
+            "field": "summary",
+            "start": 176,
+            "end": 335,
+            "url": "https://news.ycombinator.com/item?id=50806331",
+            "title": "",
+            "author": "stephenhumphrey",
+            "domain": "news.ycombinator.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "need_claim_unverified": "Lifelong mild to moderate mental health struggles, concerns about worsening if unchanged.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "hn-50806331",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "feeling_or_mood_only",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "my lifelong mild to moderate struggles with my mental health",
+              "actor": "the author",
+              "task": "manage mental health throughout a career",
+              "obstacle": "lifelong mental health struggles",
+              "desired_outcome": "maintain good mental health"
+            },
+            "reason": "source qualification: names no concrete thing its author cannot get done (feeling_or_mood_only)"
+          },
+          {
+            "source_id": "hn-50806373",
+            "sentence_id": "hn-50806373#s2",
+            "quote": "I also struggle with depression (diagnosed) since decades and I'd guess I also have AD(H)D but in my country it's hard to get tested when you're in your 30s.",
+            "field": "summary",
+            "start": 42,
+            "end": 199,
+            "url": "https://news.ycombinator.com/item?id=50806373",
+            "title": "",
+            "author": "sevenzero",
+            "domain": "news.ycombinator.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "need_claim_unverified": "Struggling with depression for decades.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "hn-50806373",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "I also struggle with depression (diagnosed) since decades",
+              "actor": "the author",
+              "task": "get tested for ADHD as an adult",
+              "obstacle": "medical testing for ADHD is difficult to access for adults in their country",
+              "desired_outcome": "get tested and properly diagnosed for ADHD"
+            },
+            "reason": "cross-source problem check: no shared problem named"
+          },
           {
             "source_id": "hn-50348613",
             "sentence_id": "hn-50348613#s4",
@@ -52,7 +160,9 @@
               "task": "remove the AI watermark from a Claude-generated image",
               "obstacle": "cannot remove the watermark with the tools tried without the output differing from the original image",
               "desired_outcome": "a watermark-free image that matches the original"
-            }
+            },
+            "banked": true,
+            "reason": "cross-source problem check: no shared problem named"
           },
           {
             "source_id": "src-be0c2f3585",
@@ -81,7 +191,9 @@
               "task": "Move a checklist item into another blank-line-separated task group",
               "obstacle": "Cannot move the item correctly without pulling another item up and misplacing the blank line, unless they disable Smart Lists and lose needed checklist continuation",
               "desired_outcome": "Move checklist items between groups while preserving blank-line boundaries and keeping checklist continuation on Enter"
-            }
+            },
+            "banked": true,
+            "reason": "cross-source problem check: no shared problem named"
           },
           {
             "source_id": "src-f463c84a53",
@@ -110,59 +222,291 @@
               "task": "Editing Markdown notes and moving individual lines in Obsidian",
               "obstacle": "The changed Smart Lists behavior makes basic line movement difficult, forcing the author to fight the editor",
               "desired_outcome": "Edit notes and move lines smoothly, with a setting to restore the original Move Line Up/Down behavior"
-            }
-          }
-        ],
-        "competitors": []
-      },
-      "unverified": {
-        "pain_quotes": [
-          {
-            "source_id": "hn-50805617",
-            "sentence_id": "hn-50805617#s4",
-            "quote": "I had a few offers early on, maintenance jobs in Java and PHP paying around 30k\u20ac a year, barely enough to pay rent and eat.",
-            "field": "summary",
-            "start": 426,
-            "end": 549,
-            "url": "https://news.ycombinator.com/item?id=50805617",
-            "title": "Tell HN: Ten years ago I asked HN for help",
-            "author": "throwAwayXYZ69",
-            "domain": "news.ycombinator.com",
-            "source": "pain_search",
-            "synthetic": false,
-            "need_claim_unverified": "The author cannot find affordable way to track their tax information and income status.",
-            "demand_type_unverified": "unresolved_problem",
-            "qualification": {
-              "source_id": "hn-50805617",
-              "built_or_offers_evidence": "",
-              "solved_evidence": "things had gotten better: a job, my own tiny place",
-              "affected": "the_author",
-              "specificity": "concrete_task_blocked",
-              "kind": "already_solved",
-              "experience_evidence": "",
-              "actor": "the author, as a new graduate",
-              "task": "secure a first software job that covers basic living costs",
-              "obstacle": "the available maintenance jobs paid barely enough for rent and food",
-              "desired_outcome": "a job with pay sufficient to live on"
             },
-            "reason": "source qualification: is not its author's own open problem (already_solved)"
+            "banked": true,
+            "reason": "cross-source problem check: no shared problem named"
           }
         ],
         "competitors": []
       },
       "assumptions": {
-        "differentiator": "Provides real-time IRS data aggregation and tax profile tracking via simple API for non-technical users, cheaper and more focused than full tax prep software.",
+        "differentiator": "Our platform offers local therapist matching, AI triage to recommend suitable specialties, sliding\u2011scale pricing with a free 30\u2011day trial, integrated scheduling, secure health\u2011record storage, community reviews, and outcome tracking for transparency.",
         "claimed_competitor_prices": {
-          "IRS2Go": "Free",
-          "TurboTax": "Starting at $60/year",
-          "FreeTaxUSA": "Starting at $15/year"
+          "BetterHelp": "$59.99 / month",
+          "Talkspace": "$65 / month"
         }
+      },
+      "problem_match": {
+        "records_shown": {
+          "hn-50806373#s2": {
+            "title": "",
+            "quote": "I also struggle with depression (diagnosed) since decades and I'd guess I also have AD(H)D but in my country it's hard to get tested when you're in your 30s.",
+            "context": "Thats a neat story, I'm glad you made it! I also struggle with depression (diagnosed) since decades and I'd guess I also have AD(H)D but in my country it's hard to get tested when you're in your 30s. I finished job training in 2024 and jumped into a startup which in hindsight probably was a big mistake. Having 0 mentors I'm responsible for a mobile App, our backend, multiple webshops that are powered by mentioned backend and services that our core backend communicates with (standalone app for Google Wallet and Apple Wallet integration) and on site support. I feel overworked, we give too much of our work to Claude, our app is broken and every attempt of mine to fix things gets blocked by my boss (because apparently, fixing things does not have priority). I want to quit, but I wont find a n"
+          },
+          "hn-50348613#s4": {
+            "title": "Ask HN: Any tool to remove AI Watermark from image?",
+            "quote": "I want to remove that watermark.",
+            "context": "I have created few AI images using Claude. The image is perfectly created. But at the bottom there is a watermark image of AI that keeps coming up. I want to remove that watermark. I already tried using ChatGPT, Canva, Adobe, Gemini but still the output doesn't match the original one generated by claude. Anyone knows of any free tools which can be used to do this ? (I don't want to sign up and create an account to access this tool)"
+          },
+          "src-be0c2f3585#s1": {
+            "title": "",
+            "quote": "### Use case or problem In my workflow, I keep checklist tasks in groups separated by a blank line, for example: ``` * [ ] Read * [ ] Work| <- cursor is here * [ ] Study 1.",
+            "context": "### Use case or problem In my workflow, I keep checklist tasks in groups separated by a blank line, for example: ``` * [ ] Read * [ ] Work| <- cursor is here * [ ] Study 1. pom * [ ] Study 2. pom * [ ] Drink water ``` New behavior appears since Obsidian 1.15, with the setting `Editor` > `Smart lists` enabled. When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place: ``` * [ ] Read * [ ] Study 1. pom * [ ] Work * [ ] Study 2. pom * [ ] Drink water ``` I expected this instead, with the blank line staying between the groups: ``` * [ ] Read * [ ] Work * [ ] Study 1. pom * [ ] Study 2. pom * [ ] Drink w"
+          },
+          "src-f463c84a53#s1": {
+            "title": "",
+            "quote": "This new behavior introduced by **Smart Lists** has been causing me so much frustration when editing Markdown files in Obsidian.",
+            "context": "This new behavior introduced by **Smart Lists** has been causing me so much frustration when editing Markdown files in Obsidian. It's gotten to the point where this seemingly small change is adding to my personal problems and making me even more upset about things in my life. I just want to edit my notes without having to fight the editor over something as basic as moving a single line. I sincerely hope the developers provide a separate setting to restore the original **Move Line Up/Down** behavior."
+          }
+        },
+        "orders": [
+          [
+            "hn-50806373#s2",
+            "hn-50348613#s4",
+            "src-be0c2f3585#s1",
+            "src-f463c84a53#s1"
+          ],
+          [
+            "src-f463c84a53#s1",
+            "src-be0c2f3585#s1",
+            "hn-50348613#s4",
+            "hn-50806373#s2"
+          ]
+        ],
+        "judgements_unverified": [
+          {
+            "authors": [
+              {
+                "sentence_id": "hn-50806373#s2",
+                "evidence": "hard to get tested",
+                "actor": "the author (a person in their 30s with diagnosed depression)",
+                "task": "to get tested for ADHD",
+                "desired_outcome": "receive an ADHD assessment/diagnosis",
+                "obstacle": "lack of accessible testing services in their country for adults in their 30s",
+                "manifestation": "they cannot obtain an ADHD test despite suspecting they have it"
+              },
+              {
+                "sentence_id": "hn-50348613#s4",
+                "evidence": "remove that watermark",
+                "actor": "the author (image creator)",
+                "task": "to remove the AI watermark from an image",
+                "desired_outcome": "an image without the watermark that matches the original quality",
+                "obstacle": "no free tool that can remove the watermark without degrading the image or requiring sign\u2011up",
+                "manifestation": "they are unable to find a suitable tool to strip the watermark"
+              },
+              {
+                "sentence_id": "src-be0c2f3585#s1",
+                "evidence": "blank line staying between groups",
+                "actor": "the author (Obsidian user)",
+                "task": "to move a checklist line down while keeping blank lines separating groups",
+                "desired_outcome": "the blank line remains between groups after the move",
+                "obstacle": "the Smart Lists feature reorders lines and moves adjacent items incorrectly",
+                "manifestation": "when using Move line down, the blank line ends up in the wrong place and groups are merged"
+              },
+              {
+                "sentence_id": "src-f463c84a53#s1",
+                "evidence": "causing me so much frustration when editing Markdown files",
+                "actor": "the author (Obsidian user)",
+                "task": "to edit notes (move lines) without the editor interfering",
+                "desired_outcome": "smooth editing with the original Move Line behavior restored",
+                "obstacle": "the new Smart Lists behavior changes how lines move",
+                "manifestation": "they experience frustration because moving a single line also moves other content"
+              }
+            ],
+            "manifestation_differences": "One author struggles to obtain mental\u2011health testing, another cannot find a tool to strip an AI watermark, and two authors are blocked by Obsidian's Smart Lists feature when trying to move checklist lines correctly.",
+            "differences_explanation": "The mental\u2011health testing need and the watermark\u2011removal need are unrelated to the Obsidian editing issue; they involve different tasks, outcomes, and obstacles. The two Obsidian users share a similar task and outcome, but because the overall set includes distinct problems, the authors are not all pursuing the same need.",
+            "same_task": "no",
+            "same_desired_outcome": "no",
+            "same_obstacle": "no",
+            "relation": "different_problem",
+            "shared_problem": "",
+            "authors_with_shared_need": []
+          },
+          {
+            "authors": [
+              {
+                "sentence_id": "src-f463c84a53#s1",
+                "evidence": "causing me so much frustration when editing Markdown files",
+                "actor": "Obsidian user",
+                "task": "edit Markdown files / move lines in notes",
+                "desired_outcome": "edit notes without fighting the editor and keep the original Move Line Up/Down behavior",
+                "obstacle": "new Smart Lists behavior changes how line moving works",
+                "manifestation": "frustration and inability to move a single line as before"
+              },
+              {
+                "sentence_id": "src-be0c2f3585#s1",
+                "evidence": "keep checklist tasks in groups",
+                "actor": "Obsidian user",
+                "task": "move checklist tasks between groups while preserving blank lines",
+                "desired_outcome": "move a line down without altering the blank\u2011line placement, keeping groups separated",
+                "obstacle": "Smart Lists feature alters the Move line down command",
+                "manifestation": "blank line moves to the wrong place and tasks shift into the wrong group"
+              },
+              {
+                "sentence_id": "hn-50348613#s4",
+                "evidence": "I want to remove that watermark",
+                "actor": "image creator",
+                "task": "remove the watermark from an AI\u2011generated image",
+                "desired_outcome": "have an image without the watermark that matches the original quality",
+                "obstacle": "the watermark persists despite using various tools",
+                "manifestation": "watermark remains on the image after attempts with ChatGPT, Canva, Adobe, Gemini"
+              },
+              {
+                "sentence_id": "hn-50806373#s2",
+                "evidence": "I also struggle with depression (diagnosed)",
+                "actor": "software engineer (author)",
+                "task": "obtain testing/diagnosis for ADHD and manage long\u2011term depression",
+                "desired_outcome": "be tested for ADHD and receive appropriate support or relief",
+                "obstacle": "hard to get tested in their country, overwork, lack of mentors",
+                "manifestation": "decades\u2011long depression, feeling overworked, difficulty quitting the job"
+              }
+            ],
+            "manifestation_differences": "Two authors are blocked by Obsidian's Smart Lists feature affecting line movement, one is blocked by a persistent image watermark, and another is blocked by limited mental\u2011health testing and workplace overload.",
+            "differences_explanation": "The first two share the same task (editing/moving lines) and want the original behavior restored, while the third wants a watermark removed and the fourth seeks mental\u2011health diagnosis and support. Different mechanisms and goals mean they do not share the same unmet need.",
+            "same_task": "no",
+            "same_desired_outcome": "no",
+            "same_obstacle": "no",
+            "relation": "different_problem",
+            "shared_problem": "",
+            "authors_with_shared_need": []
+          }
+        ]
+      },
+      "banked_pain_quotes": [
+        {
+          "source_id": "hn-50348613",
+          "sentence_id": "hn-50348613#s4",
+          "quote": "I want to remove that watermark.",
+          "field": "summary",
+          "start": 148,
+          "end": 180,
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "author": "zerodollar",
+          "domain": "news.ycombinator.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "need_claim_unverified": "The author cannot remove AI watermarks from images and wants a free tool to do so.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "hn-50348613",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "I want to remove that watermark.",
+            "actor": "the author",
+            "task": "remove the AI watermark from a Claude-generated image",
+            "obstacle": "cannot remove the watermark with the tools tried without the output differing from the original image",
+            "desired_outcome": "a watermark-free image that matches the original"
+          }
+        },
+        {
+          "source_id": "src-be0c2f3585",
+          "sentence_id": "src-be0c2f3585#s1",
+          "quote": "### Use case or problem In my workflow, I keep checklist tasks in groups separated by a blank line, for example: ``` * [ ] Read * [ ] Work| <- cursor is here * [ ] Study 1.",
+          "field": "summary",
+          "start": 0,
+          "end": 172,
+          "url": "https://forum.obsidian.md/t/121647/10",
+          "title": "",
+          "author": "gleam",
+          "domain": "forum.obsidian.md",
+          "source": "pain_search",
+          "synthetic": false,
+          "need_claim_unverified": "The author has workflow problems with checklist tasks in Obsidian and cannot move list items flexibly.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-be0c2f3585",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "In my workflow, I keep checklist tasks in groups separated by a blank line",
+            "actor": "The author, an Obsidian user",
+            "task": "Move a checklist item into another blank-line-separated task group",
+            "obstacle": "Cannot move the item correctly without pulling another item up and misplacing the blank line, unless they disable Smart Lists and lose needed checklist continuation",
+            "desired_outcome": "Move checklist items between groups while preserving blank-line boundaries and keeping checklist continuation on Enter"
+          }
+        },
+        {
+          "source_id": "src-f463c84a53",
+          "sentence_id": "src-f463c84a53#s1",
+          "quote": "This new behavior introduced by **Smart Lists** has been causing me so much frustration when editing Markdown files in Obsidian.",
+          "field": "summary",
+          "start": 0,
+          "end": 128,
+          "url": "https://forum.obsidian.md/t/121647/6",
+          "title": "",
+          "author": "cfgnunes",
+          "domain": "forum.obsidian.md",
+          "source": "pain_search",
+          "synthetic": false,
+          "need_claim_unverified": "The author is frustrated with Obsidian's Smart Lists behavior when editing Markdown and wants a separate setting to restore original Move Line behavior.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-f463c84a53",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "has been causing me so much frustration when editing Markdown files in Obsidian",
+            "actor": "The author",
+            "task": "Editing Markdown notes and moving individual lines in Obsidian",
+            "obstacle": "The changed Smart Lists behavior makes basic line movement difficult, forcing the author to fight the editor",
+            "desired_outcome": "Edit notes and move lines smoothly, with a setting to restore the original Move Line Up/Down behavior"
+          }
+        },
+        {
+          "source_id": "hn-50806373",
+          "sentence_id": "hn-50806373#s2",
+          "quote": "I also struggle with depression (diagnosed) since decades and I'd guess I also have AD(H)D but in my country it's hard to get tested when you're in your 30s.",
+          "field": "summary",
+          "start": 42,
+          "end": 199,
+          "url": "https://news.ycombinator.com/item?id=50806373",
+          "title": "",
+          "author": "sevenzero",
+          "domain": "news.ycombinator.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "need_claim_unverified": "Struggling with depression for decades.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "hn-50806373",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "I also struggle with depression (diagnosed) since decades",
+            "actor": "the author",
+            "task": "get tested for ADHD as an adult",
+            "obstacle": "medical testing for ADHD is difficult to access for adults in their country",
+            "desired_outcome": "get tested and properly diagnosed for ADHD"
+          },
+          "reason": "cross-source problem check: no shared problem named"
+        }
+      ],
+      "probe": {
+        "eligible": true,
+        "stage": "validation_landing_page",
+        "qualified_sources": 4,
+        "verbatim_sources": 0,
+        "min_qualified_sources": 1,
+        "waitlist_target": 5,
+        "same_problem": "disagreed_recorded_not_fatal",
+        "competitor_required": false,
+        "reason": "4 qualified distinct-author source(s), 0 verbatim"
       }
     },
     "venture_id": null,
     "outcome": "",
     "created_at": "2026-12-14T20:55:07.130758Z",
-    "updated_at": "2026-12-15T18:16:36.281856Z"
+    "updated_at": "2026-12-16T13:22:52.088147Z"
   },
   {
     "opportunity_id": "opp_ae6e7484",
