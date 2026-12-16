@@ -494,6 +494,8 @@ class CompetitorClaim(BaseModel):
     name: str
     url: str = Field(default="", description="The competitor's own pricing or product page.")
     claimed_price: str = ""
+    job_terms: List[str] = Field(default_factory=list, description="Words naming the job/capability the paid plan must cover; verifier checks them near the price.")
+    relation: str = Field(default="unknown", description="direct | adjacent | free_substitute | manual_workaround | unknown (model claim, verified separately).")
 
 
 class WatchEntry(BaseModel):

@@ -55,6 +55,8 @@ class StateStore:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
             for attempt in range(5):
                 try:
                     os.replace(tmp_name, path)
@@ -240,6 +242,42 @@ class StateStore:
         except json.JSONDecodeError:
             return []
         return data if isinstance(data, list) else []
+
+    def merge_external_evidence(self, new_entries: List[Any]) -> Dict[str, int]:
+        """Idempotent, concurrency-safe merge into the external-evidence inbox.
+
+        Locked read-modify-write + atomic replace: concurrent Muse/sprint updates
+        cannot silently overwrite each other, re-imports add nothing, and a failed
+        merge leaves the previous valid file intact. Returns added/duplicates/total."""
+        from avc.contracts import evidence_from_external_entry
+        from avc.locking import SprintProcessLock
+        lock = SprintProcessLock(self.state_dir, lock_filename=".external_evidence.lock")
+        if not lock.acquire(blocking=True):
+            raise RuntimeError("external evidence lock unavailable")
+        try:
+            existing = self.load_external_evidence()
+            seen = set()
+            for entry in existing:
+                if isinstance(entry, dict):
+                    seen.add(evidence_from_external_entry(entry).evidence_id)
+            added = duplicates = 0
+            merged = list(existing)
+            for entry in new_entries:
+                if not isinstance(entry, dict):
+                    continue
+                eid = evidence_from_external_entry(entry).evidence_id
+                if eid in seen:
+                    duplicates += 1
+                    continue
+                seen.add(eid)
+                merged.append(entry)
+                added += 1
+            if added:
+                self._atomic_write_text(
+                    self.external_evidence_path, json.dumps(merged, indent=2) + "\n")
+            return {"added": added, "duplicates": duplicates, "total": len(merged)}
+        finally:
+            lock.release()
 
     # --- Persistent provider health ---
     # Under state_dir like the corpus/funnel, so dry-run isolation covers it. A missing/corrupt

@@ -856,7 +856,8 @@ def rebuild_seo_sitemap(
         f"{base_url}/products/",
         f"{base_url}/experiments/",
     ]
-    for sub, folder in (("products", docs_dir / "products"), ("experiments", docs_dir / "experiments")):
+    for sub, folder in (("products", docs_dir / "products"), ("experiments", docs_dir / "experiments"),
+                        ("probes", docs_dir / "probes")):
         if folder.exists():
             for entry in sorted(folder.iterdir()):
                 if entry.is_dir() and (entry / "index.html").is_file():
