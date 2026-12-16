@@ -74,6 +74,20 @@ class Settings(BaseSettings):
     max_debate_rounds: int = Field(default=1, ge=1, le=5, validation_alias="AVC_MAX_DEBATE_ROUNDS")
     max_active_ventures: int = Field(default=3, ge=1, validation_alias="AVC_MAX_ACTIVE_VENTURES")
     qa_min_score: int = Field(default=75, ge=0, le=100, validation_alias="AVC_QA_MIN_SCORE")
+    # Demand-gate loosening (2026-12-16): a cheap probe tier below the strict build gate, evidence
+    # banked across sprints, and infra failures that never expire an opportunity. The probe tier only
+    # marks an opportunity "probing" (validation landing page stage); it never builds or charges.
+    probe_gate_enabled: bool = Field(default=True, validation_alias="AVC_PROBE_GATE_ENABLED")
+    probe_min_qualified_sources: int = Field(default=1, ge=1, validation_alias="AVC_PROBE_MIN_QUALIFIED_SOURCES")
+    probe_waitlist_target: int = Field(default=5, ge=1, validation_alias="AVC_PROBE_WAITLIST_TARGET")
+    gate_bank_evidence: bool = Field(default=True, validation_alias="AVC_GATE_BANK_EVIDENCE")
+    gate_infra_failures_count: bool = Field(default=False, validation_alias="AVC_GATE_INFRA_FAILURES_COUNT")
+    # Advisory when set false: a verified competitor is recorded as confidence, but its absence no
+    # longer postpones a launch. Default stays true (pre-loosening behaviour): stored approvals treat
+    # a missing verified competitor as corrupted evidence, so flipping the default is a policy change
+    # the owner should make explicitly via AVC_GATE_COMPETITOR_REQUIRED=false.
+    gate_competitor_required: bool = Field(default=True, validation_alias="AVC_GATE_COMPETITOR_REQUIRED")
+    gate_max_demand_postponements: int = Field(default=5, ge=1, validation_alias="AVC_GATE_MAX_DEMAND_POSTPONEMENTS")
     max_repair_passes: int = Field(default=2, ge=0, le=5, validation_alias="AVC_MAX_REPAIR_PASSES")
     multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")

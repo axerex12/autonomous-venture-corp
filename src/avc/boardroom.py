@@ -146,10 +146,14 @@ from avc.orchestration.demand_gate import (
     _same_problem_reasons,
     _stored_records,
     _words,
+    banked_qualified_quotes,
     concrete_capabilities,
     demand_approval_gap,
     demand_approval_record,
+    demand_postponement_count,
+    is_infra_postponement,
     match_key,
+    probe_evaluation,
     product_fit_gap,
     source_eligibility_gap,
     verify_demand_evidence,
@@ -877,7 +881,8 @@ class BoardroomOrchestrator:
         """Why this stored venture may not be built, resumed or published ('' = its approval verifies).
         Ventures without one (legacy, corrupted, never gated) are skipped by the finders and refused below."""
         return demand_approval_gap(venture, allow_synthetic=isinstance(self.llm, MockLLMClient),
-                                   owner_match_review=self._owner_match_review)
+                                   owner_match_review=self._owner_match_review,
+                                   competitor_required=getattr(self.settings, "gate_competitor_required", True))
 
     def _owner_match_review(self, key: str) -> Optional[Dict[str, Any]]:
         """The owner's answer (avc resolve/decline or Telegram /resolve, /decline) to the same-problem request for
@@ -1445,27 +1450,55 @@ class BoardroomOrchestrator:
         reason: str,
         evidence: Optional[Dict[str, Any]],
         sprint: Optional[SprintMeeting],
+        probe: Optional[Dict[str, Any]] = None,
     ) -> OpportunityRecord:
-        """Save or update a postponed opportunity; near-identical titles are the same opportunity."""
+        """Save or update a postponed opportunity; near-identical titles are the same opportunity.
+
+        Qualified evidence banks across sprints (merged into evidence["banked_pain_quotes"]), infra
+        postponements are recorded but do not count toward expiry unless configured to, and a
+        probe-eligible opportunity is marked "probing" (validation landing page stage) instead of
+        plain "postponed" — it still may not build or charge until the build gate passes."""
         opps = self.state_store.load_opportunities()
-        opp = find_duplicate_venture(title, [o for o in opps if o.status == "postponed"])
+        opp = find_duplicate_venture(title, [o for o in opps if o.status in ("postponed", "probing")])
         if opp is None:
             opp = OpportunityRecord(
                 opportunity_id=f"opp_{uuid.uuid4().hex[:8]}", title=title, venture_type=vtype, thesis=thesis
             )
         opp.postponements.append(
-            {"at": utc_now().isoformat(), "sprint_id": sprint.sprint_id if sprint else "", "reason": reason}
+            {"at": utc_now().isoformat(), "sprint_id": sprint.sprint_id if sprint else "", "reason": reason,
+             "infra": is_infra_postponement(reason)}
         )
         if evidence:
+            if getattr(self.settings, "gate_bank_evidence", True):
+                banked = banked_qualified_quotes(opp.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
+                banked += banked_qualified_quotes(evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
+                # dedupe by sentence, keeping the first (oldest banked) copy
+                seen: set[str] = set()
+                merged = []
+                for quote in banked:
+                    if quote["sentence_id"] not in seen:
+                        seen.add(quote["sentence_id"])
+                        merged.append(quote)
+                if merged:
+                    evidence = {**evidence, "banked_pain_quotes": merged}
+            if probe is not None:
+                evidence = {**evidence, "probe": probe}
             opp.evidence = evidence
-        if len(opp.postponements) >= MAX_POSTPONEMENTS:
+        max_postponements = getattr(self.settings, "gate_max_demand_postponements", MAX_POSTPONEMENTS)
+        counted = demand_postponement_count(
+            opp.postponements, count_infra=getattr(self.settings, "gate_infra_failures_count", False))
+        if counted >= max_postponements:
             opp.status = "expired"  # stop re-researching; the record and its reasons stay
+        elif probe and probe.get("eligible"):
+            opp.status = "probing"
+        else:
+            opp.status = "postponed"
         opp.updated_at = utc_now()
         self.state_store.upsert_opportunity(opp)
         return opp
 
     def _mark_opportunity_launched(self, venture: VentureRecord) -> None:
-        opps = [o for o in self.state_store.load_opportunities() if o.status == "postponed"]
+        opps = [o for o in self.state_store.load_opportunities() if o.status in ("postponed", "probing")]
         opp = find_duplicate_venture(venture.title, opps)
         if opp:
             opp.status, opp.venture_id, opp.updated_at = "launched", venture.venture_id, utc_now()
@@ -1478,11 +1511,13 @@ class BoardroomOrchestrator:
                 self.state_store.upsert_opportunity(opp)
 
     def _queued_opportunities_text(self) -> str:
-        opps = [o for o in self.state_store.load_opportunities() if o.status == "postponed"][-3:]
+        opps = [o for o in self.state_store.load_opportunities() if o.status in ("postponed", "probing")][-3:]
         if not opps:
             return ""
         lines = [
-            f"- {o.title} ({o.venture_type.value}); last postponed because: {o.postponements[-1]['reason']}"
+            f"- {o.title} ({o.venture_type.value})"
+            + (" [probing: passed the probe gate, validation landing page stage]" if o.status == "probing" else "")
+            + f"; last postponed because: {o.postponements[-1]['reason']}"
             for o in opps
         ]
         # the instruction is AVC's; titles (model-written) and reasons (may quote model text) are data
@@ -2829,6 +2864,16 @@ class BoardroomOrchestrator:
                 return f"Skipped launch of '{title}': duplicate of {duplicate.venture_id} ('{duplicate.title}')."
             # every venture type passes the demand gate (short_video was exempt before Stage 7G)
             opportunity = f"{title}: {decision.thesis or decision.rationale}"
+            # Banked qualified quotes from this opportunity's earlier sprints count toward the build
+            # gate, so evidence accumulates instead of being re-derived every sprint.
+            banked = []
+            if getattr(self.settings, "gate_bank_evidence", True):
+                existing = find_duplicate_venture(
+                    title, [o for o in self.state_store.load_opportunities()
+                            if o.status in ("postponed", "probing")])
+                if existing is not None:
+                    banked = banked_qualified_quotes(
+                        existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
             evidence, gap = verify_demand_evidence(
                 brief, research, self.competitor_verifier.verify,
                 judge_problem=lambda quotes: judge_shared_problem(self.llm, quotes),
@@ -2838,15 +2883,36 @@ class BoardroomOrchestrator:
                 product_capabilities=decision.product_capabilities,
                 owner_match_review=self._owner_match_review,
                 allow_synthetic=isinstance(self.llm, MockLLMClient),
+                competitor_required=getattr(self.settings, "gate_competitor_required", True),
+                banked_quotes=banked,
+                qualify_below_build_minimum=getattr(self.settings, "probe_gate_enabled", False),
             )
             if (evidence.get("problem_match") or {}).get("owner_review", {}).get("status") == "pending":
                 self._request_match_review(title, evidence)
             if gap:
-                # postponed, not rejected: missing evidence is not proof nobody wants it
-                opp = self._queue_opportunity(title, vtype, decision.thesis or decision.rationale, gap, evidence, sprint)
+                # postponed, not rejected: missing evidence is not proof nobody wants it. The probe
+                # gate may still pass it to the validation-landing-page stage (never a build/charge).
+                probe = None
+                if getattr(self.settings, "probe_gate_enabled", False):
+                    probe = probe_evaluation(
+                        evidence,
+                        min_qualified_sources=getattr(self.settings, "probe_min_qualified_sources", 1),
+                        waitlist_target=getattr(self.settings, "probe_waitlist_target", 5),
+                        allow_synthetic=isinstance(self.llm, MockLLMClient),
+                    )
+                opp = self._queue_opportunity(
+                    title, vtype, decision.thesis or decision.rationale, gap, evidence, sprint, probe=probe)
+                counted = demand_postponement_count(
+                    opp.postponements, count_infra=getattr(self.settings, "gate_infra_failures_count", False))
+                max_postponements = getattr(self.settings, "gate_max_demand_postponements", MAX_POSTPONEMENTS)
+                probe_note = (
+                    f" Probe-eligible: validation landing page stage "
+                    f"(waitlist target {probe['waitlist_target']})."
+                    if probe and probe.get("eligible") and opp.status == "probing" else ""
+                )
                 return (
                     f"Postponed launch of '{title}': {gap}. Queued as {opp.opportunity_id} "
-                    f"(postponement {len(opp.postponements)}/{MAX_POSTPONEMENTS})."
+                    f"(postponement {counted}/{max_postponements}).{probe_note}"
                 )
             venture = VentureRecord(
                 venture_id=f"ven_{uuid.uuid4().hex[:8]}",

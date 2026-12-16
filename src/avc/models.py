@@ -510,7 +510,8 @@ class OpportunityRecord(BaseModel):
     title: str
     venture_type: VentureType
     thesis: str = ""
-    status: Literal["postponed", "launched", "expired"] = "postponed"
+    # "probing": passed the loose probe gate (validation landing page stage) but not the build gate yet
+    status: Literal["postponed", "probing", "launched", "expired"] = "postponed"
     postponements: List[Dict[str, Any]] = Field(default_factory=list)  # [{at, sprint_id, reason}]
     evidence: Dict[str, Any] = Field(default_factory=dict)  # latest verified/unverified/assumptions record
     venture_id: Optional[str] = None  # set when it finally launches

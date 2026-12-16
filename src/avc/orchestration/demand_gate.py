@@ -595,6 +595,127 @@ def _fit_context(research: LiveMarketDigest, quote: Dict[str, Any]) -> str:
     return text[max(0, start - FIT_CONTEXT_CHARS): end + FIT_CONTEXT_CHARS]
 
 
+# --- Demand-gate loosening (2026-12-16): probe tier, banked evidence, infra-failure classification ---
+# The build gate below stays strict. These helpers add a cheaper tier under it and stop evidence and
+# opportunities being thrown away by flaky judges: qualified sources bank across sprints, and a timeout
+# is not a demand verdict.
+
+_INFRA_REASON_MARKERS = (
+    "unavailable",  # research/judge/competitor/product-fit unavailable, incl. "(ReadTimeout)" forms
+    "returned invalid output",  # off-schema judge replies are provider failures, not demand evidence
+    "no judge",
+    "readtimeout",
+    "providerresponseerror",
+    "timeout",
+    "timed out",
+)
+
+
+def is_infra_postponement(reason: Any) -> bool:
+    """True when a postponement reason is an infrastructure failure (timeout, provider error, off-schema
+    judge reply, unavailable research) rather than evidence about demand. Such postponements are recorded
+    for the audit but, unless AVC_GATE_INFRA_FAILURES_COUNT is set, never count toward expiry."""
+    text = str(reason or "").casefold()
+    return any(marker in text for marker in _INFRA_REASON_MARKERS)
+
+
+def demand_postponement_count(postponements: Any, *, count_infra: bool = False) -> int:
+    """How many postponements count toward expiry: all of them, or only the demand ones."""
+    rows = postponements if isinstance(postponements, list) else []
+    if count_infra:
+        return len(rows)
+    return sum(1 for row in rows
+               if not is_infra_postponement(row.get("reason") if isinstance(row, dict) else row))
+
+
+def _qualified_quotes_from(quotes: Any, *, allow_synthetic: bool) -> List[Dict[str, Any]]:
+    """The quotes in a stored list whose stored qualification still passes source_eligibility_gap,
+    deduped by sentence, source and author. Anything malformed or synthetic (outside mock runs) drops."""
+    kept: List[Dict[str, Any]] = []
+    seen_sentences: set[str] = set()
+    seen_sources: set[str] = set()
+    seen_authors: set[str] = set()
+    for quote in quotes if isinstance(quotes, list) else []:
+        if not isinstance(quote, dict):
+            continue
+        sentence_id = str(quote.get("sentence_id") or "")
+        source_id = str(quote.get("source_id") or "")
+        author = normalize_author(quote.get("author")) if isinstance(quote.get("author"), str) else ""
+        if not sentence_id or not source_id or not author:
+            continue
+        if quote.get("synthetic") is True and not allow_synthetic:
+            continue
+        if sentence_id in seen_sentences or source_id in seen_sources or author in seen_authors:
+            continue
+        if source_eligibility_gap(quote.get("qualification"), quote):
+            continue
+        seen_sentences.add(sentence_id)
+        seen_sources.add(source_id)
+        seen_authors.add(author)
+        kept.append(quote)
+    return kept
+
+
+def banked_qualified_quotes(evidence: Any, *, allow_synthetic: bool = False) -> List[Dict[str, Any]]:
+    """Qualified pain quotes banked on a stored evidence record: the verified list, quotes a later check
+    moved to unverified (their qualification is still stored), and the explicit banked list. These persist
+    across sprints so one qualified source is never re-rolled away."""
+    if not isinstance(evidence, dict):
+        return []
+    pools: List[Any] = [evidence.get("banked_pain_quotes")]
+    for bucket in ("verified", "unverified"):
+        section = evidence.get(bucket)
+        pools.append(section.get("pain_quotes") if isinstance(section, dict) else None)
+    merged: List[Dict[str, Any]] = []
+    for pool in pools:
+        if isinstance(pool, list):
+            merged.extend(pool)
+    return _qualified_quotes_from(merged, allow_synthetic=allow_synthetic)
+
+
+def probe_evaluation(record: Any, *, min_qualified_sources: int = 1, waitlist_target: int = 5,
+                     allow_synthetic: bool = False) -> Dict[str, Any]:
+    """The probe gate: is this evidence enough for a validation landing page (never a build or a charge)?
+
+    Passes with `min_qualified_sources`+ qualified distinct-author pain quotes, or 2+ verbatim
+    distinct-author quotes even before qualification. No competitor is required, and a same-problem
+    disagreement is recorded in the result instead of failing the probe: the waitlist, not a judge,
+    is the demand test at this tier."""
+    record = record if isinstance(record, dict) else {}
+    qualified = banked_qualified_quotes(record, allow_synthetic=allow_synthetic)
+    verified = (record.get("verified") or {}).get("pain_quotes") if isinstance(record.get("verified"), dict) else []
+    verbatim_authors = {
+        normalize_author(q.get("author")) for q in (verified if isinstance(verified, list) else [])
+        if isinstance(q, dict) and isinstance(q.get("author"), str)
+        and (allow_synthetic or q.get("synthetic") is not True)
+    } - {""}
+    match = record.get("problem_match") if isinstance(record.get("problem_match"), dict) else {}
+    judgements = match.get("judgements_unverified") if isinstance(match, dict) else None
+    relations = [str(j.get("relation") or "") for j in judgements if isinstance(j, dict)] \
+        if isinstance(judgements, list) else []
+    if not relations:
+        same_problem = "not_checked"
+    elif all(r == _SAME_PROBLEM_RELATION for r in relations):
+        same_problem = "agreed"
+    else:
+        same_problem = "disagreed_recorded_not_fatal"
+    eligible = len(qualified) >= max(1, min_qualified_sources) or len(verbatim_authors) >= 2
+    return {
+        "eligible": eligible,
+        "stage": "validation_landing_page" if eligible else "",
+        "qualified_sources": len(qualified),
+        "verbatim_sources": len(verbatim_authors),
+        "min_qualified_sources": max(1, min_qualified_sources),
+        "waitlist_target": waitlist_target,
+        "same_problem": same_problem,
+        "competitor_required": False,
+        "reason": (f"{len(qualified)} qualified distinct-author source(s), {len(verbatim_authors)} verbatim"
+                   if eligible else
+                   f"needs {max(1, min_qualified_sources)}+ qualified or 2+ verbatim distinct-author sources, "
+                   f"has {len(qualified)} qualified / {len(verbatim_authors)} verbatim"),
+    }
+
+
 def verify_demand_evidence(
     brief: Optional[ResearchBrief],
     research: Optional[LiveMarketDigest],
@@ -606,12 +727,23 @@ def verify_demand_evidence(
     product_capabilities: Sequence[str] = (),
     owner_match_review: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
     allow_synthetic: bool = False,
+    competitor_required: bool = True,
+    banked_quotes: Sequence[Dict[str, Any]] = (),
+    qualify_below_build_minimum: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     """(evidence record, reason to postpone or '').
 
     The record separates verified facts (a fetched source backs them) from unverified claims and
     assumptions. Unavailable research or unverifiable claims postpone; they are never read as "no demand".
     allow_synthetic is for offline mock runs only: synthetic records never pass the production gate.
+
+    Loosening options (defaults preserve the pre-2026-12-16 behaviour exactly):
+    - competitor_required=False makes the competitor check advisory: verified competitors are still
+      recorded, but none named/verified no longer postpones.
+    - banked_quotes are qualified quotes banked from earlier sprints; they count toward the
+      2-distinct-author requirement alongside this sprint's freshly qualified quotes.
+    - qualify_below_build_minimum=True runs source qualification even with a single verbatim quote,
+      so the probe gate can judge it (the build gate still needs 2+ qualified distinct authors).
     """
     record: Dict[str, Any] = {
         "verified": {"pain_quotes": [], "competitors": []},
@@ -631,7 +763,8 @@ def verify_demand_evidence(
         brief, research, allow_synthetic=allow_synthetic
     )
     verified_quotes = len(record["verified"]["pain_quotes"])
-    if verified_quotes < 2:
+    banked = _qualified_quotes_from(list(banked_quotes), allow_synthetic=allow_synthetic)
+    if verified_quotes < 2 and not banked and not (qualify_below_build_minimum and verified_quotes >= 1):
         return record, (
             f"needs 2+ pain quotes found verbatim in distinct fetched source records by distinct authors, has {verified_quotes} "
             f"of {len(brief.pain_quotes)} claimed"
@@ -642,7 +775,8 @@ def verify_demand_evidence(
     pending = record["verified"]["pain_quotes"]
     qualified: List[Dict[str, Any]] = []
     for n, quote in enumerate(pending):
-        if len(qualified) + len(pending) - n < 2:  # 2 can no longer qualify: no more calls
+        # 2 can no longer qualify: no more calls (unless banking/probe wants every quote judged)
+        if not banked and not qualify_below_build_minimum and len(qualified) + len(pending) - n < 2:
             record["unverified"]["pain_quotes"].append({**quote, "reason": "source qualification: not reached"})
             continue
         source = research.evidence_sources().get(quote["source_id"])
@@ -663,6 +797,20 @@ def verify_demand_evidence(
             record["unverified"]["pain_quotes"].append({**quote, "reason": f"source qualification: {reason}"})
         else:
             qualified.append(quote)
+    # Banked qualified quotes from earlier sprints count alongside this sprint's: evidence accumulates
+    # instead of being re-derived (and re-rolled) every sprint. Fresh quotes win on any duplicate.
+    if banked:
+        fresh_sentences = {q["sentence_id"] for q in qualified}
+        fresh_sources = {q["source_id"] for q in qualified}
+        fresh_authors = {normalize_author(q.get("author")) for q in qualified} - {""}
+        for quote in banked:
+            if (quote["sentence_id"] in fresh_sentences or quote["source_id"] in fresh_sources
+                    or normalize_author(quote.get("author")) in fresh_authors):
+                continue
+            qualified.append({**quote, "banked": True})
+            fresh_sentences.add(quote["sentence_id"])
+            fresh_sources.add(quote["source_id"])
+            fresh_authors.add(normalize_author(quote.get("author")))
     record["verified"]["pain_quotes"] = qualified
     if len(qualified) < 2 or len({normalize_author(q.get("author")) for q in qualified} - {""}) < 2:
         return record, (f"needs 2+ sources by distinct authors that each state their own open problem, has "
@@ -692,18 +840,33 @@ def verify_demand_evidence(
         return record, "same-problem check returned invalid output (not a judgement)"
     if gap := _apply_problem_match(record, judgements, shown, orders):
         return record, gap
+    # Competitor evidence is confidence, not demand: with competitor_required=False it is recorded
+    # when present (verified or not) but its absence never postpones. A verifier crash is infra either
+    # way; advisory mode records it and moves on instead of burning the sprint.
+    record["competitor_check"] = {"required": competitor_required, "verified": False, "note": ""}
     if not brief.competitors:
-        return record, "no competitor named with its own pricing page"
-    try:
-        checks = verify_competitors(brief.competitors)
-    except Exception as exc:  # noqa: BLE001
-        return record, f"competitor verification unavailable ({type(exc).__name__})"
-    for check in checks:
-        bucket = "verified" if check.status == "verified" else "unverified"
-        record[bucket]["competitors"].append(check.model_dump(mode="json"))
-    if not record["verified"]["competitors"]:
-        statuses = ", ".join(f"{c.name}: {c.status}" for c in checks)
-        return record, f"no competitor's paid offering could be verified ({statuses})"
+        if competitor_required:
+            return record, "no competitor named with its own pricing page"
+        record["competitor_check"]["note"] = "no competitor named; advisory only, not required"
+    else:
+        try:
+            checks = verify_competitors(brief.competitors)
+        except Exception as exc:  # noqa: BLE001
+            if competitor_required:
+                return record, f"competitor verification unavailable ({type(exc).__name__})"
+            checks = []
+            record["competitor_check"]["note"] = (
+                f"competitor verification unavailable ({type(exc).__name__}); advisory only, not required")
+        for check in checks:
+            bucket = "verified" if check.status == "verified" else "unverified"
+            record[bucket]["competitors"].append(check.model_dump(mode="json"))
+        record["competitor_check"]["verified"] = bool(record["verified"]["competitors"])
+        if checks and not record["verified"]["competitors"]:
+            statuses = ", ".join(f"{c.name}: {c.status}" for c in checks)
+            if competitor_required:
+                return record, f"no competitor's paid offering could be verified ({statuses})"
+            record["competitor_check"]["note"] = (
+                f"no competitor's paid offering could be verified ({statuses}); advisory only, not required")
     # product fit, apart from the same-problem check: each counted author against the product's listed capabilities
     capabilities = concrete_capabilities(product_capabilities)
     # proposed capabilities only: nothing here checks that the built product implements them (see README)
@@ -760,6 +923,7 @@ def demand_approval_gap(
     *,
     allow_synthetic: bool = False,
     owner_match_review: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
+    competitor_required: bool = True,
 ) -> str:
     """'' when the venture's stored approval and evidence still verify; otherwise why not. Re-checks the stored
     audit under today's rules (2+ distinct sources by 2+ distinct authors, a verified competitor, the owner's
@@ -807,9 +971,9 @@ def demand_approval_gap(
     overall, reasons = _same_problem_reasons(judgements, quotes, match.get("records_shown"), match.get("orders"))
     if gap := overall or next((r for r in reasons.values() if r), ""):
         return f"approval evidence fails the same-problem check: {gap}"
-    if not isinstance(competitors, list) or not any(
+    if competitor_required and (not isinstance(competitors, list) or not any(
         isinstance(c, dict) and c.get("status") == "verified" for c in competitors
-    ):
+    )):
         return "approval evidence has no verified competitor"
     fit = evidence.get("product_fit")
     if not isinstance(fit, dict):
