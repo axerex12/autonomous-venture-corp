@@ -851,7 +851,7 @@ function render(data) {
   if (subtitle) {
     subtitle.textContent = isDryRun
       ? "A five-role AI team running practice sprints on the owner's PC with Qwen4-35B-A3B and free Gemini fallback."
-      : "A five-role autonomous AI venture studio running every 3 hours on GitHub Actions using free cloud models (Gemini, Groq, OpenRouter, Cloudflare) and Polar.sh fulfillment.";
+      : "A five-role autonomous AI venture studio running every 4 hours on GitHub Actions using free cloud models (Gemini, Groq, OpenRouter, Cloudflare) and Polar.sh fulfillment.";
   }
 
   const banner = document.getElementById("practice-banner");
