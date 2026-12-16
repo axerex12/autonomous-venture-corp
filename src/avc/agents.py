@@ -120,12 +120,48 @@ class ProductSpec(BaseModel):
         description="Concrete demand-gate capabilities that the built product MUST implement.",
     )
     architecture_notes: str = ""
+    # vNext Batch 0 contract fields (optional; empty = unknown, never invented)
+    buyer: str = ""
+    end_user: str = ""
+    problem_workflow: str = ""
+    current_alternatives: List[str] = Field(default_factory=list)
+    existing_spending: str = ""
+    defensible_reason_to_buy: str = ""
+    measurable_outcome: str = ""
+    pricing_model: str = ""
+    distribution_channel: str = ""
+    supporting_evidence_ids: List[str] = Field(default_factory=list)
 
 
 class SpecReviewNote(BaseModel):
     approved: bool = True
     gaps: List[str] = Field(default_factory=list)
+    blocking_gaps: List[str] = Field(default_factory=list)  # vNext Batch 3: these stop the build
     implementation_guidance: str = ""
+
+
+_WEAK_DIFFERENTIATION = ("uses ai", "ai-powered", "many features", "looks polished",
+                         "has a chatbot", "generic output", "modern interface")
+
+
+def spec_blocking_gaps(spec: ProductSpec, promised_capabilities: List[str]) -> List[str]:
+    """Deterministic Batch 3 spec gate: unresolved buyer, unclear outcome, missing
+    critical capability or absent acceptance criteria block code generation.
+    Legacy specs without vNext fields fall back to target_audience/features."""
+    gaps: List[str] = []
+    if not (spec.buyer or spec.target_audience).strip():
+        gaps.append("buyer unresolved: no buyer/target_audience")
+    if not spec.acceptance_criteria:
+        gaps.append("no acceptance criteria: promised outcome is untestable")
+    covered = " ".join(spec.promised_capabilities + spec.features).lower()
+    for cap in promised_capabilities:
+        words = [w for w in cap.lower().split() if len(w) > 3]
+        if words and not any(w in covered for w in words):
+            gaps.append(f"promised capability not covered by spec: {cap}")
+    reason = spec.defensible_reason_to_buy.strip().lower()
+    if reason and reason in _WEAK_DIFFERENTIATION:
+        gaps.append(f"defensible reason to buy is generic: {spec.defensible_reason_to_buy}")
+    return gaps
 
 
 class MultiFileProductCode(BaseModel):

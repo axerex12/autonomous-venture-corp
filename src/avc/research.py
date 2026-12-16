@@ -283,6 +283,11 @@ class MarketSignalItem(BaseModel):
     # set by AVC from the fetched record, never by a model; None = the source gave no author
     author: Optional[str] = None
     created_at: Optional[datetime] = None  # source-side creation time when the API gives one; ranking only
+    # vNext Batch 0 provenance (optional, back-compat): who supplied it, when AVC retrieved it,
+    # and its stable evidence identity. created_at is NEVER copied from retrieved_at.
+    origin: str = ""  # muse | avc_researcher | external
+    retrieved_at: Optional[datetime] = None
+    evidence_id: str = ""
 
     @model_validator(mode="after")
     def _assign_source_id(self) -> "MarketSignalItem":
@@ -475,6 +480,7 @@ def external_evidence_items(entries: List[Any]) -> Tuple[List["MarketSignalItem"
     researcher's words, not the author's). Malformed entries are skipped with a reason, never trusted."""
     items: List[MarketSignalItem] = []
     skipped: List[str] = []
+    seen_ids: set = set()
     for n, entry in enumerate(entries):
         if not isinstance(entry, dict):
             skipped.append(f"entry {n}: not an object")
@@ -492,12 +498,24 @@ def external_evidence_items(entries: List[Any]) -> Tuple[List["MarketSignalItem"
         if problem:
             skipped.append(f"entry {n}: {problem}")
             continue
-        tags = ["external_evidence", f"source:{source}"]
+        # vNext: canonical adapter preserves provenance; dedupe by stable identity so
+        # re-importing the same Muse file never inflates evidence counts, and the same
+        # author re-cited is one author, not independent corroboration.
+        from avc.contracts import evidence_from_external_entry
+        rec = evidence_from_external_entry(entry)
+        if rec.evidence_id in seen_ids:
+            skipped.append(f"entry {n}: duplicate evidence {rec.evidence_id}")
+            continue
+        seen_ids.add(rec.evidence_id)
+        tags = ["external_evidence", f"source:{source}", f"origin:{rec.origin}",
+                f"evidence:{rec.evidence_id}", f"level:{rec.level.value}"]
         for key in ("problem_hint", "opportunity_id"):
             if str(entry.get(key) or "").strip():
                 tags.append(f"{key}:{str(entry[key]).strip()[:80]}")
         items.append(MarketSignalItem(source="pain_search", title="", summary=quote, url=url,
-                                      tags=tags, author=author, created_at=fetched_at))
+                                      tags=tags, author=author, created_at=rec.created_at,
+                                      origin=rec.origin, retrieved_at=fetched_at,
+                                      evidence_id=rec.evidence_id))
     return items, skipped
 
 
@@ -1943,6 +1961,9 @@ class CompetitorEvidence(BaseModel):
     detail: str = ""
     price_evidence: List[str] = Field(default_factory=list)  # price strings found on the fetched page
     checked_at: datetime = Field(default_factory=utc_now)
+    # vNext Batch 1: a price somewhere on a page is not proof the paid plan solves the same job.
+    relation: str = "unknown"  # direct | adjacent | free_substitute | manual_workaround | unknown
+    same_job_evidence: List[str] = Field(default_factory=list)  # job terms found near a price
 
 
 def _url_problem(url: str) -> str:
@@ -2041,7 +2062,31 @@ class CompetitorVerifier:
                 **base, status="no_price_found",
                 detail="page loaded but shows no price (it may render prices with JavaScript)",
             )
-        return CompetitorEvidence(**base, status="verified", detail=f"prices found on {host}", price_evidence=prices)
+        job_terms = [str(t).strip().lower() for t in (getattr(claim, "job_terms", None) or []) if str(t).strip()]
+        relation = str(getattr(claim, "relation", "") or "unknown")
+        if job_terms:
+            low = page.lower()
+            near = []
+            for term in job_terms:
+                idx = low.find(term)
+                while idx != -1:
+                    window = low[max(0, idx - 400): idx + 400]
+                    if _PRICE_RE.search(window):
+                        near.append(term)
+                        break
+                    idx = low.find(term, idx + 1)
+            if not near:
+                return CompetitorEvidence(
+                    **base, status="price_unrelated",
+                    detail=f"prices on {host} but none near job terms {job_terms[:3]}; same-job paid plan unproven",
+                    price_evidence=prices, relation=relation)
+            return CompetitorEvidence(**base, status="verified",
+                                      detail=f"price near job term(s) {near[:3]} on {host}",
+                                      price_evidence=prices, relation=relation if relation != "unknown" else "direct",
+                                      same_job_evidence=near)
+        return CompetitorEvidence(**base, status="verified",
+                                  detail=f"prices found on {host} (same-job plan unproven: no job terms supplied)",
+                                  price_evidence=prices, relation=relation)
 
 
 class MockCompetitorVerifier(CompetitorVerifier):

@@ -20,6 +20,7 @@ from avc.models import (
     VentureRecord,
     utc_now,
 )
+from avc.contracts import commercial_assessment
 from avc.research import (
     MIN_QUOTE_CHARS,
     QUALIFYING_DEMAND_TYPES,
@@ -112,6 +113,10 @@ def _check_pain_quotes(
             "domain": urlsplit(record.url).hostname or "",
             "source": record.source,
             "synthetic": record.synthetic,
+            "origin": record.origin or ("muse" if "external_evidence" in record.tags else "avc_researcher"),
+            "evidence_id": record.evidence_id,
+            "created_at": record.created_at.isoformat() if record.created_at else None,
+            "retrieved_at": record.retrieved_at.isoformat() if record.retrieved_at else None,
             "need_claim_unverified": claim.why_unmet_need.strip(),
             "demand_type_unverified": claim.demand_type.strip(),
         })
@@ -635,6 +640,7 @@ def _qualified_quotes_from(quotes: Any, *, allow_synthetic: bool) -> List[Dict[s
     seen_sentences: set[str] = set()
     seen_sources: set[str] = set()
     seen_authors: set[str] = set()
+    seen_texts: set[str] = set()
     for quote in quotes if isinstance(quotes, list) else []:
         if not isinstance(quote, dict):
             continue
@@ -645,13 +651,17 @@ def _qualified_quotes_from(quotes: Any, *, allow_synthetic: bool) -> List[Dict[s
             continue
         if quote.get("synthetic") is True and not allow_synthetic:
             continue
-        if sentence_id in seen_sentences or source_id in seen_sources or author in seen_authors:
+        text_key = normalize_quote(str(quote.get("quote") or ""))
+        if (sentence_id in seen_sentences or source_id in seen_sources or author in seen_authors
+                or (text_key and text_key in seen_texts)):
             continue
         if source_eligibility_gap(quote.get("qualification"), quote):
             continue
         seen_sentences.add(sentence_id)
         seen_sources.add(source_id)
         seen_authors.add(author)
+        if text_key:
+            seen_texts.add(text_key)
         kept.append(quote)
     return kept
 
@@ -700,7 +710,11 @@ def probe_evaluation(record: Any, *, min_qualified_sources: int = 1, waitlist_ta
     else:
         same_problem = "disagreed_recorded_not_fatal"
     eligible = len(qualified) >= max(1, min_qualified_sources) or len(verbatim_authors) >= 2
+    commercial = record.get("commercial") if isinstance(record.get("commercial"), dict) else {}
     return {
+        "lifecycle_state": "probe_eligible" if eligible else "discovered",
+        "commercial_highest_level": commercial.get("highest_level", "none"),
+        "willingness_to_pay_established": bool(commercial.get("willingness_to_pay_established")),
         "eligible": eligible,
         "stage": "validation_landing_page" if eligible else "",
         "qualified_sources": len(qualified),
@@ -730,6 +744,7 @@ def verify_demand_evidence(
     competitor_required: bool = True,
     banked_quotes: Sequence[Dict[str, Any]] = (),
     qualify_below_build_minimum: bool = False,
+    commercial_required: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     """(evidence record, reason to postpone or '').
 
@@ -812,6 +827,10 @@ def verify_demand_evidence(
             fresh_sources.add(quote["source_id"])
             fresh_authors.add(normalize_author(quote.get("author")))
     record["verified"]["pain_quotes"] = qualified
+    # vNext Batch 1: commercial intelligence in the production gate path. Levels are
+    # recorded explainably on every record; corroboration never equals willingness to pay.
+    record["commercial"] = commercial_assessment(
+        [{**q, "context": _fit_context(research, q)} for q in qualified])
     if len(qualified) < 2 or len({normalize_author(q.get("author")) for q in qualified} - {""}) < 2:
         return record, (f"needs 2+ sources by distinct authors that each state their own open problem, has "
                         f"{len(qualified)}")
@@ -898,6 +917,9 @@ def verify_demand_evidence(
         return record, "product-fit check returned invalid output (not per-author verdicts)"
     if gap := product_fit_gap(record["verified"]["pain_quotes"], capabilities, record["product_fit"]["verdicts"]):
         return record, gap
+    if commercial_required and not record["commercial"]["active_search_established"]:
+        return record, ("commercial evidence below active-search level "
+                        f"(highest: {record['commercial']['highest_level']}); probe may still validate demand")
     # asked only once every automated check passes, so the owner never reviews a match that fails anyway
     return record, _owner_match_gate(record, owner_match_review, allow_synthetic)
 

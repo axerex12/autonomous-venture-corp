@@ -199,7 +199,10 @@ def update_source_reliability(
         prof.commercial_hits += 1
     # Laplace smoothing: starts at 0.5, rises toward 1.0 with verified quotes & commercial hits.
     denom = prof.verified_quotes + prof.rejected_quotes + 2
-    prof.reliability_score = round((prof.verified_quotes + 1) / denom, 4)
+    base = (prof.verified_quotes + 1) / denom
+    # commercial hits add a capped bonus: repeated similar content cannot max reliability alone
+    bonus = min(0.1, 0.02 * prof.commercial_hits) if prof.verified_quotes > prof.rejected_quotes else 0.0
+    prof.reliability_score = round(min(0.95, base + bonus), 4)
     profiles[key] = prof
     return prof
 
@@ -240,7 +243,7 @@ def evaluate_research_digest(
         intent, social_only = classify_commercial_intent(sig.title, sig.summary)
         prof_key = f"{sig.source}:{domain}".lower()
         rel = profiles[prof_key].reliability_score if prof_key in profiles else 0.5
-        rec = recency_weight(digest.fetched_at, now=now)
+        rec = recency_weight(sig.created_at, now=now)  # original creation, never retrieval time
         strength = _problem_strength(sig, intent)
         dup_of = dup_map.get(sid)
 
