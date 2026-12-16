@@ -16,6 +16,12 @@ from avc.funnel import (
     slugify_title,
 )
 from avc.models import VenturePhase, VentureRecord, VentureStatus, VentureType, utc_now
+from avc.qa_acceptance import (
+    SUPPORTED_ECOSYSTEMS,
+    ecosystem_environment_record,
+    ecosystem_promotion_gap,
+    normalize_ecosystem,
+)
 from avc.sandbox import PREVIEW_DIR_NAME
 from avc.state import StateStore
 from avc.validator import (
@@ -38,11 +44,28 @@ _PACK_SUFFIXES = {".html", ".css", ".js", ".mjs", ".ts", ".py", ".md", ".txt", "
 def validate_ecosystem_pack(artifact_dir: Path, target_ecosystem: str) -> Tuple[bool, List[str], Dict[str, Any]]:
     """Structural validator for ecosystem packs (MV3, Obsidian, n8n, MCP/CLI).
 
-    Target-environment execution (Batch 4 acceptance tests) runs in the
-    boardroom QA loop via avc.qa_acceptance, not here."""
+    Structural only — a pass here is NEVER promotable by itself (Batch 5).
+    Target-environment verification runs via
+    avc.qa_acceptance.verify_ecosystem_target_environment in the boardroom
+    QA loop, and publish() refuses without its recorded verdict (or an
+    explicit documented owner-policy waiver)."""
     root = Path(artifact_dir)
+    target_ecosystem = normalize_ecosystem(target_ecosystem)
     errors: List[str] = []
-    metrics: Dict[str, Any] = {"target_ecosystem": target_ecosystem, "file_count": 0, "total_code_bytes": 0}
+    record = ecosystem_environment_record(
+        target_ecosystem, status="structural_only_unverified",
+        reason="structural checks only; target environment not yet verified")
+    metrics: Dict[str, Any] = {
+        "target_ecosystem": target_ecosystem, "file_count": 0, "total_code_bytes": 0,
+        "supported_ecosystem": target_ecosystem in SUPPORTED_ECOSYSTEMS,
+        "advertised_deliverable": record["advertised_deliverable"],
+        "tested_environment": record["tested_environment"],
+        "structural_only": True, "promotable": False,
+    }
+    if target_ecosystem not in SUPPORTED_ECOSYSTEMS:
+        errors.append(
+            f"unsupported target ecosystem {target_ecosystem!r}: explicitly "
+            f"unsupported-blocked (supported: {', '.join(SUPPORTED_ECOSYSTEMS)})")
 
     if not root.is_dir():
         return False, [f"Artifact directory does not exist: {root}"], metrics
@@ -92,10 +115,10 @@ def validate_ecosystem_pack(artifact_dir: Path, target_ecosystem: str) -> Tuple[
             if manifest.get("manifest_version") != 3:
                 errors.append("chrome_extension manifest.json must use manifest_version: 3.")
             popup = ((manifest.get("action") or {}).get("default_popup") or "").strip()
-            if popup and not (root / popup).is_file():
+            if popup and not _manifest_file_within(root, popup):
                 errors.append(f"manifest.json action.default_popup missing on disk: {popup}")
             sw = ((manifest.get("background") or {}).get("service_worker") or "").strip()
-            if sw and not (root / sw).is_file():
+            if sw and not _manifest_file_within(root, sw):
                 errors.append(f"manifest.json background.service_worker missing on disk: {sw}")
     elif target_ecosystem == "obsidian_plugin":
         manifest = json_sources.get("manifest.json")
@@ -137,6 +160,18 @@ def validate_ecosystem_pack(artifact_dir: Path, target_ecosystem: str) -> Tuple[
     return len(errors) == 0, errors, metrics
 
 
+def _manifest_file_within(root: Path, raw: str) -> bool:
+    """Manifest-declared file exists INSIDE the pack (../ traversal rejected)."""
+    if not raw or "\\" in raw or raw.startswith(("/", "~")):
+        return False
+    try:
+        target = (root / raw).resolve()
+        target.relative_to(root.resolve())
+    except (ValueError, OSError):
+        return False
+    return target.is_file()
+
+
 class EcosystemPackPlugin(VenturePlugin):
     """Builds and ships ecosystem packs (Chrome extensions, Obsidian plugins, n8n workflows, MCP/CLI tools)."""
 
@@ -153,11 +188,13 @@ class EcosystemPackPlugin(VenturePlugin):
         promo_publisher: Optional[PromoPublisher] = None,
         storefront_base_url: str = "",
         hide_internal_nav: bool = True,
+        acceptance_required: bool = True,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
         self.growth = growth
         self.publisher = publisher
+        self.acceptance_required = acceptance_required
         self.github_repo_slug = github_repo_slug
         self.promo_publisher = promo_publisher or PromoPublisher(dry_run=publisher.dry_run)
         self.storefront_base_url = storefront_base_url.strip().rstrip("/")
@@ -224,6 +261,12 @@ class EcosystemPackPlugin(VenturePlugin):
         venture.bundle_path = str(bundle_path)
         venture.status = VentureStatus.QA_REVIEW
         venture.metadata["target_ecosystem"] = blueprint.target_ecosystem
+        _env = ecosystem_environment_record(
+            blueprint.target_ecosystem, status="structural_only_unverified",
+            reason="built but not yet verified in its target environment")
+        venture.metadata["ecosystem_verification"] = _env
+        venture.metadata["advertised_deliverable"] = _env["advertised_deliverable"]
+        venture.metadata["tested_environment"] = _env["tested_environment"]
         venture.metadata["tagline"] = blueprint.tagline
         venture.metadata["features"] = list(blueprint.install_steps)
         venture.metadata["sales_copy"] = growth_kit.sales_copy
@@ -236,9 +279,24 @@ class EcosystemPackPlugin(VenturePlugin):
     def static_validate(self, venture: VentureRecord) -> Tuple[bool, List[str]]:
         if not venture.artifact_dir or not Path(venture.artifact_dir).is_dir():
             return False, ["Missing artifact_dir."]
-        target_eco = str(venture.metadata.get("target_ecosystem") or "chrome_extension")
+        # No default ecosystem: a missing/unknown target is unsupported-
+        # blocked, never silently advertised/tested as a Chrome extension.
+        target_eco = normalize_ecosystem(venture.metadata.get("target_ecosystem"))
         passed, errors, metrics = validate_ecosystem_pack(Path(venture.artifact_dir), target_eco)
         venture.metadata["validation_metrics"] = metrics
+        venture.metadata["advertised_deliverable"] = metrics["advertised_deliverable"]
+        venture.metadata["tested_environment"] = metrics["tested_environment"]
+        # A structural pass leaves the pack blocked until the boardroom QA
+        # loop records target-environment verification; a structural fail
+        # blocks with its own reason. Either way the reason is recorded.
+        venture.metadata["ecosystem_verification"] = ecosystem_environment_record(
+            target_eco,
+            status=("structural_only_unverified" if passed
+                    else "unsupported" if target_eco not in SUPPORTED_ECOSYSTEMS
+                    else "failed"),
+            reason=("structural checks passed; target-environment verification "
+                    "has not run — not promotable on structural checks alone"
+                    if passed else "; ".join(errors)))
         return passed, errors
 
     def repair(
@@ -270,10 +328,57 @@ class EcosystemPackPlugin(VenturePlugin):
         if patch.readme_markdown:
             (artifact_dir / "README.md").write_text(patch.readme_markdown, encoding="utf-8")
         venture.bundle_path = str(self._package_bundle(artifact_dir))
+        # Repaired files are not the files that were env-verified.
+        venture.metadata["ecosystem_verification"] = ecosystem_environment_record(
+            venture.metadata.get("target_ecosystem"),
+            status="structural_only_unverified",
+            reason="repaired after verification; target environment must be re-verified")
+        venture.metadata.pop("acceptance_qa", None)
         venture.updated_at = utc_now()
         return venture
 
+    def publish_blockers(self, venture: VentureRecord) -> List[str]:
+        """Shared pre-flight for boardroom publish guard (Batch 5)."""
+        gap = ecosystem_promotion_gap(
+            venture.metadata, acceptance_required=self.acceptance_required)
+        return [gap] if gap else []
+
     def publish(self, venture: VentureRecord) -> VentureRecord:
+        # Batch 5 promotion gate: structural checks alone never publish.
+        # Requires recorded target-environment verification for the exact
+        # advertised ecosystem, or an explicit documented owner-policy
+        # waiver. The blocked reason is recorded before refusing.
+        gap = ecosystem_promotion_gap(
+            venture.metadata, acceptance_required=self.acceptance_required)
+        if gap:
+            prior = venture.metadata.get("ecosystem_verification")
+            if not isinstance(prior, dict) or prior.get("status") == "verified":
+                venture.metadata["ecosystem_verification"] = ecosystem_environment_record(
+                    venture.metadata.get("target_ecosystem"),
+                    status=("unsupported" if normalize_ecosystem(
+                        venture.metadata.get("target_ecosystem"))
+                        not in SUPPORTED_ECOSYSTEMS else "failed"),
+                    reason=gap)
+            venture.qa_feedback = f"Publish blocked: {gap}"
+            raise RuntimeError(f"Refused to publish ecosystem pack: {gap}")
+        record = venture.metadata.get("ecosystem_verification") or {}
+        venture.metadata["advertised_deliverable"] = record.get("advertised_deliverable", "")
+        venture.metadata["tested_environment"] = record.get("tested_environment", "")
+        # Persist label/disclosure so CRO landing redeploys preserve them
+        # instead of erasing the tested-environment disclosure.
+        eco_label = (str(record.get("advertised_deliverable") or "").strip()
+                     or f"{venture.metadata.get('target_ecosystem', 'ecosystem')} pack")
+        eco_disclosure = (
+            f"Verified in target environment: {record.get('tested_environment', '')}"
+            if record.get("status") == "verified" else
+            f"Target-environment verification waived by owner policy "
+            f"({record.get('reason', '')}); not env-verified")
+        venture.metadata["offer_label"] = eco_label
+        venture.metadata["offer_disclosure"] = eco_disclosure
+        venture.metadata["demo_limits"] = [
+            f"Installable {venture.metadata.get('target_ecosystem', 'pack')} delivered in bundle.zip",
+            eco_disclosure,
+        ]
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
         page_key = venture.slug or slugify_title(venture.title, venture.venture_id)
@@ -316,8 +421,11 @@ class EcosystemPackPlugin(VenturePlugin):
             features=features,
             slug=page_key,
             storefront_base_url=self.storefront_base_url,
-            demo_limits=[f"Installable {venture.metadata.get('target_ecosystem', 'pack')} delivered in bundle.zip"],
+            demo_limits=list(venture.metadata["demo_limits"]),
             hide_internal_nav=self.hide_internal_nav,
+            offer_label=eco_label,
+            offer_disclosure=eco_disclosure,
+            delivery_model="ecosystem_pack",
         )
         venture.demo_url = demo_url
         venture.metadata["promo_posts"] = self.promo_publisher.run_promo_campaign(

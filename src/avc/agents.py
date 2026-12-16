@@ -471,7 +471,7 @@ class MicroSaaSBlueprint(BaseModel):
     product_name: str
     tagline: str
     price_cents: int = Field(default=1500, ge=100)
-    billing_interval: Literal["month", "one_time"] = "month"
+    billing_interval: Literal["month", "year", "one_time"] = "month"
     deploy_target: Literal["cloudflare_worker", "vps_docker"] = "cloudflare_worker"
     files: Dict[str, str] = Field(default_factory=dict)
     guide_markdown: str
@@ -1419,7 +1419,10 @@ class BuilderAgent:
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     "Build a complete, deployable micro_saas app targeting cloudflare_worker (worker.js, wrangler.toml, index.html) "
-                    "or vps_docker (app.py FastAPI service, index.html, Dockerfile).\n"
+                    "or vps_docker (app.py FastAPI service, index.html, Dockerfile). "
+                    "This ships as a source-code starter kit the buyer deploys themselves: "
+                    "never claim a hosted/live service, include deployment instructions and "
+                    "required environment variables, and set billing_interval to month, year or one_time.\n"
                     f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
                     f"{spec_section}{caps_section}{playbook_section}"
                     "Zero TODO/FIXME/placeholder markers. Include thorough guide_markdown (>=400 chars) and readme_markdown."
@@ -1447,6 +1450,9 @@ class GrowthAgent:
                 prompt=(
                     f"Create launch copy, SEO title, keywords, and 2 social posts for this {venture_type.value}:\n"
                     f"{_model_fields(Title=title, Thesis=thesis)}"
+                    + ("\nThis is a source-code starter kit the buyer deploys themselves, "
+                       "not a hosted/live service: label it as such and never claim hosting."
+                       if venture_type == VentureType.MICRO_SAAS else "")
                 ),
                 response_model=GrowthKit,
                 fast=True,

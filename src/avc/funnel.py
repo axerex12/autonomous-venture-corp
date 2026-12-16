@@ -210,6 +210,10 @@ def _render_product_landing_html(
     hide_internal_nav: bool = False,
     preview_image: str = "",
     email_capture_endpoint: str = "",
+    billing_interval: str = "",
+    offer_label: str = "",
+    offer_disclosure: str = "",
+    delivery_model: str = "",
 ) -> str:
     esc_title = html.escape(title, quote=True)
     esc_seo_title = html.escape(seo_title or title, quote=True)
@@ -218,6 +222,16 @@ def _render_product_landing_html(
     esc_checkout = html.escape(checkout_url or "#", quote=True)
     esc_venture_id = html.escape(venture_id, quote=True)
     price_str = f"${price_cents / 100:.2f}"
+    # Batch 5: billing/offer honesty (micro-SaaS starter kit). Defaults keep
+    # the legacy one-time offline-bundle copy for other venture types.
+    _billing = (billing_interval or "").strip().lower()
+    price_suffix = {"month": "/month", "year": "/year"}.get(_billing, "")
+    price_pill = (f"{price_str}{price_suffix} &middot; Recurring" if price_suffix
+                  else f"{price_str} &middot; One-Time")
+    esc_offer_label = html.escape(offer_label.strip(), quote=True)
+    esc_disclosure = html.escape(offer_disclosure.strip())
+    buy_label = (f"Buy {esc_offer_label} ({price_str}{price_suffix})" if esc_offer_label
+                 else f"Buy Full Kit ({price_str})")
 
     paragraphs = [p.strip() for p in sales_copy.splitlines() if p.strip()]
     sales_html = "\n          ".join(f"<p>{html.escape(p)}</p>" for p in paragraphs)
@@ -229,11 +243,16 @@ def _render_product_landing_html(
         for feat in features
         if feat.strip()
     )
+    # Heading extracted first: inline ternary here previously bound to the
+    # whole concatenation, deleting the feature list (offer_label set) or
+    # the opening <section> (offer_label empty).
+    features_heading = (f"What's Included in the {esc_offer_label}" if esc_offer_label
+                        else "What's Included in Full Kit")
     features_block = ""
     if feature_items:
         features_block = (
             '      <section class="card features-card">\n'
-            "        <h2>What's Included in Full Kit</h2>\n"
+            f"        <h2>{features_heading}</h2>\n"
             '        <ul class="feature-list">\n'
             f"{feature_items}"
             "        </ul>\n"
@@ -250,7 +269,9 @@ def _render_product_landing_html(
     if not hide_internal_nav:
         nav_links += '\n        <a href="../../index.html">Company Dashboard</a>'
     nav_badge = (
-        '<span class="id-pill">Instant ZIP Download &middot; Offline Full Version</span>'
+        f'<span class="id-pill">{esc_offer_label}</span>'
+        if hide_internal_nav and esc_offer_label
+        else '<span class="id-pill">Instant ZIP Download &middot; Offline Full Version</span>'
         if hide_internal_nav
         else f'<span class="id-pill">{esc_venture_id}</span>'
     )
@@ -282,6 +303,33 @@ def _render_product_landing_html(
             "    </section>"
         )
 
+    disclosure_block = (
+        f'      <section class="card"><h2>What You Are Buying</h2><p>{esc_disclosure}</p></section>\n'
+        if esc_disclosure else "")
+    # Starter-kit wording gated on delivery_model, not label presence: a
+    # hosted/ecosystem offer_label must not inherit source-bundle copy.
+    # Empty delivery_model = legacy caller; infer from the label then.
+    _delivery = (delivery_model or "").strip().lower()
+    is_starter_kit = (_delivery == "source_code_starter_kit"
+                      or (not _delivery and "starter kit" in offer_label.lower()))
+    if esc_offer_label:
+        full_kit_line = (f"<strong>{esc_offer_label} ({price_str}{price_suffix}):</strong> "
+                         + ("complete source-code bundle with documentation and deployment instructions."
+                            if is_starter_kit else
+                            "the complete offer exactly as described on this page."))
+        delivery_faq = (
+            f"<p><strong>Delivery:</strong> {esc_disclosure}</p>"
+            + (f"<p><strong>Billing:</strong> {price_str}{price_suffix}, recurring until cancelled.</p>"
+               if price_suffix else "<p><strong>Billing:</strong> one-time payment.</p>"))
+        about_heading = "About This Starter Kit" if is_starter_kit else "About This Product"
+    else:
+        full_kit_line = (f"<strong>Full Kit ({price_str}):</strong> Complete offline HTML/JS/CSS bundle, "
+                         "all presets &amp; templates, unlimited CSV/JSON exports, and <code>guide.md</code> playbook.")
+        delivery_faq = ("<p><strong>Instant delivery:</strong> Immediately after checkout you receive the "
+                        "complete offline <code>bundle.zip</code> download.</p>\n        "
+                        "<p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever "
+                        "with no account or recurring fees.</p>")
+        about_heading = "About This Toolkit"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -477,12 +525,12 @@ def _render_product_landing_html(
 
     <header class="hero">
       <div class="pill-row">
-        <span class="price-pill">{price_str} &middot; One-Time</span>
+        <span class="price-pill">{price_pill}</span>
       </div>
       <h1>{esc_title}</h1>
       <p class="tagline">{esc_tagline}</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{esc_venture_id}">Buy Full Kit ({price_str})</a>
+        <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{esc_venture_id}">{buy_label}</a>
         <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">{preview_btn_label}</a>
       </div>
     </header>
@@ -496,20 +544,19 @@ def _render_product_landing_html(
     </section>
 
     <div class="grid">
-{features_block}      <section class="card">
+{disclosure_block}{features_block}      <section class="card">
         <h2>Free Preview vs. Full Kit</h2>
         <ul class="feature-list">
-          <li class="feature-item"><span class="check">&#10003;</span> <strong>Full Kit ({price_str}):</strong> Complete offline HTML/JS/CSS bundle, all presets &amp; templates, unlimited CSV/JSON exports, and <code>guide.md</code> playbook.</li>
+          <li class="feature-item"><span class="check">&#10003;</span> {full_kit_line}</li>
 {limits_items}        </ul>
       </section>
       <section class="card sales-card">
-        <h2>About This Toolkit</h2>
+        <h2>{about_heading}</h2>
         {sales_html}
       </section>
       <section class="card">
         <h2>Delivery &amp; FAQ</h2>
-        <p><strong>Instant delivery:</strong> Immediately after checkout you receive the complete offline <code>bundle.zip</code> download.</p>
-        <p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever with no account or recurring fees.</p>{feedback_faq_note}
+        {delivery_faq}{feedback_faq_note}
       </section>
     </div>{email_capture_block}
   </div>
@@ -549,18 +596,23 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
             if raw_thumb
             else ""
         )
-        badge_html = '<span class="vid">Instant Download</span>' if hide_internal_nav else f'<span class="vid">{vid}</span>'
+        _offer = html.escape(str(prod.get("offer_label") or ""), quote=True)
+        _suffix = {"month": "/month", "year": "/year"}.get(
+            str(prod.get("billing_interval") or "").lower(), "")
+        badge_html = (f'<span class="vid">{_offer}</span>' if _offer
+                      else '<span class="vid">Instant Download</span>' if hide_internal_nav
+                      else f'<span class="vid">{vid}</span>')
         cards_html.append(
             f"""      <article class="card">
 {thumb_html}        <div class="card-top">
-          <span class="price-pill">{price_str}</span>
+          <span class="price-pill">{price_str}{_suffix}</span>
           {badge_html}
         </div>
         <h2>{title}</h2>
         <p>{tagline}</p>
         <div class="actions">
           <a class="btn btn-primary" href="./{page_key}/index.html">View Product &amp; Preview</a>
-          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{vid}">Buy Full Kit</a>
+          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{vid}">Buy {_offer or "Full Kit"}</a>
         </div>
       </article>"""
         )
@@ -702,6 +754,10 @@ def deploy_product_landing_page(
     hide_internal_nav: bool = False,
     preview_image: str = "",
     email_capture_endpoint: str = "",
+    billing_interval: str = "",
+    offer_label: str = "",
+    offer_disclosure: str = "",
+    delivery_model: str = "",
 ) -> tuple[Path, str]:
     """Deploy a product's gated interactive preview + SEO landing page under docs/products/<slug_or_id>/."""
     docs_root = Path(docs_dir)
@@ -728,6 +784,10 @@ def deploy_product_landing_page(
         "checkout_url": checkout_url,
         "demo_path": "./demo/index.html",
         "preview_image": preview_image,
+        "billing_interval": billing_interval,
+        "offer_label": offer_label,
+        "offer_disclosure": offer_disclosure,
+        "delivery_model": delivery_model,
         "updated_at": _utc_iso(),
     }
     meta_path = product_dir / "meta.json"
@@ -747,6 +807,10 @@ def deploy_product_landing_page(
         hide_internal_nav=hide_internal_nav,
         preview_image=preview_image,
         email_capture_endpoint=email_capture_endpoint,
+        billing_interval=billing_interval,
+        offer_label=offer_label,
+        offer_disclosure=offer_disclosure,
+        delivery_model=delivery_model,
     )
     landing_page_path = product_dir / "index.html"
     landing_page_path.write_text(landing_html, encoding="utf-8")

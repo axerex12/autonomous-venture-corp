@@ -125,6 +125,16 @@ def test_ecosystem_pack_plugin_and_validators(tmp_path: Path) -> None:
     built = plugin.build(venture)
     passed, errors = plugin.static_validate(built)
     assert passed is True, errors
+    # Batch 5: structural pass alone cannot publish; env verification (or a
+    # documented owner-policy waiver, used here) is required.
+    import pytest
+    with pytest.raises(RuntimeError, match="structural checks alone"):
+        plugin.publish(built)
+    from avc.qa_acceptance import ecosystem_environment_record
+    built.metadata["ecosystem_verification"] = ecosystem_environment_record(
+        "chrome_extension", status="waived_owner_policy", owner_policy=True,
+        reason="test owner policy waiver")
+    plugin.acceptance_required = False  # owner policy: AVC_QA_ACCEPTANCE_REQUIRED=false
     published = plugin.publish(built)
     assert published.status == VentureStatus.PUBLISHED
     assert published.demo_url.endswith("/products/tabguard-mv3-extension/")

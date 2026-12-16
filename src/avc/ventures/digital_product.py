@@ -44,6 +44,15 @@ from avc.validator import (
     validate_bundle_zip,
 )
 from avc.ventures.base import VenturePlugin, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
+from avc.ventures.micro_saas_honesty import (
+    BillingMismatchError,
+    clear_checkout_billing_stamp,
+    normalize_billing_interval,
+    stamp_checkout_billing,
+    publisher_billing_blockers,
+    stripe_recurring_fields,
+    verify_billing_payload,
+)
 from avc.ventures.polar import PolarPublisher
 
 
@@ -114,6 +123,14 @@ class StripePublisher:
     ) -> Tuple[str, str]:
         """Create Stripe product, price, and hosted Payment Link (or simulate in dry_run)."""
         unit_amount = max(50, int(venture.price_cents or 1200))
+        # Batch 5: honour billing_interval (micro-SaaS / metadata opt-in).
+        billing_interval = ""
+        if venture.venture_type == VentureType.MICRO_SAAS or venture.metadata.get("billing_interval"):
+            billing_interval = normalize_billing_interval(venture.metadata.get("billing_interval"))
+            recorded = venture.metadata.get("checkout_billing_interval")
+            if recorded and normalize_billing_interval(recorded) != billing_interval:
+                raise BillingMismatchError(
+                    f"Recorded checkout billing {recorded!r} != billing_interval {billing_interval!r}.")
         payment_link_payload: dict[str, Any] = {
             "line_items[0][quantity]": 1,
             "metadata[venture_id]": venture.venture_id,
@@ -132,14 +149,28 @@ class StripePublisher:
             "price": {
                 "unit_amount": unit_amount,
                 "currency": self.currency,
+                **(stripe_recurring_fields(billing_interval) if billing_interval else {}),
+                # Explicit one-time evidence in the audit (live Stripe price
+                # responses carry recurring: null); absence is unverified.
+                **({"recurring": None} if billing_interval == "one_time" else {}),
             },
             "payment_link": payment_link_payload,
         }
 
+        if billing_interval:
+            clear_checkout_billing_stamp(venture.metadata)
+            errors = verify_billing_payload("stripe", billing_interval, payload_audit)
+            if errors:
+                raise BillingMismatchError("; ".join(errors))
         artifact_dir = Path(venture.artifact_dir)
         if self.dry_run:
             audit_path = artifact_dir / "stripe_dryrun.json"
             audit_path.write_text(json.dumps(payload_audit, indent=2) + "\n", encoding="utf-8")
+            if billing_interval:
+                errors = verify_billing_payload("stripe", billing_interval, payload_audit)
+                if errors:
+                    raise BillingMismatchError("; ".join(errors))
+                stamp_checkout_billing(venture.metadata, "stripe", billing_interval)
             ext_id = f"stripe_dry_{venture.venture_id}"
             url = f"https://buy.stripe.com/test_dry_{venture.venture_id}"
             return ext_id, url
@@ -149,12 +180,35 @@ class StripePublisher:
 
         state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "stripe")
         checkpoint = state_store.load(dry_run=False)
+
+        def _verify_live_price(client: httpx.Client, price_id: str) -> None:
+            """Fail closed: live/resumed billing verified against the actual
+            Stripe price (GET), never assumed from the request payload."""
+            if not billing_interval:
+                return
+            if not price_id:
+                raise BillingMismatchError(
+                    "Stripe checkpoint has no price_id; checkout billing unverified.")
+            got = client.get(f"{self.BASE_URL}/prices/{price_id}",
+                             headers=self._headers())
+            if got.status_code != 200:
+                raise BillingMismatchError(
+                    f"Stripe price {price_id} lookup returned {got.status_code}; "
+                    "checkout billing unverified, refusing.")
+            errors = verify_billing_payload("stripe", billing_interval, got.json())
+            if errors:
+                raise BillingMismatchError("; ".join(errors))
+            stamp_checkout_billing(venture.metadata, "stripe", billing_interval)
+
         if (
             checkpoint.state == PublishState.PUBLISHED
             and not checkpoint.dry_run
             and checkpoint.product_id
             and checkpoint.checkout_url
         ):
+            if billing_interval:
+                with self._client(timeout=30.0) as client:
+                    _verify_live_price(client, checkpoint.price_id)
             return checkpoint.product_id, checkpoint.checkout_url
 
         is_recovery = checkpoint.attempts > 0
@@ -192,11 +246,25 @@ class StripePublisher:
                             "product": checkpoint.product_id,
                             "unit_amount": str(unit_amount),
                             "currency": self.currency,
+                            **(stripe_recurring_fields(billing_interval)
+                               if billing_interval else {}),
                         },
                     )
                     price_resp.raise_for_status()
-                    price_id = str(price_resp.json()["id"])
+                    created_price = price_resp.json()
+                    if billing_interval:
+                        errors = verify_billing_payload(
+                            "stripe", billing_interval, created_price)
+                        if errors:
+                            raise BillingMismatchError("; ".join(errors))
+                        stamp_checkout_billing(
+                            venture.metadata, "stripe", billing_interval)
+                    price_id = str(created_price["id"])
                     state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, price_id=price_id)
+
+                if checkpoint.price_id and billing_interval and \
+                        venture.metadata.get("checkout_billing_verified") is not True:
+                    _verify_live_price(client, checkpoint.price_id)
 
                 if not checkpoint.checkout_url:
                     link_data = {
@@ -391,6 +459,15 @@ class LemonSqueezyPublisher:
 
     def create_product(self, venture: VentureRecord, sales_copy: str) -> Tuple[str, str]:
         """Create product on Lemon Squeezy (or simulate in dry_run). Returns (external_id, url)."""
+        # Batch 5: this publisher only creates one-time products; a recurring
+        # billing_interval blocks publish instead of silently selling one-time.
+        interval = ""
+        if venture.venture_type == VentureType.MICRO_SAAS or venture.metadata.get("billing_interval"):
+            interval = normalize_billing_interval(venture.metadata.get("billing_interval"))
+            blockers = publisher_billing_blockers("lemonsqueezy", interval)
+            clear_checkout_billing_stamp(venture.metadata)
+            if blockers:
+                raise BillingMismatchError("; ".join(blockers))
         payload = {
             "data": {
                 "type": "products",
@@ -412,6 +489,8 @@ class LemonSqueezyPublisher:
         if self.dry_run:
             audit_path = artifact_dir / "lemonsqueezy_dryrun.json"
             audit_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            if interval:
+                stamp_checkout_billing(venture.metadata, "lemonsqueezy", interval)
             ext_id = f"ls_dry_{venture.venture_id}"
             url = f"https://lemonsqueezy.com/dry-run/products/{venture.venture_id}"
             return ext_id, url
@@ -427,6 +506,8 @@ class LemonSqueezyPublisher:
             and checkpoint.product_id
             and checkpoint.checkout_url
         ):
+            if interval:
+                stamp_checkout_billing(venture.metadata, "lemonsqueezy", interval)
             return checkpoint.product_id, checkpoint.checkout_url
 
         checkpoint.attempts += 1
@@ -437,6 +518,8 @@ class LemonSqueezyPublisher:
             with self._client(timeout=30.0) as client:
                 resp = client.post(f"{self.BASE_URL}/products", headers=self._headers(), json=payload)
                 resp.raise_for_status()
+                if interval:
+                    stamp_checkout_billing(venture.metadata, "lemonsqueezy", interval)
                 data = resp.json().get("data", {})
                 ext_id = str(data.get("id", ""))
                 attrs = data.get("attributes", {})

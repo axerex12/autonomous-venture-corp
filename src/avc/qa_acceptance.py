@@ -32,6 +32,8 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import datetime, timezone
+from urllib.parse import quote, unquote, urlsplit
 import shutil
 import subprocess
 import sys
@@ -139,6 +141,146 @@ def _entry(capability: str, status: str, engine: str, detail: str, evidence: str
     }
 
 
+# ------------------------------------------------- Batch 5: ecosystem packs
+# Every ecosystem AVC can build (agents.EcosystemPackBlueprint Literal) and
+# the target environment its acceptance tests actually execute in. The
+# advertised deliverable and the tested environment are recorded together
+# so a pack can never be promoted/advertised as something other than what
+# was verified. Anything outside this registry is explicitly
+# unsupported-blocked, never structural-passed.
+SUPPORTED_ECOSYSTEMS: Tuple[str, ...] = (
+    "chrome_extension", "obsidian_plugin", "n8n_workflow", "mcp_server", "cli_tool",
+)
+
+ECOSYSTEM_ENVIRONMENTS: Dict[str, Dict[str, str]] = {
+    "chrome_extension": {
+        "advertised_deliverable": "Chrome MV3 extension (manifest.json + popup/service worker in bundle.zip)",
+        "tested_environment": (
+            "popup/service worker executed against a persistent chrome.* stub "
+            "(Node DOM journey, or Playwright page journey when a browser is "
+            "available); not loaded into a real Chrome profile"),
+    },
+    "obsidian_plugin": {
+        "advertised_deliverable": "Obsidian plugin (manifest.json + main.js for a vault's .obsidian/plugins)",
+        "tested_environment": (
+            "main.js loaded in a temporary test vault against an obsidian API "
+            "stub; registered commands executed and saved data checked"),
+    },
+    "n8n_workflow": {
+        "advertised_deliverable": "n8n workflow JSON (nodes + connections, importable into n8n)",
+        "tested_environment": (
+            "workflow graph validated and representative trigger/set/code/if/"
+            "merge nodes executed in a local simulation; nodes outside that "
+            "set fail closed as unexecutable"),
+    },
+    "mcp_server": {
+        "advertised_deliverable": "MCP server (stdio JSON-RPC entrypoint in bundle.zip)",
+        "tested_environment": (
+            "entrypoint invoked as a subprocess; MCP initialize/tools-list/"
+            "tools-call exercised over stdio and the call result asserted"),
+    },
+    "cli_tool": {
+        "advertised_deliverable": "CLI tool (executable Python/JS entrypoint in bundle.zip)",
+        "tested_environment": (
+            "entrypoint invoked as a subprocess with the acceptance test's "
+            "known input and its output asserted"),
+    },
+}
+
+
+def normalize_ecosystem(target_ecosystem: Any) -> str:
+    return str(target_ecosystem or "").strip().lower()
+
+
+def ecosystem_environment_record(
+    target_ecosystem: Any,
+    *,
+    status: str,
+    reason: str = "",
+    engines: Optional[Sequence[str]] = None,
+    browser_unavailable: bool = False,
+    owner_policy: bool = False,
+) -> Dict[str, Any]:
+    """The recorded verdict binding advertised deliverable to tested env.
+
+    status: verified | failed | unavailable | unsupported |
+    structural_only_unverified | waived_owner_policy. Only ``verified``
+    (or an explicit documented owner-policy waiver) is promotable."""
+    eco = normalize_ecosystem(target_ecosystem)
+    env = ECOSYSTEM_ENVIRONMENTS.get(eco, {})
+    return {
+        "target_ecosystem": eco,
+        "supported": eco in SUPPORTED_ECOSYSTEMS,
+        "status": status,
+        "blocked": status not in ("verified", "waived_owner_policy"),
+        "reason": reason,
+        "advertised_deliverable": env.get(
+            "advertised_deliverable",
+            f"unsupported ecosystem {eco!r} (no deliverable may be advertised)"),
+        "tested_environment": env.get(
+            "tested_environment",
+            "none: no target-environment runner exists for this ecosystem"),
+        "engines": sorted({str(e) for e in (engines or []) if e}),
+        "browser_unavailable": bool(browser_unavailable),
+        "owner_policy": bool(owner_policy),
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def ecosystem_promotion_gap(
+    metadata: Optional[Dict[str, Any]],
+    target_ecosystem: Any = None,
+    *,
+    acceptance_required: bool = True,
+) -> str:
+    """Why an ecosystem pack may not be promoted/published ('' = may).
+
+    Structural checks alone never promote: promotion needs a recorded
+    target-environment verification for the exact advertised ecosystem
+    (with passing acceptance), or an explicit documented owner-policy
+    waiver carrying its reason. A generic acceptance-disabled setting
+    without that recorded waiver is not enough."""
+    meta = metadata or {}
+    eco = normalize_ecosystem(
+        target_ecosystem if target_ecosystem is not None
+        else meta.get("target_ecosystem"))
+    if eco not in SUPPORTED_ECOSYSTEMS:
+        return (f"unsupported target ecosystem {eco!r}: explicitly "
+                f"unsupported-blocked (supported: {', '.join(SUPPORTED_ECOSYSTEMS)})")
+    record = meta.get("ecosystem_verification")
+    if not isinstance(record, dict):
+        acc = meta.get("acceptance_qa")
+        record = acc.get("target_environment") if isinstance(acc, dict) else None
+    if not isinstance(record, dict) or not record:
+        return (f"no target-environment verification recorded for {eco}; "
+                "structural checks alone do not promote an ecosystem pack")
+    if normalize_ecosystem(record.get("target_ecosystem")) != eco:
+        return (f"advertised ecosystem {eco!r} does not match the tested "
+                f"environment {record.get('target_ecosystem')!r}")
+    status = str(record.get("status") or "")
+    if status == "waived_owner_policy":
+        if acceptance_required:
+            # A waiver recorded while acceptance was disabled must not
+            # satisfy a later mandatory-acceptance policy.
+            return ("target-environment verification waived by owner policy, but "
+                    "acceptance is mandatory (acceptance_required=True): waiver "
+                    "does not satisfy mandatory acceptance; re-verify in the "
+                    "target environment or explicitly disable mandatory acceptance")
+        if record.get("owner_policy") is True and str(record.get("reason") or "").strip():
+            return ""
+        return "owner-policy waiver lacks its documented policy flag/reason"
+    if status != "verified":
+        reason = str(record.get("reason") or "target-environment verification did not pass")
+        return f"target-environment verification for {eco} is {status or 'missing'}: {reason}"
+    if acceptance_required:
+        acc = meta.get("acceptance_qa")
+        if isinstance(acc, dict) and acc.get("passed") is not True:
+            return "target-environment record is verified but acceptance_qa did not pass"
+        if not isinstance(acc, dict) and record.get("acceptance_passed") is not True:
+            return "verified record carries no passing acceptance evidence"
+    return ""
+
+
 _ENV_ALLOWLIST = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "PATHEXT")
 
 
@@ -168,7 +310,7 @@ def _run(cmd: List[str], *, cwd: Path, timeout: int, stdin: str = "") -> Tuple[i
 _NODE_WEB_HARNESS = r"""
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const root=process.argv[2], inputs=JSON.parse(process.argv[3]||'[]'),
-      invalid=process.argv[4]==='1';
+      invalid=process.argv[4]==='1', boundary=path.resolve(process.argv[5]||root);
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 // Element/label parsing must never see script/style source: a literal
 // innerHTML='<span>..</span>' inside a script is not a DOM element and
@@ -213,12 +355,18 @@ function fire(el,type){const ev={type,target:el,currentTarget:el,preventDefault(
  if(type==='click'&&el._attrs&&el._attrs.onclick){/* already listener */}}
 let errors=[],alerts=[],downloads=[];
 const storageData={};
+// chrome.storage backing lives OUTSIDE loadScripts (like localStorage
+// above) so a popup reload re-runs the stub against the same store:
+// set() in one journey phase must be visible to get() after reload.
+const chromeStorageData={local:{},sync:{},session:{}};
 const localStorage={getItem:k=>k in storageData?storageData[k]:null,
  setItem:(k,v)=>{storageData[k]=String(v)},removeItem:k=>{delete storageData[k]},
  clear:()=>{for(const k in storageData)delete storageData[k]}};
-function snapshot(){return elements.filter(e=>!['SCRIPT','STYLE'].includes(e.tagName))
+function snapshot(){const visibleStorage={};
+ for(const k in storageData){if(!k.startsWith('__qa_'))visibleStorage[k]=storageData[k]}
+ return elements.filter(e=>!['SCRIPT','STYLE'].includes(e.tagName))
  .map(e=>[e.textContent,e.value].join(' ')).join('\n')
- +'\nSTORAGE:'+JSON.stringify(storageData)+'\nALERTS:'+alerts.join(' ')
+ +'\nSTORAGE:'+JSON.stringify(visibleStorage)+'\nALERTS:'+alerts.join(' ')
  +'\nDOWNLOADS:'+downloads.join(' ')}
 function loadScripts(){parseHtml();
  const document={getElementById:id=>elements.find(e=>e.id===id)||null,
@@ -241,7 +389,9 @@ function loadScripts(){parseHtml();
   Event:class{constructor(t){this.type=t}},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail}},
   HTMLElement:class{},requestAnimationFrame:f=>f()};
  window.window=window;window.self=window;window.globalThis=window;
+ window.__qaChromeStorageData=chromeStorageData;
  const ctx=vm.createContext(Object.assign(window,{document,localStorage,console,
+   __qaChromeStorageData:chromeStorageData,
    setTimeout:window.setTimeout,setInterval:window.setInterval,Blob:window.Blob,URL:window.URL,
    fetch:window.fetch,alert:window.alert,Event:window.Event,CustomEvent:window.CustomEvent,
    navigator:window.navigator,location:window.location}));
@@ -253,8 +403,13 @@ function loadScripts(){parseHtml();
  for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   const srcM=m[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
   if(srcM){const src=srcM[1];if(/^(https?:)?\/\//.test(src)||/^data:/.test(src))continue;
-   const p=path.resolve(root,src.replace(/^\//,''));
-   if(fs.existsSync(p)){try{vm.runInContext(fs.readFileSync(p,'utf8'),ctx,{filename:src})}
+   // Relative srcs resolve against the entry dir (../shared.js reaches
+   // the artifact root) but never outside the artifact boundary.
+   const p=src.startsWith('/')?path.resolve(boundary,src.replace(/^\//,''))
+     :path.resolve(root,src);
+   if(p!==boundary&&!p.startsWith(boundary+path.sep))
+    errors.push(src+': script escapes artifact boundary');
+   else if(fs.existsSync(p)){try{vm.runInContext(fs.readFileSync(p,'utf8'),ctx,{filename:src})}
     catch(e){errors.push(src+': '+(e&&e.message||e))}}
    else errors.push(src+': script file not found')}
   else if(m[2].trim()){try{vm.runInContext(m[2],ctx)}catch(e){errors.push(String(e&&e.message||e))}}}
@@ -309,7 +464,8 @@ console.log(JSON.stringify({before,after,afterReload,errors,storage:storageData,
 """
 
 
-def _web_journey_node(root: Path, inputs: List[str], invalid: bool, timeout: int) -> Optional[Dict[str, Any]]:
+def _web_journey_node(root: Path, inputs: List[str], invalid: bool, timeout: int,
+                      *, script_boundary: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     node = shutil.which("node")
     if not node or not (root / "index.html").is_file():
         return None
@@ -317,7 +473,8 @@ def _web_journey_node(root: Path, inputs: List[str], invalid: bool, timeout: int
         harness = Path(tmp) / "harness.js"
         harness.write_text(_NODE_WEB_HARNESS, encoding="utf-8")
         rc, out, err = _run([node, str(harness), str(root), json.dumps(inputs),
-                             "1" if invalid else "0"], cwd=root, timeout=timeout)
+                             "1" if invalid else "0",
+                             str(script_boundary or root)], cwd=root, timeout=timeout)
     if rc != 0:
         return {"error": f"node journey failed rc={rc}: {(err or out)[:300]}"}
     try:
@@ -326,17 +483,47 @@ def _web_journey_node(root: Path, inputs: List[str], invalid: bool, timeout: int
         return {"error": f"node journey produced no result: {out[:300]}"}
 
 
-def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
-                            timeout: int) -> Optional[Dict[str, Any]]:
-    """Real browser journey; None when Playwright/browser unavailable."""
-    try:
-        from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
-    except ImportError:
+def _resolve_served_path(serve_root: Path, url_path: str) -> Optional[Path]:
+    """Map a request URL to a file under serve_root, or None on traversal.
+
+    Percent-encoding, backslashes, NULs, absolute paths and ``..`` segments
+    that would escape the artifact root are all rejected; a ``..`` that
+    stays inside (popup/../shared.js) resolves normally."""
+    raw = unquote(urlsplit(url_path or "/").path or "/")
+    if "\x00" in raw or "\\" in raw:
         return None
+    root = Path(serve_root).resolve()
+    candidate = (root / raw.lstrip("/")).resolve()
+    if candidate != root and root not in candidate.parents:
+        return None
+    return candidate
+
+
+def _playwright_serve_plan(entry_dir: Path, serve_root: Optional[Path] = None,
+                           entry_name: str = "index.html") -> Tuple[Path, str]:
+    """(directory to serve, URL path of the entry page).
+
+    The artifact root is served — not the entry's own directory — so a
+    popup at ui/popup.html referencing ../shared.js resolves exactly as
+    it would inside the installed extension. Serving only the entry dir
+    (the old behaviour) 404'd every parent-relative asset."""
+    entry = Path(entry_dir).resolve()
+    root = Path(serve_root).resolve() if serve_root else entry
+    if entry != root and root not in entry.parents:
+        raise ValueError(f"entry dir {entry} is outside serve root {root}")
+    rel = (entry / entry_name).relative_to(root).as_posix()
+    return root, "/" + quote(rel)
+
+
+def _serve_directory(serve_root: Path):  # noqa: ANN202 - context manager
+    """HTTP server rooted at serve_root with traversal-proof resolution."""
+    import contextlib
     import functools
     import http.server
     import socketserver
     import threading
+
+    root = Path(serve_root).resolve()
 
     class _Quiet(socketserver.ThreadingMixIn, http.server.HTTPServer):
         daemon_threads = True
@@ -345,9 +532,40 @@ def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
         def log_message(self, *args):  # noqa: ANN002
             pass
 
-    httpd = _Quiet(("127.0.0.1", 0), functools.partial(_Handler, directory=str(root)))
-    port = httpd.server_address[1]
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        def translate_path(self, path: str) -> str:  # noqa: D102
+            resolved = _resolve_served_path(root, path)
+            if resolved is None:
+                return str(root / "__qa_forbidden__")  # never exists -> 404
+            return str(resolved)
+
+    @contextlib.contextmanager
+    def _ctx():
+        httpd = _Quiet(("127.0.0.1", 0),
+                       functools.partial(_Handler, directory=str(root)))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            yield httpd.server_address[1]
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    return _ctx()
+
+
+def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
+                            timeout: int, *, serve_root: Optional[Path] = None,
+                            entry_name: str = "index.html") -> Optional[Dict[str, Any]]:
+    """Real browser journey; None when Playwright/browser unavailable."""
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    try:
+        serve_dir, entry_url = _playwright_serve_plan(root, serve_root, entry_name)
+    except ValueError as exc:
+        return {"error": f"playwright serving plan invalid: {exc}"}
+    server = _serve_directory(serve_dir)
+    port = server.__enter__()
     errors: List[str] = []
     try:
         with sync_playwright() as p:
@@ -365,7 +583,7 @@ def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
                     "window.__qaDownloads=[];const _B=window.Blob;"
                     "window.Blob=function(parts,opts){window.__qaDownloads.push((parts||[]).join(' '));"
                     "return new _B(parts,opts)};")
-                page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
+                page.goto(f"http://127.0.0.1:{port}{entry_url}", wait_until="load")
                 before = page.evaluate("() => document.body ? document.body.innerText : ''")
                 fields = page.locator("input:visible, textarea:visible, select:visible")
                 plain = [x for x in inputs if isinstance(x, str)]
@@ -417,12 +635,12 @@ def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
                 page.wait_for_timeout(200)
                 after = page.evaluate(
                     "() => (document.body ? document.body.innerText : '') + '\\nSTORAGE:'"
-                    " + JSON.stringify(localStorage) + '\\nDOWNLOADS:'"
+                    " + JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => !k.startsWith('__qa_')))) + '\\nDOWNLOADS:'"
                     " + (window.__qaDownloads || []).join(' ')") + " " + " ".join(downloads)
                 page.reload(wait_until="load")
                 page.wait_for_timeout(200)
                 after_reload = page.evaluate(
-                    "() => (document.body ? document.body.innerText : '') + '\\nSTORAGE:' + JSON.stringify(localStorage)")
+                    "() => (document.body ? document.body.innerText : '') + '\\nSTORAGE:' + JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => !k.startsWith('__qa_'))))")
                 return {"before": before, "after": after, "afterReload": after_reload,
                         "errors": errors, "engine": "playwright"}
             finally:
@@ -430,12 +648,12 @@ def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
     except Exception as exc:  # noqa: BLE001
         return {"error": f"playwright journey failed: {exc}"}
     finally:
-        httpd.shutdown()
-        httpd.server_close()
+        server.__exit__(None, None, None)
 
 
 def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
-               timeout: int, meta: Dict[str, Any]) -> Dict[str, Any]:
+               timeout: int, meta: Dict[str, Any],
+               serve_root: Optional[Path] = None) -> Dict[str, Any]:
     test_text = f"{entry.get('acceptance_test','')} {entry.get('capability','')}"
     invalid = bool(re.search(r"\b(invalid|empty|blank|missing|error|reject)", test_text, re.I))
     persist = bool(re.search(r"\b(persist|reload|refresh|saved|storage|remember)", test_text, re.I))
@@ -443,14 +661,16 @@ def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
     plain = [x for x in extract_inputs(entry.get("acceptance_test", ""))
              if not any(x == li["value"] for li in labelled)]
     inputs = labelled + plain  # mixed string+number inputs both reach the journey
-    journey = _web_journey_playwright(root, inputs, invalid, timeout)
+    journey = _web_journey_playwright(root, inputs, invalid, timeout,
+                                      serve_root=serve_root or root)
     engine = "playwright_journey"
     if journey is None:
         meta["browser_unavailable"] = True
         if require_browser:
             return _entry(entry["capability"], "failed", "playwright_journey",
                           "mandatory browser journey could not run: Playwright/browser unavailable")
-        journey = _web_journey_node(root, inputs, invalid, timeout)
+        journey = _web_journey_node(root, inputs, invalid, timeout,
+                                    script_boundary=serve_root or root)
         engine = "node_dom_journey"
     if not journey:
         return _entry(entry["capability"], "failed", engine,
@@ -651,6 +871,61 @@ def _check_obsidian(root: Path, entry: Dict[str, str], *, timeout: int) -> Dict[
 
 # --------------------------------------------------------------------- Chrome
 
+# Persistent chrome.storage stub (Gemini round-6 non-blocker): the old stub
+# answered every get() with {} and dropped every set(), so a popup whose
+# whole job is save/restore could never pass — and a broken one looked the
+# same. This stub keeps a real backing store per area (local/sync/session)
+# with MV3 semantics: Promise when no callback, get(null|string|array|
+# defaults-object), set/remove/clear, onChanged. The caller supplies the
+# backing object + save hook so it survives journey reloads (Node harness
+# object, or localStorage under Playwright).
+_CHROME_STORAGE_JS = r"""
+const __qaClone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+function __qaMakeStorage(backing,save){const listeners=[];
+ function area(name){const store=backing[name]||(backing[name]={});
+  const done=(v,cb)=>{if(cb){cb(v);return undefined}return Promise.resolve(v)};
+  const fire=changes=>{if(Object.keys(changes).length)
+   for(const f of listeners){try{f(__qaClone(changes),name)}catch(e){}}};
+  return{
+   get:(keys,cb)=>{if(typeof keys==='function'){cb=keys;keys=null}let out={};
+    if(keys==null)out=__qaClone(store);
+    else if(typeof keys==='string'){if(keys in store)out[keys]=__qaClone(store[keys])}
+    else if(Array.isArray(keys)){for(const k of keys)if(k in store)out[k]=__qaClone(store[k])}
+    else{for(const k in keys)out[k]=k in store?__qaClone(store[k]):keys[k]}
+    return done(out,cb)},
+   set:(items,cb)=>{const changes={};
+    for(const k in items){changes[k]={oldValue:__qaClone(store[k]),
+     newValue:__qaClone(items[k])};store[k]=__qaClone(items[k])}
+    save();fire(changes);return done(undefined,cb)},
+   remove:(keys,cb)=>{const changes={};
+    for(const k of [].concat(keys)){if(k in store){
+     changes[k]={oldValue:__qaClone(store[k])};delete store[k]}}
+    save();fire(changes);return done(undefined,cb)},
+   clear:(cb)=>{const changes={};
+    for(const k in store){changes[k]={oldValue:__qaClone(store[k])};delete store[k]}
+    save();fire(changes);return done(undefined,cb)},
+   getBytesInUse:(keys,cb)=>{if(typeof keys==='function')cb=keys;
+    return done(JSON.stringify(store).length,cb)},
+   getKeys:(cb)=>done(Object.keys(store),cb),
+   QUOTA_BYTES:10485760,
+   onChanged:{addListener:f=>listeners.push(f),removeListener(){}}}}
+ return{local:area('local'),sync:area('sync'),session:area('session'),
+  onChanged:{addListener:f=>listeners.push(f),removeListener(){}}}}
+"""
+
+
+def _within_root(root: Path, raw: str) -> bool:
+    """Manifest path resolves to a file inside root (traversal rejected)."""
+    if not raw or "\\" in raw or raw.startswith(("/", "~")):
+        return False
+    try:
+        target = (root / raw).resolve()
+        target.relative_to(root.resolve())
+    except (ValueError, OSError):
+        return False
+    return target.is_file()
+
+
 def _check_chrome(root: Path, entry: Dict[str, str], *, require_browser: bool,
                   timeout: int, meta: Dict[str, Any]) -> Dict[str, Any]:
     manifest_path = root / "manifest.json"
@@ -666,29 +941,44 @@ def _check_chrome(root: Path, entry: Dict[str, str], *, require_browser: bool,
         return _entry(entry["capability"], "failed", "chrome_extension",
                       f"over-broad permissions not justified by capability: {dangerous}")
     popup = ((manifest.get("action") or {}).get("default_popup") or "").strip()
-    if popup and (root / popup).is_file():
+    if popup and _within_root(root, popup):
         # Target popup.html directly (never index.html) with chrome.* stubs
         # injected before popup scripts run.
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             for item in root.rglob("*"):
-                if item.is_file() and item.suffix.lower() in (".html", ".js", ".css", ".json"):
-                    dest = tmp_root / item.relative_to(root)
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(item, dest)
+                # Whole artifact (minus bundle/previews): parent-relative
+                # assets (../shared.js, ../icon.svg) must resolve when the
+                # artifact root is served, as in the installed extension.
+                if not item.is_file() or item.name == "bundle.zip":
+                    continue
+                if item.relative_to(root).parts[:1] == (".avc_previews",):
+                    continue
+                dest = tmp_root / item.relative_to(root)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(item, dest)
             popup_html = (root / popup).read_text(encoding="utf-8", errors="ignore")
             # MV3 APIs return Promises when no callback is passed; stubs
             # must do the same or `await chrome.storage.local.get(...)`
-            # at popup top level crashes/misbehaves.
+            # at popup top level crashes/misbehaves. Storage backing:
+            # harness-injected object (Node, survives loadScripts reload)
+            # or localStorage (Playwright, survives page reload); the
+            # __qa_ key is filtered out of journey snapshots.
             stub = ("<script>window.__qaDownloads=[];"
                     "const __cb=(v,cb)=>{if(cb){cb(v);return undefined}return Promise.resolve(v)};"
+                    + _CHROME_STORAGE_JS +
+                    "let __qaBacking=window.__qaChromeStorageData||null;"
+                    "if(!__qaBacking){try{__qaBacking=JSON.parse("
+                    "localStorage.getItem('__qa_chrome_storage__')||'null')}catch(e){}}"
+                    "if(!__qaBacking||typeof __qaBacking!=='object')"
+                    "__qaBacking={local:{},sync:{},session:{}};"
+                    "window.__qaChromeStorageData=__qaBacking;"
+                    "const __qaSave=()=>{try{localStorage.setItem("
+                    "'__qa_chrome_storage__',JSON.stringify(__qaBacking))}catch(e){}};"
                     "window.chrome={"
                     "runtime:{sendMessage:(m,cb)=>__cb({ok:true},cb),"
                     "onMessage:{addListener(){}},getURL:p=>p,id:'avc-qa',lastError:null},"
-                    "storage:{local:{get:(k,cb)=>__cb({},cb),set:(v,cb)=>__cb(undefined,cb),"
-                    "remove:(k,cb)=>__cb(undefined,cb),clear:cb=>__cb(undefined,cb)},"
-                    "sync:{get:(k,cb)=>__cb({},cb),set:(v,cb)=>__cb(undefined,cb),"
-                    "remove:(k,cb)=>__cb(undefined,cb)}},"
+                    "storage:__qaMakeStorage(__qaBacking,__qaSave),"
                     "tabs:{query:(q,cb)=>__cb([{id:1,url:'http://127.0.0.1/'}],cb),"
                     "sendMessage:(id,m,cb)=>__cb({ok:true},cb)},"
                     "action:{setBadgeText(){},onClicked:{addListener(){}}},"
@@ -697,27 +987,28 @@ def _check_chrome(root: Path, entry: Dict[str, str], *, require_browser: bool,
                 popup_html = re.sub(r"(<head[^>]*>)", r"\1" + stub, popup_html, count=1, flags=re.I)
             else:
                 popup_html = stub + popup_html
-            # Run the journey from the popup's own directory so relative
-            # script srcs (popup.js, ../shared.js) resolve as in-browser.
+            # Entry page lives in the popup's own directory, but the
+            # artifact root is served/bounded: ../shared.js resolves to
+            # the root (Playwright + Node), ../../ escapes are rejected.
             popup_dir = tmp_root / Path(popup).parent
             popup_dir.mkdir(parents=True, exist_ok=True)
             (popup_dir / "index.html").write_text(popup_html, encoding="utf-8")
             res = _check_web(popup_dir, entry, require_browser=require_browser,
-                             timeout=timeout, meta=meta)
+                             timeout=timeout, meta=meta, serve_root=tmp_root)
             res["engine"] = "chrome_popup_" + res["engine"]
             res["detail"] += f"; permissions={perms}"
             return res
     sw = ((manifest.get("background") or {}).get("service_worker") or "").strip()
-    if sw and (root / sw).is_file():
+    if sw and _within_root(root, sw):
         node = shutil.which("node")
         if not node:
             return _entry(entry["capability"], "failed", "chrome_extension",
                           "node missing; cannot execute service worker")
         harness = (
+            _CHROME_STORAGE_JS +
             "let listeners={};global.chrome={runtime:{onInstalled:{addListener:f=>listeners.installed=f},"
             "onMessage:{addListener:f=>listeners.message=f},sendMessage:()=>{}},"
-            "storage:{local:{get:(k,cb)=>cb?cb({}):Promise.resolve({}),"
-            "set:(v,cb)=>cb?cb():Promise.resolve()}},"
+            "storage:__qaMakeStorage({local:{},sync:{},session:{}},()=>{}),"
             "tabs:{query:(q,cb)=>cb?cb([]):Promise.resolve([])},"
             "action:{onClicked:{addListener:f=>listeners.clicked=f}}};"
             f"require({json.dumps(str((root / sw).resolve()))});"
@@ -1030,13 +1321,46 @@ def run_acceptance_tests(
     entries_in = list(spec_dict.get("capability_acceptance_tests") or [])
     meta: Dict[str, Any] = {}
     results: List[Dict[str, Any]] = []
+    def _finish(passed: bool, errors: List[str]) -> Dict[str, Any]:
+        out: Dict[str, Any] = {
+            "passed": passed, "mandatory": True,
+            "policy": MANDATORY_POLICY.get(venture_type, ["acceptance_execution"]),
+            "entries": results, "errors": errors, "environment": meta,
+            "browser_unavailable": bool(meta.get("browser_unavailable")),
+        }
+        if venture_type == "ecosystem_pack":
+            # Batch 5: bind the verdict to the advertised deliverable.
+            # Structural pass + env fail/unavailable/unsupported = blocked
+            # with the recorded reason; only "verified" promotes.
+            eco = normalize_ecosystem(target_ecosystem)
+            if eco not in SUPPORTED_ECOSYSTEMS:
+                status = "unsupported"
+                reason = (f"target ecosystem {eco!r} is explicitly unsupported-blocked; "
+                          f"supported: {', '.join(SUPPORTED_ECOSYSTEMS)}")
+            elif passed:
+                status, reason = "verified", ""
+            elif any(re.search(r"unavailable|missing; cannot|no executable|"
+                               r"cannot load|cannot invoke|cannot execute",
+                               r["detail"]) for r in results) or not results:
+                status = "unavailable"
+                reason = "; ".join(errors) or "target environment unavailable"
+            else:
+                status = "failed"
+                reason = "; ".join(errors)
+            record = ecosystem_environment_record(
+                eco, status=status, reason=reason,
+                engines=[r["engine"] for r in results],
+                browser_unavailable=bool(meta.get("browser_unavailable")))
+            record["acceptance_passed"] = bool(passed)
+            out["target_environment"] = record
+            meta["target_environment"] = record
+        return out
+
     if not root.is_dir():
-        return {"passed": False, "mandatory": True, "policy": MANDATORY_POLICY.get(venture_type, []),
-                "entries": [], "errors": [f"artifact dir missing: {root}"], "environment": meta}
+        return _finish(False, [f"artifact dir missing: {root}"])
     if not entries_in:
-        return {"passed": False, "mandatory": True, "policy": MANDATORY_POLICY.get(venture_type, []),
-                "entries": [], "environment": meta,
-                "errors": ["no capability_acceptance_tests to execute; core workflow unverified"]}
+        return _finish(False, ["no capability_acceptance_tests to execute; "
+                               "core workflow unverified"])
     for raw in entries_in:
         entry = {k: str((raw or {}).get(k) or "") for k in
                  ("capability", "acceptance_test", "expected_result", "verification_method")}
@@ -1063,7 +1387,9 @@ def run_acceptance_tests(
                     res = _check_cli(root, entry, timeout=timeout, mcp=(eco == "mcp_server"))
                 else:
                     res = _entry(entry["capability"], "failed", "target_environment",
-                                 f"unknown target ecosystem {eco!r}; no environment test defined")
+                                 f"unsupported target ecosystem {eco!r}: explicitly "
+                                 f"unsupported-blocked (supported: "
+                                 f"{', '.join(SUPPORTED_ECOSYSTEMS)})")
             else:
                 res = _check_web(root, entry, require_browser=require_browser,
                                  timeout=timeout, meta=meta)
@@ -1073,12 +1399,27 @@ def run_acceptance_tests(
         results.append(res)
     errors = [f"Acceptance failed [{r['capability']}]: {r['detail']}"
               for r in results if r["status"] != "passed"]
-    return {
-        "passed": not errors and bool(results),
-        "mandatory": True,
-        "policy": MANDATORY_POLICY.get(venture_type, ["acceptance_execution"]),
-        "entries": results,
-        "errors": errors,
-        "environment": meta,
-        "browser_unavailable": bool(meta.get("browser_unavailable")),
-    }
+    return _finish(not errors and bool(results), errors)
+
+
+def verify_ecosystem_target_environment(
+    artifact_dir: Path,
+    spec: Any,
+    target_ecosystem: str,
+    *,
+    require_browser: bool = False,
+    timeout: int = 30,
+) -> Dict[str, Any]:
+    """Batch 5 entry point: execute the pack in its target environment.
+
+    Returns the ecosystem_environment_record (advertised deliverable +
+    tested environment + blocked/reason) with the full acceptance result
+    attached. Callers record this verbatim in venture metadata/approval;
+    promotion checks it via ecosystem_promotion_gap."""
+    acc = run_acceptance_tests(
+        artifact_dir, spec, venture_type="ecosystem_pack",
+        target_ecosystem=target_ecosystem,
+        require_browser=require_browser, timeout=timeout)
+    record = dict(acc["target_environment"])
+    record["acceptance"] = acc
+    return record

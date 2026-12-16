@@ -68,7 +68,11 @@ from avc.probe_lifecycle import (
     recommended_status_transition,
 )
 from avc.probe_page import ensure_probe_pages
-from avc.qa_acceptance import run_acceptance_tests
+from avc.qa_acceptance import (
+    ecosystem_environment_record,
+    ecosystem_promotion_gap,
+    run_acceptance_tests,
+)
 from avc.probe_readback import run_probe_readback, verify_probe_page
 from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
@@ -140,6 +144,12 @@ from avc.ventures import (
     YouTubePublisher,
 )
 from avc.ventures.base import load_persisted_spec, promised_capabilities_of
+from avc.ventures.micro_saas_honesty import (
+    BillingMismatchError,
+    apply_honesty_metadata,
+    honest_copy,
+    scrub_live_claims,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -294,6 +304,15 @@ def product_fingerprint(venture: VentureRecord, artifacts_root: Path) -> str:
         "price_cents": venture.price_cents, "spec": venture.spec,
         "metadata": {key: venture.metadata.get(key) for key in _PUBLISHED_METADATA_KEYS},
     }
+    if venture.venture_type == VentureType.MICRO_SAAS:
+        # Batch 5: QA approval binds billing + delivery model; changing either
+        # after approval voids it.
+        for key in ("billing_interval", "delivery_model", "deployment_state", "deploy_target"):
+            fields["metadata"][key] = venture.metadata.get(key)
+    if venture.venture_type == VentureType.ECOSYSTEM_PACK:
+        # Batch 5: QA approval binds the advertised ecosystem; swapping it
+        # after approval voids the approval (tested env != advertised).
+        fields["metadata"]["target_ecosystem"] = venture.metadata.get("target_ecosystem")
     digest.update(json.dumps(fields, sort_keys=True, default=str).encode("utf-8", "surrogatepass"))
     root = artifacts_root / venture.venture_id
     files = (
@@ -519,6 +538,8 @@ class BoardroomOrchestrator:
                 promo_publisher=self.promo_publisher,
                 storefront_base_url=settings.storefront_base_url,
                 hide_internal_nav=settings.storefront_hide_internal_nav,
+                acceptance_required=bool(
+                    getattr(settings, "qa_acceptance_required", True)),
             )
         )
         self.registry.register(
@@ -1027,6 +1048,108 @@ class BoardroomOrchestrator:
         if created:
             self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
 
+    def _publisher_name_for(self, venture: VentureRecord,
+                            plugin: Any = None) -> str:
+        """Current checkout publisher class for this venture type (a publisher
+        switch is a refusal-input change and must un-park)."""
+        try:
+            plugin = plugin or self.registry.get(venture.venture_type)
+        except Exception:
+            plugin = None
+        publisher = getattr(plugin, "publisher", None)
+        return type(publisher).__name__ if publisher is not None else ""
+
+    def _publish_block_fingerprint(self, venture: VentureRecord,
+                                   plugin: Any = None) -> str:
+        """Hash of the inputs a publish refusal depends on; a change un-parks."""
+        meta = venture.metadata or {}
+        payload = json.dumps({
+            "publisher": self._publisher_name_for(venture, plugin)
+            or meta.get("publish_blocked_publisher"),
+            "checkout_billing_provider": meta.get("checkout_billing_provider"),
+            "price_cents": venture.price_cents,
+            "billing_interval": meta.get("billing_interval"),
+            "checkout_billing_interval": meta.get("checkout_billing_interval"),
+            "delivery_model": meta.get("delivery_model"),
+            "target_ecosystem": meta.get("target_ecosystem"),
+            "ecosystem_verification": meta.get("ecosystem_verification"),
+            "acceptance_qa_passed": (meta.get("acceptance_qa") or {}).get("passed")
+            if isinstance(meta.get("acceptance_qa"), dict) else None,
+            "qa_approval": meta.get("qa_approval"),
+        }, sort_keys=True, default=str)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def _publish_block_cleared(self, venture: VentureRecord) -> bool:
+        """Un-park a publish-refused venture only when refusal inputs changed."""
+        if not venture.metadata.get("publish_blocked_paused"):
+            return True
+        if self._publish_block_fingerprint(venture) == \
+                venture.metadata.get("publish_blocked_fingerprint", ""):
+            return False
+        reason = venture.metadata.pop("publish_blocked_reason", "")
+        venture.metadata.pop("publish_blocked_paused", None)
+        venture.metadata.pop("publish_blocked_fingerprint", None)
+        venture.metadata.pop("publish_blocked_publisher", None)
+        prev = venture.metadata.pop("publish_blocked_prev_status", None)
+        if venture.status == VentureStatus.AWAITING_HUMAN:
+            # Restore a finder-selectable status: un-parking into
+            # AWAITING_HUMAN strands the venture (ready-human requires a
+            # clean QA gap, which a billing fix itself invalidates).
+            try:
+                restored = VentureStatus(prev) if prev else None
+            except ValueError:
+                restored = None
+            if restored not in (VentureStatus.QA_REVIEW, VentureStatus.BUILDING,
+                                VentureStatus.AWAITING_GPU):
+                restored = (VentureStatus.BUILDING
+                            if venture.venture_type in (
+                                VentureType.DIGITAL_PRODUCT,
+                                VentureType.WILDCARD_EXPERIMENT)
+                            else VentureStatus.QA_REVIEW)
+            venture.status = restored
+        qa_gap = self._qa_approval_gap(venture)
+        venture.qa_feedback = (
+            f"Publish un-parked after owner fix; fresh QA required: {qa_gap}"
+            if qa_gap else f"Publish un-parked after owner fix (was: {reason})")
+        venture.updated_at = utc_now()
+        self.state_store.upsert_venture(venture)
+        return True
+
+    def _park_publish_refused(self, venture: VentureRecord, reason: str,
+                              plugin: Any = None) -> str:
+        """Park a refused publish AWAITING_HUMAN so it cannot crash/starve
+        every sprint (ready-human and single-shot resume finders skip it
+        until the refusal inputs change). Deduped owner request."""
+        if venture.status != VentureStatus.AWAITING_HUMAN:
+            venture.metadata["publish_blocked_prev_status"] = venture.status.value
+        venture.status = VentureStatus.AWAITING_HUMAN
+        venture.qa_feedback = f"Publish refused: {reason}"
+        venture.metadata["publish_blocked_paused"] = True
+        venture.metadata["publish_blocked_reason"] = reason
+        venture.metadata["publish_blocked_publisher"] = \
+            self._publisher_name_for(venture, plugin)
+        venture.metadata["publish_blocked_fingerprint"] = \
+            self._publish_block_fingerprint(venture, plugin)
+        venture.updated_at = utc_now()
+        self.state_store.upsert_venture(venture)
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=f"publish_blocked:{venture.venture_id}",
+            category=HumanRequestCategory.OTHER,
+            title=f"Publish refused: {venture.title} (parked)",
+            why_needed=("Publishing was refused and the venture is parked "
+                        "(awaiting_human, excluded from sprint selection) so it "
+                        f"cannot loop: {reason}"[:700]),
+            instructions=("Fix the blocking billing/QA/ecosystem-verification "
+                          "inputs, then resolve this request. AVC un-parks "
+                          "automatically once those inputs change; resolving "
+                          "without changing them leaves it parked."),
+            venture_id=venture.venture_id,
+            metadata={"publish_blocked_reason": reason},
+        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return f"Refused to publish {venture.title}: {reason} (parked awaiting owner fix)."
+
     def _spec_block_cleared(self, venture: VentureRecord) -> bool:
         """True when a spec-blocked pause no longer applies.
 
@@ -1135,6 +1258,8 @@ class BoardroomOrchestrator:
             # gate passes, which un-pauses it to BUILDING for the finder below.
             if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
                 continue
+            if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
+                continue
             if v.status == VentureStatus.AWAITING_HUMAN and not self._approval_gap(v) and not self._qa_approval_gap(v):
                 if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
                     return v
@@ -1152,6 +1277,8 @@ class BoardroomOrchestrator:
             if v.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT):
                 continue
             if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
+                continue
+            if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
                 continue
             if v.status not in (VentureStatus.BUILDING, VentureStatus.QA_REVIEW):
                 continue  # incl. un-pause restoring e.g. awaiting_gpu; its finder owns it
@@ -1242,6 +1369,8 @@ class BoardroomOrchestrator:
             # Unchanged = never reselected.
             if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
                 continue
+            if v.metadata.get("publish_blocked_paused") and not self._publish_block_cleared(v):
+                continue
             if v.phase not in (
                 VenturePhase.BUILD_CORE,
                 VenturePhase.BUILD_POLISH,
@@ -1318,6 +1447,15 @@ class BoardroomOrchestrator:
             if getattr(self.settings, "qa_acceptance_required", True):
                 acc = venture.metadata.get("acceptance_qa")
                 if not isinstance(acc, dict) or acc.get("passed") is not True:
+                    return False
+            if venture.venture_type == VentureType.ECOSYSTEM_PACK:
+                # Batch 5: structural + LLM approval never promote a pack;
+                # target-environment verification (or recorded owner-policy
+                # waiver) for the advertised ecosystem is mandatory.
+                if ecosystem_promotion_gap(
+                        venture.metadata,
+                        acceptance_required=bool(
+                            getattr(self.settings, "qa_acceptance_required", True))):
                     return False
             inspection = getattr(self, "_qa_inspection_by_venture", {}).get(venture.venture_id) \
                 or venture.metadata.get("qa_inspection")
@@ -1518,6 +1656,9 @@ class BoardroomOrchestrator:
                         timeout=self.settings.qa_acceptance_timeout_seconds,
                     )
                     venture.metadata["acceptance_qa"] = acc
+                    if venture.venture_type == VentureType.ECOSYSTEM_PACK:
+                        venture.metadata["ecosystem_verification"] = \
+                            acc.get("target_environment")
                     if not acc["passed"]:
                         valid = False
                         errors = list(acc["errors"])
@@ -1527,6 +1668,17 @@ class BoardroomOrchestrator:
                         "policy": [], "entries": [],
                         "errors": [], "disabled_by_owner_policy": True,
                     }
+                    if venture.venture_type == VentureType.ECOSYSTEM_PACK:
+                        # Explicit documented owner policy (config:
+                        # AVC_QA_ACCEPTANCE_REQUIRED=false) waives env
+                        # verification; recorded as a waiver, never as a pass.
+                        venture.metadata["ecosystem_verification"] = \
+                            ecosystem_environment_record(
+                                venture.metadata.get("target_ecosystem"),
+                                status="waived_owner_policy", owner_policy=True,
+                                reason="owner policy AVC_QA_ACCEPTANCE_REQUIRED=false "
+                                       "disables mandatory acceptance/target-"
+                                       "environment verification")
             if not valid:
                 self._emit_event(
                     sprint,
@@ -1640,9 +1792,19 @@ class BoardroomOrchestrator:
                     "capabilities_verified": cited,
                     "capabilities_status": "verified_in_built_product" if cited else "none_cited",
                     "acceptance_qa": venture.metadata.get("acceptance_qa"),
+                    # Batch 5: approval records advertised vs tested env.
+                    "ecosystem_verification": (
+                        venture.metadata.get("ecosystem_verification")
+                        if venture.venture_type == VentureType.ECOSYSTEM_PACK else None),
                     "policy_violations": list(qa_result.policy_violations),
                     "blocking_issues": list(qa_result.blocking_issues),
                     "qa_inspection": getattr(self, "_qa_inspection_by_venture", {}).get(venture.venture_id),
+                    # Batch 5: what delivery/billing QA approved (micro-SaaS honesty).
+                    "micro_saas_delivery": (
+                        {key: venture.metadata.get(key) for key in
+                         ("delivery_model", "delivery_label", "deployment_state",
+                          "is_deployed", "billing_interval")}
+                        if venture.venture_type == VentureType.MICRO_SAAS else None),
                 }
                 self._emit_event(
                     sprint,
@@ -1756,8 +1918,24 @@ class BoardroomOrchestrator:
             acc = record.get("acceptance_qa") or venture.metadata.get("acceptance_qa")
             if not isinstance(acc, dict) or acc.get("passed") is not True:
                 return "mandatory acceptance tests did not pass on the approved product"
+        if venture.venture_type == VentureType.ECOSYSTEM_PACK:
+            merged = dict(venture.metadata)
+            if isinstance(record.get("ecosystem_verification"), dict):
+                merged["ecosystem_verification"] = record["ecosystem_verification"]
+            if gap := ecosystem_promotion_gap(
+                    merged,
+                    acceptance_required=bool(
+                        getattr(self.settings, "qa_acceptance_required", True))):
+                return gap
         if record.get("policy_violations") or record.get("blocking_issues"):
             return "QA approval carries policy violations or blocking issues"
+        if venture.venture_type == VentureType.MICRO_SAAS:
+            snap = record.get("micro_saas_delivery")
+            if not isinstance(snap, dict) or not snap.get("delivery_model"):
+                return "QA approval does not record the micro-SaaS delivery model/billing"
+            for key in ("delivery_model", "deployment_state", "billing_interval"):
+                if snap.get(key) != venture.metadata.get(key):
+                    return f"micro-SaaS {key} changed after QA approval"
         inspection = record.get("qa_inspection") or venture.metadata.get("qa_inspection")
         if isinstance(inspection, dict) and inspection.get("complete") is False:
             return "QA source inspection was incomplete"
@@ -1789,7 +1967,7 @@ class BoardroomOrchestrator:
             self.state_store.upsert_venture(venture)
             return f"Refused to publish {venture.title}: {gap}."
         if gap := self._qa_approval_gap(venture):
-            return f"Refused to publish {venture.title}: {gap}."
+            return self._park_publish_refused(venture, gap, plugin)
         qa_score = venture.metadata["qa_approval"]["score"]
         if not self.settings.dry_run:
             missing = self._missing_publish_secrets(venture.venture_type)
@@ -1832,8 +2010,21 @@ class BoardroomOrchestrator:
                     f"awaiting owner secrets ({', '.join(missing)}) [request {req.request_id}]."
                 )
 
+        # Shared pre-flight for every type (micro-SaaS billing, ecosystem
+        # promotion): refused publishes park instead of looping.
+        blockers = plugin.publish_blockers(venture) \
+            if hasattr(plugin, "publish_blockers") else []
+        if blockers:
+            return self._park_publish_refused(venture, "; ".join(blockers), plugin)
         t_pub = time.perf_counter()
-        venture = plugin.publish(venture)
+        try:
+            venture = plugin.publish(venture)
+        except BillingMismatchError as exc:
+            return self._park_publish_refused(venture, str(exc), plugin)
+        except RuntimeError as exc:
+            if str(exc).startswith("Refused to publish"):
+                return self._park_publish_refused(venture, str(exc), plugin)
+            raise
         dt_pub = int((time.perf_counter() - t_pub) * 1000)
         if not venture.dry_run:
             venture.metadata["published_at"] = utc_now().isoformat()
@@ -1860,8 +2051,13 @@ class BoardroomOrchestrator:
                 venture_id=venture.venture_id,
                 metadata={"published_url": venture.published_url, "qa_score": qa_score},
             )
+        _label = venture.metadata.get('delivery_label')
+        _billing = venture.metadata.get('billing_interval')
+        delivery = (f" [{_label}; billing {_billing}]"
+                    if venture.venture_type == VentureType.MICRO_SAAS
+                    and _label and _billing else "")
         return (
-            f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'}) -> "
+            f"Published {venture.title} ({'DRY-RUN' if venture.dry_run else 'LIVE'}){delivery} -> "
             f"{venture.published_url} (QA {qa_score}/100)"
         )
 
@@ -2440,26 +2636,21 @@ class BoardroomOrchestrator:
             elif ready_human_venture:
                 self._auto_resolve_secret_request(ready_human_venture.venture_type)
                 plugin = self.registry.get(ready_human_venture.venture_type)
-                if plugin and (gap := self._spec_gate_gap(ready_human_venture)):
-                    # Pause + human request instead of holding (and starving)
-                    # every sprint; the finder skips spec-blocked pauses.
-                    ready_human_venture.qa_feedback = f"Spec gate blocked publish: {gap}"
-                    self._mark_spec_blocked(
-                        ready_human_venture,
-                        ready_human_venture.metadata.get("spec_blocking_gaps") or [gap],
-                        immediate=True)
-                    self.state_store.upsert_venture(ready_human_venture)
-                    sprint.outcome_summary = f"Held {ready_human_venture.title} after owner input: {gap}."
-                elif plugin and (gap := self._qa_approval_gap(ready_human_venture)):
-                    sprint.outcome_summary = f"Held {ready_human_venture.title} after owner input: {gap}."
-                elif plugin:
-                    published = plugin.publish(ready_human_venture)
-                    self.state_store.upsert_venture(published)
-                    if published.dry_run:
-                        self._would_publish(published)
-                    sprint.outcome_summary = (
-                        f"Resumed {published.title} after owner input -> {published.published_url}"
-                    )
+                if plugin:
+                    # Shared publish guard (spec/QA/publish_blockers/billing):
+                    # direct plugin.publish bypassed blockers and a
+                    # BillingMismatchError crashed every sprint in a loop.
+                    result = self._publish_or_request_secrets(
+                        plugin, ready_human_venture, sprint=sprint)
+                    if result.startswith("Published "):
+                        sprint.outcome_summary = (
+                            f"Resumed {ready_human_venture.title} after owner input: {result}")
+                    elif result.startswith("Refused to publish "):
+                        sprint.outcome_summary = (
+                            f"Held {ready_human_venture.title} after owner input: "
+                            + result.split(": ", 1)[-1])
+                    else:
+                        sprint.outcome_summary = result
                 else:
                     sprint.outcome_summary = f"No plugin for {ready_human_venture.venture_type.value}."
                 decision = None
@@ -3384,14 +3575,28 @@ class BoardroomOrchestrator:
                 visits=visits,
                 revenue_cents=target_v.revenue_cents,
             )
-            target_v.metadata["seo_title"] = proposal.new_headline
-            target_v.metadata["sales_copy"] = proposal.new_sales_copy
+            # Price first: honesty disclosure embeds the price, so computing
+            # it before the CRO price change left stale-price copy live.
             target_v.price_cents = max(100, int(proposal.new_price_cents))
+            new_headline = proposal.new_headline
+            tagline = str(target_v.metadata.get("tagline") or target_v.thesis)
+            if target_v.venture_type == VentureType.MICRO_SAAS:
+                # Batch 5: CRO copy/landing must keep the starter-kit label;
+                # headline/tagline scrubbed of live-service claims too.
+                cls = apply_honesty_metadata(target_v.metadata, target_v.price_cents)
+                new_headline = scrub_live_claims(new_headline, cls)
+                tagline = scrub_live_claims(tagline, cls)
+                target_v.metadata["tagline"] = tagline
+                target_v.metadata["sales_copy"] = honest_copy(
+                    proposal.new_sales_copy, cls, target_v.price_cents)
+            else:
+                target_v.metadata["sales_copy"] = proposal.new_sales_copy
+            target_v.metadata["seo_title"] = new_headline
             cro_history = list(target_v.metadata.get("cro_history") or [])
             cro_history.append(
                 {
                     "timestamp": utc_now().isoformat(),
-                    "new_headline": proposal.new_headline,
+                    "new_headline": new_headline,
                     "new_price_cents": target_v.price_cents,
                     "rationale": proposal.rationale,
                 }
@@ -3401,13 +3606,31 @@ class BoardroomOrchestrator:
             artifact_dir = Path(target_v.artifact_dir)
             if artifact_dir.is_dir() and target_v.published_url:
                 page_key = target_v.slug or slugify_title(target_v.title, fallback=target_v.venture_id)
+                # Preserve offer label/disclosure for ALL types (ecosystem
+                # tested-environment disclosure was erased by CRO redeploy).
+                _eco = target_v.metadata.get("ecosystem_verification")
+                _offer_label = str(target_v.metadata.get("delivery_label")
+                                   or target_v.metadata.get("offer_label") or "")
+                _offer_disclosure = str(target_v.metadata.get("offer_disclosure") or "")
+                if target_v.venture_type == VentureType.ECOSYSTEM_PACK and isinstance(_eco, dict):
+                    _offer_label = _offer_label or str(
+                        _eco.get("advertised_deliverable") or
+                        f"{target_v.metadata.get('target_ecosystem', 'ecosystem')} pack")
+                    _offer_disclosure = _offer_disclosure or (
+                        f"Verified in target environment: {_eco.get('tested_environment', '')}"
+                        if _eco.get("status") == "verified" else
+                        f"Target-environment verification waived by owner policy "
+                        f"({_eco.get('reason', '')}); not env-verified")
+                    target_v.metadata["offer_label"] = _offer_label
+                    target_v.metadata["offer_disclosure"] = _offer_disclosure
                 deploy_product_landing_page(
                     docs_dir=self.state_store.docs_dir,
                     venture_id=target_v.venture_id,
                     title=target_v.title,
-                    tagline=str(target_v.metadata.get("tagline") or target_v.thesis),
-                    sales_copy=proposal.new_sales_copy,
-                    seo_title=proposal.new_headline,
+                    tagline=tagline,
+                    sales_copy=str(target_v.metadata.get("sales_copy")
+                                   or proposal.new_sales_copy),
+                    seo_title=new_headline,
                     keywords=list(target_v.metadata.get("keywords") or []),
                     price_cents=target_v.price_cents,
                     checkout_url=target_v.published_url,
@@ -3419,11 +3642,17 @@ class BoardroomOrchestrator:
                     demo_limits=list(target_v.metadata.get("demo_limits") or []),
                     hide_internal_nav=self.settings.storefront_hide_internal_nav,
                     email_capture_endpoint=self.settings.email_capture_endpoint,
+                    billing_interval=str(target_v.metadata.get("billing_interval") or ""),
+                    offer_label=_offer_label,
+                    offer_disclosure=_offer_disclosure,
+                    delivery_model=str(target_v.metadata.get("delivery_model") or
+                                       ("ecosystem_pack" if target_v.venture_type
+                                        == VentureType.ECOSYSTEM_PACK else "")),
                 )
             self.state_store.upsert_venture(target_v)
             return (
                 f"Applied CRO experiment to {target_v.title}: "
-                f"headline='{proposal.new_headline}', price=${target_v.price_cents / 100:.2f}."
+                f"headline='{new_headline}', price=${target_v.price_cents / 100:.2f}."
             )
 
         if decision.action == "kill_venture" and decision.target_venture_id:

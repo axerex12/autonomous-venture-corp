@@ -133,6 +133,38 @@ def _sanitize_venture(v: VentureRecord) -> VentureRecord:
     public_meta: Dict[str, Any] = {}
     if not v.dry_run and isinstance(v.metadata.get("checkout_url"), str):
         public_meta["checkout_url"] = v.metadata["checkout_url"]
+    # Batch 5: micro-SaaS delivery honesty is public -- an undeployed starter
+    # kit must be labelled as such on the dashboard, never as deployed.
+    if v.venture_type.value == "micro_saas":
+        from avc.ventures.micro_saas_honesty import apply_honesty_metadata, scrub_live_claims
+        meta = dict(v.metadata)
+        classification = apply_honesty_metadata(meta, v.price_cents)
+        for key in ("delivery_model", "delivery_label", "deployment_state",
+                    "is_deployed", "operational_status", "billing_interval",
+                    "billing_label", "offer_disclosure"):
+            if key in meta:
+                public_meta[key] = meta[key]
+        if classification["is_deployed"]:
+            public_meta["service_url"] = classification["service_url"]
+        v = v.model_copy(update={
+            "thesis": scrub_live_claims(v.thesis, classification),
+            "title": scrub_live_claims(v.title, classification)})
+    # Batch 5 (11.2): ecosystem verification is public -- advertised vs
+    # tested environment and waiver status must be visible, sanitized.
+    if v.venture_type.value == "ecosystem_pack":
+        record = v.metadata.get("ecosystem_verification")
+        if isinstance(record, dict):
+            public_meta["ecosystem_verification"] = {
+                key: sanitize_public_text(str(record.get(key) or ""), max_len=300)
+                for key in ("target_ecosystem", "status", "reason",
+                            "advertised_deliverable", "tested_environment")
+            }
+            public_meta["ecosystem_verification"]["blocked"] = bool(record.get("blocked"))
+            public_meta["ecosystem_verification"]["owner_policy"] = bool(record.get("owner_policy"))
+        for key in ("target_ecosystem", "advertised_deliverable",
+                    "tested_environment", "offer_label", "offer_disclosure"):
+            if isinstance(v.metadata.get(key), str) and v.metadata[key]:
+                public_meta[key] = sanitize_public_text(v.metadata[key], max_len=300)
     de = v.metadata.get("demand_evidence")
     if isinstance(de, dict) and isinstance(de.get("product_fit"), dict):
         public_meta["demand_evidence"] = {"product_fit": _sanitize_nested(de["product_fit"])}

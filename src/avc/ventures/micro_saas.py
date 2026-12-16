@@ -1,8 +1,15 @@
-"""Micro-SaaS vertical: Cloudflare Workers and VPS Docker FastAPI services."""
+"""Micro-SaaS vertical: source-code starter kits (Cloudflare Worker / VPS Docker).
+
+Batch 5 honesty: AVC has no safe deployment path (no wrangler/deploy code;
+the Cloudflare credential is Workers-AI-only; no VPS target), so builds ship
+as labelled starter kits -- never as a live hosted service -- unless a
+complete operational deployment record proves otherwise (micro_saas_honesty).
+"""
 
 from __future__ import annotations
 
 import ast
+import json
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,6 +36,16 @@ from avc.ventures.digital_product import (
     StripePublisher,
     _safe_artifact_path,
 )
+from avc.ventures.micro_saas_honesty import (
+    BillingMismatchError,
+    apply_honesty_metadata,
+    ensure_honest_docs,
+    honest_copy,
+    normalize_billing_interval,
+    publisher_billing_blockers,
+    scrub_live_claims,
+    verify_billing_payload,
+)
 from avc.ventures.polar import PolarPublisher
 
 _SAAS_SUFFIXES = {".html", ".css", ".js", ".mjs", ".py", ".md", ".toml", ".txt", ".json"}
@@ -41,7 +58,8 @@ def validate_micro_saas(artifact_dir: Path, deploy_target: str) -> Tuple[bool, L
     loop via avc.qa_acceptance; this never claims deployment."""
     root = Path(artifact_dir)
     errors: List[str] = []
-    metrics: Dict[str, Any] = {"deploy_target": deploy_target, "file_count": 0, "total_code_bytes": 0}
+    metrics: Dict[str, Any] = {"deploy_target": deploy_target, "file_count": 0, "total_code_bytes": 0,
+                               "deployment_state": "not_deployed_starter_kit", "is_deployed": False}
 
     if not root.is_dir():
         return False, [f"Artifact directory does not exist: {root}"], metrics
@@ -52,6 +70,20 @@ def validate_micro_saas(artifact_dir: Path, deploy_target: str) -> Tuple[bool, L
         errors.append("guide.md missing or shorter than 300 characters.")
     if not readme.is_file() or not readme.read_text(encoding="utf-8", errors="ignore").strip():
         errors.append("README.md missing or empty.")
+    # Batch 5: bundle must label itself a starter kit with deploy instructions;
+    # an undeployed bundle may not present as a deployed/hosted service.
+    docs_text = ""
+    for name in ("README.md", "guide.md", "DEPLOYMENT.md"):
+        doc = root / name
+        if doc.is_file():
+            docs_text += doc.read_text(encoding="utf-8", errors="ignore") + "\n"
+    low = docs_text.lower()
+    if "starter kit" not in low or "not a hosted" not in low:
+        errors.append("Docs must label the bundle a source-code starter kit (not a hosted service).")
+    if not (root / "DEPLOYMENT.md").is_file():
+        errors.append("DEPLOYMENT.md missing (deployment instructions required).")
+    elif not any(k in low for k in ("wrangler deploy", "docker build", "docker run", "docker compose")):
+        errors.append("DEPLOYMENT.md lacks concrete deployment commands.")
     if not (root / "index.html").is_file():
         errors.append("index.html missing.")
 
@@ -101,7 +133,7 @@ def validate_micro_saas(artifact_dir: Path, deploy_target: str) -> Tuple[bool, L
 
 
 class MicroSaaSPlugin(VenturePlugin):
-    """Builds and ships deployable micro-SaaS bundles (Cloudflare Workers / VPS Docker)."""
+    """Builds/publishes micro-SaaS source-code starter kits (not hosted services)."""
 
     venture_type = VentureType.MICRO_SAAS
 
@@ -175,22 +207,33 @@ class MicroSaaSPlugin(VenturePlugin):
             venture_type=self.venture_type,
         )
         self._write_files_safely(artifact_dir, blueprint.files)
-        (artifact_dir / "guide.md").write_text(blueprint.guide_markdown, encoding="utf-8")
-        (artifact_dir / "README.md").write_text(blueprint.readme_markdown, encoding="utf-8")
+        billing_interval = normalize_billing_interval(blueprint.billing_interval)
+        readme_md, guide_md, deployment_md = ensure_honest_docs(
+            blueprint.readme_markdown, blueprint.guide_markdown,
+            blueprint.deploy_target, billing_interval)
+        (artifact_dir / "guide.md").write_text(guide_md, encoding="utf-8")
+        (artifact_dir / "README.md").write_text(readme_md, encoding="utf-8")
+        (artifact_dir / "DEPLOYMENT.md").write_text(deployment_md, encoding="utf-8")
         (artifact_dir / "growth_kit.json").write_text(growth_kit.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
         bundle_path = self._package_bundle(artifact_dir)
-        venture.title = blueprint.product_name
+        venture.title = blueprint.product_name  # scrubbed below once classified
         if not venture.slug:
             venture.slug = slugify_title(blueprint.product_name, venture.venture_id)
         venture.price_cents = blueprint.price_cents
         venture.bundle_path = str(bundle_path)
         venture.status = VentureStatus.QA_REVIEW
         venture.metadata["deploy_target"] = blueprint.deploy_target
-        venture.metadata["billing_interval"] = blueprint.billing_interval
-        venture.metadata["tagline"] = blueprint.tagline
-        venture.metadata["sales_copy"] = growth_kit.sales_copy
-        venture.metadata["seo_title"] = growth_kit.seo_title
+        venture.metadata["billing_interval"] = billing_interval
+        classification = apply_honesty_metadata(venture.metadata, venture.price_cents)
+        venture.title = scrub_live_claims(venture.title, classification)
+        venture.metadata["seo_title"] = scrub_live_claims(
+            str(venture.metadata.get("seo_title") or venture.title), classification) \
+            if venture.metadata.get("seo_title") else venture.title
+        venture.metadata["tagline"] = scrub_live_claims(blueprint.tagline, classification)
+        venture.metadata["sales_copy"] = honest_copy(
+            growth_kit.sales_copy, classification, venture.price_cents)
+        venture.metadata["seo_title"] = scrub_live_claims(growth_kit.seo_title, classification)
         venture.metadata["keywords"] = growth_kit.keywords
         venture.metadata["social_posts"] = growth_kit.social_posts
         venture.updated_at = utc_now()
@@ -200,6 +243,7 @@ class MicroSaaSPlugin(VenturePlugin):
         if not venture.artifact_dir or not Path(venture.artifact_dir).is_dir():
             return False, ["Missing artifact_dir."]
         target = str(venture.metadata.get("deploy_target") or "cloudflare_worker")
+        apply_honesty_metadata(venture.metadata, venture.price_cents)
         passed, errors, metrics = validate_micro_saas(Path(venture.artifact_dir), target)
         venture.metadata["validation_metrics"] = metrics
         return passed, errors
@@ -232,13 +276,59 @@ class MicroSaaSPlugin(VenturePlugin):
             (artifact_dir / "guide.md").write_text(patch.guide_markdown, encoding="utf-8")
         if patch.readme_markdown:
             (artifact_dir / "README.md").write_text(patch.readme_markdown, encoding="utf-8")
+        readme_md, guide_md, deployment_md = ensure_honest_docs(
+            (artifact_dir / "README.md").read_text(encoding="utf-8", errors="ignore")
+            if (artifact_dir / "README.md").is_file() else "",
+            (artifact_dir / "guide.md").read_text(encoding="utf-8", errors="ignore")
+            if (artifact_dir / "guide.md").is_file() else "",
+            str(venture.metadata.get("deploy_target") or "cloudflare_worker"),
+            str(venture.metadata.get("billing_interval") or ""))
+        (artifact_dir / "README.md").write_text(readme_md, encoding="utf-8")
+        (artifact_dir / "guide.md").write_text(guide_md, encoding="utf-8")
+        (artifact_dir / "DEPLOYMENT.md").write_text(deployment_md, encoding="utf-8")
+        apply_honesty_metadata(venture.metadata, venture.price_cents)
         venture.bundle_path = str(self._package_bundle(artifact_dir))
         venture.updated_at = utc_now()
         return venture
 
+    def _provider_name(self) -> str:
+        if isinstance(self.publisher, PolarPublisher):
+            return "polar"
+        if isinstance(self.publisher, StripePublisher):
+            return "stripe"
+        return "lemonsqueezy"
+
+    def publish_blockers(self, venture: VentureRecord) -> List[str]:
+        """Batch 5 pre-flight: billing must be valid, honourable and consistent."""
+        blockers: List[str] = []
+        try:
+            interval = normalize_billing_interval(venture.metadata.get("billing_interval"))
+        except BillingMismatchError as exc:
+            return [str(exc)]
+        blockers.extend(publisher_billing_blockers(self._provider_name(), interval))
+        recorded = venture.metadata.get("checkout_billing_interval")
+        if recorded:
+            try:
+                if normalize_billing_interval(recorded) != interval:
+                    blockers.append(
+                        f"Recorded checkout billing {recorded!r} != billing_interval "
+                        f"{interval!r}; publishing would sell mismatched billing.")
+            except BillingMismatchError:
+                blockers.append(f"Recorded checkout billing {recorded!r} is invalid.")
+        return blockers
+
     def publish(self, venture: VentureRecord) -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
         venture.artifact_dir = str(artifact_dir)
+        # Fail closed before any external call: unknown/unhonourable/mismatched
+        # billing blocks publish (boardroom turns this into a refusal).
+        blockers = self.publish_blockers(venture)
+        if blockers:
+            raise BillingMismatchError("; ".join(blockers))
+        interval = normalize_billing_interval(venture.metadata.get("billing_interval"))
+        venture.metadata["billing_interval"] = interval
+        classification = apply_honesty_metadata(venture.metadata, venture.price_cents)
+        venture.title = scrub_live_claims(venture.title, classification)
         page_key = venture.slug or slugify_title(venture.title, venture.venture_id)
         venture.slug = page_key
         expected_landing_url = _compute_demo_url(
@@ -247,7 +337,11 @@ class MicroSaaSPlugin(VenturePlugin):
             storefront_base_url=self.storefront_base_url,
         )
 
-        sales_copy = str(venture.metadata.get("sales_copy") or venture.thesis)
+        # Checkout copy carries the starter-kit/hosted disclosure up front.
+        sales_copy = honest_copy(
+            str(venture.metadata.get("sales_copy") or venture.thesis),
+            classification, venture.price_cents)
+        venture.metadata["sales_copy"] = sales_copy
         if isinstance(self.publisher, (PolarPublisher, StripePublisher)):
             ext_id, url = self.publisher.create_product(
                 venture, sales_copy=sales_copy, redirect_url=expected_landing_url
@@ -255,13 +349,37 @@ class MicroSaaSPlugin(VenturePlugin):
         else:
             ext_id, url = self.publisher.create_product(venture, sales_copy=sales_copy)
 
+        # Verify what checkout actually encodes (dry-run audit payload) before
+        # any landing/promo goes out; a mismatch blocks publish.
+        provider = self._provider_name()
+        audit_name = {"polar": "polar_dryrun.json", "stripe": "stripe_dryrun.json"}.get(provider)
+        if self.publisher.dry_run and audit_name:
+            audit_path = artifact_dir / audit_name
+            if not audit_path.is_file():
+                raise BillingMismatchError(
+                    f"{provider} dry-run produced no audit payload; checkout billing unverified.")
+            errors = verify_billing_payload(
+                provider, interval, json.loads(audit_path.read_text(encoding="utf-8")))
+            if errors:
+                raise BillingMismatchError("; ".join(errors))
+        if venture.metadata.get("checkout_billing_interval") != interval or \
+                venture.metadata.get("checkout_billing_verified") is not True:
+            raise BillingMismatchError(
+                "Checkout billing was not verified as matching billing_interval; "
+                "refusing to publish unverified billing.")
+
         venture.external_id = ext_id
         venture.published_url = url
         venture.dry_run = self.publisher.dry_run
 
-        tagline = str(venture.metadata.get("tagline") or venture.thesis or venture.title)
-        seo_title = str(venture.metadata.get("seo_title") or venture.title)
+        tagline = scrub_live_claims(
+            str(venture.metadata.get("tagline") or venture.thesis or venture.title),
+            classification)
+        venture.metadata["tagline"] = tagline
+        seo_title = scrub_live_claims(
+            str(venture.metadata.get("seo_title") or venture.title), classification)
         keywords = list(venture.metadata.get("keywords") or [])
+        disclosure = str(venture.metadata["offer_disclosure"])
 
         _, demo_url = deploy_product_landing_page(
             docs_dir=self.state_store.docs_dir,
@@ -275,17 +393,30 @@ class MicroSaaSPlugin(VenturePlugin):
             checkout_url=url,
             artifact_dir=artifact_dir,
             github_repo_slug=self.github_repo_slug,
-            features=[],
+            features=[disclosure,
+                      "Application source code, documentation and DEPLOYMENT.md "
+                      "deployment instructions in the download bundle."],
             slug=page_key,
             storefront_base_url=self.storefront_base_url,
-            demo_limits=[f"Deployable {venture.metadata.get('deploy_target', 'micro_saas')} service"],
+            demo_limits=[
+                disclosure,
+                f"Preview only: the {venture.metadata.get('deploy_target', 'micro_saas')} "
+                "app itself is not deployed or hosted by us."
+                if not classification["is_deployed"] else
+                f"Operational hosted service: {classification['service_url']}"],
             hide_internal_nav=self.hide_internal_nav,
+            billing_interval=interval,
+            offer_label=classification["delivery_label"],
+            offer_disclosure=disclosure,
+            delivery_model=classification["delivery_model"],
         )
         venture.demo_url = demo_url
+        venture.metadata["landing_url_kind"] = "sales_landing_page_not_hosted_service"
         venture.metadata["promo_posts"] = self.promo_publisher.run_promo_campaign(
             venture_id=venture.venture_id,
             title=venture.title,
-            tagline=tagline,
+            # Promo copy carries the delivery label too (e.g. Bluesky text).
+            tagline=f"{classification['delivery_label']}. {tagline}",
             sales_copy=sales_copy,
             keywords=keywords,
             demo_url=demo_url,

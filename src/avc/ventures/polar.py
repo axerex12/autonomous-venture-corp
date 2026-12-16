@@ -12,6 +12,14 @@ import httpx
 
 from avc.models import PublishState, RevenueSyncReport, VentureRecord, VentureType
 from avc.publishing import PublishStateStore
+from avc.ventures.micro_saas_honesty import (
+    BillingMismatchError,
+    clear_checkout_billing_stamp,
+    normalize_billing_interval,
+    stamp_checkout_billing,
+    polar_recurring_fields,
+    verify_billing_payload,
+)
 
 
 class PolarPublisher:
@@ -185,6 +193,17 @@ class PolarPublisher:
     ) -> Tuple[str, str]:
         """Create Polar product, attach downloadable bundle.zip benefit, and return (product_id, checkout_url)."""
         unit_amount = max(50, int(venture.price_cents or 1200))
+        # Batch 5: billing_interval must be honoured by the Polar product.
+        # Micro-SaaS without a valid interval blocks instead of defaulting to
+        # a silent one-time product; other types only opt in via metadata.
+        billing_interval = ""
+        if venture.venture_type == VentureType.MICRO_SAAS or venture.metadata.get("billing_interval"):
+            billing_interval = normalize_billing_interval(venture.metadata.get("billing_interval"))
+            recorded = venture.metadata.get("checkout_billing_interval")
+            if recorded and normalize_billing_interval(recorded) != billing_interval:
+                raise BillingMismatchError(
+                    f"Recorded checkout billing {recorded!r} != billing_interval "
+                    f"{billing_interval!r}; refusing to publish a mismatched checkout.")
         deliverable = self._resolve_deliverable(venture)
         clean_redirect = (redirect_url or "").strip()
 
@@ -198,7 +217,11 @@ class PolarPublisher:
         product_payload: Dict[str, Any] = {
             "name": venture.title,
             "description": sales_copy[:2000],
-            "metadata": {"venture_id": venture.venture_id},
+            "metadata": {"venture_id": venture.venture_id,
+                         **({"billing_interval": billing_interval,
+                             "delivery_model": str(venture.metadata.get("delivery_model") or "")}
+                            if billing_interval else {})},
+            **(polar_recurring_fields(billing_interval) if billing_interval else {}),
             "prices": [
                 {
                     "amount_type": "fixed",
@@ -207,6 +230,14 @@ class PolarPublisher:
                 }
             ],
         }
+
+        if billing_interval:
+            # Pre-flight payload check only: no verified stamp until the
+            # dry-run audit is written or the live product response passes.
+            clear_checkout_billing_stamp(venture.metadata)
+            errors = verify_billing_payload("polar", billing_interval, product_payload)
+            if errors:
+                raise BillingMismatchError("; ".join(errors))
 
         if self.dry_run:
             artifact_dir = Path(venture.artifact_dir)
@@ -230,23 +261,51 @@ class PolarPublisher:
             }
             audit_path = artifact_dir / "polar_dryrun.json"
             audit_path.write_text(json.dumps(audit_payload, indent=2) + "\n", encoding="utf-8")
+            if billing_interval:
+                errors = verify_billing_payload(
+                    "polar", billing_interval, audit_payload["product"])
+                if errors:
+                    raise BillingMismatchError("; ".join(errors))
+                stamp_checkout_billing(venture.metadata, "polar", billing_interval)
             return f"polar_dry_{venture.venture_id}", f"https://buy.polar.sh/dry-run/{venture.venture_id}"
 
         if not self.access_token:
             raise ValueError("POLAR_ACCESS_TOKEN is required when dry_run=False.")
-        if venture.venture_type == VentureType.DIGITAL_PRODUCT and deliverable is None:
+        if venture.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.MICRO_SAAS) \
+                and deliverable is None:
             raise ValueError(
                 f"Refusing live Polar publish for {venture.venture_id}: missing non-empty bundle.zip deliverable."
             )
 
         state_store = PublishStateStore(venture.artifact_dir, venture.venture_id, "polar")
         checkpoint = state_store.load(dry_run=False)
+
+        def _verify_live_product(client: httpx.Client, product_id: str) -> None:
+            """Fail closed: resume/published billing is verified against the
+            live product, never assumed. Non-200 or a response without
+            explicit recurring_interval/count blocks publish."""
+            if not billing_interval:
+                return
+            got = client.get(f"{self.base_url}/products/{product_id}",
+                             headers=self._headers())
+            if got.status_code != 200:
+                raise BillingMismatchError(
+                    f"Polar product {product_id} lookup returned "
+                    f"{got.status_code}; checkout billing unverified, refusing.")
+            errors = verify_billing_payload("polar", billing_interval, got.json())
+            if errors:
+                raise BillingMismatchError("; ".join(errors))
+            stamp_checkout_billing(venture.metadata, "polar", billing_interval)
+
         if (
             checkpoint.state == PublishState.PUBLISHED
             and not checkpoint.dry_run
             and checkpoint.product_id
             and checkpoint.checkout_url
         ):
+            if billing_interval:
+                with httpx.Client(timeout=60.0, transport=self.transport) as client:
+                    _verify_live_product(client, checkpoint.product_id)
             return checkpoint.product_id, checkpoint.checkout_url
 
         is_recovery = checkpoint.attempts > 0
@@ -270,6 +329,7 @@ class PolarPublisher:
                     )
                     if existing_prod_id:
                         product_id = existing_prod_id
+                        _verify_live_product(client, product_id)
                     else:
                         prod_resp = client.post(
                             f"{self.base_url}/products/",
@@ -277,8 +337,22 @@ class PolarPublisher:
                             json=product_payload,
                         )
                         prod_resp.raise_for_status()
-                        product_id = str(prod_resp.json()["id"])
+                        created = prod_resp.json()
+                        if billing_interval:
+                            # Missing recurring_interval in the live response
+                            # is unverified billing, not implicit one-time.
+                            errors = verify_billing_payload(
+                                "polar", billing_interval, created)
+                            if errors:
+                                raise BillingMismatchError("; ".join(errors))
+                            stamp_checkout_billing(
+                                venture.metadata, "polar", billing_interval)
+                        product_id = str(created["id"])
                     state_store.transition(checkpoint, PublishState.PRODUCT_CREATED, product_id=product_id)
+
+                if checkpoint.product_id and billing_interval and \
+                        venture.metadata.get("checkout_billing_verified") is not True:
+                    _verify_live_product(client, checkpoint.product_id)
 
                 if checkpoint.benefit_id and not checkpoint.benefit_attached:
                     attach_resp = client.post(

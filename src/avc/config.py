@@ -175,6 +175,10 @@ class Settings(BaseSettings):
     # vNext Batch 4: capability acceptance tests are executed against real product
     # outputs as a mandatory QA gate. Disabling is an explicit owner policy change;
     # browser unavailability is recorded and, when Playwright is required, fails.
+    # Batch 5: for ecosystem packs this is the ONLY way past target-environment
+    # verification without a verified record — it is recorded in metadata/
+    # approval as a waived_owner_policy verdict with its reason, never a pass,
+    # and the landing page states the pack was not env-verified.
     qa_acceptance_required: bool = Field(default=True, validation_alias="AVC_QA_ACCEPTANCE_REQUIRED")
     qa_acceptance_timeout_seconds: int = Field(
         default=30, ge=5, le=300, validation_alias="AVC_QA_ACCEPTANCE_TIMEOUT_SECONDS")
