@@ -242,7 +242,10 @@ ROLE_INSTRUCTIONS = {
         "believe can succeed; AVC's own checks (demand evidence for new launches, QA, budget, owner approval) "
         "still decide whether it goes ahead. "
         "ONE SHARP PROBLEM PER VENTURE: never combine two unrelated products or audiences into a single mashup title "
-        "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly."
+        "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly. "
+        "Only use action='advance_venture' or 'iterate_venture' with an existing ven_* id from the Portfolio "
+        "(never an opp_* postponed opportunity id). To re-attempt a postponed opportunity (opp_*), always use "
+        "action='launch_venture' with its exact title."
     ),
     AgentRole.BUILDER: (
         "You are BUILDER in Autonomous Venture Corp. Solve technical obstacles autonomously first: design "

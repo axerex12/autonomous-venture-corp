@@ -40,10 +40,10 @@ jobs:
       AVC_DRY_RUN: ${{ inputs.mock_llm == 'true' && 'true' || inputs.dry_run || vars.AVC_DRY_RUN || 'true' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
           cache: "pip"
@@ -69,12 +69,20 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPEN_ROUTER }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SELF_HOSTED_LLM_URL: ${{ secrets.SELF_HOSTED_LLM_URL }}
+          SELF_HOSTED_LLM_MODEL: ${{ vars.SELF_HOSTED_LLM_MODEL || 'qwen2.5:14b' }}
+          SELF_HOSTED_LLM_API_KEY: ${{ secrets.SELF_HOSTED_LLM_API_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           HF_API_TOKEN: ${{ secrets.HF_API_TOKEN }}
           AVC_MODEL: ${{ vars.AVC_MODEL || 'gemini-4-hydrogen' }}
           AVC_FALLBACK_MODEL: ${{ vars.AVC_FALLBACK_MODEL || 'gemini-3.6-flash' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
+          AVC_NVIDIA_SMART_MODEL: ${{ vars.AVC_NVIDIA_SMART_MODEL || 'moonshotai/kimi-k3.1-pro' }}
+          AVC_NVIDIA_FAST_MODEL: ${{ vars.AVC_NVIDIA_FAST_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b' }}
           AVC_MAX_DEBATE_ROUNDS: ${{ vars.AVC_MAX_DEBATE_ROUNDS || '2' }}
           AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}
           AVC_SMART_MODEL_DAILY_CAP: ${{ vars.AVC_SMART_MODEL_DAILY_CAP || '18' }}
@@ -119,7 +127,7 @@ jobs:
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then
             avc sprint --mock-llm
-          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ] && [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$NVIDIA_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ] && [ -z "$CLOUDFLARE_API_TOKEN" ] && [ -z "$SELF_HOSTED_LLM_URL" ]; then
             echo "No LLM provider key configured yet. Add GEMINI_API_KEY (or another free provider key) in Settings -> Secrets."
             exit 0
           else
