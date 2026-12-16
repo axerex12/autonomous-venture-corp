@@ -94,6 +94,7 @@ class WildcardExperimentPlugin(VenturePlugin):
         sandbox: Optional[Any] = None,
         enable_iterative_builder: bool = False,
         builder_max_steps: int = 8,
+        builder_context_budget_tokens: int = 24000,
     ) -> None:
         self.state_store = state_store
         self.builder = builder
@@ -107,6 +108,8 @@ class WildcardExperimentPlugin(VenturePlugin):
         self.sandbox = sandbox
         self.enable_iterative_builder = enable_iterative_builder
         self.builder_max_steps = builder_max_steps
+        # Settings.context_budget_builder_tokens, local-clamped by boardroom.
+        self.builder_context_budget_tokens = max(1000, int(builder_context_budget_tokens))
 
     def _can_create_checkout(self) -> bool:
         pub = self.checkout_publisher
@@ -296,6 +299,7 @@ class WildcardExperimentPlugin(VenturePlugin):
                 sandbox=self.sandbox,
                 venture_type=self.venture_type.value,
                 require_playwright=self.require_playwright,
+                context_budget_tokens=self.builder_context_budget_tokens,
             ).run(
                 artifact_dir=artifact_dir,
                 spec=spec,

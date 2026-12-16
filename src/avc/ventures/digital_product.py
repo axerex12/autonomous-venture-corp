@@ -767,6 +767,7 @@ class DigitalProductPlugin(VenturePlugin):
         sandbox: Optional[Any] = None,
         enable_iterative_builder: bool = False,
         builder_max_steps: int = 8,
+        builder_context_budget_tokens: int = 24000,
         modal_client: Optional[Any] = None,
         youtube_publisher: Optional[Any] = None,
         email_capture_endpoint: str = "",
@@ -784,6 +785,8 @@ class DigitalProductPlugin(VenturePlugin):
         self.sandbox = sandbox
         self.enable_iterative_builder = enable_iterative_builder
         self.builder_max_steps = builder_max_steps
+        # Settings.context_budget_builder_tokens, local-clamped by boardroom.
+        self.builder_context_budget_tokens = max(1000, int(builder_context_budget_tokens))
         self.modal_client = modal_client
         self.youtube_publisher = youtube_publisher
         self.email_capture_endpoint = email_capture_endpoint.strip()
@@ -950,6 +953,7 @@ class DigitalProductPlugin(VenturePlugin):
                 sandbox=self.sandbox,
                 venture_type=self.venture_type.value,
                 require_playwright=self.require_playwright,
+                context_budget_tokens=self.builder_context_budget_tokens,
             ).run(
                 artifact_dir=artifact_dir,
                 spec=spec,

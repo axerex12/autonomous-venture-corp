@@ -354,6 +354,23 @@ class Settings(BaseSettings):
         default=None, ge=0, validation_alias="AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS")
     portfolio_max_build_hours: float = Field(
         default=40.0, gt=0.0, validation_alias="AVC_PORTFOLIO_MAX_BUILD_HOURS")
+    # Batch 8 context budgets + measured routing (§14). Budgets bound optional
+    # prompt sections per agent; required gate/spec/QA sections are never
+    # dropped. Routing reorders providers only on measured task outcomes with
+    # a minimum sample on both sides; smart-cap pacing reserves cap for
+    # judge/CEO/QA tasks. All owner-tunable, safe defaults.
+    context_budget_ceo_tokens: int = Field(
+        default=24000, ge=1000, validation_alias="AVC_CONTEXT_BUDGET_CEO_TOKENS")
+    context_budget_builder_tokens: int = Field(
+        default=24000, ge=1000, validation_alias="AVC_CONTEXT_BUDGET_BUILDER_TOKENS")
+    context_budget_researcher_tokens: int = Field(
+        default=20000, ge=1000, validation_alias="AVC_CONTEXT_BUDGET_RESEARCHER_TOKENS")
+    routing_metrics_enabled: bool = Field(
+        default=True, validation_alias="AVC_ROUTING_METRICS_ENABLED")
+    routing_min_samples: int = Field(
+        default=20, ge=1, validation_alias="AVC_ROUTING_MIN_SAMPLES")
+    smart_cap_pacing_enabled: bool = Field(
+        default=True, validation_alias="AVC_SMART_CAP_PACING_ENABLED")
 
     @field_validator("allowed_vendors", mode="before")
     @classmethod

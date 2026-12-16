@@ -19,6 +19,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from avc.config import validate_loopback_base_url
+from avc.routing_metrics import RoutingMetrics, smart_cap_allows
 from avc.state import StateStore
 
 if TYPE_CHECKING:
@@ -82,6 +83,17 @@ class Deadline:
 
 class BudgetExceededError(RuntimeError):
     """Raised when the daily Gemini API call budget is exhausted."""
+
+
+class SmartCapPacingDeferred(RuntimeError):
+    """Smart-cap pacing reserve: this provider was not called at all.
+
+    Pacing is a routing decision, not a provider failure: the pool must
+    fall through to the next provider without recording a routing-metric
+    failure, provider-health/cooldown penalty, consecutive-failure count,
+    exhaustion, or provider-failure entry. The same provider stays healthy
+    for a reserve task (judge/CEO/QA) on the very next call.
+    """
 
 
 class LLMProtocol(Protocol):
@@ -273,6 +285,7 @@ class GeminiInteractionsClient:
         allow_fast_fallback: bool = True,
         retry_smart_transient: bool = False,
         name: str = "gemini",
+        smart_cap_pacing_enabled: bool = True,
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for live Gemini calls (or use --mock-llm).")
@@ -294,6 +307,8 @@ class GeminiInteractionsClient:
         self.smart_model_daily_cap = smart_model_daily_cap
         self.allow_fast_fallback = allow_fast_fallback
         self.retry_smart_transient = retry_smart_transient
+        self.smart_cap_pacing_enabled = smart_cap_pacing_enabled
+        self._active_task_role: str = ""
         self.state_store = state_store
         self.rate_limiter = RateLimiter(rpm_limit=rpm_limit)
         self.calls_made_in_run = 0
@@ -326,6 +341,15 @@ class GeminiInteractionsClient:
         if smart_calls_today >= self.smart_model_daily_cap:
             if not self.allow_fast_fallback:
                 raise RuntimeError("Smart Gemini daily cap reached; deferring to next smart provider.")
+            return self.fast_model
+        # Batch 8 smart-cap pacing: reserve the tail of the daily smart cap
+        # for judge/CEO/QA tasks; low-priority tasks use fast/next provider.
+        if self.smart_cap_pacing_enabled and not smart_cap_allows(
+                getattr(self, "_active_task_role", "") or "default",
+                used_today=smart_calls_today, cap=self.smart_model_daily_cap):
+            if not self.allow_fast_fallback:
+                raise SmartCapPacingDeferred(
+                    "Smart Gemini cap pacing reserve; deferring to next smart provider.")
             return self.fast_model
         if not self._smart_exhausted and self.model != self.fast_model:
             return self.model
@@ -2748,6 +2772,8 @@ class MultiProviderLLMClient:
         cooldown_base_seconds: int = 1800,
         cooldown_cap_seconds: int = 21600,
         clock=None,
+        routing_metrics: Optional[RoutingMetrics] = None,
+        routing_min_samples: int = 20,
     ) -> None:
         if not providers:
             raise ValueError("MultiProviderLLMClient requires at least one provider.")
@@ -2785,6 +2811,8 @@ class MultiProviderLLMClient:
         # every failed provider call this run: which provider, why, and whether it was taken out of rotation
         self.provider_failures: List[Dict[str, Any]] = []
         self._active_task_role: str = ""
+        self.routing_metrics = routing_metrics
+        self.routing_min_samples = max(1, int(routing_min_samples))
         self._last_builder_provider: str = ""
         self._active_images: List[Path] = []
 
@@ -2836,6 +2864,7 @@ class MultiProviderLLMClient:
         return {
             "providers": providers_map,
             "provider_health": self.provider_health(),
+            "routing_metrics": self.routing_metrics.summary() if self.routing_metrics else {},
             "totals": {
                 "calls": tot_calls,
                 "successes": tot_ok,
@@ -2927,6 +2956,16 @@ class MultiProviderLLMClient:
         # Demote cloud providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
         # Persisted cooldown (from earlier sprints) demotes hardest; then this run's failure count.
         cloud.sort(key=lambda p: (self._in_cooldown(p), self._consecutive_failures.get(id(p), 0)))
+        # Batch 8: measured task-outcome routing. Only reorders when both the
+        # leader and a challenger have enough recorded calls for this task
+        # and the challenger's Wilson lower bound clearly beats the leader's;
+        # cooldown demotion above still wins (never promote a cooling provider).
+        if self.routing_metrics is not None and len(cloud) > 1 and not self._in_cooldown(cloud[0]):
+            healthy_cloud = [p for p in cloud if not self._in_cooldown(p)]
+            cooling_cloud = [p for p in cloud if self._in_cooldown(p)]
+            cloud = self.routing_metrics.order_providers(
+                healthy_cloud, task=self._active_task_role or "default",
+                min_samples=self.routing_min_samples) + cooling_cloud
         if self._active_task_role == "qa_adversarial" and self._last_builder_provider:
             other = [
                 p for p in cloud
@@ -2954,11 +2993,25 @@ class MultiProviderLLMClient:
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:
                 continue
+            _attempt_started = time.perf_counter()
+            _tel_before = getattr(provider, "telemetry", None)
+            _pt0 = getattr(_tel_before, "prompt_tokens", 0) or 0
+            _ct0 = getattr(_tel_before, "completion_tokens", 0) or 0
+            _cost0 = getattr(_tel_before, "estimated_cost_usd", 0.0) or 0.0
             try:
                 with llm_task_role(provider, self._active_task_role), llm_visual_attachments(
                     provider, self._active_images
                 ):
                     result = fn(provider)
+                if self.routing_metrics is not None:
+                    _t = getattr(provider, "telemetry", None)
+                    self.routing_metrics.record_attempt(
+                        task=self._active_task_role or "default",
+                        provider=self._provider_name(provider), success=True,
+                        latency_ms=(time.perf_counter() - _attempt_started) * 1000,
+                        prompt_tokens=max(0, (getattr(_t, "prompt_tokens", 0) or 0) - _pt0),
+                        completion_tokens=max(0, (getattr(_t, "completion_tokens", 0) or 0) - _ct0),
+                        cost_usd=max(0.0, (getattr(_t, "estimated_cost_usd", 0.0) or 0.0) - _cost0))
                 self._consecutive_failures[id(provider)] = 0
                 self._health_success(provider)
                 if self._active_task_role == "builder":
@@ -2968,14 +3021,34 @@ class MultiProviderLLMClient:
             except SprintDeadlineExceeded:
                 self._sync_stats()
                 raise  # no provider may start: the whole sprint is out of time
+            except SmartCapPacingDeferred as exc:
+                # Not a failure: no call was made. Fall through with no
+                # routing-metric, health/cooldown, consecutive-failure,
+                # exhaustion or provider-failure penalty, so this provider
+                # is first in line again for a reserve task next call.
+                last_exc = exc
+                logger.info(
+                    "Provider #%d (%s) deferred by smart-cap pacing; trying next provider.",
+                    idx + 1, getattr(provider, "name", type(provider).__name__),
+                )
             except BudgetExceededError as exc:
                 last_exc = exc
+                if self.routing_metrics is not None:
+                    self.routing_metrics.record_attempt(
+                        task=self._active_task_role or "default",
+                        provider=self._provider_name(provider), success=False,
+                        latency_ms=(time.perf_counter() - _attempt_started) * 1000)
                 self._health_failure(provider, exc)
                 self._mark_exhausted(provider)
                 self._record_failure(provider, exc, exhausted=True)
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
+                if self.routing_metrics is not None:
+                    self.routing_metrics.record_attempt(
+                        task=self._active_task_role or "default",
+                        provider=self._provider_name(provider), success=False,
+                        latency_ms=(time.perf_counter() - _attempt_started) * 1000)
                 self._health_failure(provider, exc)
                 fail_count = self._consecutive_failures.get(id(provider), 0) + 1
                 self._consecutive_failures[id(provider)] = fail_count
@@ -3034,13 +3107,20 @@ class MultiProviderLLMClient:
 
 
 def _health_kwargs(settings: "Settings", state_store: StateStore) -> Dict[str, Any]:
-    if not getattr(settings, "provider_health_enabled", True):
-        return {}
-    return {
-        "health_store": state_store,
-        "cooldown_base_seconds": getattr(settings, "provider_cooldown_base_seconds", 1800),
-        "cooldown_cap_seconds": getattr(settings, "provider_cooldown_cap_seconds", 21600),
-    }
+    kwargs: Dict[str, Any] = {}
+    if getattr(settings, "provider_health_enabled", True):
+        kwargs.update({
+            "health_store": state_store,
+            "cooldown_base_seconds": getattr(settings, "provider_cooldown_base_seconds", 1800),
+            "cooldown_cap_seconds": getattr(settings, "provider_cooldown_cap_seconds", 21600),
+        })
+    # Batch 8 measured routing: persisted under state_dir (dry-run isolation
+    # covers it); disabled = no recording and no reordering.
+    if getattr(settings, "routing_metrics_enabled", True) and state_store is not None:
+        kwargs["routing_metrics"] = RoutingMetrics(
+            state_store.state_dir / "routing_metrics.json")
+        kwargs["routing_min_samples"] = getattr(settings, "routing_min_samples", 20)
+    return kwargs
 
 
 def build_free_llm_pool(
@@ -3062,6 +3142,7 @@ def build_free_llm_pool(
             daily_call_budget=overrides["daily_call_budget"],
             state_store=state_store,
             smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            smart_cap_pacing_enabled=getattr(settings, "smart_cap_pacing_enabled", True),
             fallback_model=settings.fallback_model,
             allow_fast_fallback=False,
             retry_smart_transient=True,
@@ -3075,6 +3156,7 @@ def build_free_llm_pool(
             daily_call_budget=overrides["daily_call_budget"],
             state_store=state_store,
             smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            smart_cap_pacing_enabled=getattr(settings, "smart_cap_pacing_enabled", True),
             allow_fast_fallback=True,
             name="gemini_fast",
         )
@@ -3218,6 +3300,7 @@ def build_free_llm_pool(
         daily_call_budget=overrides["daily_call_budget"],
         state_store=state_store,
         smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            smart_cap_pacing_enabled=getattr(settings, "smart_cap_pacing_enabled", True),
         fallback_model=settings.fallback_model,
         allow_fast_fallback=False,
         retry_smart_transient=True,
@@ -3231,6 +3314,7 @@ def build_free_llm_pool(
         daily_call_budget=overrides["daily_call_budget"],
         state_store=state_store,
         smart_model_daily_cap=overrides["smart_model_daily_cap"],
+            smart_cap_pacing_enabled=getattr(settings, "smart_cap_pacing_enabled", True),
         allow_fast_fallback=True,
         name="gemini_fast",
     )

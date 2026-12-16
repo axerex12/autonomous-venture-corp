@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel
 
 from avc.agents import ROLE_INSTRUCTIONS, ProductSpec
+from avc.context_budget import ContextSection, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
 from avc.models import AgentRole
 from avc.research import fence_untrusted
@@ -58,6 +59,7 @@ class IterativeBuilderLoop:
         sandbox: Optional[Any] = None,
         venture_type: str = "digital_product",
         require_playwright: Optional[bool] = None,
+        context_budget_tokens: int = 24000,
     ) -> None:
         self.llm = llm
         self.max_steps = max(1, int(max_steps))
@@ -68,6 +70,8 @@ class IterativeBuilderLoop:
         # plugin/boardroom QA policy (None = validator default).
         self.venture_type = venture_type
         self.require_playwright = require_playwright
+        self.context_budget_tokens = max(1000, int(context_budget_tokens))
+        self.last_context_report: Dict[str, Any] = {}
 
     def run(
         self,
@@ -136,27 +140,41 @@ class IterativeBuilderLoop:
             for step in range(1, self.max_steps + 1):
                 recent_log = "\n".join(history[-6:]) if history else "(no steps yet)"
                 current_files = _list_rel()
-                prompt = (
-                    f"Iterative Build Step {step}/{self.max_steps}.\n"
-                    "Build the complete application using tool actions (`write_file`, `patch_file`, `read_file`, "
-                    "`list_files`, `run_checks`, `finish`).\n"
-                    "Rules:\n"
-                    "- Create clean multi-file code: index.html, styles.css, data.js, app.js.\n"
-                    "- Implement ALL promised_capabilities in ProductSpec, satisfying every "
-                    "capability_acceptance_tests entry (acceptance_test -> expected_result, checked via "
-                    "verification_method) and the acceptance_criteria.\n"
-                    "- Honor `window.AVC_DEMO_MODE` for preview gating while keeping paid bundle unlocked.\n"
-                    "- Always call `run_checks` and verify passed=true before calling `finish`.\n\n"
-                    f"Thesis: {thesis}\n"
-                    f"ProductSpec:\n{spec.model_dump_json(indent=2)}\n"
-                    "capability_acceptance_tests (every entry must pass: run its "
-                    "acceptance_test and confirm its expected_result via its "
-                    f"verification_method):\n"
-                    f"{json.dumps([t.model_dump() for t in spec.capability_acceptance_tests], indent=2)}\n"
-                    f"Current workspace files: {json.dumps(current_files)}\n"
-                    f"Recent tool observations:\n{recent_log}\n"
-                    + (f"\nPlaybook:\n{playbook_text}\n" if playbook_text else "")
-                )
+                # Batch 8 bounded builder context: spec + acceptance tests +
+                # failing checks are required and never dropped; thesis,
+                # file list, history and playbook compete by priority.
+                # Repair steps see the failing errors, not whole history.
+                _fitted = fit_sections([
+                    ContextSection("instructions",
+                        f"Iterative Build Step {step}/{self.max_steps}.\n"
+                        "Build the complete application using tool actions (`write_file`, `patch_file`, `read_file`, "
+                        "`list_files`, `run_checks`, `finish`).\nRules:\n"
+                        "- Create clean multi-file code: index.html, styles.css, data.js, app.js.\n"
+                        "- Implement ALL promised_capabilities in ProductSpec, satisfying every "
+                        "capability_acceptance_tests entry (acceptance_test -> expected_result, checked via "
+                        "verification_method) and the acceptance_criteria.\n"
+                        "- Honor `window.AVC_DEMO_MODE` for preview gating while keeping paid bundle unlocked.\n"
+                        "- Always call `run_checks` and verify passed=true before calling `finish`.",
+                        priority=100, required=True),
+                    ContextSection("spec", f"ProductSpec:\n{spec.model_dump_json(indent=2)}",
+                                   priority=100, required=True),
+                    ContextSection("acceptance_tests",
+                        "capability_acceptance_tests (every entry must pass):\n"
+                        + json.dumps([t.model_dump() for t in spec.capability_acceptance_tests], indent=2),
+                        priority=100, required=True),
+                    ContextSection("failing_checks",
+                        "Failing checks to fix now:\n" + json.dumps(last_errors, indent=2)
+                        if last_errors else "", priority=100, required=bool(last_errors)),
+                    ContextSection("thesis", f"Thesis: {thesis}", priority=70),
+                    ContextSection("files", f"Current workspace files: {json.dumps(current_files)}",
+                                   priority=60),
+                    ContextSection("history", f"Recent tool observations:\n{recent_log}",
+                                   priority=50),
+                    ContextSection("playbook", f"Playbook:\n{playbook_text}" if playbook_text else "",
+                                   priority=30),
+                ], agent="builder", budget_tokens=self.context_budget_tokens)
+                self.last_context_report = _fitted.report()
+                prompt = _fitted.text
                 act = self.llm.generate_structured(
                     system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                     prompt=prompt,
@@ -220,6 +238,7 @@ class IterativeBuilderLoop:
                         "files_written": files_written,
                         "last_validation_passed": last_passed,
                         "last_errors": last_errors,
+                        "context_report": self.last_context_report,
                     }
                 else:
                     obs = f"Step {step} unknown action: {act.action}"
@@ -231,4 +250,5 @@ class IterativeBuilderLoop:
             "files_written": files_written,
             "last_validation_passed": last_passed,
             "last_errors": last_errors,
+            "context_report": self.last_context_report,
         }

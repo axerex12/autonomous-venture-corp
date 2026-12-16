@@ -43,6 +43,9 @@ from avc.checkout_integrity import (
     stamp_checkout_offer,
 )
 from avc.config import Settings
+from avc.context_budget import (
+    ContextSection, effective_context_budget, fit_sections, structured_summary,
+)
 from avc.contracts import FunnelEvent, FunnelStage
 from avc.intelligence.experiments import (
     FunnelEventStore,
@@ -469,7 +472,12 @@ class BoardroomOrchestrator:
             max_repair_passes=settings.max_repair_passes,
         )
 
-        self.researcher = ResearcherAgent(llm)
+        self.researcher = ResearcherAgent(
+            llm,
+            context_budget_tokens=effective_context_budget(
+                settings,
+                int(getattr(settings, "context_budget_researcher_tokens", 20000))),
+        )
         self.ceo = CEOAgent(llm)
         self.qa_critic = QACriticAgent(llm)
         self.debaters = [
@@ -535,6 +543,9 @@ class BoardroomOrchestrator:
                 sandbox=self.sandbox,
                 enable_iterative_builder=settings.enable_iterative_builder,
                 builder_max_steps=settings.builder_max_steps,
+                builder_context_budget_tokens=effective_context_budget(
+                    settings,
+                    int(getattr(settings, "context_budget_builder_tokens", 24000))),
                 modal_client=self.modal_client,
                 youtube_publisher=yt_publisher,
                 email_capture_endpoint=settings.email_capture_endpoint,
@@ -563,6 +574,9 @@ class BoardroomOrchestrator:
                 sandbox=self.sandbox,
                 enable_iterative_builder=settings.enable_iterative_builder,
                 builder_max_steps=settings.builder_max_steps,
+                builder_context_budget_tokens=effective_context_budget(
+                    settings,
+                    int(getattr(settings, "context_budget_builder_tokens", 24000))),
             )
         )
         self.registry.register(
@@ -1532,6 +1546,111 @@ class BoardroomOrchestrator:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Outcome learning context failed (continuing): %s", exc)
             return ""
+
+    @staticmethod
+    def _fit_ceo_decision_context(sections, debate_turns, closing, budget_tokens):
+        """Final CEO fit: structured sections + debate transcript preserved.
+
+        The original sections are re-fitted as sections (never one blob, so
+        required/structured facts cannot be prefix-truncated away) and the
+        debate transcript rides as its own required, highest-priority
+        section; optional sections (signals, playbook, roster...) are
+        dropped/truncated first. Over-budget required context is reported
+        honestly by fit_sections instead of silently losing the debate.
+        """
+        fitted_sections = [
+            ContextSection(sec.name, sec.text, priority=sec.priority,
+                           required=sec.required or sec.name == "structured_portfolio")
+            for sec in sections
+        ]
+        transcript = "\n".join(debate_turns)
+        if transcript.strip():
+            fitted_sections.append(ContextSection(
+                "debate_transcript", "Boardroom debate transcript:\n" + transcript,
+                priority=100, required=True))
+        if closing.strip():
+            fitted_sections.append(ContextSection(
+                "closing_notes", closing, priority=100, required=True))
+        return fit_sections(fitted_sections, agent="ceo",
+                            budget_tokens=budget_tokens)
+
+    def _structured_portfolio_context(self, ventures) -> str:
+        """Batch 8: compact structured state for CEO/debate — relevant
+        summaries only (commercial evidence, probe, QA blockers, channel,
+        revenue), unknowns explicit, no raw state dump. Deterministic AVC
+        text from stored records; model-written titles stay fenced by caller
+        via portfolio_summary, this carries ids/status/counts only.
+
+        Reads the REAL stored schemas: commercial level at
+        opportunity.evidence["commercial"]["highest_level"], probe state at
+        evidence["probe_summary"] (probe_lifecycle.probe_summary), blockers
+        from venture.qa_feedback / metadata qa_approval.blocking_issues /
+        publish|spec|prediction_blocked_paused+reason, and channel_strategy
+        as the LIST strategy_to_metadata() writes."""
+        try:
+            opportunities = self.state_store.load_opportunities()
+        except Exception:  # noqa: BLE001
+            opportunities = []
+        probing = [o for o in opportunities if getattr(o, "status", "") == "probing"]
+        commercial, probes = [], []
+        for o in opportunities[-10:]:
+            evidence = getattr(o, "evidence", None)
+            evidence = evidence if isinstance(evidence, dict) else {}
+            commercial_rec = evidence.get("commercial")
+            level = (commercial_rec.get("highest_level")
+                     if isinstance(commercial_rec, dict) else None)
+            if level:
+                commercial.append(f"{o.opportunity_id}:{level}")
+            summary = evidence.get("probe_summary")
+            if isinstance(summary, dict) and summary.get("state"):
+                probes.append(
+                    f"{o.opportunity_id}:{summary['state']}"
+                    f" validated={summary.get('validated')}"
+                    f" visits={summary.get('visits') if summary.get('visits') is not None else 'unknown'}"
+                    f" qualified_signups={summary.get('qualified_signups')}"
+                    f" commitments={summary.get('purchase_commitments')}"
+                    f" deployment_verified={summary.get('deployment_verified')}")
+        qa_blocked, channels, revenue = [], [], 0
+        for v in ventures:
+            meta = getattr(v, "metadata", None) or {}
+            reasons = []
+            approval = meta.get("qa_approval")
+            if isinstance(approval, dict):
+                for key in ("blocking_issues", "policy_violations"):
+                    issues = approval.get(key)
+                    if isinstance(issues, list) and issues:
+                        reasons.append(f"{key}={len(issues)}")
+            for kind in ("publish", "spec", "prediction"):
+                if meta.get(f"{kind}_blocked_paused"):
+                    reason = str(meta.get(f"{kind}_blocked_reason") or "").strip()
+                    reasons.append(f"{kind}_blocked" + (f"({reason[:80]})" if reason else ""))
+            if reasons:
+                qa_blocked.append(f"{v.venture_id}:" + ",".join(reasons))
+            elif str(getattr(v, "qa_feedback", "") or "").strip() and \
+                    getattr(v, "status", None) not in (
+                        VentureStatus.PUBLISHED, VentureStatus.KILLED):
+                qa_blocked.append(f"{v.venture_id}:qa_feedback")
+            strategy = meta.get("channel_strategy")
+            if isinstance(strategy, list):  # strategy_to_metadata() writes a list
+                for entry in strategy[:3]:
+                    if isinstance(entry, dict) and entry.get("channel"):
+                        channels.append(
+                            f"{v.venture_id}/{entry['channel']}:"
+                            f"{entry.get('status') or 'unknown'}"
+                            f"/{entry.get('performance_status') or 'unverified'}")
+            revenue += int(getattr(v, "revenue_cents", 0) or 0)
+        return structured_summary("Structured portfolio state (AVC records):", {
+            "ventures_total": len(ventures),
+            "opportunities_total": len(opportunities),
+            "probing_opportunities": [o.opportunity_id for o in probing] or None,
+            "commercial_levels_recent": commercial or None,
+            "probe_results": probes or None,
+            "qa_or_publish_blocked": qa_blocked or None,
+            "channel_strategy_recent": channels[:6] or None,
+            "revenue_cents_total": revenue,
+            "watcher_reports": None,
+        })
+
 
     def _prediction_gap(self, venture: VentureRecord) -> str:
         """Batch 7: a venture created under the prediction requirement whose
@@ -3167,48 +3286,86 @@ class BoardroomOrchestrator:
                     [{"id": r.request_id, "title": r.title, "status": r.status.value} for r in recent_requests]
                 )
                 owner_replies = json.dumps({r.request_id: r.human_reply for r in recent_requests if r.human_reply})
-                debate_context = (
-                    f"Research Brief:\n{fence_untrusted('research brief written from web data', brief.model_dump_json())}\n"
-                    f"Portfolio ({len(active_ventures)}/{company_config.max_active_ventures} active; killed, published and "
-                    "qa_rejected ventures take no slot):\n"
-                    f"{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}\n"
-                    f"{fence_untrusted('specialist roster', self.scaler.format_for_prompt(company_config))}\n"
-                    f"{allocation_context}\n"
-                    + (f"{learning_context}\n" if learning_context else "")
-                    + f"Treasury: {treasury_summary}\n"
-                    f"Owner Requests History:\n{fence_untrusted('owner request titles (model-written)', human_reqs_summary)}\n"
-                    f"Owner Replies (written by the company owner; follow them): {owner_replies}\n"
-                    f"Saturated Niches:\n{fence_untrusted('saturated niches', ', '.join(saturated_niches) or 'None')}\n"
-                    f"Company Playbook:\n{playbook_text}"
-                )
-                # shortcut: reads every sprint file (~300 KB each); keep a running tally in state past ~500 sprints
+                # Batch 8: structured, prioritized context. Required sections
+                # (brief, allocation, treasury, owner replies, action/launch
+                # notes) are never dropped; raw signals/playbook/history are
+                # truncated or dropped first. Estimates logged per sprint.
                 past = self.state_store.load_recent_sprints(limit=1_000_000)
-                debate_context += "\n\n" + sprint_tally_text(past)
-                debate_context += "\n\nRecent sprints (AVC's record, oldest first):\n" + fence_untrusted(
-                    "recent sprint outcomes (model-written titles)",
-                    recent_sprints_text(past[-RECENT_SPRINTS_IN_CONTEXT:]),
-                )
                 open_requests = sum(r.status == HumanRequestStatus.OPEN for r in recent_requests)
-                debate_context += "\n\n" + action_status_note(self.settings, self.treasury.summary(), open_requests,
-                                                           len(active_ventures))
                 practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
-                if practice_note:  # AVC's own text, outside every fence
-                    debate_context += "\n\n" + practice_note
-                if self.settings.llm_backend == "local":
-                    debate_context += "\n\n" + local_model_note(self.settings, company_config)
                 launch_note = launch_readiness_note(brief, research, allow_synthetic=isinstance(self.llm, MockLLMClient))
-                if launch_note:  # outside every fence: AVC's own check, not web or model text
-                    debate_context += "\n\n" + launch_note
+                if launch_note:
                     logger.info("Launch check: %s", launch_note)
                     self._emit_event(sprint, actor_role="RESEARCHER", kind="research_brief", bubble_type="thought",
                                      room="whiteboard", mood="thinking", title="Not enough people for a launch",
                                      text=launch_note)
-                if deep_think_notes:
-                    debate_context += "\n\nColab Deep-Think Burst Insights:\n" + fence_untrusted(
-                        "deep-think output", deep_think_notes
-                    )
-                signals_part = "\n\n" + fence_untrusted("market signals", market_signals_text) if market_signals_text else ""
-                debate_context += signals_part
+                signals_part = fence_untrusted("market signals", market_signals_text) if market_signals_text else ""
+                _ceo_budget = effective_context_budget(
+                    self.settings,
+                    int(getattr(self.settings, "context_budget_ceo_tokens", 24000)))
+                _ceo_sections = [
+                    ContextSection("research_brief",
+                        "Research Brief:\n" + fence_untrusted(
+                            'research brief written from web data', brief.model_dump_json()),
+                        priority=100, required=True),
+                    ContextSection("structured_portfolio",
+                        self._structured_portfolio_context(ventures),
+                        priority=95, required=True),
+                    ContextSection("portfolio",
+                        f"Portfolio ({len(active_ventures)}/{company_config.max_active_ventures} active; "
+                        "killed, published and qa_rejected ventures take no slot):\n"
+                        + fence_untrusted('portfolio (model-written titles)', portfolio_summary),
+                        priority=90),
+                    ContextSection("specialist_roster",
+                        fence_untrusted('specialist roster',
+                                        self.scaler.format_for_prompt(company_config)),
+                        priority=40),
+                    ContextSection("allocation", allocation_context,
+                                   priority=100, required=True),
+                    ContextSection("learning", learning_context, priority=85),
+                    ContextSection("treasury", f"Treasury: {treasury_summary}",
+                                   priority=100, required=True),
+                    ContextSection("owner_requests",
+                        "Owner Requests History:\n" + fence_untrusted(
+                            'owner request titles (model-written)', human_reqs_summary),
+                        priority=60),
+                    ContextSection("owner_replies",
+                        "Owner Replies (written by the company owner; follow them): "
+                        + owner_replies, priority=100, required=True),
+                    ContextSection("saturated_niches",
+                        "Saturated Niches:\n" + fence_untrusted(
+                            'saturated niches', ', '.join(saturated_niches) or 'None'),
+                        priority=50),
+                    ContextSection("playbook", f"Company Playbook:\n{playbook_text}",
+                                   priority=55),
+                    ContextSection("sprint_tally", sprint_tally_text(past), priority=45),
+                    ContextSection("recent_sprints",
+                        "Recent sprints (AVC's record, oldest first):\n" + fence_untrusted(
+                            "recent sprint outcomes (model-written titles)",
+                            recent_sprints_text(past[-RECENT_SPRINTS_IN_CONTEXT:])),
+                        priority=65),
+                    ContextSection("action_status",
+                        action_status_note(self.settings, self.treasury.summary(),
+                                           open_requests, len(active_ventures)),
+                        priority=100, required=True),
+                    ContextSection("practice_note", practice_note,
+                                   priority=100, required=bool(practice_note)),
+                    ContextSection("local_model_note",
+                        local_model_note(self.settings, company_config)
+                        if self.settings.llm_backend == "local" else "", priority=70),
+                    ContextSection("launch_note", launch_note,
+                                   priority=100, required=bool(launch_note)),
+                    ContextSection("deep_think",
+                        "Colab Deep-Think Burst Insights:\n" + fence_untrusted(
+                            "deep-think output", deep_think_notes) if deep_think_notes else "",
+                        priority=35),
+                    ContextSection("market_signals", signals_part, priority=10),
+                ]
+                _fitted = fit_sections(_ceo_sections, agent="ceo",
+                                       budget_tokens=_ceo_budget)
+                debate_context = _fitted.text
+                logger.info("%s", _fitted.log_line())
+                sprint.research_sources["context_budget"] = _fitted.log_line()
 
                 participants = list(self.debaters) + [
                     SpecialistDebateParticipant(spec, self.llm)
@@ -3216,6 +3373,7 @@ class BoardroomOrchestrator:
                     if spec.active
                 ]
                 messages: List[BoardroomMessage] = []
+                _debate_turns: List[str] = []
                 skip_debate = bool(self.settings.skip_debate_when_unlaunchable and launch_note and not active_ventures)
                 if not skip_debate:
                     for rnd in range(1, self.settings.max_debate_rounds + 1):
@@ -3226,9 +3384,11 @@ class BoardroomOrchestrator:
                             messages.append(msg)
                             logger.info("Boardroom R%d [%s]: %s", rnd, msg.speaker_label, msg.summary)
                             # a debater may repeat text from a fence: its turn is model text, fenced again
-                            debate_context += "\n" + fence_untrusted(
+                            _turn = fence_untrusted(
                                 "debate turn", f"[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
                             )
+                            _debate_turns.append(_turn)
+                            debate_context += "\n" + _turn
                             self._emit_event(
                                 sprint,
                                 actor_role="SPECIALIST" if msg.specialist_name else msg.role.value,
@@ -3253,8 +3413,10 @@ class BoardroomOrchestrator:
                 t_dec = time.perf_counter()
                 # repeated last: the CEO reads a long debate after the first copy, and must not lose it
                 closing = "\n\n".join(n for n in (practice_note, launch_note) if n)  # launch note stays last
-                decision = self.ceo.decide(fit_ceo_context(
-                    debate_context + ("\n\n" + closing if closing else ""), signals_part, self.settings))
+                _ceo_fitted = self._fit_ceo_decision_context(
+                    _ceo_sections, _debate_turns, closing, _ceo_budget)
+                logger.info("%s", _ceo_fitted.log_line())
+                decision = self.ceo.decide(_ceo_fitted.text)
                 dt_dec = int((time.perf_counter() - t_dec) * 1000)
                 sprint.decision = decision
                 logger.info("CEO Decision: action=%s title=%s", decision.action, decision.title or decision.improve_title)

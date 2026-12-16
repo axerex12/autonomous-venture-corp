@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from avc.context_budget import ContextSection, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
 from avc.research import LiveMarketDigest, fence_untrusted
 from avc.models import (
@@ -616,8 +617,13 @@ def _specialist_brief(specialist: SpecialistAgentConfig) -> str:
 
 
 class ResearcherAgent:
-    def __init__(self, llm: LLMProtocol) -> None:
+    def __init__(self, llm: LLMProtocol, *,
+                 context_budget_tokens: int = 20000) -> None:
         self.llm = llm
+        # Wired from Settings.context_budget_researcher_tokens (local-clamped
+        # by the boardroom) — not the fit_sections default.
+        self.context_budget_tokens = max(1000, int(context_budget_tokens))
+        self.last_context_report: Dict[str, Any] = {}
 
     def gather_brief(
         self,
@@ -675,9 +681,22 @@ class ResearcherAgent:
         if playbook_text:
             prompt_parts.append(f"Company Playbook & Lessons:\n{playbook_text}")
 
+        # Batch 8: researcher context budget — instructions/allocation/
+        # learning/gap context required, raw signals truncated first.
+        _sections = [ContextSection("instructions", prompt_parts[0],
+                                    priority=100, required=True)]
+        for _i, _part in enumerate(prompt_parts[1:], 1):
+            _required = _part in (allocation_context, learning_context,
+                                  commercial_gap_context, postponed_opportunities)
+            _sections.append(ContextSection(
+                f"part_{_i}", _part, priority=90 if _required else 40,
+                required=bool(_required and _part)))
+        _fitted = fit_sections(_sections, agent="researcher",
+                               budget_tokens=self.context_budget_tokens)
+        self.last_context_report = _fitted.report()
         raw_notes = self.llm.generate_grounded_text(
             system_instruction=ROLE_INSTRUCTIONS[AgentRole.RESEARCHER],
-            prompt="\n\n".join(prompt_parts),
+            prompt=_fitted.text,
             use_search=use_search,
             fast=True,
         )
@@ -1279,22 +1298,38 @@ class BuilderAgent:
         blocking_issues: List[str],
         spec: Optional[Any] = None,
     ) -> RepairPatch:
-        files_payload = json.dumps(existing_files, indent=2)
+        # Batch 8: repair context is segmented — spec, blocking issues and
+        # failing errors required; files named in errors/feedback first.
+        _haystack = " ".join(static_errors) + " " + qa_feedback + " " + " ".join(blocking_issues)
+        _relevant = {k: v for k, v in existing_files.items() if k in _haystack}
+        _rest = {k: v for k, v in existing_files.items() if k not in _relevant}
+        _fitted = fit_sections([
+            ContextSection("instructions",
+                "Repair this product so it passes static, executed capability acceptance tests, and QA. "
+                "The ProductSpec capability_acceptance_tests are executed against real outputs: fix the "
+                "workflow so each acceptance_test produces its expected_result.\n"
+                "Return updated_files with complete fixed file contents (never partial diffs) and optional "
+                "guide_markdown / readme_markdown if docs need fixes.",
+                priority=100, required=True),
+            ContextSection("spec",
+                f"ProductSpec:\n{json.dumps(spec, indent=2) if isinstance(spec, dict) else spec.model_dump_json(indent=2)}"
+                if spec else "", priority=100, required=bool(spec)),
+            ContextSection("blocking",
+                _model_fields(Title=title, Thesis=thesis, **{
+                    "Static Errors": json.dumps(static_errors),
+                    "QA Feedback": qa_feedback,
+                    "Blocking Issues": json.dumps(blocking_issues)}),
+                priority=100, required=True),
+            ContextSection("relevant_files",
+                "Current Files (named in errors/feedback):\n" + json.dumps(_relevant, indent=2),
+                priority=90),
+            ContextSection("other_files",
+                "Other Files:\n" + json.dumps(_rest, indent=2), priority=40),
+        ], agent="repair")
         with llm_task_role(self.llm, "builder"):
             return self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
-                prompt=(
-                    "Repair this product so it passes static, executed capability acceptance tests, and QA. "
-                    "The ProductSpec capability_acceptance_tests are executed against real outputs: fix the "
-                    "workflow so each acceptance_test produces its expected_result.\n"
-                    + (f"ProductSpec:\n{json.dumps(spec, indent=2) if isinstance(spec, dict) else spec.model_dump_json(indent=2)}\n" if spec else "")
-                    + _model_fields(Title=title, Thesis=thesis, **{"Static Errors": json.dumps(static_errors),
-                                    "QA Feedback": qa_feedback, "Blocking Issues": json.dumps(blocking_issues)})
-                    + "\n"
-                    "Return updated_files with complete fixed file contents (never partial diffs) and optional "
-                    "guide_markdown / readme_markdown if docs need fixes.\n\n"
-                    f"Current Files:\n{files_payload}"  # unfenced on purpose: see polish_and_package
-                ),
+                prompt=_fitted.text,
                 response_model=RepairPatch,
                 fast=False,
             )
