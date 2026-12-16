@@ -136,9 +136,13 @@ def _extend_baseline(evidence: Dict[str, Any],
                 "baseline_recorded": True,
                 "at": decision.get("at")}
     decided_at = _parse_dt(decision.get("at"))
-    events = [e for e in _events(evidence) if not e.is_simulated
-              and (decided_at is None or _parse_dt(e.at) is None
-                   or _parse_dt(e.at) <= decided_at)]
+    events: List[FunnelEvent] = []
+    for event in _events(evidence):
+        if event.is_simulated:
+            continue
+        event_at = _parse_dt(event.at)
+        if decided_at is None or event_at is None or event_at <= decided_at:
+            events.append(event)
     signups = [e for e in events if e.stage == FunnelStage.SIGNUP_OR_LEAD and not e.commitment]
     return {"qualified_signups": sum(1 for e in signups if e.qualified is True),
             "purchase_commitments": sum(1 for e in events if e.commitment),
@@ -189,7 +193,8 @@ def probe_window(evidence: Dict[str, Any], *, window_days: int = 14,
     decisions, so repeated evaluation is stable.
     """
     now = now or utc_now()
-    page = evidence.get("probe_page") if isinstance(evidence.get("probe_page"), dict) else {}
+    page_raw = evidence.get("probe_page")
+    page: Dict[Any, Any] = page_raw if isinstance(page_raw, dict) else {}
     started = _parse_dt(page.get("created_at"))
     ends = started + timedelta(days=window_days) if started else None
     extensions = _extend_decisions(evidence)
@@ -237,8 +242,9 @@ def record_probe_decision(evidence: Dict[str, Any], verdict: str, *, by: str = "
     """
     verdict = str(verdict or "").strip().lower()
     now = at or utc_now()
-    current = evidence.get("probe_decision") if isinstance(
-        evidence.get("probe_decision"), dict) else None
+    current_raw = evidence.get("probe_decision")
+    current: Optional[Dict[Any, Any]] = (
+        current_raw if isinstance(current_raw, dict) else None)
     history = decision_history(evidence)
 
     def info(recorded: bool, reason: str, ev: Dict[str, Any]) -> Dict[str, Any]:
@@ -263,7 +269,7 @@ def record_probe_decision(evidence: Dict[str, Any], verdict: str, *, by: str = "
     decision = {"verdict": verdict, "by": by, "at": now.isoformat(),
                 "request_id": request_id, "source": source,
                 "round": verdict_round(evidence)}
-    if superseding:
+    if superseding and current is not None:
         history = history + [{**current, "superseded_by": verdict,
                               "superseded_at": now.isoformat()}]
     if current and current.get("verdict") == "extend":
@@ -299,7 +305,8 @@ def deployment_verification(evidence: Dict[str, Any]) -> Dict[str, Any]:
 
 def probe_metrics(evidence: Dict[str, Any]) -> Dict[str, Any]:
     events = [e for e in _events(evidence) if not e.is_simulated]
-    page = evidence.get("probe_page") if isinstance(evidence.get("probe_page"), dict) else {}
+    page_raw = evidence.get("probe_page")
+    page: Dict[Any, Any] = page_raw if isinstance(page_raw, dict) else {}
     visits = page.get("visits")
     if isinstance(visits, bool) or not isinstance(visits, int):
         visits = None  # unknown != 0 (and True is not "1 visit")
@@ -342,8 +349,11 @@ def evaluate_probe(evidence: Dict[str, Any], *, waitlist_target: int = 5,
     reads the lifecycle instead of it being write-only.
     """
     now = now or utc_now()
-    probe = evidence.get("probe") if isinstance(evidence.get("probe"), dict) else {}
-    commercial = evidence.get("commercial") if isinstance(evidence.get("commercial"), dict) else {}
+    probe_raw = evidence.get("probe")
+    probe: Dict[Any, Any] = probe_raw if isinstance(probe_raw, dict) else {}
+    commercial_raw = evidence.get("commercial")
+    commercial: Dict[Any, Any] = (
+        commercial_raw if isinstance(commercial_raw, dict) else {})
     metrics = probe_metrics(evidence)
     decision = evidence.get("probe_decision") if isinstance(evidence.get("probe_decision"), dict) else None
     verdict = decision.get("verdict") if decision else None
@@ -611,9 +621,11 @@ def probe_summary(evidence: Dict[str, Any], *, opportunity_id: str = "", title: 
         evidence, waitlist_target=waitlist_target, commitment_target=commitment_target,
         min_visits_for_verdict=min_visits_for_verdict, window_days=window_days, now=now)
     metrics = lifecycle["metrics"]
-    page = evidence.get("probe_page") if isinstance(evidence.get("probe_page"), dict) else {}
+    page_raw = evidence.get("probe_page")
+    page: Dict[Any, Any] = page_raw if isinstance(page_raw, dict) else {}
     verification = deployment_verification(evidence)
-    readback = evidence.get("probe_readback") if isinstance(evidence.get("probe_readback"), dict) else {}
+    readback_raw = evidence.get("probe_readback")
+    readback: Dict[Any, Any] = readback_raw if isinstance(readback_raw, dict) else {}
     window = lifecycle["window"]  # extension-aware, not just created_at + window_days
     return {
         "opportunity_id": opportunity_id,

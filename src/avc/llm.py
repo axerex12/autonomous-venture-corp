@@ -2084,7 +2084,8 @@ class OpenAICompatibleProvider:
                 model=model,
             )
             raise
-        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        raw_usage = data.get("usage")
+        usage: Dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
         pt = usage.get("prompt_tokens")
         ct = usage.get("completion_tokens")
         prompt_tokens = pt if type(pt) is int and pt >= 0 else (_estimate_tokens(system_instruction) + _estimate_tokens(final_prompt))
@@ -2561,7 +2562,8 @@ def _lmstudio_instance(client: httpx.Client, provider: LocalOllamaProvider, sett
     if len(found) != 1:
         raise LocalLLMUnavailable(f"LM Studio has {len(found)} loaded instances of {model!r}; load it exactly once")
     entry, instance = found[0]
-    config = instance.get("config") if isinstance(instance.get("config"), dict) else {}
+    raw_config = instance.get("config")
+    config: Dict[str, Any] = raw_config if isinstance(raw_config, dict) else {}
     context = config.get("context_length")
     if type(context) is not int or context != settings.local_llm_context_tokens:
         raise LocalLLMUnavailable(
@@ -2673,7 +2675,7 @@ def preflight_local_llm(provider: LocalOllamaProvider, settings: "Settings", *, 
             provider.generate_grounded_text(
                 system_instruction="You are a health check. Reply with the single word OK.", prompt="OK?", use_search=False
             )
-            if lmstudio:
+            if isinstance(provider, LocalLMStudioProvider):
                 # checked again after the warm-up: a just-in-time load could have started another instance
                 entry, config = _lmstudio_instance(client, provider, settings)
                 served_context = config["context_length"]
@@ -2738,23 +2740,28 @@ def build_local_llm(settings: "Settings", *, transport: Optional[httpx.BaseTrans
         raise LocalLLMUnavailable(
             "local LLM backend refused: it requires a sandboxed dry-run with host Playwright off (or docker sandbox)"
         )
-    options = dict(
-        base_url=validate_loopback_base_url(settings.local_llm_base_url),
-        model=settings.local_llm_model,
-        timeout_seconds=settings.local_llm_timeout_seconds,
-        context_tokens=settings.local_llm_context_tokens,
-        max_output_tokens=settings.local_llm_max_output_tokens,
-        transport=transport,
-    )
-    provider = (
-        LocalLMStudioProvider(
+    base_url = validate_loopback_base_url(settings.local_llm_base_url)
+    provider: LocalOllamaProvider
+    if settings.local_llm_server == "lmstudio":
+        provider = LocalLMStudioProvider(
             reasoning=settings.local_llm_reasoning,
             judge_reasoning=settings.local_llm_judge_reasoning,
-            **options,
+            base_url=base_url,
+            model=settings.local_llm_model,
+            timeout_seconds=settings.local_llm_timeout_seconds,
+            context_tokens=settings.local_llm_context_tokens,
+            max_output_tokens=settings.local_llm_max_output_tokens,
+            transport=transport,
         )
-        if settings.local_llm_server == "lmstudio"
-        else LocalOllamaProvider(**options)
-    )
+    else:
+        provider = LocalOllamaProvider(
+            base_url=base_url,
+            model=settings.local_llm_model,
+            timeout_seconds=settings.local_llm_timeout_seconds,
+            context_tokens=settings.local_llm_context_tokens,
+            max_output_tokens=settings.local_llm_max_output_tokens,
+            transport=transport,
+        )
     preflight_local_llm(provider, settings)
     return provider
 

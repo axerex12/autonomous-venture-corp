@@ -276,7 +276,10 @@ def aggregate_variant_funnel_events(
             continue
         if visitor in contaminated:
             continue
-        bucket = per_variant[event.variant]
+        variant_id = event.variant
+        if variant_id is None:  # eligible events always carry a known variant
+            continue
+        bucket = per_variant[variant_id]
         if event.stage in (FunnelStage.PAGE_VIEW, FunnelStage.QUALIFIED_VISIT):
             bucket["visitors"].add(visitor)
         elif event.stage == FunnelStage.CHECKOUT_STARTED:
@@ -286,7 +289,7 @@ def aggregate_variant_funnel_events(
             if event.amount_cents is not None:
                 amount = int(event.amount_cents)
                 bucket["revenue_cents"] += amount
-                variant = variants_by_id[event.variant]
+                variant = variants_by_id[variant_id]
                 if variant.checkout_price_cents is not None \
                         and amount != variant.checkout_price_cents:
                     price_mismatches.append({

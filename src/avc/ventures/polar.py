@@ -253,7 +253,7 @@ class PolarPublisher:
         if self.dry_run:
             artifact_dir = Path(venture.artifact_dir)
             artifact_dir.mkdir(parents=True, exist_ok=True)
-            audit_payload = {
+            audit_payload: Dict[str, Any] = {
                 "file": (
                     {
                         "name": deliverable.name,

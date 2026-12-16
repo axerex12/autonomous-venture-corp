@@ -40,7 +40,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 _STOP = {
     "the", "and", "for", "with", "that", "this", "then", "than", "into",
@@ -464,7 +464,8 @@ console.log(JSON.stringify({before,after,afterReload,errors,storage:storageData,
 """
 
 
-def _web_journey_node(root: Path, inputs: List[str], invalid: bool, timeout: int,
+def _web_journey_node(root: Path, inputs: List[Union[str, Dict[str, str]]],
+                      invalid: bool, timeout: int,
                       *, script_boundary: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     node = shutil.which("node")
     if not node or not (root / "index.html").is_file():
@@ -552,7 +553,8 @@ def _serve_directory(serve_root: Path):  # noqa: ANN202 - context manager
     return _ctx()
 
 
-def _web_journey_playwright(root: Path, inputs: List[str], invalid: bool,
+def _web_journey_playwright(root: Path, inputs: List[Union[str, Dict[str, str]]],
+                            invalid: bool,
                             timeout: int, *, serve_root: Optional[Path] = None,
                             entry_name: str = "index.html") -> Optional[Dict[str, Any]]:
     """Real browser journey; None when Playwright/browser unavailable."""

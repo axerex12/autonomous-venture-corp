@@ -396,7 +396,11 @@ def _sanitize_probe_summaries(
             continue
         summary = probe_summary(
             evidence, opportunity_id=opp.opportunity_id, title=opp.title,
-            opportunity_status=opp.status, **thresholds)
+            opportunity_status=opp.status,
+            waitlist_target=thresholds.get("waitlist_target", 5),
+            commitment_target=thresholds.get("commitment_target", 1),
+            min_visits_for_verdict=thresholds.get("min_visits_for_verdict", 50),
+            window_days=thresholds.get("window_days", 14))
         clean = {k: summary.get(k) for k in _PROBE_SUMMARY_KEYS}
         clean["title"] = sanitize_public_text(str(clean.get("title") or ""), max_len=200)
         clean["reason"] = sanitize_public_text(str(clean.get("reason") or ""), max_len=300)

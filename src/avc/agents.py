@@ -326,7 +326,8 @@ def _is_measurable_outcome(outcome: str) -> bool:
             # A bare 4-digit year (1900-2099) is a date, not a quantity,
             # unless it carries %/currency. Digits glued to letters ("v2",
             # "mp4") never tokenise as a number at all.
-            number = re.match(r"\d[\d,]*(?:\.\d+)?", tok).group(0)
+            number_match = re.match(r"\d[\d,]*(?:\.\d+)?", tok)
+            number = number_match.group(0) if number_match else tok
             suffix = tok[len(number):]
             is_year = bool(re.fullmatch(r"(?:19|20)\d\d", number))
             if suffix in _MEASURABLE_UNITS or suffix in ("x", "min", "mins", "hr", "hrs", "sec", "secs"):

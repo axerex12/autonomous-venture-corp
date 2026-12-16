@@ -78,13 +78,15 @@ def stripe_recurring_fields(interval: str) -> Dict[str, Any]:
 def _payload_interval(provider: str, payload: Dict[str, Any]) -> Optional[str]:
     """Billing interval a provider payload actually encodes (None = unreadable)."""
     if provider == "polar":
-        product = payload.get("product") if isinstance(payload.get("product"), dict) else payload
+        product_raw = payload.get("product")
+        product = product_raw if isinstance(product_raw, dict) else payload
         if "recurring_interval" not in product:
             return None  # implicit one-time in old payloads is NOT proof for micro-SaaS
         raw = product.get("recurring_interval")
         return "one_time" if raw is None else _BILLING_ALIASES.get(str(raw).lower())
     if provider == "stripe":
-        price = payload.get("price") if isinstance(payload.get("price"), dict) else payload
+        price_raw = payload.get("price")
+        price = price_raw if isinstance(price_raw, dict) else payload
         if "recurring[interval]" in price:
             raw = price.get("recurring[interval]")
         elif "recurring" in price:
@@ -101,10 +103,12 @@ def _payload_interval(provider: str, payload: Dict[str, Any]) -> Optional[str]:
 def _payload_interval_count(provider: str, payload: Dict[str, Any]) -> Any:
     """Interval count a payload encodes ('missing' when not stated)."""
     if provider == "polar":
-        product = payload.get("product") if isinstance(payload.get("product"), dict) else payload
+        product_raw = payload.get("product")
+        product = product_raw if isinstance(product_raw, dict) else payload
         return product.get("recurring_interval_count", "missing")
     if provider == "stripe":
-        price = payload.get("price") if isinstance(payload.get("price"), dict) else payload
+        price_raw = payload.get("price")
+        price = price_raw if isinstance(price_raw, dict) else payload
         if "recurring[interval_count]" in price:
             return price.get("recurring[interval_count]")
         rec = price.get("recurring")
@@ -230,7 +234,7 @@ def classify_delivery(metadata: Dict[str, Any]) -> Dict[str, Any]:
         gaps.append("billing_interval missing/invalid; hosted billing unverified")
     claimed_hosted = bool(record) or str(meta.get("delivery_model") or "") == HOSTED_SERVICE \
         or meta.get("is_deployed") is True
-    if not gaps:
+    if not gaps and isinstance(record, dict):
         return {
             "delivery_model": HOSTED_SERVICE, "delivery_label": HOSTED_LABEL,
             "is_deployed": True, "deployment_state": "deployed_operational",

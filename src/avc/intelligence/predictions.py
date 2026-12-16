@@ -410,7 +410,8 @@ def derive_actual_outcome(
     # Traction analytics (Batch 6 metadata) are measured visits/clicks: they
     # fill traffic/checkout whenever funnel capture left them unknown, even
     # when other stages (e.g. a revenue-sync PURCHASE) were captured.
-    traction = meta.get("traction") if isinstance(meta.get("traction"), dict) else {}
+    traction_raw = meta.get("traction")
+    traction: Dict[Any, Any] = traction_raw if isinstance(traction_raw, dict) else {}
     if counts["traffic"] is None and _is_count(traction.get("visits_30d")):
         counts["traffic"] = traction["visits_30d"]
     if counts["checkout_starts"] is None and _is_count(
@@ -449,7 +450,8 @@ def derive_actual_outcome(
     elif meta.get("spec_blocked_paused"):
         failure_stage = "spec"
     elif venture.status == VentureStatus.PUBLISHED:
-        traction = meta.get("traction") if isinstance(meta.get("traction"), dict) else {}
+        traction_raw = meta.get("traction")
+        traction = traction_raw if isinstance(traction_raw, dict) else {}
         label = traction.get("class")
         failure_stage = {
             "revenue": "none",
@@ -457,7 +459,8 @@ def derive_actual_outcome(
             "poor_conversion": "conversion",
             "no_demonstrated_demand": "demand",
         }.get(str(label)) if label else None
-    support = meta.get("support") if isinstance(meta.get("support"), dict) else {}
+    support_raw = meta.get("support")
+    support: Dict[Any, Any] = support_raw if isinstance(support_raw, dict) else {}
     return ActualOutcomeRecord(
         venture_id=venture.venture_id,
         prediction_id=prediction.prediction_id if prediction else None,

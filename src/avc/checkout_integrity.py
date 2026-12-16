@@ -150,7 +150,8 @@ def extract_provider_price_cents(provider: str, payload: Any) -> Optional[int]:
             return extract_provider_price_cents("stripe", price)
         return None
     if provider in ("lemonsqueezy", "lemon_squeezy", "ls"):
-        attrs = payload.get("attributes") if isinstance(payload.get("attributes"), dict) else {}
+        attrs_raw = payload.get("attributes")
+        attrs = attrs_raw if isinstance(attrs_raw, dict) else {}
         value = attrs.get("price", payload.get("price"))
         if isinstance(value, int) and not isinstance(value, bool):
             return value

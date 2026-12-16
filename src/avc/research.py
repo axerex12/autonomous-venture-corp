@@ -9,7 +9,7 @@ import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypedDict
 from urllib.parse import quote
 from xml.etree.ElementTree import Element
 
@@ -17,7 +17,7 @@ import httpx
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from avc.contracts import stable_evidence_id
-from avc.models import utc_now
+from avc.models import CompetitorClaim, utc_now
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -305,6 +305,13 @@ def _hit_author(hit: Dict[str, object]) -> Optional[str]:
     return author.strip() if isinstance(author, str) and author.strip() else None
 
 
+class SentenceSpan(TypedDict):
+    field: str
+    start: int
+    end: int
+    text: str
+
+
 class MarketSignalItem(BaseModel):
     """A single normalized market signal from a public source."""
 
@@ -347,9 +354,9 @@ class MarketSignalItem(BaseModel):
                 author=self.author or "", url=self.url, quote=self.summary or self.title)
         return self
 
-    def sentences(self) -> Dict[str, Dict[str, object]]:
+    def sentences(self) -> Dict[str, SentenceSpan]:
         """Full sentence id ("hn-123#t" title, "hn-123#s1".. text) -> field, offsets and the exact text."""
-        out: Dict[str, Dict[str, object]] = {}
+        out: Dict[str, SentenceSpan] = {}
         if self.title:
             out[f"{self.source_id}#t"] = {"field": "title", "start": 0, "end": len(self.title), "text": self.title}
         for n, (start, end) in enumerate(sentence_spans(self.summary), 1):
@@ -1961,7 +1968,7 @@ class MarketResearchScraper:
             )
         return items
 
-    def corroborate(self, queries: List[str], hn_ids: List[str] = (), *,
+    def corroborate(self, queries: List[str], hn_ids: Sequence[str] = (), *,
                     max_queries: int = MAX_WATCH_QUERIES, github_query_budget: int = 6,
                     stackexchange_query_budget: int = 4, discourse_pair_budget: int = 25,
                     include_lobsters: bool = False) -> Tuple[List[MarketSignalItem], List[str]]:
@@ -2182,17 +2189,17 @@ class MarketResearchScraper:
             if self.buyer_communities_enabled:
                 extra_sources.append(
                     ("pain_buyer", lambda: self.fetch_buyer_communities(client, deadline=deadline)))
-            for source_name, fetcher in extra_sources:
+            for extra_name, extra_fetcher in extra_sources:
                 try:
-                    fetched = fetcher()
+                    fetched = extra_fetcher()
                     raw_items.extend(fetched)
-                    if self.partial_errors.get(source_name):
-                        source_status[source_name] = "partial"
+                    if self.partial_errors.get(extra_name):
+                        source_status[extra_name] = "partial"
                     else:
-                        source_status[source_name] = "ok" if fetched else "empty"
+                        source_status[extra_name] = "ok" if fetched else "empty"
                 except Exception as exc:  # noqa: BLE001
-                    self.partial_errors.setdefault(source_name, []).append(str(exc))
-                    source_status[source_name] = "unavailable"
+                    self.partial_errors.setdefault(extra_name, []).append(str(exc))
+                    source_status[extra_name] = "unavailable"
 
         deduped: Dict[str, MarketSignalItem] = {}
         for item in raw_items:
@@ -2236,7 +2243,8 @@ MOCK_PAIN_TEXTS = {
 class MockMarketResearchScraper(MarketResearchScraper):
     """Offline digest for --mock-llm runs. Every record is marked synthetic and labelled in its text."""
 
-    def corroborate(self, queries: List[str], hn_ids: List[str] = ()) -> Tuple[List[MarketSignalItem], List[str]]:
+    def corroborate(self, queries: List[str], hn_ids: Sequence[str] = (),
+                    **_kwargs: Any) -> Tuple[List[MarketSignalItem], List[str]]:
         return [], []
 
     def gather_digest(self) -> LiveMarketDigest:
@@ -2476,7 +2484,7 @@ class CompetitorVerifier:
         self.enable_playwright_fallback = enable_playwright_fallback
         self.js_fetcher = js_fetcher
 
-    def verify(self, claims: List["CompetitorClaim"]) -> List[CompetitorEvidence]:  # noqa: F821
+    def verify(self, claims: List[CompetitorClaim]) -> List[CompetitorEvidence]:
         results: List[CompetitorEvidence] = []
         with httpx.Client(
             timeout=self.timeout,

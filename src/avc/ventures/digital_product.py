@@ -1314,7 +1314,7 @@ class DigitalProductPlugin(VenturePlugin):
                     if (
                         self.youtube_publisher is not None
                         and not getattr(self.youtube_publisher, "dry_run", True)
-                        and getattr(self.youtube_publisher, "refresh_token", "")
+                        and bool(getattr(self.youtube_publisher, "refresh_token", ""))
                     ):
                         _, yt_url = self.youtube_publisher.upload_video(venture, out_mp4)
                         venture.metadata["promo_youtube_url"] = yt_url

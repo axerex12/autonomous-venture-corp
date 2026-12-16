@@ -70,14 +70,15 @@ def enforce_spec_gate(
     and raises SpecGateBlocked (fail closed) before any code generation."""
     if spec is None:
         gaps = ["no ProductSpec: product cannot enter code generation without a gated spec"]
-    else:
-        gaps = spec_blocking_gaps(
-            spec,
-            promised_capabilities if promised_capabilities is not None else promised_capabilities_of(venture),
-        )
+        venture.metadata["spec_blocking_gaps"] = gaps
+        venture.qa_feedback = "Spec gate blocked build: " + "; ".join(gaps)
+        raise SpecGateBlocked(gaps)
+    gaps = spec_blocking_gaps(
+        spec,
+        promised_capabilities if promised_capabilities is not None else promised_capabilities_of(venture),
+    )
     venture.metadata["spec_blocking_gaps"] = gaps
-    if spec is not None:
-        venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec)
+    venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec)
     if gaps:
         venture.qa_feedback = "Spec gate blocked build: " + "; ".join(gaps)
         raise SpecGateBlocked(gaps)

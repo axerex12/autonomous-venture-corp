@@ -188,7 +188,7 @@ def build_channel_strategy(
             intended_message=f"{title} guide: {thesis}",
             intended_cta=f"Read the guide, try the demo: {landing_url}",
             landing_url=landing_url, origin="avc_generated", status="generated",
-            generated_assets=[str(p) for p in seo_guide_paths],
+            generated_assets=[str(p) for p in (seo_guide_paths or [])],
             notes="Generated/deployed asset — not proof of search distribution.",
         ))
         break
@@ -314,10 +314,11 @@ def channel_performance(
         else:
             entry.refunded_cents = sum(
                 int(e.amount_cents) for e in channel_events
-                if e.stage == FunnelStage.REFUND)
+                if e.stage == FunnelStage.REFUND and e.amount_cents is not None)
             entry.revenue_cents = sum(
                 int(e.amount_cents) for e in channel_events
-                if e.stage == FunnelStage.PURCHASE) - entry.refunded_cents
+                if e.stage == FunnelStage.PURCHASE
+                and e.amount_cents is not None) - entry.refunded_cents
         # Fully refunded (net <= 0) is not verified converting.
         entry.performance_status = (
             "verified_converting"

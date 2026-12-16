@@ -311,8 +311,8 @@ def commercial_assessment(quotes: List[Dict[str, Any]]) -> Dict[str, Any]:
         if author not in per_author or LEVEL_ORDER[level] > LEVEL_ORDER[EvidenceLevel(per_author[author])]:
             per_author[author] = level.value
     counts: Dict[str, int] = {}
-    for level in per_author.values():
-        counts[level] = counts.get(level, 0) + 1
+    for level_name in per_author.values():
+        counts[level_name] = counts.get(level_name, 0) + 1
     highest = max(per_author.values(), key=lambda v: LEVEL_ORDER[EvidenceLevel(v)], default="none")
     return {
         "per_author_level": per_author,
@@ -378,8 +378,8 @@ def commercial_evidence_gaps(
     for opp in opportunity_records or ():
         evidence = getattr(opp, "evidence", None)
         evidence = evidence if isinstance(evidence, dict) else {}
-        commercial = evidence.get("commercial") if isinstance(
-            evidence.get("commercial"), dict) else {}
+        commercial_raw = evidence.get("commercial")
+        commercial = commercial_raw if isinstance(commercial_raw, dict) else {}
         opp_highest = str(commercial.get("highest_level") or "none")
         try:
             opp_level = EvidenceLevel(opp_highest)

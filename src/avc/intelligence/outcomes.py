@@ -201,7 +201,8 @@ class OutcomeStore:
 
         # Batch 7 metadata-mismatch fix: traction writes visits_30d (Batch 6),
         # not the never-written meta["visits"]; derived actuals win when known.
-        traction = meta.get("traction") if isinstance(meta.get("traction"), dict) else {}
+        traction_raw = meta.get("traction")
+        traction = traction_raw if isinstance(traction_raw, dict) else {}
         raw_visits = traction.get("visits_30d", meta.get("visits"))
         visits = int(raw_visits) if isinstance(raw_visits, int) and raw_visits >= 0 else None
         raw_sales = meta.get("sales_count")

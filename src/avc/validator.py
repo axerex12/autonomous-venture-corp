@@ -345,7 +345,7 @@ def check_playwright_render(
             res = sandbox.run_web_check(index_html_path.parent, mandatory=effective_mandatory)
         except TypeError:
             res = sandbox.run_web_check(index_html_path.parent)
-        metrics = dict(res.metrics)
+        metrics: Dict[str, Any] = dict(res.metrics)
         metrics["screenshots"] = list(res.screenshots)
         metrics["sandbox_backend"] = getattr(sandbox, "name", "sandbox")
         res_outcome = getattr(res, "outcome", QAOutcome.PASSED if res.passed else QAOutcome.FAILED)
@@ -354,8 +354,8 @@ def check_playwright_render(
                 res_outcome = QAOutcome(res_outcome)
             except ValueError:
                 res_outcome = QAOutcome.PASSED if res.passed else QAOutcome.FAILED
-        errors = list(res.errors)
-        warnings = list(res.warnings)
+        errors: List[str] = list(res.errors)
+        warnings: List[str] = list(res.warnings)
         if res_outcome == QAOutcome.FAILED or (effective_mandatory and res_outcome != QAOutcome.PASSED):
             if not errors:
                 errors.append(
@@ -366,9 +366,9 @@ def check_playwright_render(
         metrics["playwright_mandatory"] = effective_mandatory
         return errors, warnings, metrics
 
-    errors: List[str] = []
-    warnings: List[str] = []
-    metrics: Dict[str, Any] = {
+    errors = []
+    warnings = []
+    metrics = {
         "playwright_checked": False,
         "playwright_mandatory": effective_mandatory,
         "playwright_outcome": QAOutcome.SKIPPED.value,

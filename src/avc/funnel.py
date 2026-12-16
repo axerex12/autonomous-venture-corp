@@ -1724,7 +1724,7 @@ class PromoPublisher:
         spec_path = artifact_root / "promo_render_spec.json"
         output_mp4 = artifact_root / "promo_short.mp4"
 
-        segments = [
+        segments: List[Dict[str, Any]] = [
             {
                 "start_sec": 0,
                 "end_sec": 5,

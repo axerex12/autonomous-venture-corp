@@ -248,8 +248,7 @@ def find_buyer_matches(
                     "url": url,
                     "author": sig.author or "",
                     "created_at": sig.created_at.isoformat() if sig.created_at else None,
-                    "retrieved_at": (sig.retrieved_at.isoformat()
-                                     if getattr(sig, "retrieved_at", None) else None),
+                    "retrieved_at": sig.retrieved_at.isoformat() if sig.retrieved_at else None,
                     "evidence_id": getattr(sig, "evidence_id", "") or "",
                     "origin": getattr(sig, "origin", "") or "",
                     "existing_solution": getattr(sig, "existing_solution", "") or "",
