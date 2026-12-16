@@ -629,5 +629,201 @@
     "outcome": "",
     "created_at": "2026-12-15T22:09:27.923479Z",
     "updated_at": "2026-12-15T22:09:27.923514Z"
+  },
+  {
+    "opportunity_id": "opp_20f5dcc7",
+    "title": "Stripe Payment Pattern Justifier",
+    "venture_type": "micro_saas",
+    "thesis": "Helps small businesses processing $1 authorization tests followed by larger invoices document and submit legitimate transaction histories to prevent arbitrary Stripe account freezes.",
+    "status": "postponed",
+    "postponements": [
+      {
+        "at": "2026-12-16T06:06:54.380764+00:00",
+        "sprint_id": "sprint_20261216_060147_81ca",
+        "reason": "needs 2+ distinct sources by distinct authors stating the same specific problem, has 0"
+      }
+    ],
+    "evidence": {
+      "verified": {
+        "pain_quotes": [],
+        "competitors": []
+      },
+      "unverified": {
+        "pain_quotes": [
+          {
+            "source_id": "hn-50511777",
+            "sentence_id": "hn-50511777#s1",
+            "why_unmet_need": "Same business model (appointment-based billing per appointment) gets Stripe account closed without evidence.",
+            "demand_type": "recurring_workaround",
+            "author": "brudgers",
+            "reason": "cited sentence also appears in another fetched record: its author is unclear"
+          },
+          {
+            "source_id": "hn-50510042",
+            "sentence_id": "hn-50510042#s5",
+            "quote": "Stripe blocked the payment.",
+            "field": "summary",
+            "start": 417,
+            "end": 444,
+            "url": "https://news.ycombinator.com/item?id=50510042",
+            "title": "Ask HN: Stripe closed us after one $1,500 invoice and never asked for evidence",
+            "author": "snirgbs",
+            "domain": "news.ycombinator.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "need_claim_unverified": "Stripe blocks payments without evidence or recourse, causing revenue loss for legitimate businesses.",
+            "demand_type_unverified": "recurring_workaround",
+            "qualification": {
+              "source_id": "hn-50510042",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "Stripe blocked the payment.",
+              "actor": "the author (our business)",
+              "task": "process the $1,500 payment",
+              "obstacle": "payment blocked by Stripe",
+              "desired_outcome": "payment approved"
+            },
+            "reason": "cross-source problem check: has the same task and wanted result, word for word, as hn-50512098#s5"
+          },
+          {
+            "source_id": "hn-50512098",
+            "sentence_id": "hn-50512098#s5",
+            "quote": "There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it.",
+            "field": "summary",
+            "start": 282,
+            "end": 379,
+            "url": "https://news.ycombinator.com/item?id=50512098",
+            "title": "",
+            "author": "Aeseir",
+            "domain": "news.ycombinator.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "need_claim_unverified": "The $1 followed by large payment pattern triggers bank/Stripe flags with no way to prove legitimacy.",
+            "demand_type_unverified": "recurring_workaround",
+            "qualification": {
+              "source_id": "hn-50512098",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it.",
+              "actor": "author",
+              "task": "process a payment",
+              "obstacle": "Stripe lacks indication that payment is legitimate",
+              "desired_outcome": "payment accepted"
+            },
+            "reason": "cross-source problem check: its desired_outcome fits another author's record better than its own"
+          }
+        ],
+        "competitors": []
+      },
+      "assumptions": {
+        "differentiator": "Helps businesses document and justify their payment patterns to Stripe with appeal support and transparent flagging, rather than just processing payments like Stripe or Square.",
+        "claimed_competitor_prices": {
+          "Stripe": "starts at $0.5% + 30\u00a2 per successful card charge",
+          "Square": "2.6% + 10\u00a2 per swiped transaction"
+        }
+      },
+      "problem_match": {
+        "records_shown": {
+          "hn-50510042#s5": {
+            "title": "Ask HN: Stripe closed us after one $1,500 invoice and never asked for evidence",
+            "quote": "Stripe blocked the payment.",
+            "context": "We're a small business that sells pre-booked appointments with homeowners to local contractors, billed per appointment that actually happens. Our first client agreed to this on a recorded call and saved his card through a $1 Stripe payment link, which we planned to use for billing later. That $1 payment went through. A few weeks later we invoiced him $1,500 for 3 completed appointments and charged the saved card. Stripe blocked the payment. Two days after that the account was closed with this wording: payments \"don't appear to have been authorized by the customer.\" What happened next: - We appealed through the Dashboard with an appeal letter, our company documents and the invoice. It was rejected the next day as an \"unacceptable level of risk.\" - Support told us our \"business model presents a level of risk we're unable to support\" and that the decision is final. - After a Stripe employee escalated it internally, we got a short email saying Stripe still won't accept payments for our business. In all of this, nobody asked us for t"
+          },
+          "hn-50512098#s5": {
+            "title": "",
+            "quote": "There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it.",
+            "context": "I'll be first to say that Stripe is a shit company and I cannot wait to see a competitor detroy them. Now onto main problem. Issue is the $1 followed by large payment. A lot of banks will flag this as suspicious, in some cases block the payment, or even proceed with investigation. There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it. The fact they are shit company and don't explain this to you is another issue."
+          }
+        },
+        "orders": [
+          [
+            "hn-50510042#s5",
+            "hn-50512098#s5"
+          ],
+          [
+            "hn-50512098#s5",
+            "hn-50510042#s5"
+          ]
+        ],
+        "judgements_unverified": [
+          {
+            "authors": [
+              {
+                "sentence_id": "hn-50510042#s5",
+                "evidence": "Stripe blocked the payment",
+                "actor": "business owner",
+                "task": "process a $1,500 payment through Stripe",
+                "desired_outcome": "payment authorized and captured",
+                "obstacle": "Stripe blocked the payment",
+                "manifestation": "the $1,500 charge was rejected and the account was later closed"
+              },
+              {
+                "sentence_id": "hn-50512098#s5",
+                "evidence": "There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it",
+                "actor": "business owner",
+                "task": "process a $1,500 payment through Stripe",
+                "desired_outcome": "payment authorized and captured",
+                "obstacle": "Stripe blocked the payment",
+                "manifestation": "the large payment was rejected because Stripe saw no indication of legitimacy"
+              }
+            ],
+            "manifestation_differences": "The first author experienced a payment block followed by account closure, while the second author describes only the payment block caused by lack of legitimacy signalling.",
+            "differences_explanation": "These differences do not change what each author is trying to achieve or the result they want; both simply need the large payment to go through.",
+            "same_task": "yes",
+            "same_desired_outcome": "yes",
+            "same_obstacle": "yes",
+            "relation": "same_specific_need",
+            "shared_problem": "Authorize and capture the large Stripe payment",
+            "authors_with_shared_need": [
+              "hn-50510042#s5",
+              "hn-50512098#s5"
+            ]
+          },
+          {
+            "authors": [
+              {
+                "sentence_id": "hn-50512098#s5",
+                "evidence": "There is nothing telling Stripe that this is a potentially legitimate payment so they blocked it.",
+                "actor": "the author, a Stripe user",
+                "task": "process a payment that appears legitimate",
+                "desired_outcome": "have the payment go through",
+                "obstacle": "Stripe blocks payments when it lacks indication that they are legitimate",
+                "manifestation": "Stripe blocked the payment"
+              },
+              {
+                "sentence_id": "hn-50510042#s5",
+                "evidence": "Stripe blocked the payment.",
+                "actor": "the author, a small business using Stripe",
+                "task": "charge a saved card for a $1,500 invoice",
+                "desired_outcome": "receive the $1,500 payment",
+                "obstacle": "Stripe blocked the payment due to perceived risk",
+                "manifestation": "Stripe blocked the payment"
+              }
+            ],
+            "manifestation_differences": "The first case attributes the block to missing legitimacy information, while the second cites Stripe's risk assessment of the business model.",
+            "differences_explanation": "These differences do not change what each author is trying to achieve; both simply want the payment to be processed successfully.",
+            "same_task": "yes",
+            "same_desired_outcome": "yes",
+            "same_obstacle": "yes",
+            "relation": "same_specific_need",
+            "shared_problem": "process a payment through Stripe",
+            "authors_with_shared_need": [
+              "hn-50512098#s5",
+              "hn-50510042#s5"
+            ]
+          }
+        ]
+      }
+    },
+    "venture_id": null,
+    "outcome": "",
+    "created_at": "2026-12-16T06:06:54.380759Z",
+    "updated_at": "2026-12-16T06:06:54.380792Z"
   }
 ]
