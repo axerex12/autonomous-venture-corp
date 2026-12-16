@@ -52,6 +52,7 @@ from avc.llm import (
     SprintDeadlineExceeded,
     llm_visual_attachments,
 )
+from avc.prescreen import LocalPrescreenJudge, find_local_provider
 from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
     AgentEvent,
@@ -2914,10 +2915,20 @@ class BoardroomOrchestrator:
                 if existing is not None:
                     banked = banked_qualified_quotes(
                         existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
+            # Local pre-screen (opt-in): calibrated local judge answers first, accepts are trusted,
+            # rejects escalate to the smart pool. No local provider reachable (e.g. GitHub Actions
+            # without the tunnel) degrades to normal routing, never a sprint failure.
+            prescreen = None
+            if getattr(self.settings, "local_prescreen_enabled", False):
+                local_provider = find_local_provider(self.llm)
+                if local_provider is not None and local_provider is not self.llm:
+                    prescreen = LocalPrescreenJudge(local_provider, self.llm)
             evidence, gap = verify_demand_evidence(
                 brief, research, self.competitor_verifier.verify,
-                judge_problem=lambda quotes: judge_shared_problem(self.llm, quotes),
-                qualify_source=lambda author: judge_source_qualification(self.llm, author),
+                judge_problem=(prescreen.judge_problem if prescreen
+                               else lambda quotes: judge_shared_problem(self.llm, quotes)),
+                qualify_source=(prescreen.qualify_source if prescreen
+                                else lambda author: judge_source_qualification(self.llm, author)),
                 judge_fit=lambda authors, capabilities: judge_product_fit(
                     self.llm, title, decision.thesis or decision.rationale, capabilities, authors),
                 product_capabilities=decision.product_capabilities,
@@ -2927,6 +2938,9 @@ class BoardroomOrchestrator:
                 banked_quotes=banked,
                 qualify_below_build_minimum=getattr(self.settings, "probe_gate_enabled", False),
             )
+            if prescreen is not None and prescreen.audit:
+                evidence["prescreen_audit"] = prescreen.audit
+                sprint.research_sources["local_prescreen"] = prescreen.summary()
             if (evidence.get("problem_match") or {}).get("owner_review", {}).get("status") == "pending":
                 self._request_match_review(title, evidence)
             if gap:

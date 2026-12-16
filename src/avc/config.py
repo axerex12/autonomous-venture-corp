@@ -103,6 +103,20 @@ class Settings(BaseSettings):
     research_discourse_posts_per_topic: int = Field(default=20, ge=1, le=60, validation_alias="AVC_RESEARCH_DISCOURSE_POSTS_PER_TOPIC")
     research_funnel_metrics_enabled: bool = Field(default=True, validation_alias="AVC_RESEARCH_FUNNEL_METRICS_ENABLED")
     external_evidence_enabled: bool = Field(default=True, validation_alias="AVC_EXTERNAL_EVIDENCE_ENABLED")
+    # Local pre-screen judge (2026-12-16): calibrated local qwen4-35b-a3b is a safe judge with weak
+    # recall (3/6 genuine, 0/5 false accepts), so it answers gate judge calls first and only its
+    # accepts are trusted; rejects escalate to the smart pool. Default OFF: enable only where a
+    # local/self-hosted model actually runs (Axel's machine or his tunnel). In GitHub Actions with
+    # no local provider reachable it degrades to normal routing, never a sprint failure.
+    local_prescreen_enabled: bool = Field(default=False, validation_alias="AVC_PRESCREEN_LOCAL_ENABLED")
+    # Persistent provider health (2026-12-16): failure/cooldown state survives across sprints in
+    # state/provider_health.json instead of resetting, so a provider that died last sprint is not
+    # retried first this sprint. Cooldown doubles per consecutive failure, capped.
+    provider_health_enabled: bool = Field(default=True, validation_alias="AVC_PROVIDER_HEALTH_ENABLED")
+    provider_cooldown_base_seconds: int = Field(
+        default=1800, ge=0, validation_alias="AVC_PROVIDER_COOLDOWN_BASE_SECONDS")
+    provider_cooldown_cap_seconds: int = Field(
+        default=21600, ge=0, validation_alias="AVC_PROVIDER_COOLDOWN_CAP_SECONDS")
     max_repair_passes: int = Field(default=2, ge=0, le=5, validation_alias="AVC_MAX_REPAIR_PASSES")
     multi_sprint_mode: bool = Field(default=True, validation_alias="AVC_MULTI_SPRINT_MODE")
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")

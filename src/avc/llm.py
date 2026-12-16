@@ -10,7 +10,7 @@ import struct
 import time
 import base64
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Type, TypeVar
 from urllib.parse import urlparse, urlunparse
@@ -2672,12 +2672,36 @@ class MultiProviderLLMClient:
         *,
         fast_providers: Optional[List[LLMProtocol]] = None,
         max_consecutive_failures: int = 2,
+        health_store: Optional[StateStore] = None,
+        cooldown_base_seconds: int = 1800,
+        cooldown_cap_seconds: int = 21600,
+        clock=None,
     ) -> None:
         if not providers:
             raise ValueError("MultiProviderLLMClient requires at least one provider.")
         self.providers = list(providers)
         self.fast_providers = list(fast_providers) if fast_providers else list(providers)
         self.max_consecutive_failures = max(1, int(max_consecutive_failures))
+        # Persistent provider health: failure/cooldown state survives across sprints so a provider
+        # that died last sprint is demoted/skipped this sprint instead of retried first. No store
+        # (unit tests, mock runs) means in-memory only, exactly the old behaviour.
+        self._health_store = health_store
+        self._cooldown_base = max(0, int(cooldown_base_seconds))
+        self._cooldown_cap = max(0, int(cooldown_cap_seconds))
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._health: Dict[str, Dict[str, Any]] = {}
+        # Cooldown skipping applies only to health loaded at sprint start (earlier sprints).
+        # Failures THIS run are handled by in-run demotion/exhaustion and persisted for next sprint;
+        # skipping immediately would break transient-failure retry semantics within a sprint.
+        self._loaded_cooldown_names: set = set()
+        if health_store is not None:
+            try:
+                loaded = health_store.load_provider_health()
+                self._health = {str(k): dict(v) for k, v in loaded.items() if isinstance(v, dict)}
+                self._loaded_cooldown_names = {
+                    name for name, rec in self._health.items() if rec.get("cooldown_until")}
+            except Exception:  # noqa: BLE001 - corrupt health must never break a sprint
+                self._health = {}
         self.exhausted_indices: set[int] = set()
         self._exhausted_ids: set[int] = set()
         self._consecutive_failures: dict[int, int] = {}
@@ -2739,6 +2763,7 @@ class MultiProviderLLMClient:
             tot_cost += d["estimated_cost_usd"]
         return {
             "providers": providers_map,
+            "provider_health": self.provider_health(),
             "totals": {
                 "calls": tot_calls,
                 "successes": tot_ok,
@@ -2770,13 +2795,66 @@ class MultiProviderLLMClient:
             }
         )
 
+    # --- persistent provider health ---
+    def _provider_name(self, provider: LLMProtocol) -> str:
+        return getattr(provider, "name", type(provider).__name__)
+
+    def _cooldown_until(self, provider: LLMProtocol) -> Optional[datetime]:
+        raw = (self._health.get(self._provider_name(provider)) or {}).get("cooldown_until")
+        if not raw:
+            return None
+        try:
+            until = datetime.fromisoformat(str(raw))
+        except ValueError:
+            return None
+        return until if until.tzinfo else until.replace(tzinfo=timezone.utc)
+
+    def _in_cooldown(self, provider: LLMProtocol) -> bool:
+        if self._provider_name(provider) not in self._loaded_cooldown_names:
+            return False
+        until = self._cooldown_until(provider)
+        return until is not None and until > self._clock()
+
+    def _save_health(self) -> None:
+        if self._health_store is None:
+            return
+        try:
+            self._health_store.save_provider_health(self._health)
+        except Exception:  # noqa: BLE001 - health persistence must never break a sprint
+            logger.warning("provider health save failed", exc_info=True)
+
+    def _health_success(self, provider: LLMProtocol) -> None:
+        name = self._provider_name(provider)
+        if name in self._health:
+            del self._health[name]  # success resets consecutive failures and cooldown
+            self._save_health()
+
+    def _health_failure(self, provider: LLMProtocol, exc: Exception) -> None:
+        name = self._provider_name(provider)
+        record = dict(self._health.get(name) or {})
+        failures = int(record.get("consecutive_failures") or 0) + 1
+        now = self._clock()
+        cooldown = min(self._cooldown_cap, self._cooldown_base * (2 ** (failures - 1))) if self._cooldown_base else 0
+        record.update({
+            "consecutive_failures": failures,
+            "last_failure_at": now.isoformat(),
+            "last_error_type": type(exc).__name__,
+            "cooldown_until": (now + timedelta(seconds=cooldown)).isoformat() if cooldown else None,
+        })
+        self._health[name] = record
+        self._save_health()
+
+    def provider_health(self) -> Dict[str, Dict[str, Any]]:
+        return {name: dict(record) for name, record in self._health.items()}
+
     def _ordered_pool(self, *, fast: bool) -> List[LLMProtocol]:
         pool = list(self.fast_providers if fast else self.providers)
         # Keep strictly last-resort self_hosted behind all cloud providers regardless of cloud failure counts.
         cloud = [p for p in pool if getattr(p, "name", type(p).__name__) != "self_hosted"]
         self_hosted = [p for p in pool if getattr(p, "name", type(p).__name__) == "self_hosted"]
         # Demote cloud providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
-        cloud.sort(key=lambda p: self._consecutive_failures.get(id(p), 0))
+        # Persisted cooldown (from earlier sprints) demotes hardest; then this run's failure count.
+        cloud.sort(key=lambda p: (self._in_cooldown(p), self._consecutive_failures.get(id(p), 0)))
         if self._active_task_role == "qa_adversarial" and self._last_builder_provider:
             other = [
                 p for p in cloud
@@ -2792,6 +2870,14 @@ class MultiProviderLLMClient:
 
     def _call_across_pool(self, fn, *, fast: bool = False):
         pool = self._ordered_pool(fast=fast)
+        # Skip providers in persisted cooldown, but never skip ALL: if every candidate is cooling
+        # down, try them earliest-cooldown-expiry first (least-recently-failed in effect).
+        candidates = [p for p in pool if id(p) not in self._exhausted_ids]
+        healthy = [p for p in candidates if not self._in_cooldown(p)]
+        if healthy:
+            pool = healthy
+        elif candidates:
+            pool = sorted(candidates, key=lambda p: self._cooldown_until(p) or self._clock())
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:
@@ -2802,6 +2888,7 @@ class MultiProviderLLMClient:
                 ):
                     result = fn(provider)
                 self._consecutive_failures[id(provider)] = 0
+                self._health_success(provider)
                 if self._active_task_role == "builder":
                     self._last_builder_provider = getattr(provider, "name", type(provider).__name__)
                 self._sync_stats()
@@ -2811,11 +2898,13 @@ class MultiProviderLLMClient:
                 raise  # no provider may start: the whole sprint is out of time
             except BudgetExceededError as exc:
                 last_exc = exc
+                self._health_failure(provider, exc)
                 self._mark_exhausted(provider)
                 self._record_failure(provider, exc, exhausted=True)
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
+                self._health_failure(provider, exc)
                 fail_count = self._consecutive_failures.get(id(provider), 0) + 1
                 self._consecutive_failures[id(provider)] = fail_count
                 exhausted = (
@@ -2872,6 +2961,16 @@ class MultiProviderLLMClient:
         )
 
 
+def _health_kwargs(settings: "Settings", state_store: StateStore) -> Dict[str, Any]:
+    if not getattr(settings, "provider_health_enabled", True):
+        return {}
+    return {
+        "health_store": state_store,
+        "cooldown_base_seconds": getattr(settings, "provider_cooldown_base_seconds", 1800),
+        "cooldown_cap_seconds": getattr(settings, "provider_cooldown_cap_seconds", 21600),
+    }
+
+
 def build_free_llm_pool(
     settings: "Settings",
     overrides: Dict[str, Any],
@@ -2910,6 +3009,7 @@ def build_free_llm_pool(
         return MultiProviderLLMClient(
             [gemini_smart, local, gemini_fast],
             fast_providers=[gemini_fast, local],
+            **_health_kwargs(settings, state_store),
         )  # local Qwen answers smart calls whenever Gemini fails, before flash-lite
     extra_providers: List[LLMProtocol] = []
 
@@ -3036,7 +3136,7 @@ def build_free_llm_pool(
             )
         if len(extra_providers) == 1:
             return extra_providers[0]
-        return MultiProviderLLMClient(extra_providers)
+        return MultiProviderLLMClient(extra_providers, **_health_kwargs(settings, state_store))
 
     gemini_smart = GeminiInteractionsClient(
         api_key=settings.gemini_api_key,
@@ -3083,7 +3183,7 @@ def build_free_llm_pool(
         # Strictly last-resort: only used when every cloud provider fails or hits quota.
         smart_providers.append(self_hosted)
         fast_providers.append(self_hosted)
-    return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers)
+    return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers, **_health_kwargs(settings, state_store))
 
 
 def _normalize_self_hosted_endpoint(raw_url: str) -> str:

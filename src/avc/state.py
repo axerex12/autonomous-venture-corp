@@ -241,6 +241,25 @@ class StateStore:
             return []
         return data if isinstance(data, list) else []
 
+    # --- Persistent provider health ---
+    # Under state_dir like the corpus/funnel, so dry-run isolation covers it. A missing/corrupt
+    # file is empty health (every provider tried normally), never a sprint failure.
+    @property
+    def provider_health_path(self) -> Path:
+        return self.state_dir / "provider_health.json"
+
+    def load_provider_health(self) -> Dict[str, Any]:
+        if not self.provider_health_path.exists():
+            return {}
+        try:
+            data = json.loads(self.provider_health_path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_provider_health(self, health: Dict[str, Any]) -> None:
+        self._atomic_write_text(self.provider_health_path, json.dumps(health, indent=2) + "\n")
+
     # --- Opportunity queue ---
     @property
     def opportunities_path(self) -> Path:
