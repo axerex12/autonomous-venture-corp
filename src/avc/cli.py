@@ -300,18 +300,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "sprint":
         _configure_logging()
         override = True if args.dry_run else (False if args.live else None)
-        try:
-            settings, _, _, _, orchestrator = _build_runtime(dry_run_override=override, mock_llm=args.mock_llm)
-        except LocalLLMUnavailable as exc:
-            print(f"LOCAL LLM PRE-FLIGHT FAILED: {exc}", file=sys.stderr)
-            return 2
-        lock = SprintProcessLock(settings.resolved_state_dir)
+        # Lock before dry-run isolation on a STABLE path: a lock inside a
+        # fresh timestamped sandbox never contends. Live sprints lock the
+        # production state dir; dry-runs lock <dry_run_dir>/.sprint.lock
+        # (outside production state, preserving dry-run read-only state).
+        _pre = Settings()
+        _dry = bool(args.mock_llm or _pre.llm_backend == "local" or
+                    (override if override is not None else _pre.dry_run))
+        lock = SprintProcessLock(
+            Path(_pre.dry_run_dir or (_pre.root_dir / ".avc-dryrun"))
+            if _dry else _pre.resolved_state_dir)
         if not lock.acquire(blocking=False):
             print(
                 f"[sprint] status=skipped_locked | Another sprint is already running (lock: {lock.lock_path})"
             )
             return 3
         try:
+            try:
+                settings, _, _, _, orchestrator = _build_runtime(
+                    dry_run_override=override, mock_llm=args.mock_llm)
+            except LocalLLMUnavailable as exc:
+                print(f"LOCAL LLM PRE-FLIGHT FAILED: {exc}", file=sys.stderr)
+                return 2
             sprint = orchestrator.run_sprint()
         finally:
             lock.release()

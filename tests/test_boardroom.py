@@ -77,7 +77,13 @@ def test_short_video_gpu_queue_and_resume(tmp_path: Path) -> None:
 
     # Simulate Colab GPU worker completing the render
     out_mp4 = Path(ventures[0].artifact_dir) / "final_short.mp4"
-    out_mp4.write_bytes(b"fake-mp4-bytes-for-test")
+    import shutil as _sh, subprocess as _sp
+    if _sh.which("ffmpeg"):
+        _sp.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                 "color=c=black:s=64x64:d=1", "-pix_fmt", "yuv420p", str(out_mp4)],
+                capture_output=True, check=True)
+    else:
+        out_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 4096)
     jobs[0].status = GPUJobStatus.COMPLETED
     jobs[0].output_path = str(out_mp4)
     store.upsert_gpu_job(jobs[0])

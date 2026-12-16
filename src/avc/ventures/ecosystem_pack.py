@@ -36,7 +36,10 @@ _PACK_SUFFIXES = {".html", ".css", ".js", ".mjs", ".ts", ".py", ".md", ".txt", "
 
 
 def validate_ecosystem_pack(artifact_dir: Path, target_ecosystem: str) -> Tuple[bool, List[str], Dict[str, Any]]:
-    """Tailored deterministic validator for ecosystem packs (MV3, Obsidian, n8n, MCP/CLI)."""
+    """Structural validator for ecosystem packs (MV3, Obsidian, n8n, MCP/CLI).
+
+    Target-environment execution (Batch 4 acceptance tests) runs in the
+    boardroom QA loop via avc.qa_acceptance, not here."""
     root = Path(artifact_dir)
     errors: List[str] = []
     metrics: Dict[str, Any] = {"target_ecosystem": target_ecosystem, "file_count": 0, "total_code_bytes": 0}
@@ -258,6 +261,7 @@ class EcosystemPackPlugin(VenturePlugin):
             static_errors=static_errors,
             qa_feedback=qa_feedback,
             blocking_issues=blocking_issues,
+            spec=venture.spec if isinstance(venture.spec, dict) else None,
         )
         if patch.updated_files:
             self._write_files_safely(artifact_dir, patch.updated_files)

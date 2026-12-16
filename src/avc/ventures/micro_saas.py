@@ -35,7 +35,10 @@ _SAAS_SUFFIXES = {".html", ".css", ".js", ".mjs", ".py", ".md", ".toml", ".txt",
 
 
 def validate_micro_saas(artifact_dir: Path, deploy_target: str) -> Tuple[bool, List[str], Dict[str, Any]]:
-    """Deterministic validation for Cloudflare Worker or VPS Docker micro-SaaS bundles."""
+    """Structural validation for Cloudflare Worker or VPS Docker micro-SaaS bundles.
+
+    Runtime exercise (Batch 4 acceptance tests) runs in the boardroom QA
+    loop via avc.qa_acceptance; this never claims deployment."""
     root = Path(artifact_dir)
     errors: List[str] = []
     metrics: Dict[str, Any] = {"deploy_target": deploy_target, "file_count": 0, "total_code_bytes": 0}
@@ -221,6 +224,7 @@ class MicroSaaSPlugin(VenturePlugin):
             static_errors=static_errors,
             qa_feedback=qa_feedback,
             blocking_issues=blocking_issues,
+            spec=venture.spec if isinstance(venture.spec, dict) else None,
         )
         if patch.updated_files:
             self._write_files_safely(artifact_dir, patch.updated_files)

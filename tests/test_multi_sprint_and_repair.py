@@ -308,7 +308,7 @@ def test_follow_up_qa_does_not_see_its_previous_verdict_but_history_keeps_it(tmp
     assert entry["qa_feedback"] == OLD_FEEDBACK and entry["blocking_issues"] == [OLD_ISSUE]
     payload = _payload_from_prompt(second)
     assert payload["metadata"]["repair_history"] == [{"summary": entry["summary"], "timestamp": entry["timestamp"]}]
-    assert {"index.html", "app.js"} <= set(payload["file_previews"])
+    assert {"index.html", "app.js"} <= set(payload["source_files"])
     assert "Critically audit this deliverable" in second  # the QA instructions and criteria are unchanged
 
 
@@ -342,5 +342,6 @@ def test_qa_payload_drops_prior_verdicts_only_and_keeps_spec_files_and_synthetic
     assert payload["metadata"]["repair_history"] == [{"summary": "Added CSV export",
                                                       "timestamp": "2026-12-10T17:00:00+00:00"}]
     assert "spec.json" in {f["path"] for f in payload["artifact_files"]}
-    assert "<h1>Calc</h1>" in payload["file_previews"]["index.html"]
+    assert "<h1>Calc</h1>" in "".join(
+        s["text"] for s in payload["source_files"]["index.html"])
     assert venture.metadata == metadata  # the venture's own (persisted) metadata is not changed

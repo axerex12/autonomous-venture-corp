@@ -479,6 +479,7 @@ def _approve(orch: BoardroomOrchestrator, venture: VentureRecord, score: int = 9
         "approved_at": "t",
         "capabilities_verified": cited,
         "capabilities_status": "verified_in_built_product" if cited else "none_cited",
+        "acceptance_qa": {"passed": True, "entries": []},
     }
 
 
@@ -579,6 +580,9 @@ def _real_iterate(tmp_path: Path, monkeypatch, *reviews: QAReviewResult):
 
     monkeypatch.setattr(orch, "_try_repair", repair)
     monkeypatch.setattr(plugin, "static_validate", lambda v: (True, []))
+    monkeypatch.setattr("avc.boardroom.run_acceptance_tests",
+                        lambda *a, **k: {"passed": True, "mandatory": True,
+                                         "policy": [], "entries": [], "errors": []})
     monkeypatch.setattr(plugin, "publish", publish)
     orch.qa_critic = _QAScript(log, *reviews)
     result = _run(orch, store, BoardroomDecision(action="iterate_venture", target_venture_id=venture.venture_id))
@@ -823,6 +827,11 @@ def _publish_spies(orch: BoardroomOrchestrator, monkeypatch) -> list:
 
         monkeypatch.setattr(plugin, "publish", publish)
         monkeypatch.setattr(plugin, "static_validate", lambda v: (True, []))  # this tests QA, not the validator
+    # Batch 4 acceptance execution is covered in test_vnext_batch4_acceptance;
+    # these fixtures have no real artifact to execute.
+    monkeypatch.setattr("avc.boardroom.run_acceptance_tests",
+                        lambda *a, **k: {"passed": True, "mandatory": True,
+                                         "policy": [], "entries": [], "errors": []})
     return published
 
 

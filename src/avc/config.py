@@ -172,6 +172,12 @@ class Settings(BaseSettings):
     enable_live_research: bool = Field(default=True, validation_alias="AVC_ENABLE_LIVE_RESEARCH")
     enable_playwright_check: bool = Field(default=True, validation_alias="AVC_ENABLE_PLAYWRIGHT_CHECK")
     require_playwright_qa: bool = Field(default=False, validation_alias="AVC_REQUIRE_PLAYWRIGHT_QA")
+    # vNext Batch 4: capability acceptance tests are executed against real product
+    # outputs as a mandatory QA gate. Disabling is an explicit owner policy change;
+    # browser unavailability is recorded and, when Playwright is required, fails.
+    qa_acceptance_required: bool = Field(default=True, validation_alias="AVC_QA_ACCEPTANCE_REQUIRED")
+    qa_acceptance_timeout_seconds: int = Field(
+        default=30, ge=5, le=300, validation_alias="AVC_QA_ACCEPTANCE_TIMEOUT_SECONDS")
     # NoDecode: a comma list from env/.env reaches _parse_allowed_vendors instead of failing as JSON
     allowed_vendors: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: list(DEFAULT_ALLOWED_VENDORS),

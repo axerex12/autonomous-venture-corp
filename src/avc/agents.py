@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -1141,7 +1141,11 @@ class BuilderAgent:
                     "field, leave it empty (\"\" or []) as an explicit unknown: NEVER invent a plausible buyer, "
                     "spending figure, channel, or evidence id. Unknown buyer, defensible reason, or measurable "
                     "outcome will block building, which is preferable to filler.\n"
-                    "CAPABILITY TESTS: capability_acceptance_tests must contain one entry per must-have/promised "
+                    "CAPABILITY TESTS: each acceptance_test must name a concrete known input in quotes "
+                    "(e.g. enter '20') and the action; each expected_result must name the exact observable "
+                    "text/value in quotes (e.g. shows '42') that only appears after the workflow runs, so QA "
+                    "can execute it deterministically. "
+                    "capability_acceptance_tests must contain one entry per must-have/promised "
                     "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
                     "and verification_method (how it is checked)."
                 ),
@@ -1268,13 +1272,17 @@ class BuilderAgent:
         static_errors: List[str],
         qa_feedback: str,
         blocking_issues: List[str],
+        spec: Optional[Any] = None,
     ) -> RepairPatch:
         files_payload = json.dumps(existing_files, indent=2)
         with llm_task_role(self.llm, "builder"):
             return self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
-                    "Repair this digital product so it passes all static, JS syntax, Playwright, and QA checks.\n"
+                    "Repair this product so it passes static, executed capability acceptance tests, and QA. "
+                    "The ProductSpec capability_acceptance_tests are executed against real outputs: fix the "
+                    "workflow so each acceptance_test produces its expected_result.\n"
+                    + (f"ProductSpec:\n{json.dumps(spec, indent=2) if isinstance(spec, dict) else spec.model_dump_json(indent=2)}\n" if spec else "")
                     + _model_fields(Title=title, Thesis=thesis, **{"Static Errors": json.dumps(static_errors),
                                     "QA Feedback": qa_feedback, "Blocking Issues": json.dumps(blocking_issues)})
                     + "\n"
@@ -1510,7 +1518,13 @@ class QACriticAgent:
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.QA_CRITIC],
                 prompt=(
                     "Critically audit this deliverable before auto-publish. Score 0-100. "
-                    "Inspect `file_previews` and `artifact_files` carefully: evaluate real code richness, "
+                    "Inspect `source_files` (complete relevant source, segmented) and `artifact_files` carefully: "
+                    "evaluate real code richness, "
+                    "If `inspection_complete` is false or `not_inspected` lists product source, set approved=false: "
+                    "you cannot confidently approve what you could not inspect. "
+                    "Inspect `acceptance_qa`: these are EXECUTED capability acceptance tests against real outputs; "
+                    "if any entry failed or acceptance_qa.passed is not true, set approved=false with blocking_issues. "
+                    "Static presence (syntax/render/size/controls) never proves the core workflow. "
                     "multi-file completeness (HTML/CSS/JS/data/docs), interactivity, persistence/export, and deterministic validation metrics. "
                     "Inspect `metadata.demand_evidence.product_fit.capabilities` and `verdicts`: for every cited capability number, "
                     "return a `capability_checks` entry with `number`, `capability`, `implemented` (true/false), and concrete file/function `evidence`. "

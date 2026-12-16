@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 import os
 import tempfile
 import time
@@ -287,6 +288,37 @@ class StateStore:
         for n, entry in enumerate(new_entries):
             if not isinstance(entry, dict):
                 raise ValueError(f"new external evidence entry {n} is not an object")
+            # Schema validation at merge time (same rules ingestion applies):
+            # malformed entries are refused here, not silently stored then skipped.
+            quote = str(entry.get("quote") or "").strip()
+            url = str(entry.get("url") or "").strip()
+            problems = []
+            if len(quote) < 20:
+                problems.append("quote too short (<20 chars)")
+            if not url.startswith("https://"):
+                problems.append("url not https")
+            if not str(entry.get("author") or "").strip():
+                problems.append("author missing")
+            if not str(entry.get("source") or "").strip():
+                problems.append("source missing")
+            # Same rule as ingestion (research.external_evidence_items):
+            # fetched_at itself is required (a retrieved_at-only entry would
+            # be stored then skipped forever) and may be an ISO string or
+            # epoch seconds.
+            fetched = entry.get("fetched_at")
+            if fetched is None or (isinstance(fetched, str) and not fetched.strip()):
+                problems.append("fetched_at missing")
+            elif isinstance(fetched, (int, float)) and not isinstance(fetched, bool):
+                if fetched <= 0:
+                    problems.append("fetched_at unparseable")
+            else:
+                try:
+                    datetime.fromisoformat(str(fetched).strip().replace("Z", "+00:00"))
+                except ValueError:
+                    problems.append("fetched_at unparseable")
+            if problems:
+                raise ValueError(
+                    f"new external evidence entry {n} invalid: {'; '.join(problems)}")
         lock = SprintProcessLock(self.state_dir, lock_filename=".external_evidence.lock")
         if not lock.acquire(blocking=True):
             raise RuntimeError("external evidence lock unavailable")

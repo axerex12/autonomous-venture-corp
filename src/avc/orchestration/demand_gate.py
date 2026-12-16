@@ -772,8 +772,8 @@ def _annotate_source_quality(
     applied via apply_gate_outcome (deduped per evidence_id) to
     research.source_reliability in memory and listed in
     record["source_quality"]["reliability_updates"]; persisting them
-    across sprints needs the caller to save digest.source_reliability
-    AFTER the gate (boardroom currently saves before it)."""
+    across sprints is the caller's job: boardroom saves
+    digest.source_reliability AFTER the gate, so gate outcomes persist."""
     assessments = _quality_assessments(research, source_quality)
     per_quote: List[Dict[str, Any]] = []
     updates: List[Dict[str, Any]] = []

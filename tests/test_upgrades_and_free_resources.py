@@ -24,7 +24,7 @@ class _DummyOut(BaseModel):
     answer: str
 
 
-def test_build_qa_payload_includes_file_previews(tmp_path: Path) -> None:
+def test_build_qa_payload_includes_source_files(tmp_path: Path) -> None:
     settings = Settings(
         AVC_DRY_RUN=True,
         AVC_ROOT_DIR=tmp_path,
@@ -54,11 +54,13 @@ def test_build_qa_payload_includes_file_previews(tmp_path: Path) -> None:
         artifact_dir=str(art_dir),
     )
     payload = json.loads(orch._build_qa_payload(venture))
-    assert "file_previews" in payload
-    assert "index.html" in payload["file_previews"]
-    assert "<h1>App</h1>" in payload["file_previews"]["index.html"]
-    assert "app.js" in payload["file_previews"]
-    assert "spec.json" not in payload["file_previews"]
+    # Round-4: source_files is the single complete copy (no file_previews
+    # duplication of the same content).
+    assert "file_previews" not in payload
+    assert "index.html" in payload["source_files"]
+    assert "<h1>App</h1>" in "".join(
+        s["text"] for s in payload["source_files"]["index.html"])
+    assert "app.js" in payload["source_files"]
 
 
 def test_three_tier_gemini_fallback_cascade(tmp_path: Path) -> None:

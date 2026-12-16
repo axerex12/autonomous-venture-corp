@@ -13,6 +13,7 @@ from avc.llm import LLMProtocol, llm_task_role
 from avc.models import AgentRole
 from avc.research import fence_untrusted
 from avc.sandbox import PREVIEW_DIR_NAME
+from avc.qa_acceptance import run_acceptance_tests
 from avc.validator import validate_artifact_dir
 
 
@@ -55,11 +56,18 @@ class IterativeBuilderLoop:
         max_steps: int = 8,
         enable_playwright: bool = False,
         sandbox: Optional[Any] = None,
+        venture_type: str = "digital_product",
+        require_playwright: Optional[bool] = None,
     ) -> None:
         self.llm = llm
         self.max_steps = max(1, int(max_steps))
         self.enable_playwright = enable_playwright
         self.sandbox = sandbox
+        # Acceptance policy is per venture type; the wildcard caller must not
+        # self-check as a digital_product. require_playwright mirrors the
+        # plugin/boardroom QA policy (None = validator default).
+        self.venture_type = venture_type
+        self.require_playwright = require_playwright
 
     def run(
         self,
@@ -70,7 +78,13 @@ class IterativeBuilderLoop:
         playbook_text: str = "",
         require_persistence: bool = True,
         require_export: bool = True,
+        venture_type: Optional[str] = None,
+        require_playwright: Optional[bool] = None,
     ) -> Dict[str, Any]:
+        effective_venture_type = venture_type or self.venture_type
+        effective_require_playwright = (
+            self.require_playwright if require_playwright is None
+            else require_playwright)
         artifact_root = Path(artifact_dir)
         artifact_root.mkdir(parents=True, exist_ok=True)
         history: List[str] = []
@@ -97,11 +111,26 @@ class IterativeBuilderLoop:
                 require_export=require_export,
                 require_docs=False,
                 enable_playwright=self.enable_playwright,
+                require_playwright=effective_require_playwright,
                 sandbox=self.sandbox,
             )
-            last_passed = res.passed
-            last_errors = list(res.errors)
-            return {"passed": res.passed, "errors": res.errors, "metrics": res.metrics}
+            errors = list(res.errors)
+            # Batch 4: builder self-checks executed acceptance tests, not
+            # only generic validation, under this venture type's policy and
+            # the same browser requirement boardroom QA will apply.
+            acc = run_acceptance_tests(
+                artifact_root, spec, venture_type=effective_venture_type,
+                require_browser=bool(
+                    effective_require_playwright
+                    or (effective_require_playwright is None
+                        and self.enable_playwright and self.sandbox is not None)),
+            )
+            if not acc["passed"]:
+                errors.extend(acc["errors"])
+            last_passed = res.passed and acc["passed"]
+            last_errors = errors
+            return {"passed": last_passed, "errors": errors,
+                    "metrics": res.metrics, "acceptance_qa": acc}
 
         with llm_task_role(self.llm, "builder"):
             for step in range(1, self.max_steps + 1):
@@ -176,7 +205,7 @@ class IterativeBuilderLoop:
                     res = _run_validation()
                     obs = f"Step {step} run_checks -> {json.dumps(res)}"
                 elif act.action == "finish":
-                    if not last_passed and step < self.max_steps:
+                    if not last_passed:
                         res = _run_validation()
                         if not res["passed"]:
                             obs = (

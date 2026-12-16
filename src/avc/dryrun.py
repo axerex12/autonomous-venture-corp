@@ -78,7 +78,7 @@ def isolate_dry_run_storage(settings: Settings) -> Path:
         if target.exists():
             shutil.rmtree(target)
         if source.exists():
-            shutil.copytree(source, target)
+            shutil.copytree(source, target, ignore=shutil.ignore_patterns('*.lock'))  # never copy live lock files
         else:
             target.mkdir(parents=True)
     _rebase_stored_paths(production, sandbox)

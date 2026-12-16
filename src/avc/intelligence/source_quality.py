@@ -28,7 +28,8 @@ class CommercialIntentTier(str, Enum):
 # corpus/external set (re-added every sprint) recounting, bounded so the
 # persisted JSON cannot grow without limit. Oldest identities fall off first;
 # an identity that old recounting once is harmless.
-MAX_SEEN_EVIDENCE_IDS = 1000
+# >= research corpus cap (2000) + external inbox, or evicted identities recount.
+MAX_SEEN_EVIDENCE_IDS = 5000
 
 
 class SourceReliabilityProfile(BaseModel):

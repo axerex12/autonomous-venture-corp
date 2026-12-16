@@ -89,8 +89,12 @@ def test_cli_sprint_returns_skipped_locked_when_dry_run_lock_held(
         return dry_dir
 
     monkeypatch.setattr("avc.cli.isolate_dry_run_storage", fake_isolate)
+    monkeypatch.setenv("AVC_DRY_RUN_DIR", str(tmp_path / "dryrun-root"))
+    (tmp_path / "dryrun-root").mkdir(parents=True, exist_ok=True)
 
-    lock = SprintProcessLock(dry_state_dir)
+    # Dry-run lock is taken on the stable dry-run dir BEFORE isolation
+    # (not inside the fresh sandbox), so a held lock blocks the dry-run.
+    lock = SprintProcessLock(tmp_path / "dryrun-root")
     assert lock.acquire(blocking=False) is True
     try:
         rc = cli_main(["sprint", "--dry-run", "--mock-llm"])

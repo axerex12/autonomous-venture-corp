@@ -105,6 +105,9 @@ def test_qa_passes_and_approval_gap_enforce_cited_capabilities(tmp_path: Path) -
             CapabilityVerification(number=2, capability="Exports", implemented=True, evidence="app.js:exportCsv()"),
         ],
     )
+    # Batch 4: LLM approval alone never passes without executed acceptance
+    assert orch._qa_passes(qa_ok, venture) is False
+    venture.metadata["acceptance_qa"] = {"passed": True, "entries": []}
     assert orch._qa_passes(qa_ok, venture) is True
 
     # _qa_approval_gap fails closed if capabilities_verified misses #2
@@ -118,10 +121,11 @@ def test_qa_passes_and_approval_gap_enforce_cited_capabilities(tmp_path: Path) -
     assert "promised capabilities" in orch._qa_approval_gap(venture)
 
     venture.metadata["qa_approval"]["capabilities_verified"] = [1, 2]
+    venture.metadata["qa_approval"]["acceptance_qa"] = {"passed": True, "entries": []}
     assert orch._qa_approval_gap(venture) == ""
 
 
-def test_build_qa_payload_preserves_up_to_16k_and_marks_truncation(tmp_path: Path) -> None:
+def test_build_qa_payload_includes_complete_segmented_source(tmp_path: Path) -> None:
     _, orch = _orch(tmp_path)
     art = orch.state_store.venture_artifact_dir("ven_payload")
     medium_js = "// ok\n" + ("const x = 1;\n" * 600)  # ~7,800 chars (< 16,000)
@@ -137,8 +141,11 @@ def test_build_qa_payload_preserves_up_to_16k_and_marks_truncation(tmp_path: Pat
         artifact_dir=str(art),
     )
     payload = json.loads(orch._build_qa_payload(venture))
-    assert payload["file_previews"]["medium.js"] == medium_js
-    assert "PREVIEW TRUNCATED AT" in payload["file_previews"]["huge.js"]
+    # Batch 4: complete source in segments, no silent truncation
+    assert "".join(seg["text"] for seg in payload["source_files"]["medium.js"]) == medium_js
+    assert "".join(seg["text"] for seg in payload["source_files"]["huge.js"]) == huge_js
+    assert payload["inspection_complete"] is True
+    assert payload["not_inspected"] == []
 
 
 def test_skip_debate_when_unlaunchable_saves_boardroom_calls(tmp_path: Path) -> None:

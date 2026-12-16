@@ -47,6 +47,12 @@ def _spec() -> ProductSpec:
         tagline="Fix CSVs offline",
         target_audience="Solo builders",
         promised_capabilities=["Clean CSV headers", "Export valid CSV"],
+        capability_acceptance_tests=[{
+            "capability": "Export valid CSV",
+            "acceptance_test": "Click Export",
+            "expected_result": "Downloads 'a,b'",
+            "verification_method": "Executed browser journey",
+        }],
     )
 
 

@@ -68,6 +68,7 @@ from avc.probe_lifecycle import (
     recommended_status_transition,
 )
 from avc.probe_page import ensure_probe_pages
+from avc.qa_acceptance import run_acceptance_tests
 from avc.probe_readback import run_probe_readback, verify_probe_page
 from avc.sandbox import PREVIEW_DIR_NAME, build_sandbox
 from avc.models import (
@@ -305,7 +306,14 @@ def product_fingerprint(venture: VentureRecord, artifacts_root: Path) -> str:
         else []
     )
     if venture.bundle_path and Path(venture.bundle_path).is_file():
-        files.append(("<bundle>", Path(venture.bundle_path)))
+        bundle = Path(venture.bundle_path)
+        # Bundle inside the artifact root is already hashed as a file;
+        # counting it again made short-video (mp4 bundle) fingerprints
+        # inconsistent with zip-bundle types.
+        try:
+            bundle.resolve().relative_to(root.resolve())
+        except ValueError:
+            files.append(("<bundle>", bundle))
     for name, path in files:
         digest.update(f"\0{name}\0".encode("utf-8", "surrogatepass"))
         with path.open("rb") as handle:
@@ -911,8 +919,14 @@ class BoardroomOrchestrator:
         ventures = self.state_store.load_ventures()
         jobs = {j.job_id: j for j in self.state_store.load_gpu_queue()}
         for v in ventures:
+            # Cleared-check BEFORE the status filter (like every other
+            # finder): a spec-blocked pause parks the venture in
+            # AWAITING_HUMAN, so filtering on AWAITING_GPU first would
+            # never un-pause it once the spec is fixed.
+            if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
+                continue
             if (v.status == VentureStatus.AWAITING_GPU and v.gpu_job_id
-                    and self._spec_block_cleared(v) and not self._approval_gap(v)):
+                    and not self._approval_gap(v)):
                 job = jobs.get(v.gpu_job_id)
                 if job and job.status == GPUJobStatus.COMPLETED:
                     return v
@@ -952,7 +966,8 @@ class BoardroomOrchestrator:
             return ""
         payload = json.dumps(
             {"spec": spec.model_dump(mode="json"),
-             "promised": promised_capabilities_of(venture), "thesis": venture.thesis},
+             "promised": promised_capabilities_of(venture) or list(spec.promised_capabilities),
+             "thesis": venture.thesis},
             sort_keys=True, ensure_ascii=False, default=str)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -986,6 +1001,8 @@ class BoardroomOrchestrator:
         venture.metadata["spec_blocking_gaps"] = gaps
         if not immediate and count < self.SPEC_BLOCKED_RETRY_CAP:
             return
+        if venture.status != VentureStatus.AWAITING_HUMAN:
+            venture.metadata["spec_blocked_prev_status"] = venture.status.value
         venture.status = VentureStatus.AWAITING_HUMAN
         venture.metadata["spec_blocked_paused"] = True
         venture.metadata["spec_blocked_fingerprint"] = self._spec_fingerprint(venture)
@@ -1032,7 +1049,18 @@ class BoardroomOrchestrator:
         venture.metadata.pop("spec_blocked_fingerprint", None)
         venture.metadata["spec_blocked_count"] = 0
         if venture.status == VentureStatus.AWAITING_HUMAN:
-            venture.status = VentureStatus.BUILDING
+            # Restore the pre-pause status so non-web ventures return to a
+            # finder that selects them (GPU -> awaiting_gpu, built single-shot
+            # -> qa_review/building for the resumable finder), not stranded
+            # in BUILDING where only digital/wildcard are selected.
+            prev = venture.metadata.pop("spec_blocked_prev_status", None)
+            try:
+                venture.status = VentureStatus(prev) if prev else VentureStatus.BUILDING
+            except ValueError:
+                venture.status = VentureStatus.BUILDING
+            if (venture.venture_type == VentureType.SHORT_VIDEO and venture.gpu_job_id
+                    and venture.status == VentureStatus.BUILDING):
+                venture.status = VentureStatus.AWAITING_GPU
         if (venture.phase == VenturePhase.SPEC
                 and venture.venture_type in (VentureType.DIGITAL_PRODUCT,
                                              VentureType.WILDCARD_EXPERIMENT)):
@@ -1111,6 +1139,98 @@ class BoardroomOrchestrator:
                 if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
                     return v
         return None
+
+    def _find_resumable_single_shot_venture(self) -> Optional[VentureRecord]:
+        """Micro-SaaS/ecosystem/short-video ventures stranded in
+        BUILDING/QA_REVIEW (no multi-sprint finder selects them): resume via
+        validate -> QA -> publish, rebuilding only if no real built artifact
+        exists (a spec.json-only dir is not built; see _has_built_artifacts).
+        _spec_block_cleared runs BEFORE the status filter: a spec-blocked
+        pause parks the venture in AWAITING_HUMAN, so filtering on status
+        first would never un-pause it once the spec is fixed."""
+        for v in self.state_store.load_ventures():
+            if v.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT):
+                continue
+            if v.metadata.get("spec_blocked_paused") and not self._spec_block_cleared(v):
+                continue
+            if v.status not in (VentureStatus.BUILDING, VentureStatus.QA_REVIEW):
+                continue  # incl. un-pause restoring e.g. awaiting_gpu; its finder owns it
+            if not self._approval_gap(v):
+                return v
+        return None
+
+    @staticmethod
+    def _has_built_artifacts(venture: VentureRecord) -> bool:
+        """True only when a real built product exists on disk.
+
+        Directory existence is not enough: prepare_gated_spec creates the
+        artifact dir and writes spec.json before any code generation, so a
+        crash/block there leaves a spec-only dir that must trigger build(),
+        not a validate/QA resume of nothing. Spec/marketing/docs files and
+        previews never count; a non-empty bundle or any other non-empty
+        product file (index.html, app.py, manifest.json, script.json, ...)
+        does."""
+        if venture.bundle_path:
+            bundle = Path(venture.bundle_path)
+            if bundle.is_file() and bundle.stat().st_size > 0:
+                return True
+        if not venture.artifact_dir:
+            return False
+        root = Path(venture.artifact_dir)
+        if not root.is_dir():
+            return False
+        non_product = {"spec.json", "growth_kit.json", "readme.md", "guide.md"}
+        for item in root.rglob("*"):
+            if not item.is_file():
+                continue
+            rel = item.relative_to(root).as_posix()
+            if rel.startswith(f"{PREVIEW_DIR_NAME}/"):
+                continue
+            if item.name.lower() in non_product:
+                continue
+            if item.stat().st_size > 0:
+                return True
+        return False
+
+    @staticmethod
+    def _call_plugin_build(plugin: VenturePlugin, venture: VentureRecord,
+                           playbook_text: str) -> VentureRecord:
+        """plugin.build with playbook_text only when the plugin accepts it
+        (ShortVideoPlugin.build(venture) has no such parameter, unlike the
+        other single-shot plugins)."""
+        params = inspect.signature(plugin.build).parameters
+        if "playbook_text" in params or any(
+                p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return plugin.build(venture, playbook_text=playbook_text)
+        return plugin.build(venture)
+
+    def _resume_single_shot_venture(self, plugin: VenturePlugin,
+                                    venture: VentureRecord,
+                                    sprint: SprintMeeting,
+                                    playbook_text: str) -> str:
+        """Resume one resumable venture: build first when no real built
+        artifact exists, then validate -> QA -> publish. A SpecGateBlocked
+        build pauses the venture immediately (same as the launch path)
+        instead of orphaning it for reselection every sprint."""
+        if not self._has_built_artifacts(venture):
+            try:
+                venture = self._call_plugin_build(plugin, venture, playbook_text)
+            except SpecGateBlocked as exc:
+                venture.qa_feedback = str(exc)
+                self._mark_spec_blocked(venture, exc.gaps, immediate=True)
+                self.state_store.upsert_venture(venture)
+                return (f"Spec gate blocked resumed build of {venture.title}: "
+                        f"{'; '.join(exc.gaps)}")
+            self.state_store.upsert_venture(venture)
+        if venture.status == VentureStatus.AWAITING_GPU:
+            return f"Resumed {venture.title}: waiting on GPU render."
+        passed, venture, qa_result = self._validate_and_qa_with_repairs(
+            plugin, venture, sprint, run_qa_critic=True)
+        if passed and qa_result is not None and self._qa_passes(qa_result, venture):
+            return self._publish_or_request_secrets(plugin, venture, sprint=sprint)
+        if passed:
+            return f"Refused to publish {venture.title}: no fresh QA approval."
+        return f"QA rejected resumed {venture.title}: {venture.qa_feedback}"
 
     def _find_in_progress_venture(self) -> Optional[VentureRecord]:
         for v in self.state_store.load_ventures():
@@ -1193,6 +1313,16 @@ class BoardroomOrchestrator:
         ):
             return False
         if venture is not None:
+            # Batch 4: LLM approval never overrides executed acceptance tests
+            # or an incomplete source inspection.
+            if getattr(self.settings, "qa_acceptance_required", True):
+                acc = venture.metadata.get("acceptance_qa")
+                if not isinstance(acc, dict) or acc.get("passed") is not True:
+                    return False
+            inspection = getattr(self, "_qa_inspection_by_venture", {}).get(venture.venture_id) \
+                or venture.metadata.get("qa_inspection")
+            if isinstance(inspection, dict) and inspection.get("complete") is False:
+                return False
             cited = self._cited_capability_numbers(venture)
             if cited:
                 by_num = {c.number: c for c in qa.capability_checks}
@@ -1210,43 +1340,89 @@ class BoardroomOrchestrator:
             probe_thresholds=self._probe_thresholds(),
         )
 
-    def _build_qa_payload(self, venture: VentureRecord) -> str:
-        artifact_files: List[dict] = []
-        file_previews: Dict[str, str] = {}
-        total_preview_chars = 0
-        is_small_local = self.settings.llm_backend == "local" and self.settings.local_llm_context_tokens <= 65536
-        max_total_preview = 20000 if is_small_local else 48000
-        per_file_cap = 6000 if is_small_local else 16000
-        preview_suffixes = {".html", ".js", ".css", ".md", ".json"}
+    @staticmethod
+    def _hydrate_venture_spec(venture: VentureRecord) -> None:
+        """Load venture.spec from artifact spec.json when not in memory.
 
+        Acceptance QA and the QA payload read venture.spec; a venture
+        resumed from disk may carry the spec only as spec.json, which
+        previously made QA run spec-blind (no capability tests)."""
+        if venture is not None and not venture.spec:
+            artifact_dir = Path(venture.artifact_dir) if venture.artifact_dir else None
+            persisted = load_persisted_spec(venture, artifact_dir)
+            if persisted is not None:
+                venture.spec = persisted.model_dump(mode="json")
+
+    def _build_qa_payload(self, venture: VentureRecord) -> str:
+        """Batch 4: complete QA input — full spec, acceptance/static/browser
+        results, complete relevant source files (segmented when large), and
+        an explicit not-inspected manifest. Truncation is never silent:
+        anything not fully included is listed and marks inspection
+        incomplete, which deterministically blocks QA approval."""
+        self._hydrate_venture_spec(venture)
+        artifact_files: List[dict] = []
+        file_segments: Dict[str, List[dict]] = {}
+        not_inspected: List[dict] = []
+        total_chars = 0
+        is_small_local = self.settings.llm_backend == "local" and self.settings.local_llm_context_tokens <= 65536
+        max_total = 60000 if is_small_local else 160000
+        segment_chars = 8000 if is_small_local else 16000
+        text_suffixes = {".html", ".js", ".mjs", ".ts", ".css", ".md", ".json",
+                         ".py", ".toml", ".yaml", ".yml", ".srt", ".vtt", ".txt"}
+        entry_names = {"index.html", "app.js", "main.js", "worker.js", "app.py",
+                       "cli.py", "server.py", "manifest.json", "popup.html"}
+
+        candidates: List[Path] = []
         if venture.artifact_dir and Path(venture.artifact_dir).exists():
             root = Path(venture.artifact_dir)
             for item in sorted(root.rglob("*")):
-                if item.is_file() and item.name != "bundle.zip":
-                    rel = item.relative_to(root).as_posix()
-                    if rel.startswith(".avc_previews/"):
-                        continue
-                    artifact_files.append(
-                        {
-                            "path": rel,
-                            "bytes": item.stat().st_size,
-                        }
-                    )
-                    if (
-                        item.suffix.lower() in preview_suffixes
-                        and total_preview_chars < max_total_preview
-                        and item.name not in ("spec.json", "growth_kit.json")
-                    ):
-                        content = item.read_text(encoding="utf-8", errors="ignore")
-                        budget = min(per_file_cap, max_total_preview - total_preview_chars)
-                        if len(content) > budget:
-                            marker = f"\n/* [PREVIEW TRUNCATED AT {budget} OF {len(content)} CHARS — NOT AN UNFINISHED FILE] */"
-                            snippet = content[: max(0, budget - len(marker))] + marker
-                        else:
-                            snippet = content
-                        file_previews[rel] = snippet
-                        total_preview_chars += len(snippet)
-
+                if not item.is_file() or item.name == "bundle.zip":
+                    continue
+                rel = item.relative_to(root).as_posix()
+                if rel.startswith(".avc_previews/"):
+                    continue
+                artifact_files.append({"path": rel, "bytes": item.stat().st_size})
+                candidates.append(item)
+            # Entry files first so budget starvation hits docs, not code.
+            candidates.sort(key=lambda q: (q.name not in entry_names,
+                                           q.suffix.lower() not in text_suffixes,
+                                           q.relative_to(root).as_posix()))
+            for item in candidates:
+                rel = item.relative_to(root).as_posix()
+                if item.suffix.lower() not in text_suffixes and item.name != "Dockerfile":
+                    not_inspected.append({"path": rel, "reason": "binary/non-text artifact"})
+                    continue
+                if item.name in ("growth_kit.json",):
+                    not_inspected.append({"path": rel, "reason": "marketing metadata, not product source"})
+                    continue
+                content = item.read_text(encoding="utf-8", errors="ignore")
+                if total_chars + len(content) > max_total:
+                    not_inspected.append({
+                        "path": rel, "reason": "exceeds QA payload budget",
+                        "bytes": len(content), "budget_remaining": max(0, max_total - total_chars),
+                    })
+                    continue
+                segments = []
+                for offset in range(0, max(len(content), 1), segment_chars):
+                    segments.append({"offset": offset,
+                                     "text": content[offset:offset + segment_chars]})
+                file_segments[rel] = segments
+                total_chars += len(content)
+        # spec.json duplicates venture.spec (included complete below).
+        # Dockerfile has no text suffix but is product source: dropping it
+        # for budget must mark inspection incomplete like any source file.
+        inspection_complete = not any(
+            (Path(n["path"]).suffix.lower() in text_suffixes
+             or Path(n["path"]).name == "Dockerfile")
+            and "budget" in n["reason"] for n in not_inspected)
+        if not hasattr(self, "_qa_inspection_by_venture"):
+            self._qa_inspection_by_venture = {}
+        self._qa_inspection_by_venture[venture.venture_id] = {
+            "complete": inspection_complete,
+            "not_inspected": not_inspected,
+            "files_included": sorted(file_segments),
+            "total_source_chars": total_chars,
+        }
         return json.dumps(
             {
                 "venture_id": venture.venture_id,
@@ -1257,21 +1433,26 @@ class BoardroomOrchestrator:
                 "price_cents": venture.price_cents,
                 "bundle_path": venture.bundle_path,
                 "artifact_files": artifact_files,
-                "file_previews": file_previews,
+                # Complete relevant source, segmented with offsets. No
+                # file_previews copy: joining the segments back into a
+                # second full copy doubled the payload past the budget
+                # total_chars accounted for.
+                "source_files": file_segments,
+                "not_inspected": not_inspected,
+                "inspection_complete": inspection_complete,
+                # Complete ProductSpec, not a subset.
+                "product_spec": venture.spec if isinstance(venture.spec, dict) and venture.spec else None,
+                "acceptance_criteria": (
+                    venture.spec.get("acceptance_criteria")
+                    if isinstance(venture.spec, dict) else None),
+                "capability_acceptance_tests": (
+                    venture.spec.get("capability_acceptance_tests")
+                    if isinstance(venture.spec, dict) else None),
+                # Executed results the critic must not override.
+                "acceptance_qa": venture.metadata.get("acceptance_qa"),
+                "validation_summary": venture.metadata.get("validation_summary"),
+                "validation_metrics": venture.metadata.get("validation_metrics"),
                 "metadata": qa_prompt_metadata(venture.metadata),
-                # Batch 3: QA sees the gated spec, incl. capability->acceptance-test mapping
-                "product_spec": (
-                    {
-                        k: venture.spec.get(k)
-                        for k in (
-                            "buyer", "end_user", "measurable_outcome",
-                            "defensible_reason_to_buy", "acceptance_criteria",
-                            "promised_capabilities", "capability_acceptance_tests",
-                        )
-                    }
-                    if isinstance(venture.spec, dict) and venture.spec
-                    else None
-                ),
             },
             indent=2,
         )
@@ -1284,6 +1465,9 @@ class BoardroomOrchestrator:
             logger.warning("Repair blocked by spec gate for %s: %s", venture.venture_id, gap)
             venture.qa_feedback = f"Spec gate blocked build: {gap}"
             return None
+        # Plugins forward venture.spec to the repair model; hydrate from
+        # spec.json or repair runs spec-blind.
+        BoardroomOrchestrator._hydrate_venture_spec(venture)
         try:
             return plugin.repair(venture, **feedback)
         except (BudgetExceededError, SprintDeadlineExceeded):
@@ -1312,12 +1496,37 @@ class BoardroomOrchestrator:
         *,
         run_qa_critic: bool = True,
     ) -> Tuple[bool, VentureRecord, Optional[QAReviewResult]]:
+        self._hydrate_venture_spec(venture)
         max_attempts = 1 + max(0, self.settings.max_repair_passes)
         last_qa: Optional[QAReviewResult] = None
         venture.metadata.pop("qa_approval", None)  # only this run's review can approve: an older one never counts
 
         for attempt in range(max_attempts):
             valid, errors = plugin.static_validate(venture)
+            if valid:
+                # Batch 4: execute capability acceptance tests against real
+                # outputs. Failure feeds the same repair loop as static QA.
+                if getattr(self.settings, "qa_acceptance_required", True):
+                    acc = run_acceptance_tests(
+                        Path(venture.artifact_dir or ""),
+                        venture.spec if isinstance(venture.spec, dict) else {},
+                        venture_type=venture.venture_type.value,
+                        target_ecosystem=str(venture.metadata.get("target_ecosystem") or ""),
+                        require_browser=bool(
+                            self.settings.require_playwright_qa
+                            or self.settings.sandbox_backend != "none"),
+                        timeout=self.settings.qa_acceptance_timeout_seconds,
+                    )
+                    venture.metadata["acceptance_qa"] = acc
+                    if not acc["passed"]:
+                        valid = False
+                        errors = list(acc["errors"])
+                else:
+                    venture.metadata["acceptance_qa"] = {
+                        "passed": None, "mandatory": False,
+                        "policy": [], "entries": [],
+                        "errors": [], "disabled_by_owner_policy": True,
+                    }
             if not valid:
                 self._emit_event(
                     sprint,
@@ -1430,6 +1639,10 @@ class BoardroomOrchestrator:
                     "approved_at": utc_now().isoformat(),
                     "capabilities_verified": cited,
                     "capabilities_status": "verified_in_built_product" if cited else "none_cited",
+                    "acceptance_qa": venture.metadata.get("acceptance_qa"),
+                    "policy_violations": list(qa_result.policy_violations),
+                    "blocking_issues": list(qa_result.blocking_issues),
+                    "qa_inspection": getattr(self, "_qa_inspection_by_venture", {}).get(venture.venture_id),
                 }
                 self._emit_event(
                     sprint,
@@ -1539,6 +1752,15 @@ class BoardroomOrchestrator:
         cited = self._cited_capability_numbers(venture)
         if cited and not set(cited) <= set(record.get("capabilities_verified") or []):
             return "QA approval does not verify all promised capabilities"
+        if getattr(self.settings, "qa_acceptance_required", True):
+            acc = record.get("acceptance_qa") or venture.metadata.get("acceptance_qa")
+            if not isinstance(acc, dict) or acc.get("passed") is not True:
+                return "mandatory acceptance tests did not pass on the approved product"
+        if record.get("policy_violations") or record.get("blocking_issues"):
+            return "QA approval carries policy violations or blocking issues"
+        inspection = record.get("qa_inspection") or venture.metadata.get("qa_inspection")
+        if isinstance(inspection, dict) and inspection.get("complete") is False:
+            return "QA source inspection was incomplete"
         val_summary = venture.metadata.get("validation_summary")
         if isinstance(val_summary, dict):
             if val_summary.get("mandatory_passed") is False:
@@ -2199,6 +2421,11 @@ class BoardroomOrchestrator:
                 if (self.settings.multi_sprint_mode and not ready_gpu_venture and not ready_human_venture)
                 else None
             )
+            resumable_venture = (
+                self._find_resumable_single_shot_venture()
+                if not ready_gpu_venture and not ready_human_venture and not in_progress_venture
+                else None
+            )
 
             if ready_gpu_venture:
                 decision = BoardroomDecision(
@@ -2235,6 +2462,14 @@ class BoardroomOrchestrator:
                     )
                 else:
                     sprint.outcome_summary = f"No plugin for {ready_human_venture.venture_type.value}."
+                decision = None
+            elif resumable_venture:
+                plugin = self.registry.get(resumable_venture.venture_type)
+                if plugin is None:
+                    sprint.outcome_summary = f"No plugin for {resumable_venture.venture_type.value}."
+                else:
+                    sprint.outcome_summary = self._resume_single_shot_venture(
+                        plugin, resumable_venture, sprint, playbook_text)
                 decision = None
             elif in_progress_venture:
                 decision = BoardroomDecision(
@@ -2301,8 +2536,10 @@ class BoardroomOrchestrator:
                         if ext_note:
                             sprint.research_sources["external_evidence"] = ext_note
                         if getattr(digest, "quality_report", None):
+                            # Valid JSON summary, never a truncated dump.
                             sprint.research_sources["source_quality"] = json.dumps(
-                                digest.quality_report)[:500]
+                                {k: v for k, v in digest.quality_report.items()
+                                 if k != "assessments"}, sort_keys=True, default=str)
                         if self.settings.research_funnel_metrics_enabled:
                             funnel = digest.funnel_metrics()
                             sprint.research_sources["funnel_metrics"] = "; ".join(
@@ -2843,6 +3080,7 @@ class BoardroomOrchestrator:
                 blocking = spec_blocking_gaps(spec_obj, promised_caps)
                 venture.metadata["spec_missing_commercial_fields"] = spec_missing_commercial_fields(spec_obj)
             deterministic_blocking = bool(blocking)
+            cached_blocking = False
             multi_providers = (
                 isinstance(self.llm, MultiProviderLLMClient)
                 and len(self.llm._all_unique_providers()) >= 2
@@ -2857,6 +3095,7 @@ class BoardroomOrchestrator:
                 # spec fingerprint). A failed review is never cached.
                 cached = self._cached_spec_review(venture)
                 if cached is not None:
+                    cached_blocking = bool(cached.get("blocking_gaps")) or not cached.get("approved")
                     blocking += list(cached.get("blocking_gaps") or []) + (
                         [] if cached.get("approved") else ["spec review not approved"]
                     )
@@ -2890,7 +3129,12 @@ class BoardroomOrchestrator:
                 # Deterministic gaps cannot self-fix in this phase: pause +
                 # human request now. Review-derived blocks keep the retry cap
                 # (a flaky reviewer gets bounded retries, then the same pause).
-                self._mark_spec_blocked(venture, blocking, immediate=deterministic_blocking)
+                # A cached rejected review judged this exact spec: retrying
+                # cannot change the verdict, so pause immediately like
+                # deterministic gaps. Only a fresh review keeps the retry cap.
+                self._mark_spec_blocked(
+                    venture, blocking,
+                    immediate=deterministic_blocking or cached_blocking)
                 self.state_store.upsert_venture(venture)
                 return False, venture, venture.qa_feedback
             venture.metadata.pop("spec_blocked", None)

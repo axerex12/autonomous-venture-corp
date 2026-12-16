@@ -102,17 +102,19 @@ def review_gated_spec(
     qa_critic: Any = None,
 ) -> ProductSpec:
     """QACriticAgent.review_spec on an already deterministically gated spec,
-    for every fallback build path (mirrors the BUILD_CORE review): blocking
+    for every fallback build path (unconditional here; BUILD_CORE review is conditional on cross-model settings): blocking
     gaps / not-approved / a review that cannot run all fail closed with
     SpecGateBlocked before any blueprint/code generation. Budget/deadline
     exhaustion propagates so the sprint can stop and retry.
 
     The reviewer defaults to QACriticAgent(builder.llm) — the same LLM the
     boardroom's qa_critic wraps; callers may inject their own qa_critic."""
+    # Canonical promised list (same formula as boardroom._spec_fingerprint):
+    # an explicitly empty list must not suppress the spec fallback, or
+    # short-video GPU resume fingerprints diverge and re-review every poll.
     promised = (
-        promised_capabilities
-        if promised_capabilities is not None
-        else promised_capabilities_of(venture) or list(spec.promised_capabilities)
+        promised_capabilities or promised_capabilities_of(venture)
+        or list(spec.promised_capabilities)
     )
     # Round-2: honor the cached review of this exact spec (same fingerprint
     # formula as boardroom) — single-shot/GPU-resume retries must not burn a

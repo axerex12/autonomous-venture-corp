@@ -701,11 +701,15 @@ _RICH_HTML_APP = """<!DOCTYPE html>
         <input id="hrs" type="number" min="1" value="100" placeholder="e.g. 100" />
       </div>
       <div>
+        <label for="income">Target Income ($)</label>
+        <input id="income" type="number" min="0" value="5000" placeholder="e.g. 6000" />
+      </div>
+      <div>
         <label for="tax">Tax &amp; Safety Buffer (%)</label>
         <input id="tax" type="number" min="0" max="75" value="30" placeholder="e.g. 30" />
       </div>
       <div>
-        <label for="savings">Current Cash Runway ($)</label>
+        <label for="savings">Bank Balance ($)</label>
         <input id="savings" type="number" min="0" value="18000" placeholder="e.g. 18000" />
       </div>
     </div>
@@ -729,6 +733,7 @@ _RICH_HTML_APP = """<!DOCTYPE html>
     const hrsEl = document.getElementById("hrs");
     const taxEl = document.getElementById("tax");
     const savEl = document.getElementById("savings");
+    const incomeEl = document.getElementById("income");
     const rateOut = document.getElementById("rateOut");
     const runwayOut = document.getElementById("runwayOut");
     const historyBody = document.getElementById("historyBody");
@@ -750,7 +755,8 @@ _RICH_HTML_APP = """<!DOCTYPE html>
       const hours = Math.max(1, Number(hrsEl.value) || 1);
       const taxPct = Math.min(75, Math.max(0, Number(taxEl.value) || 0)) / 100;
       const savings = Math.max(0, Number(savEl.value) || 0);
-      const grossNeeded = expenses / Math.max(0.1, 1 - taxPct);
+      const grossNeeded = Math.max(expenses / Math.max(0.1, 1 - taxPct),
+        Math.max(0, Number(incomeEl.value) || 0));
       const hourlyRate = grossNeeded / hours;
       const runwayMonths = expenses > 0 ? savings / expenses : 0;
       return { expenses, hours, taxPct, savings, grossNeeded, hourlyRate, runwayMonths };
@@ -868,6 +874,16 @@ _APP_JS = """(function () {
   function inputs() {
     return { expenses: Number(document.getElementById("exp").value), hours: Number(document.getElementById("hrs").value) };
   }
+  document.getElementById("calc").addEventListener("click", function () {
+    var balance = Number(document.getElementById("balance").value);
+    var income = Number(document.getElementById("income").value);
+    var v = inputs();
+    var runway = v.expenses > 0 ? balance / v.expenses : 0;
+    var rate = v.hours > 0 ? income / v.hours : 0;
+    document.getElementById("runwayOut").textContent = "Runway: " + runway.toFixed(1) + " months";
+    document.getElementById("rateOut").textContent = "Suggested hourly rate: " + rate.toFixed(2) + " per hour";
+    saveState({ balance: balance, income: income, expenses: v.expenses, hours: v.hours, runway: runway, rate: rate });
+  });
   document.getElementById("exportCsv").addEventListener("click", function () {
     const v = inputs();
     saveState(v);
@@ -892,10 +908,17 @@ _MULTI_INDEX_HTML = """<!DOCTYPE html>
 <body>
   <main class="card">
     <h1>Freelance Runway &amp; Pricing Suite</h1>
+    <label for="balance">Bank Balance ($)</label>
+    <input id="balance" type="number" value="12000" placeholder="e.g. 12000" />
     <label for="exp">Monthly Expenses ($)</label>
     <input id="exp" type="number" value="4000" placeholder="e.g. 5000" />
+    <label for="income">Target Income ($)</label>
+    <input id="income" type="number" value="6000" placeholder="e.g. 6000" />
     <label for="hrs">Billable Hours</label>
     <input id="hrs" type="number" value="100" placeholder="e.g. 100" />
+    <button id="calc" type="button">Calculate</button>
+    <p id="runwayOut"></p>
+    <p id="rateOut"></p>
     <button id="exportCsv" type="button">Export CSV</button>
     <button id="exportJson" type="button">Export JSON</button>
   </main>
@@ -1504,17 +1527,28 @@ class MockLLMClient:
                         {
                             "capability": MOCK_PRODUCT_CAPABILITIES[0],
                             "acceptance_test": "Enter bank balance 12000 and monthly expenses 3000, submit the form",
-                            "expected_result": "Runway displayed as 4 months",
+                            "expected_result": "Runway displayed as '4.0 months'",
                             "verification_method": "Automated browser journey reading the runway output",
                         },
                         {
                             "capability": MOCK_PRODUCT_CAPABILITIES[1],
                             "acceptance_test": "Enter target income 6000 and billable hours 100, submit the form",
-                            "expected_result": "Suggested hourly rate displayed at or above 60 per hour",
+                            "expected_result": "Suggested hourly rate displayed as '60.00' per hour",
                             "verification_method": "Automated browser journey reading the rate output",
                         },
                     ],
             }
+            if "short" in prompt.lower() and "video" in prompt.lower():
+                candidates["capability_acceptance_tests"] = [
+                    {"capability": MOCK_PRODUCT_CAPABILITIES[0],
+                     "acceptance_test": "Play the rendered video and read captions",
+                     "expected_result": "Captions show 'undercharge by 35%'",
+                     "verification_method": "Media probe + caption check"},
+                    {"capability": MOCK_PRODUCT_CAPABILITIES[1],
+                     "acceptance_test": "Play the rendered video and read captions",
+                     "expected_result": "Captions show '90 billable hours'",
+                     "verification_method": "Media probe + caption check"},
+                ]
             candidates["core_features"] = candidates["features"]
             candidates["file_plan"] = candidates["file_layout"]
             candidates["success_criteria"] = candidates["acceptance_criteria"]

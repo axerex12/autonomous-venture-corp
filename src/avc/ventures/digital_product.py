@@ -792,6 +792,8 @@ class DigitalProductPlugin(VenturePlugin):
                 max_steps=self.builder_max_steps,
                 enable_playwright=self.enable_playwright,
                 sandbox=self.sandbox,
+                venture_type=self.venture_type.value,
+                require_playwright=self.require_playwright,
             ).run(
                 artifact_dir=artifact_dir,
                 spec=spec,
@@ -899,6 +901,7 @@ class DigitalProductPlugin(VenturePlugin):
             static_errors=static_errors,
             qa_feedback=qa_feedback,
             blocking_issues=blocking_issues,
+            spec=venture.spec if isinstance(venture.spec, dict) else None,
         )
         if patch.updated_files:
             self._write_files_safely(artifact_dir, patch.updated_files)
