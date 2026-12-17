@@ -8,7 +8,7 @@ When a cloud sprint falls back to this PC via Cloudflare Tunnel, this proxy:
    returns 503 so the cloud sprint rolls over without interrupting the owner.
 4. Ensures LM Studio's local server is running on port 1234 and forwards `/v1/*` requests
    (stripping hop-by-hop and Cloudflare Access headers).
-5. After `idle_timeout_seconds` (default 300s) with no active requests, unloads all LM Studio
+5. After `idle_timeout_seconds` (default 1200s) with no active requests, unloads all LM Studio
    models (`lms unload --all`) and resumes + restarts ClipForge.
 """
 
@@ -63,6 +63,10 @@ def validate_loopback_bind(host: str) -> str:
         raise ValueError(f"llm_tunnel_proxy must bind to loopback only, got {host!r}")
     return cleaned
 
+
+# 20 min covers one whole cloud sprint (5-11 min), so a gap between its calls never unloads Qwen mid-sprint and
+# each sprint loads it once (~17-20 s, 2026-12-17); ClipForge gets the GPU back 20 min after the last request.
+IDLE_SECONDS = 1200.0
 
 class HostController(Protocol):
     """Host OS operations needed to coordinate GPU/RAM around LM Studio requests."""
@@ -225,7 +229,7 @@ class TunnelGuardState:
         self,
         controller: HostController,
         *,
-        idle_timeout_seconds: float = 300.0,
+        idle_timeout_seconds: float = IDLE_SECONDS,
         clipforge_wait_seconds: float = 15.0,
         poll_interval_seconds: float = 2.0,
         max_gpu_busy_gb: float = 5.0,
@@ -479,7 +483,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--host", default="127.0.0.1", help="Loopback bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=1235, help="Bind port (default: 1235)")
     parser.add_argument("--upstream", default="http://127.0.0.1:1234", help="LM Studio upstream URL")
-    parser.add_argument("--idle-seconds", type=float, default=300.0, help="Idle seconds before unload + resume")
+    parser.add_argument("--idle-seconds", type=float, default=IDLE_SECONDS, help="Idle seconds before unload + resume")
     parser.add_argument("--clipforge-wait-seconds", type=float, default=15.0, help="Seconds to wait for ClipForge VRAM drop")
     parser.add_argument("--max-gpu-busy-gb", type=float, default=5.0, help="VRAM threshold (GB) treated as busy")
     args = parser.parse_args(argv)
