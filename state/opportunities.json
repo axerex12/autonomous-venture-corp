@@ -2003,6 +2003,12 @@
         "sprint_id": "sprint_20261217_020134_c398",
         "reason": "product-fit verdict for src-be0c2f3585 judges a problem that is not in the verified sentence",
         "infra": false
+      },
+      {
+        "at": "2026-12-17T10:09:26.238568+00:00",
+        "sprint_id": "sprint_20261217_100139_fcd9",
+        "reason": "product-fit verdict for src-be0c2f3585 judges a problem that is not in the verified sentence",
+        "infra": false
       }
     ],
     "evidence": {
@@ -2010,11 +2016,11 @@
         "pain_quotes": [
           {
             "source_id": "src-69eef31f64",
-            "sentence_id": "src-69eef31f64#s1",
-            "quote": "Continuing the discussion from [Separate new Move Line Up/Down logic from Smart Lists setting](https://forum.obsidian.md/t/separate-new-move-line-up-down-logic-from-smart-lists-setting/121647/3): ### Use case or problem Just like with the logic of how list items now behave when using the Move Line commands, I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert.",
+            "sentence_id": "src-69eef31f64#s2",
+            "quote": "Say I have this list: ``` - a - b| <-- cursor - b1 - b2 - c ``` And I want to move b up (using Move line up command): ``` - b| <-- cursor - a - b1 - b2 - c ``` Or I want to indent it (using Indent list item command): ``` - a - b| <-- cursor - b1 - b2 - c ``` However, the children are now always taken with the line in question.",
             "field": "summary",
-            "start": 0,
-            "end": 451,
+            "start": 452,
+            "end": 780,
             "url": "https://forum.obsidian.md/t/121647/7",
             "title": "",
             "author": "croniev",
@@ -2025,7 +2031,7 @@
             "evidence_id": "ev-19844922393b76b7",
             "created_at": "2026-11-06T14:14:50.878000+00:00",
             "retrieved_at": "2026-12-16T12:16:05+00:00",
-            "need_claim_unverified": "Author objects to automatic indentation/ moving of child items when using Move Line commands on parent items.",
+            "need_claim_unverified": "Author describes concrete problem: moving or indenting a line always takes children with it, preventing independent control of parent vs child items.",
             "demand_type_unverified": "unresolved_problem",
             "qualification": {
               "source_id": "src-69eef31f64",
@@ -2034,11 +2040,11 @@
               "affected": "the_author",
               "specificity": "concrete_task_blocked",
               "kind": "own_unresolved_problem",
-              "experience_evidence": "I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert.",
+              "experience_evidence": "However, the children are now always taken with the line in question.",
               "actor": "the author",
-              "task": "move or indent a list line without affecting its child items",
-              "obstacle": "automatic indentation or moving of child items when the parent line is moved",
-              "desired_outcome": "only the selected line moves or indents, children remain unchanged"
+              "task": "move or indent a list item",
+              "obstacle": "children are always moved together with the line",
+              "desired_outcome": "move/indent only the selected line without its children"
             }
           },
           {
@@ -2082,6 +2088,13 @@
       "unverified": {
         "pain_quotes": [
           {
+            "source_id": "src-0b1f8e9318",
+            "sentence_id": "src-0b1f8e9318#s1",
+            "why_unmet_need": "Author suggests indent behavior should only affect the line and needs a toggle setting due to transient/dynamic effects when unindenting.",
+            "demand_type": "",
+            "reason": "over the 4-claim limit"
+          },
+          {
             "source_id": "src-60cd017dc8",
             "sentence_id": "src-60cd017dc8#s1",
             "quote": "Alternative title: **Create separate Move Single Line keyboard shortcut** Alternative title 2: **Remove new list line movement logic** (but I know dev time already went into this and some people may like it so that's unlikely) The new line movement logic added to lists in the latest release *actively hinders* keyboard only edits of notes.",
@@ -2098,7 +2111,7 @@
             "evidence_id": "ev-c6ddb59bb9c414d2",
             "created_at": "2026-11-05T16:28:48.479000+00:00",
             "retrieved_at": "2026-12-16T12:16:05+00:00",
-            "need_claim_unverified": "Author wants a separate keyboard shortcut for moving single lines without triggering smart list child movement.",
+            "need_claim_unverified": "Author's keyboard-only list editing is actively hindered by new list movement logic; alternative title requests separate Move Single Line shortcut.",
             "demand_type_unverified": "unresolved_problem",
             "qualification": {
               "source_id": "src-60cd017dc8",
@@ -2106,48 +2119,14 @@
               "solved_evidence": "",
               "affected": "people_or_users_in_general",
               "specificity": "concrete_task_blocked",
-              "kind": "general_opinion",
+              "kind": "own_unresolved_problem",
               "experience_evidence": "The new line movement logic added to lists in the latest release *actively hinders* keyboard only edits of notes.",
               "actor": "users",
-              "task": "edit notes with keyboard",
-              "obstacle": "new line movement logic that hinders keyboard-only edits",
-              "desired_outcome": "unhindered keyboard-only note editing"
+              "task": "edit notes using only the keyboard",
+              "obstacle": "new line movement logic hinders keyboard-only edits",
+              "desired_outcome": "edit notes with keyboard without hindrance"
             },
             "reason": "source qualification: does not say its author has the problem (people_or_users_in_general)"
-          },
-          {
-            "source_id": "src-be0c2f3585",
-            "sentence_id": "src-be0c2f3585#s1",
-            "quote": "### Use case or problem In my workflow, I keep checklist tasks in groups separated by a blank line, for example: ``` * [ ] Read * [ ] Work| <- cursor is here * [ ] Study 1.",
-            "field": "summary",
-            "start": 0,
-            "end": 172,
-            "url": "https://forum.obsidian.md/t/121647/10",
-            "title": "",
-            "author": "gleam",
-            "domain": "forum.obsidian.md",
-            "source": "pain_search",
-            "synthetic": false,
-            "origin": "avc_researcher",
-            "evidence_id": "ev-0f2bd6dc4e23c833",
-            "created_at": "2026-11-04T17:27:43.721000+00:00",
-            "retrieved_at": "2026-12-17T02:02:19.998721+00:00",
-            "need_claim_unverified": "Moving a checklist item with Move line down pulls sibling items up and leaves blank line in wrong place, disrupting workflow.",
-            "demand_type_unverified": "unresolved_problem",
-            "qualification": {
-              "source_id": "src-be0c2f3585",
-              "built_or_offers_evidence": "",
-              "solved_evidence": "",
-              "affected": "the_author",
-              "specificity": "unclear",
-              "kind": "ambiguous",
-              "experience_evidence": "",
-              "actor": "the author",
-              "task": "keep checklist tasks in groups separated by a blank line",
-              "obstacle": "",
-              "desired_outcome": ""
-            },
-            "reason": "source qualification: names no concrete thing its author cannot get done (unclear)"
           },
           {
             "source_id": "src-e5f0305354",
@@ -2166,31 +2145,65 @@
             "evidence_id": "ev-9b31654ed9063082",
             "created_at": "2026-11-06T19:21:33.104000+00:00",
             "retrieved_at": "2026-12-16T12:16:05+00:00",
-            "need_claim_unverified": "New smart lists behavior is infuriatingly obtuse; author has turned smart lists off entirely to regain control.",
+            "need_claim_unverified": "Author finds the new list movement logic infuriatingly obtuse and manually types dashes as workaround; hopes for decoupling smart lists into subcomponents.",
             "demand_type_unverified": "unresolved_problem",
             "qualification": {
               "source_id": "src-e5f0305354",
               "built_or_offers_evidence": "",
               "solved_evidence": "",
-              "affected": "nobody_specific",
+              "affected": "the_author",
               "specificity": "feeling_or_mood_only",
-              "kind": "own_unresolved_problem",
+              "kind": "general_opinion",
               "experience_evidence": "this new behavior is infuriatingly obtuse",
-              "actor": "author",
-              "task": "move multiple lines",
-              "obstacle": "new behavior is infuriatingly obtuse",
-              "desired_outcome": "smooth line moving"
+              "actor": "the author",
+              "task": "use the new behavior",
+              "obstacle": "new behavior is obtuse",
+              "desired_outcome": "behavior be clear and intuitive"
             },
-            "reason": "source qualification: does not say its author has the problem (nobody_specific)"
+            "reason": "source qualification: names no concrete thing its author cannot get done (feeling_or_mood_only)"
+          },
+          {
+            "source_id": "src-be0c2f3585",
+            "sentence_id": "src-be0c2f3585#s1",
+            "quote": "### Use case or problem In my workflow, I keep checklist tasks in groups separated by a blank line, for example: ``` * [ ] Read * [ ] Work| <- cursor is here * [ ] Study 1.",
+            "field": "summary",
+            "start": 0,
+            "end": 172,
+            "url": "https://forum.obsidian.md/t/121647/10",
+            "title": "",
+            "author": "gleam",
+            "domain": "forum.obsidian.md",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
+            "created_at": "2026-11-04T17:27:43.721000+00:00",
+            "retrieved_at": "2026-12-17T06:04:36.361496+00:00",
+            "need_claim_unverified": "Author keeps checklist tasks in groups separated by blank lines; new Obsidian 1.15 smart list behavior breaks this workflow by pulling items across groups.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-be0c2f3585",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "Turning off Smart Lists fixes the move",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "In my workflow, I keep checklist tasks in groups separated by a blank line",
+              "actor": "the_author",
+              "task": "organize checklist tasks in groups separated by a blank line",
+              "obstacle": "move command disrupts blank-line grouping",
+              "desired_outcome": "blank line stays between groups after moving"
+            },
+            "reason": "source qualification: comes from a post that says the problem is solved"
           }
         ],
         "competitors": [
           {
             "name": "Obsidian Premium",
             "url": "https://obsidian.md/pricing",
-            "claimed_price": "$9/month or $96/year",
-            "status": "buyer_mismatch",
-            "detail": "page buyer signals ['enterprise', 'developers', 'students', 'personal'] do not match claimed buyer segment 'power users'; paid plan buyer unproven",
+            "claimed_price": "99",
+            "status": "price_unrelated",
+            "detail": "prices on obsidian.md but none near job terms ['note taking', 'list management']; same-job paid plan unproven",
             "price_evidence": [
               "$4",
               "$5",
@@ -2198,14 +2211,12 @@
               "$10",
               "$25"
             ],
-            "checked_at": "2026-12-17T02:10:11.774249Z",
+            "checked_at": "2026-12-17T10:08:58.541031Z",
             "relation": "adjacent",
-            "same_job_evidence": [
-              "organization"
-            ],
+            "same_job_evidence": [],
             "job_terms": [
-              "note-taking",
-              "organization"
+              "note taking",
+              "list management"
             ],
             "buyer_segment": "power users",
             "buyer_signals": [
@@ -2218,13 +2229,33 @@
               "\u00a9 2026"
             ],
             "latest_page_year": 2026
+          },
+          {
+            "name": "Superstars",
+            "url": "https://obsidian.md/plugins/superstars",
+            "claimed_price": "8",
+            "status": "unreachable",
+            "detail": "Client error '404 Not Found' for url 'https://obsidian.md/plugins/superstars'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+            "price_evidence": [],
+            "checked_at": "2026-12-17T10:08:58.662966Z",
+            "relation": "adjacent",
+            "same_job_evidence": [],
+            "job_terms": [
+              "productivity",
+              "keyboard shortcuts"
+            ],
+            "buyer_segment": "power users",
+            "buyer_signals": [],
+            "recency_signals": [],
+            "latest_page_year": null
           }
         ]
       },
       "assumptions": {
-        "differentiator": "Dedicated toggle only for smart-list child-indentation behavior, keeping smart-list numbering active while preventing automatic child migration \u2014 cheaper than Premium and more targeted than general organization tools.",
+        "differentiator": "Lightweight plugin providing a single toggle to separate 'Move Line' from 'Indent List Item' commands, preserving existing smart lists behavior for indentation while allowing independent line reordering \u2014 addressing the exact workflow friction 5+ users explicitly describe.",
         "claimed_competitor_prices": {
-          "Obsidian Premium": "$9/month or $96/year"
+          "Obsidian Premium": "99",
+          "Superstars": "8"
         }
       },
       "commercial": {
@@ -2243,17 +2274,17 @@
         "willingness_to_pay_established": false,
         "note": "corroboration is not willingness to pay; levels from explicit quote words only",
         "source_quality": {
-          "mean_overall_quality_score": 0.6927,
+          "mean_overall_quality_score": 0.6932,
           "min_source_reliability": 0.95,
-          "assessed_quotes": 5
+          "assessed_quotes": 6
         }
       },
       "problem_match": {
         "records_shown": {
-          "src-69eef31f64#s1": {
+          "src-69eef31f64#s2": {
             "title": "",
-            "quote": "Continuing the discussion from [Separate new Move Line Up/Down logic from Smart Lists setting](https://forum.obsidian.md/t/separate-new-move-line-up-down-logic-from-smart-lists-setting/121647/3): ### Use case or problem Just like with the logic of how list items now behave when using the Move Line commands, I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert.",
-            "context": "Continuing the discussion from [Separate new Move Line Up/Down logic from Smart Lists setting](https://forum.obsidian.md/t/separate-new-move-line-up-down-logic-from-smart-lists-setting/121647/3): ### Use case or problem Just like with the logic of how list items now behave when using the Move Line commands, I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert. Say I have this list: ``` - a - b| <-- cursor - b1 - b2 - c ``` And I want to move b up (using Move line up command): ``` - b| <-- cursor - a - b1 - b2 - c ``` Or I want to indent it (using Indent list item command): ``` - a - b| <-- cursor - b1 - b2 - c ``` However, the children are now always taken with the line in question. Move line up: ``` - b| <-- cursor - b1 - b2 - a - c ``` Indent list item: ``` - a - b| <-- cursor - b1 - b2 - c ``` ### Proposed solution I totally understand that this can be very practical behavior. However, there are many cases where I want to affect only the line, n"
+            "quote": "Say I have this list: ``` - a - b| <-- cursor - b1 - b2 - c ``` And I want to move b up (using Move line up command): ``` - b| <-- cursor - a - b1 - b2 - c ``` Or I want to indent it (using Indent list item command): ``` - a - b| <-- cursor - b1 - b2 - c ``` However, the children are now always taken with the line in question.",
+            "context": "Continuing the discussion from [Separate new Move Line Up/Down logic from Smart Lists setting](https://forum.obsidian.md/t/separate-new-move-line-up-down-logic-from-smart-lists-setting/121647/3): ### Use case or problem Just like with the logic of how list items now behave when using the Move Line commands, I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert. Say I have this list: ``` - a - b| <-- cursor - b1 - b2 - c ``` And I want to move b up (using Move line up command): ``` - b| <-- cursor - a - b1 - b2 - c ``` Or I want to indent it (using Indent list item command): ``` - a - b| <-- cursor - b1 - b2 - c ``` However, the children are now always taken with the line in question. Move line up: ``` - b| <-- cursor - b1 - b2 - a - c ``` Indent list item: ``` - a - b| <-- cursor - b1 - b2 - c ``` ### Proposed solution I totally understand that this can be very practical behavior. However, there are many cases where I want to affect only the line, not all of it's children. Therefore, the best solution seems to be to have two sets of commands: 1. Move line up / Indent list item 2. Move line and children up / Indent list item and children Alternatively, there could be an extra toggle besides the Smart Lists option, to enable or disable the processing of children. Disabling "
           },
           "src-be0c2f3585#s1": {
             "title": "",
@@ -2263,45 +2294,45 @@
         },
         "orders": [
           [
-            "src-69eef31f64#s1",
+            "src-69eef31f64#s2",
             "src-be0c2f3585#s1"
           ],
           [
             "src-be0c2f3585#s1",
-            "src-69eef31f64#s1"
+            "src-69eef31f64#s2"
           ]
         ],
         "judgements_unverified": [
           {
             "authors": [
               {
-                "sentence_id": "src-69eef31f64#s1",
-                "evidence": "automatic indentation or moving of child items",
+                "sentence_id": "src-69eef31f64#s2",
+                "evidence": "children are now always taken",
                 "actor": "Obsidian user",
                 "task": "move or indent a list item",
-                "desired_outcome": "only the line moves while its child items stay in place",
-                "obstacle": "automatic indentation/moving of child items when using Move line or Indent commands",
-                "manifestation": "children are taken with the line when moving up or indenting"
+                "desired_outcome": "only the line moves or indents, not its children",
+                "obstacle": "Smart lists behavior automatically includes children when moving or indenting",
+                "manifestation": "when using Move line up or Indent list item commands, the children are taken with the line"
               },
               {
                 "sentence_id": "src-be0c2f3585#s1",
-                "evidence": "keep checklist tasks in groups separated by a blank line",
+                "evidence": "leaves the blank line in the wrong place",
                 "actor": "Obsidian user",
                 "task": "move a checklist task line to another group",
-                "desired_outcome": "blank line stays between groups after moving the task",
-                "obstacle": "Smart lists feature causing other items and blank lines to shift when moving a line",
-                "manifestation": "the blank line moves and other items are pulled up, breaking group separation"
+                "desired_outcome": "blank line stays between groups (group separation preserved)",
+                "obstacle": "Smart lists setting causes moving a line down to also move adjacent items and disrupt the blank line",
+                "manifestation": "moving Work line down pulls Study 1. pom up and leaves the blank line in the wrong place"
               }
             ],
-            "manifestation_differences": "The first case involves hierarchical list items where child items are automatically moved with the parent; the second case involves flat checklist groups where a blank line separator is mis\u2011handled.",
-            "differences_explanation": "Although the mechanisms differ (child-item movement vs blank\u2011line handling), both authors aim to move a single line without altering surrounding structure, so the core need is the same.",
+            "manifestation_differences": "The first case involves child list items being moved together with their parent, while the second case involves a blank line that separates groups being displaced when a task line is moved.",
+            "differences_explanation": "Although the mechanisms differ\u2014hierarchical child inclusion versus blank\u2011line grouping\u2014the authors share the same underlying goal of moving a single line without unintentionally moving other items.",
             "same_task": "yes",
             "same_desired_outcome": "yes",
-            "same_obstacle": "no",
+            "same_obstacle": "yes",
             "relation": "same_specific_need",
-            "shared_problem": "move a single list/checklist item while preserving surrounding structure",
+            "shared_problem": "move a list item without moving other items",
             "authors_with_shared_need": [
-              "src-69eef31f64#s1",
+              "src-69eef31f64#s2",
               "src-be0c2f3585#s1"
             ]
           },
@@ -2309,91 +2340,94 @@
             "authors": [
               {
                 "sentence_id": "src-be0c2f3585#s1",
-                "evidence": "blank line staying between the groups",
-                "actor": "Obsidian user",
-                "task": "move a checklist task line to another group using the Move line down command",
-                "desired_outcome": "the blank line remains between the groups after the move",
-                "obstacle": "Smart lists feature causes the line move to also shift surrounding items and blank lines",
-                "manifestation": "when moving the line, the next item is pulled up and the blank line ends up in the wrong place"
+                "evidence": "keep checklist tasks in groups separated by a blank line",
+                "actor": "the user",
+                "task": "move a checklist task line to another position",
+                "desired_outcome": "the blank line stays between the groups after moving the line",
+                "obstacle": "the Move line down command pulls the next item up and leaves the blank line in the wrong place",
+                "manifestation": "blank line moves incorrectly when the line is moved"
               },
               {
-                "sentence_id": "src-69eef31f64#s1",
-                "evidence": "automatic indentation or moving",
-                "actor": "Obsidian user",
-                "task": "move a list item up or indent it using the Move line commands",
-                "desired_outcome": "only the selected line is affected, leaving child items unchanged",
-                "obstacle": "Smart lists setting automatically indents or moves child items together with the parent",
-                "manifestation": "when using Move line up or Indent, the child items are taken with the line and move/indent as well"
+                "sentence_id": "src-69eef31f64#s2",
+                "evidence": "children are now always taken with the line",
+                "actor": "the user",
+                "task": "move or indent a list item",
+                "desired_outcome": "only the selected line is affected, not its child items",
+                "obstacle": "the Move line up / Indent list item commands automatically include child items",
+                "manifestation": "child items are moved together with the parent line"
               }
             ],
-            "manifestation_differences": "The first case involves a flat checklist where a blank line separating groups is misplaced; the second case involves a hierarchical list where child items are unintentionally moved together with the parent.",
-            "differences_explanation": "Although both authors want a line\u2011move operation without side effects, the first author cares about preserving blank\u2011line grouping, while the second cares about preserving child\u2011item hierarchy. The differing symptoms (blank line vs child items) lead to different desired results.",
+            "manifestation_differences": "The first case involves a blank line separating groups of checklist items moving incorrectly, while the second case involves child list items being moved together with their parent.",
+            "differences_explanation": "Although the symptoms differ\u2014misplaced blank lines versus unwanted child movement\u2014the underlying goal is the same: to reorder a line without disturbing surrounding structure. The different mechanisms do not change the task or the desired result.",
             "same_task": "yes",
-            "same_desired_outcome": "no",
-            "same_obstacle": "yes",
-            "relation": "related_but_distinct",
-            "shared_problem": "",
-            "authors_with_shared_need": []
+            "same_desired_outcome": "yes",
+            "same_obstacle": "no",
+            "relation": "same_specific_need",
+            "shared_problem": "reorder a list item while preserving its surrounding layout",
+            "authors_with_shared_need": [
+              "src-be0c2f3585#s1",
+              "src-69eef31f64#s2"
+            ]
           }
         ]
       },
       "competitor_check": {
         "required": false,
         "verified": false,
-        "note": "no competitor's paid offering could be verified (Obsidian Premium: buyer_mismatch); advisory only, not required"
+        "note": "no competitor's paid offering could be verified (Obsidian Premium: price_unrelated, Superstars: unreachable); advisory only, not required"
       },
       "product_fit": {
         "capabilities": [
-          "Moves the current list item up or down without moving its descendants through dedicated commands.",
-          "Indents or unindents the current list item without changing its descendants through dedicated commands.",
-          "Provides independent settings for descendant handling during line movement and Tab indentation.",
-          "Retains Smart Lists numbering and Enter-key list continuation when descendant following is disabled.",
-          "Preserves blank lines separating checklist groups when an item is moved between them."
+          "Adds a user\u2011configurable toggle to decouple line movement from list indentation",
+          "Provides dedicated keyboard shortcuts for moving a single list line up or down without affecting its children",
+          "Allows independent indentation of a list item while preserving child hierarchy",
+          "Preserves the existing smart\u2011list behavior when the toggle is disabled",
+          "Integrates with Obsidian\u2019s Settings UI and Command Palette for easy access"
         ],
         "capabilities_status": "proposed, not verified in the built product",
         "verdicts": [
           {
             "source_id": "src-69eef31f64",
-            "sentence_evidence": "automatic indentation or moving of child items whenever the parent item is concert",
-            "author_problem": "Child items are automatically indented or moved together with their parent when using Move Line or indent commands.",
+            "sentence_evidence": "the children are now always taken with the line",
+            "author_problem": "Moving or indenting a list item always moves its child items, preventing isolated line edits.",
             "verdict": "directly_solves",
             "citations": [
               {
+                "number": 2,
+                "how_it_solves": "It enables moving a single list line up or down without affecting its children, stopping children from being taken with the line."
+              },
+              {
                 "number": 3,
-                "how_it_solves": "Provides independent settings for descendant handling during line movement and Tab indentation, allowing the user to prevent child items from being automatically indented or moved with the parent."
+                "how_it_solves": "It allows independent indentation of a list item while preserving child hierarchy, preventing children from being taken with the line."
               }
             ],
-            "explanation": "The setting lets the user disable descendant movement, directly eliminating the unwanted automatic indentation or moving of child items."
+            "explanation": "Capabilities 2 and 3 directly provide commands to move or indent a line without its children, eliminating the problem."
           },
           {
             "source_id": "src-be0c2f3585",
             "sentence_evidence": "it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place",
-            "author_problem": "Moving a checklist item with the Move line down command pulls its child item up and misplaces the blank line separating groups.",
+            "author_problem": "Moving a checklist line down incorrectly pulls child items up and misplaces the blank line between groups.",
             "verdict": "directly_solves",
             "citations": [
               {
-                "number": 1,
-                "how_it_solves": "Moves the current list item down without moving its descendants, preventing `Study 1. pom` from being pulled up."
-              },
-              {
-                "number": 5,
-                "how_it_solves": "Preserves the blank line separating groups when the item is moved, keeping the blank line in the correct place."
+                "number": 2,
+                "how_it_solves": "It moves a single list line up or down without affecting its children, keeping the blank line in the correct position."
               }
             ],
-            "explanation": "Capabilities 1 and 5 together stop the child item from moving and keep the blank line correctly positioned."
+            "explanation": "Capability 2 directly prevents child items from moving when a line is moved, fixing the blank\u2011line placement issue."
           }
         ]
       },
       "source_quality": {
         "gate_passed": false,
-        "assessed_quotes": 5,
-        "mean_overall_quality_score": 0.6927,
+        "assessed_quotes": 6,
+        "mean_overall_quality_score": 0.6932,
         "min_source_reliability": 0.95,
         "per_quote": [
           {
             "source_id": "src-69eef31f64",
             "evidence_id": "ev-19844922393b76b7",
-            "overall_quality_score": 0.6939,
+            "overall_quality_score": 0.6934,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -2402,25 +2436,25 @@
           {
             "source_id": "src-be0c2f3585",
             "evidence_id": "ev-0f2bd6dc4e23c833",
-            "overall_quality_score": 0.6914,
+            "overall_quality_score": 0.6909,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
             "gate_outcome": "gate_passed"
+          },
+          {
+            "source_id": "src-0b1f8e9318",
+            "evidence_id": "",
+            "overall_quality_score": 0.6978,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": null
           },
           {
             "source_id": "src-60cd017dc8",
             "evidence_id": "ev-c6ddb59bb9c414d2",
-            "overall_quality_score": 0.6926,
-            "source_reliability": 0.95,
-            "intent_tier": "problem_discussion",
-            "has_provenance": true,
-            "gate_outcome": "gate_rejected"
-          },
-          {
-            "source_id": "src-be0c2f3585",
-            "evidence_id": "ev-0f2bd6dc4e23c833",
-            "overall_quality_score": 0.6914,
+            "overall_quality_score": 0.6922,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -2429,7 +2463,16 @@
           {
             "source_id": "src-e5f0305354",
             "evidence_id": "ev-9b31654ed9063082",
-            "overall_quality_score": 0.6941,
+            "overall_quality_score": 0.6937,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": "gate_rejected"
+          },
+          {
+            "source_id": "src-be0c2f3585",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
+            "overall_quality_score": 0.6909,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -2458,13 +2501,13 @@
           {
             "source": "pain_search",
             "domain": "forum.obsidian.md",
-            "evidence_id": "ev-0f2bd6dc4e23c833",
+            "evidence_id": "ev-9b31654ed9063082",
             "outcome": "gate_rejected"
           },
           {
             "source": "pain_search",
             "domain": "forum.obsidian.md",
-            "evidence_id": "ev-9b31654ed9063082",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
             "outcome": "gate_rejected"
           }
         ],
@@ -2538,39 +2581,6 @@
             "desired_outcome": "Move items while preserving blank-line group boundaries and retaining checklist continuation on Enter"
           },
           "reason": "cross-source problem check: the two author orders disagree on relation (same_specific_need vs related_but_distinct)"
-        },
-        {
-          "source_id": "src-69eef31f64",
-          "sentence_id": "src-69eef31f64#s1",
-          "quote": "Continuing the discussion from [Separate new Move Line Up/Down logic from Smart Lists setting](https://forum.obsidian.md/t/separate-new-move-line-up-down-logic-from-smart-lists-setting/121647/3): ### Use case or problem Just like with the logic of how list items now behave when using the Move Line commands, I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert.",
-          "field": "summary",
-          "start": 0,
-          "end": 451,
-          "url": "https://forum.obsidian.md/t/121647/7",
-          "title": "",
-          "author": "croniev",
-          "domain": "forum.obsidian.md",
-          "source": "pain_search",
-          "synthetic": false,
-          "origin": "muse",
-          "evidence_id": "ev-19844922393b76b7",
-          "created_at": "2026-11-06T14:14:50.878000+00:00",
-          "retrieved_at": "2026-12-16T12:16:05+00:00",
-          "need_claim_unverified": "Author objects to automatic indentation/ moving of child items when using Move Line commands on parent items.",
-          "demand_type_unverified": "unresolved_problem",
-          "qualification": {
-            "source_id": "src-69eef31f64",
-            "built_or_offers_evidence": "",
-            "solved_evidence": "",
-            "affected": "the_author",
-            "specificity": "concrete_task_blocked",
-            "kind": "own_unresolved_problem",
-            "experience_evidence": "I also take issue with the behavior in lists regarding the automatic indentation or moving of child items whenever the parent item is concert.",
-            "actor": "the author",
-            "task": "move or indent a list line without affecting its child items",
-            "obstacle": "automatic indentation or moving of child items when the parent line is moved",
-            "desired_outcome": "only the selected line moves or indents, children remain unchanged"
-          }
         }
       ],
       "probe": {
@@ -2583,7 +2593,7 @@
         "verbatim_sources": 2,
         "min_qualified_sources": 1,
         "waitlist_target": 5,
-        "same_problem": "disagreed_recorded_not_fatal",
+        "same_problem": "agreed",
         "competitor_required": false,
         "reason": "2 qualified distinct-author source(s), 2 verbatim"
       },
@@ -2715,7 +2725,7 @@
     "venture_id": null,
     "outcome": "",
     "created_at": "2026-12-16T22:12:20.635609Z",
-    "updated_at": "2026-12-17T02:10:42.216369Z"
+    "updated_at": "2026-12-17T10:09:26.238971Z"
   },
   {
     "opportunity_id": "opp_53a8f41d",
