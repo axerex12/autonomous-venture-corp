@@ -389,6 +389,13 @@ def find_duplicate_venture(title: str, ventures: List[VentureRecord]) -> Optiona
     )
 
 
+def find_opportunity(title: str, opps: List[OpportunityRecord]) -> Optional[OpportunityRecord]:
+    """Near-duplicate opportunity; an active one wins over an expired one. Matching expired ones too
+    keeps a re-proposed expired idea on its own record (still expired) instead of a fresh 1/5 count."""
+    return (find_duplicate_venture(title, [o for o in opps if o.status in ("postponed", "probing")])
+            or find_duplicate_venture(title, [o for o in opps if o.status == "expired"]))
+
+
 class BoardroomOrchestrator:
     """Runs one bounded autonomous company sprint."""
 
@@ -2467,7 +2474,7 @@ class BoardroomOrchestrator:
         probe-eligible opportunity is marked "probing" (validation landing page stage) instead of
         plain "postponed" — it still may not build or charge until the build gate passes."""
         opps = self.state_store.load_opportunities()
-        opp = find_duplicate_venture(title, [o for o in opps if o.status in ("postponed", "probing")])
+        opp = find_opportunity(title, opps)
         if opp is None:
             opp = OpportunityRecord(
                 opportunity_id=f"opp_{uuid.uuid4().hex[:8]}", title=title, venture_type=vtype, thesis=thesis
@@ -2792,8 +2799,7 @@ class BoardroomOrchestrator:
         return notes
 
     def _mark_opportunity_launched(self, venture: VentureRecord) -> None:
-        opps = [o for o in self.state_store.load_opportunities() if o.status in ("postponed", "probing")]
-        opp = find_duplicate_venture(venture.title, opps)
+        opp = find_opportunity(venture.title, self.state_store.load_opportunities())
         if opp:
             opp.status, opp.venture_id, opp.updated_at = "launched", venture.venture_id, utc_now()
             self.state_store.upsert_opportunity(opp)
@@ -2805,9 +2811,18 @@ class BoardroomOrchestrator:
                 self.state_store.upsert_opportunity(opp)
 
     def _queued_opportunities_text(self) -> str:
-        opps = [o for o in self.state_store.load_opportunities() if o.status in ("postponed", "probing")][-3:]
+        all_opps = self.state_store.load_opportunities()
+        expired = [o.title for o in all_opps if o.status == "expired"][-5:]
+        # the instruction is AVC's; titles are model-written data
+        expired_text = (
+            "Expired opportunities (postponement limit reached). Do not re-propose one, under this or a "
+            "similar title, unless the signals above quote a person its earlier attempts never had; "
+            "otherwise it is postponed again and stays expired:\n"
+            + fence_untrusted("expired opportunities", "\n".join(f"- {t}" for t in expired))
+        ) if expired else ""
+        opps = [o for o in all_opps if o.status in ("postponed", "probing")][-3:]
         if not opps:
-            return ""
+            return expired_text
         lines = [
             f"- {o.title} ({o.venture_type.value})"
             + (" [probing: passed the probe gate, validation landing page stage]" if o.status == "probing" else "")
@@ -2819,6 +2834,7 @@ class BoardroomOrchestrator:
             "Postponed opportunities (re-check and launch one with action='launch_venture', never "
             "'advance_venture' — these are NOT active ventures — only if the signals above now give the "
             "missing evidence; reuse its exact title):\n" + fence_untrusted("postponed opportunities", "\n".join(lines))
+            + (f"\n\n{expired_text}" if expired_text else "")
         )
 
     def _would_publish(self, venture: VentureRecord) -> None:
@@ -4884,9 +4900,8 @@ class BoardroomOrchestrator:
             # Banked qualified quotes from this opportunity's earlier sprints count toward the build
             # gate, so evidence accumulates instead of being re-derived every sprint.
             banked = []
-            existing = find_duplicate_venture(
-                title, [o for o in self.state_store.load_opportunities()
-                        if o.status in ("postponed", "probing")])
+            # expired ideas included: their banked quotes plus a quote from a new person can still pass
+            existing = find_opportunity(title, self.state_store.load_opportunities())
             if existing is not None and getattr(self.settings, "gate_bank_evidence", True):
                 banked = banked_qualified_quotes(
                     existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
@@ -4954,9 +4969,10 @@ class BoardroomOrchestrator:
                     f"(waitlist target {probe['waitlist_target']})."
                     if probe and probe.get("eligible") and opp.status == "probing" else ""
                 )
+                expired_note = " Idea is expired: no more retries without new evidence." if opp.status == "expired" else ""
                 return (
                     f"Postponed launch of '{title}': {gap}. Queued as {opp.opportunity_id} "
-                    f"(postponement {counted}/{max_postponements}).{probe_note}"
+                    f"(postponement {counted}/{max_postponements}).{probe_note}{expired_note}"
                 )
             # Batch 7 (§13.1/13.5): allocation is enforced and the pre-build
             # prediction is recorded immutably BEFORE the venture exists.

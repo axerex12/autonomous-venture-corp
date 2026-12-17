@@ -8,11 +8,12 @@ import pytest
 import avc.boardroom as boardroom_module
 
 from avc.agents import ResearchBrief, judge_shared_problem
-from avc.boardroom import BoardroomOrchestrator, classify_traction, find_duplicate_venture, verify_demand_evidence
+from avc.boardroom import (BoardroomOrchestrator, classify_traction, find_duplicate_venture, find_opportunity,
+                           verify_demand_evidence)
 from avc.config import Settings
 from avc.funnel import fetch_goatcounter_visits, inject_analytics
 from avc.llm import MockLLMClient
-from avc.models import CompetitorClaim, VentureRecord, VentureStatus, VentureType, utc_now
+from avc.models import CompetitorClaim, OpportunityRecord, VentureRecord, VentureStatus, VentureType, utc_now
 from avc.research import (
     CompetitorEvidence,
     CompetitorVerifier,
@@ -228,7 +229,24 @@ def test_postponed_opportunity_is_queued_retried_deduped_and_expires(tmp_path: P
         orch.run_sprint()
     [opp] = store.load_opportunities()  # same opportunity, never duplicated
     assert len(opp.postponements) == 5 and opp.status == "expired"
-    assert orch._queued_opportunities_text() == ""
+    note = orch._queued_opportunities_text()
+    assert "Postponed opportunities" not in note
+    assert "Expired opportunities" in note and opp.title in note  # the CEO is told before deciding
+
+    # re-proposed after expiry: same record, still expired, no fresh 1/5 count
+    sixth = orch.run_sprint()
+    [opp] = store.load_opportunities()
+    assert len(opp.postponements) == 6 and opp.status == "expired"
+    assert "Idea is expired" in sixth.outcome_summary
+
+
+def test_find_opportunity_prefers_active_over_expired() -> None:
+    expired = OpportunityRecord(opportunity_id="o1", title="Obsidian Smart Lists Toggle",
+                                venture_type=VentureType.DIGITAL_PRODUCT, thesis="t", status="expired")
+    active = expired.model_copy(update={"opportunity_id": "o2", "status": "postponed"})
+    assert find_opportunity("Obsidian Smart Lists Toggle", [expired, active]).opportunity_id == "o2"
+    assert find_opportunity("Obsidian Smart Lists Toggle", [expired]).opportunity_id == "o1"
+    assert find_opportunity("Unpaid Invoice Chaser", [expired]) is None
 
 
 def test_queued_opportunity_tracks_launch_and_outcome(tmp_path: Path) -> None:
