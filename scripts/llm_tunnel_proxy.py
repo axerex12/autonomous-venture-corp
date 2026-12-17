@@ -8,7 +8,7 @@ When a cloud sprint falls back to this PC via Cloudflare Tunnel, this proxy:
    returns 503 so the cloud sprint rolls over without interrupting the owner.
 4. Ensures LM Studio's local server is running on port 1234 and forwards `/v1/*` requests
    (stripping hop-by-hop and Cloudflare Access headers).
-5. After `idle_timeout_seconds` (default 1200s) with no active requests, unloads all LM Studio
+5. After `idle_timeout_seconds` (default 600s) with no active requests, unloads all LM Studio
    models (`lms unload --all`) and resumes + restarts ClipForge.
 """
 
@@ -64,9 +64,9 @@ def validate_loopback_bind(host: str) -> str:
     return cleaned
 
 
-# 20 min covers one whole cloud sprint (5-11 min), so a gap between its calls never unloads Qwen mid-sprint and
-# each sprint loads it once (~17-20 s, 2026-12-17); ClipForge gets the GPU back 20 min after the last request.
-IDLE_SECONDS = 1200.0
+# 10 min is longer than any gap between one sprint's calls (longest seen ~4 min, 2026-12-17), so each sprint loads
+# Qwen once (~17-20 s); ClipForge gets the GPU back 10 min after the last request (owner's choice, 2026-12-17).
+IDLE_SECONDS = 600.0
 
 class HostController(Protocol):
     """Host OS operations needed to coordinate GPU/RAM around LM Studio requests."""
