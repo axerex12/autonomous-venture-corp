@@ -2769,6 +2769,17 @@ def build_local_llm(settings: "Settings", *, transport: Optional[httpx.BaseTrans
     return provider
 
 
+# Owner, 2026-12-17: on fast calls the home PC's model answers before the cloud fast models clearly weaker than it.
+# shortcut: a fixed list (model size/generation plus the 12-17 eval), not live measurements; replace with the
+# measured routing of the model-routing plan's Phase 3.
+SELF_HOSTED_OUTRANKS: Dict[str, frozenset] = {
+    "qwen4-35b-a3b": frozenset({"nvidia/nemotron-3.5-lightning-30b-a3b", "openai/gpt-oss-20b",
+                                "@cf/openai/gpt-oss-20b", "open-mistral-7b"}),
+}
+# The home PC answers in ~25-40 s (12-17 eval); with less sprint time left than this, the cloud goes first again.
+SELF_HOSTED_AHEAD_MIN_SECONDS = 300.0
+
+
 class MultiProviderLLMClient:
     """Stacks multiple free-tier LLM providers with best-to-worst smart routing."""
 
@@ -2975,7 +2986,7 @@ class MultiProviderLLMClient:
 
     def _ordered_pool(self, *, fast: bool) -> List[LLMProtocol]:
         pool = list(self.fast_providers if fast else self.providers)
-        # Keep strictly last-resort self_hosted behind all cloud providers regardless of cloud failure counts.
+        # self_hosted is never reordered by cloud failure counts; _place_self_hosted decides where it goes.
         cloud = [p for p in pool if getattr(p, "name", type(p).__name__) != "self_hosted"]
         self_hosted = [p for p in pool if getattr(p, "name", type(p).__name__) == "self_hosted"]
         # Demote cloud providers that recently failed (timeouts/truncations) behind healthy ones, preserving tie order.
@@ -3002,6 +3013,22 @@ class MultiProviderLLMClient:
             ]
             if other:
                 cloud = other + same
+        return self._place_self_hosted(cloud, self_hosted, fast=fast)
+
+    def _place_self_hosted(self, cloud: List[LLMProtocol], self_hosted: List[LLMProtocol], *,
+                           fast: bool) -> List[LLMProtocol]:
+        """Self-hosted stays last resort, except on fast calls: a local model listed in SELF_HOSTED_OUTRANKS goes
+        just before the first cloud fast model it clearly outranks, while it is not cooling down after failures
+        and the sprint still has SELF_HOSTED_AHEAD_MIN_SECONDS left. Smart calls (CEO, judges) are unchanged."""
+        if fast and self_hosted:
+            local = self_hosted[0]
+            weaker = SELF_HOSTED_OUTRANKS.get(getattr(local, "fast_model", ""), frozenset())
+            deadline = getattr(local, "deadline", None)
+            time_left = deadline.remaining() if deadline is not None else math.inf
+            if weaker and not self._in_cooldown(local) and time_left >= SELF_HOSTED_AHEAD_MIN_SECONDS:
+                idx = next((i for i, p in enumerate(cloud) if getattr(p, "fast_model", None) in weaker), None)
+                if idx is not None:
+                    return cloud[:idx] + self_hosted + cloud[idx:]
         return cloud + self_hosted
 
     def _call_across_pool(self, fn, *, fast: bool = False):
@@ -3019,8 +3046,8 @@ class MultiProviderLLMClient:
         # Cooled cloud providers are last-resort cloud fallbacks, not excluded:
         # if every healthy cloud provider fails (2026-12-16 sprint: Gemini in
         # cooldown, rest 429), try cooling cloud providers before waking the
-        # strictly last-resort self_hosted home-PC tunnel.
-        pool = healthy_cloud + cooling_cloud + self_hosted
+        # self_hosted home-PC tunnel (last resort, or ahead of weaker fast models: _place_self_hosted).
+        pool = self._place_self_hosted(healthy_cloud + cooling_cloud, self_hosted, fast=fast)
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:
@@ -3368,7 +3395,7 @@ def build_free_llm_pool(
         )
     fast_providers += extra_providers
     if self_hosted is not None:
-        # Strictly last-resort: only used when every cloud provider fails or hits quota.
+        # Last resort, except fast calls it outranks a cloud fast model for (SELF_HOSTED_OUTRANKS).
         smart_providers.append(self_hosted)
         fast_providers.append(self_hosted)
     return MultiProviderLLMClient(smart_providers, fast_providers=fast_providers, **_health_kwargs(settings, state_store))

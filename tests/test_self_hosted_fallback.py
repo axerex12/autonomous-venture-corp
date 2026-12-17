@@ -263,3 +263,51 @@ def test_http_502_exhausts_offline_tunnel_but_not_cloud() -> None:
     with pytest.raises(RuntimeError, match="exhausted"):
         pool.generate_grounded_text(system_instruction="sys", prompt="hi")
     assert tunnel_hits == 1
+
+
+def _provider(name: str, fast_model: str, status: int = 200, content: str = "x") -> OpenAICompatibleProvider:
+    return OpenAICompatibleProvider(
+        name=name, endpoint_url=f"https://{name}.example.com/v1/chat/completions", api_key="k",
+        smart_model=f"{name}-smart" if name != "self_hosted" else fast_model, fast_model=fast_model,
+        rpm_limit=100, max_attempts=1,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(
+            status, json={"choices": [{"message": {"content": content}}]})))
+
+
+def _fast_pool(local_model: str = "qwen4-35b-a3b", gemini_status: int = 200) -> MultiProviderLLMClient:
+    return MultiProviderLLMClient([
+        _provider("gemini_backup", "gemini-3.6-flash", status=gemini_status, content="from gemini"),
+        _provider("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b", content="from nemotron"),
+        _provider("groq", "openai/gpt-oss-20b", content="from groq"),
+        _provider("self_hosted", local_model, content="from pc"),
+    ])
+
+
+def _order(pool: MultiProviderLLMClient, *, fast: bool) -> list:
+    return [p.name for p in pool._ordered_pool(fast=fast)]
+
+
+def test_local_qwen4_answers_fast_calls_before_clearly_weaker_cloud_models() -> None:
+    pool = _fast_pool()
+    assert _order(pool, fast=True) == ["gemini_backup", "self_hosted", "nvidia", "groq"]
+    assert _order(pool, fast=False)[-1] == "self_hosted"  # CEO and judge calls: still last resort
+    # the real call path: the stronger cloud model fails, the home PC answers before Nemotron
+    failing = _fast_pool(gemini_status=503)
+    assert failing.generate_grounded_text(system_instruction="s", prompt="p", fast=True) == "from pc"
+
+
+def test_other_local_models_stay_last_resort() -> None:
+    assert _order(_fast_pool(local_model="qwen2.5:14b"), fast=True)[-1] == "self_hosted"
+
+
+def test_cooling_or_out_of_time_local_model_goes_back_to_last() -> None:
+    from avc.llm import SELF_HOSTED_AHEAD_MIN_SECONDS, Deadline
+
+    cooling = _fast_pool()
+    cooling._in_cooldown = lambda p: p.name == "self_hosted"  # it failed in an earlier sprint
+    assert _order(cooling, fast=True)[-1] == "self_hosted"
+
+    late = _fast_pool()
+    local = next(p for p in late.providers if p.name == "self_hosted")
+    local.deadline = Deadline(SELF_HOSTED_AHEAD_MIN_SECONDS - 60)  # too little sprint time for a 25-40 s reply
+    assert _order(late, fast=True)[-1] == "self_hosted"
