@@ -1430,7 +1430,7 @@ class MockLLMClient:
                     }
                 )
             if self.preferred_venture_type == "short_video":
-                title = "60-Second AI Side-Hustle Breakdown"
+                title = "60-Second Freelance Pricing Breakdown"  # on the mock brief's topic, or launch is refused
             elif self.preferred_venture_type == "wildcard_experiment":
                 title = "Neon Pulse Circuit — Interactive HTML5 Rhythm & Logic Game"
             else:

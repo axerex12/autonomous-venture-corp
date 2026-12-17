@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from avc.agents import ResearchBrief, judge_shared_problem
-from avc.boardroom import BoardroomOrchestrator, verify_demand_evidence
+from avc.boardroom import BoardroomOrchestrator, off_brief_gap, verify_demand_evidence
 from avc.config import Settings
 from avc.llm import MockLLMClient
 from avc.models import CompetitorClaim, VentureRecord, VentureType
@@ -142,6 +142,20 @@ def test_markdown_headings_and_list_lines_are_their_own_sentences() -> None:
         "Alternative title: **Separate shortcut**",
         "I can't move one line without its children.",
     ]
+
+
+def test_a_period_inside_inline_code_does_not_end_the_sentence() -> None:
+    text = "When I move `- [ ] Work` down, it pulls `Study 1. pom` up into the upper group. Then it breaks."
+    assert [text[a:b] for a, b in sentence_spans(text)] == [
+        "When I move `- [ ] Work` down, it pulls `Study 1. pom` up into the upper group.", "Then it breaks."]
+
+
+def test_a_launch_of_another_idea_than_the_researched_one_is_refused() -> None:
+    brief = _brief().model_copy(update={"top_opportunity": "Obsidian Smart Lists granular control plugin (ecosystem_pack)"})
+    assert "not the researched opportunity" in off_brief_gap("Recurring Automation Scheduler for GitHub Actions", brief)
+    assert off_brief_gap("Obsidian List Edit Pro", brief) == ""  # renamed, same idea
+    assert off_brief_gap("Smart Plugin Pack", brief)  # form words alone never tie a title to the research
+    assert off_brief_gap("Anything", None) == ""  # no brief: the gate postpones on its own
 
 
 def test_empty_text_has_only_a_title_sentence() -> None:

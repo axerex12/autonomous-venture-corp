@@ -82,8 +82,8 @@ def test_concurrent_hire_fire_and_stage_execution_in_single_sprint(tmp_path: Pat
         decision_overrides={
             "action": "launch_venture",
             "venture_type": "digital_product",
-            "title": "SynthKit Pro",
-            "thesis": "Audio synthesis toolkit",
+            "title": "Freelance Runway Planner",  # the mock brief's researched topic
+            "thesis": "Runway planning for freelancers",
             "price_cents": 1900,
             "fire_specialist_name": "OldSlacker",
             "hire_specialist_name": "PixelCraft",

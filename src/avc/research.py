@@ -220,6 +220,9 @@ def sentence_spans(text: str) -> List[Tuple[int, int]]:
     for match in _SENTENCE_END_RE.finditer(text):
         if _ABBREVIATION_END_RE.search(text, start, match.end()):
             continue  # "e.g. this" is one sentence
+        line = text[text.rfind("\n", 0, match.start()) + 1:match.start()]
+        if match.group() != "\n" and line.count("`") % 2:
+            continue  # inside an inline code span: "`Study 1. pom`" is one sentence
         bounds.append((start, match.end()))
         start = match.end()
     bounds.append((start, len(text)))

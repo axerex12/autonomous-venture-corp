@@ -396,6 +396,25 @@ def find_opportunity(title: str, opps: List[OpportunityRecord]) -> Optional[Oppo
             or find_duplicate_venture(title, [o for o in opps if o.status == "expired"]))
 
 
+# product-form words say nothing about which problem an idea solves
+_FORM_WORDS = frozenset("""
+    plugin plugins extension tool tools toolkit app apps saas micro platform service pack ecosystem kit pro
+    manager generator dashboard template templates landing page validation smart simple easy
+""".split())
+
+
+def off_brief_gap(title: str, brief: Optional[ResearchBrief]) -> str:
+    """Why a launch title is not the opportunity this sprint researched, or ''. The gate judges the brief's quotes,
+    so a launch of another idea would be judged (and banked, and probed) on evidence about a different problem.
+    shortcut: shared 4-letter word stems; a renamed idea with no word in common is refused (fails safe)."""
+    researched = (brief.top_opportunity if brief is not None else "").strip()
+    stems = lambda text: {w[:4] for w in re.findall(r"[a-z0-9]{4,}", text.casefold())  # noqa: E731
+                          if w not in _FORM_WORDS}
+    if not stems(researched) or stems(title) & stems(researched):
+        return ""  # no researched topic to compare (no brief, or no topic word in it): the gate decides alone
+    return f"it is not the researched opportunity ('{researched[:80]}'), so this sprint has no evidence for it"
+
+
 class BoardroomOrchestrator:
     """Runs one bounded autonomous company sprint."""
 
@@ -4895,6 +4914,10 @@ class BoardroomOrchestrator:
             duplicate = find_duplicate_venture(title, self.state_store.load_ventures())
             if duplicate:
                 return f"Skipped launch of '{title}': duplicate of {duplicate.venture_id} ('{duplicate.title}')."
+            # a queued idea is exempt: its own banked quotes can carry a re-attempt in a sprint researching another
+            if (off_brief := off_brief_gap(title, brief)) \
+                    and find_opportunity(title, self.state_store.load_opportunities()) is None:
+                return f"Skipped launch of '{title}': {off_brief}."
             # every venture type passes the demand gate (short_video was exempt before Stage 7G)
             opportunity = f"{title}: {decision.thesis or decision.rationale}"
             # Banked qualified quotes from this opportunity's earlier sprints count toward the build

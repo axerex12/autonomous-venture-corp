@@ -549,6 +549,8 @@ ROLE_INSTRUCTIONS = {
         "still decide whether it goes ahead. "
         "ONE SHARP PROBLEM PER VENTURE: never combine two unrelated products or audiences into a single mashup title "
         "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly. "
+        "A launch_venture for a NEW idea must be the Research Brief's top opportunity: this sprint's demand "
+        "evidence is about that problem only, so a launch of any other new idea is refused. "
         "Only use action='advance_venture' or 'iterate_venture' with an existing ven_* id from the Portfolio "
         "(never an opp_* postponed opportunity id). To re-attempt a postponed opportunity (opp_*), always use "
         "action='launch_venture' with its exact title. Pending probing opportunities (opp_*) collect passive "
