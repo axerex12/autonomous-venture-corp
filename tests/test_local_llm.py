@@ -691,7 +691,7 @@ def test_mid_sprint_failure_exits_1_offline_with_sandbox_records_only(local_cli_
     assert len(fake_ollama.chat_bodies()) == 2  # nothing ran after the failure
     assert loopback_only == []
     assert _tree_hash(root) == before
-    sandbox = next((root / ".avc-dryrun").iterdir())
+    sandbox = next(p for p in (root / ".avc-dryrun").iterdir() if p.is_dir())  # skip the .sprint.lock file
     sprint = json.loads(next((sandbox / "state" / "sprints").glob("*.json")).read_text(encoding="utf-8"))
     assert sprint["status"] == "local_llm_error"
     assert sprint["llm_calls_used"] == 0  # the warm-up is not counted as an agent call
@@ -709,7 +709,7 @@ def test_preflight_failure_exits_2_with_a_sandbox_error_record(local_cli_env, fa
 
     assert loopback_only == [] and fake_ollama.chat_bodies() == []
     assert _tree_hash(root) == before
-    sandbox = next((root / ".avc-dryrun").iterdir())
+    sandbox = next(p for p in (root / ".avc-dryrun").iterdir() if p.is_dir())  # skip the .sprint.lock file
     error = json.loads((sandbox / "local_llm_error.json").read_text(encoding="utf-8"))
     assert error["stage"] == "preflight" and "available" in error["message"]
     assert not (sandbox / "state" / "sprints").exists() or not any((sandbox / "state" / "sprints").iterdir())
