@@ -98,7 +98,7 @@ def test_quoted_text_is_never_the_posters_own_words() -> None:
                         "lobste.rs": [story]})
     texts = [records[u].summary for u in (ISSUE["html_url"], QUESTION["link"], STORY["short_id_url"])]
     assert not any("would pay" in t for t in texts)
-    assert texts[0] == "It fails when n < 3. bob wrote: Done."  # a bare '<' is text, not a tag
+    assert texts[0] == "It fails when n < 3.\nbob wrote:\nDone."  # a bare '<' is text, not a tag; lines kept
     assert texts[1] == "Someone said: I want one too."
 
 

@@ -17,6 +17,7 @@ from avc.research import (
     MarketResearchScraper,
     MarketSignalItem,
     MockMarketResearchScraper,
+    _clean_markdown,
     sentence_spans,
     source_id_for,
 )
@@ -126,6 +127,21 @@ def test_sentence_offsets_map_to_the_exact_original_text_including_typos_and_odd
     s2 = sentences["hn-5#s2"]
     assert s2["text"] == "so i am tinking." == text[s2["start"]:s2["end"]]
     assert list(sentences) == ["hn-5#t", "hn-5#s1", "hn-5#s2", "hn-5#s3", "hn-5#s4", "hn-5#s5"]
+
+
+def test_markdown_headings_and_list_lines_are_their_own_sentences() -> None:
+    """A heading glued to the problem line after it made judges read a heading; wrapped prose stays one sentence."""
+    text = _clean_markdown(
+        "### Use case or problem\n\nIn my workflow, I keep checklist tasks in groups separated by a blank\n"
+        "line, for example:\n> someone else\n* [ ] Read\n\nAlternative title: **Separate shortcut**\n"
+        "I can't move one line without its children.")
+    assert [text[a:b] for a, b in sentence_spans(text)] == [
+        "### Use case or problem",
+        "In my workflow, I keep checklist tasks in groups separated by a blank\nline, for example:",
+        "* [ ] Read",
+        "Alternative title: **Separate shortcut**",
+        "I can't move one line without its children.",
+    ]
 
 
 def test_empty_text_has_only_a_title_sentence() -> None:

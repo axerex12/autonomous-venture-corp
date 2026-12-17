@@ -154,13 +154,16 @@ def _clean_text(raw: str | None, max_len: int = 240) -> str:
 _BLOCKQUOTE_RE = re.compile(r"(?is)<blockquote\b.*?</blockquote>")
 _MD_QUOTE_LINE_RE = re.compile(r"(?m)^[ \t]*>.*$")
 _MD_HTML_RE = re.compile(r"(?s)<!--.*?-->|</?[A-Za-z][^<>\n]*>")
+_INLINE_SPACE_RE = re.compile(r"[^\S\n]+")
+_LINE_BREAKS_RE = re.compile(r" ?\n\s*")
 
 
 def _clean_markdown(raw: str | None) -> str:
     """Markdown body (GitHub, Lobsters) as plain text: quoted lines ('> ...', someone else's words) and comments
     are dropped and only real HTML tags removed, so text like "n < 3" survives (_clean_text would eat it)."""
-    text = _MD_HTML_RE.sub(" ", _MD_QUOTE_LINE_RE.sub(" ", raw or ""))
-    return _WHITESPACE_RE.sub(" ", html.unescape(text)).strip()
+    text = html.unescape(_MD_HTML_RE.sub(" ", _MD_QUOTE_LINE_RE.sub(" ", raw or "")))
+    # line breaks are kept: a heading or list line is its own sentence, not glued to the problem line after it
+    return _LINE_BREAKS_RE.sub("\n", _INLINE_SPACE_RE.sub(" ", text)).strip()
 
 
 def _json_list(resp: httpx.Response, key: str = "") -> List[Any]:
@@ -203,8 +206,10 @@ _HN_ITEM_RE = re.compile(r"news\.ycombinator\.com/item\?id=(\d+)", re.IGNORECASE
 _QUOTE_CHARS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
 MIN_QUOTE_CHARS = 20  # shorter excerpts ("a tool") match almost any post and prove nothing
 # A sentence ends at . ! or ? (plus closing quotes/brackets) followed by whitespace; "example.com" and "e.g.x"
-# do not split. Splitting only records offsets: the text itself is never changed.
-_SENTENCE_END_RE = re.compile(r"[.!?]+[\"')\]]*(?=\s)")
+# do not split. A line break also ends one (headings, list items) unless the next line starts lowercase.
+# shortcut: a hard-wrapped line that continues with a capitalised word ("using\nObsidian") splits early;
+# only a real paragraph parser fixes that. Splitting only records offsets: the text itself is never changed.
+_SENTENCE_END_RE = re.compile(r"[.!?]+[\"')\]]*(?=\s)|\n(?![ \t]*[a-z])")
 _ABBREVIATION_END_RE = re.compile(r"\b(?:e\.g|i\.e|etc|vs|approx|Mr|Mrs|Ms|Dr)\.$", re.IGNORECASE)
 PROMPT_CHARS_PER_RECORD = 600
 
