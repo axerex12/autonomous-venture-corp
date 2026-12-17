@@ -1990,6 +1990,7 @@ class OpenAICompatibleProvider:
         self.api_key = api_key.strip()
         self.smart_model = smart_model
         self.fast_model = fast_model
+        self.last_served_model = ""
         self.extra_headers = dict(extra_headers or {})
         self.transport = transport
         self.max_tokens = max_tokens
@@ -2063,6 +2064,8 @@ class OpenAICompatibleProvider:
                 raise ProviderResponseError(f"{self.name}:{model} returned a non-JSON body: {resp.text[:120]!r}") from exc
             if not isinstance(data, dict):
                 raise ProviderResponseError(f"{self.name}:{model} returned JSON that is not an object")
+            # passive: the model the provider actually served (an alias like openrouter/free resolves here)
+            self.last_served_model = str(data.get("model") or "")
 
             choices = data.get("choices") or []
             if not choices or not isinstance(choices[0], dict):
