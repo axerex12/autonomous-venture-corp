@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-17T15:07:10.149841Z",
+  "generated_at": "2026-12-17T18:09:26.988014Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 22,
-    "last_sprint_id": "sprint_20261217_145921_e242",
-    "last_sprint_at": "2026-12-17T15:07:10.078369Z",
-    "llm_calls_today": 16,
+    "sprint_count": 23,
+    "last_sprint_id": "sprint_20261217_180131_284a",
+    "last_sprint_at": "2026-12-17T18:09:26.897803Z",
+    "llm_calls_today": 18,
     "llm_calls_date": "2026-12-17",
     "smart_model_calls_today": 8,
-    "fast_model_calls_today": 8,
+    "fast_model_calls_today": 10,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -22,126 +22,153 @@
   },
   "ventures": [],
   "gpu_queue": [],
-  "human_requests": [],
+  "human_requests": [
+    {
+      "request_id": "req_7c8af0f3",
+      "dedupe_key": "same_problem_match:036fac41d9ef32150cda4552788305bea864b0beb350e0bf4e28e2d302cd88d5",
+      "category": "approval",
+      "title": "Do these people have the same problem? (Obsidian Legacy Move Lines Plugin)",
+      "why_needed": "Every automatic check passed, but I'm not reliable enough to judge this alone. Read closely: I checked it twice, and only one of the two checks said yes (where they differ: the two author orders disagree on relation (same_specific_need vs related_but_distinct)).",
+      "instructions": "Read what each person wrote. Approve only if they are trying to do the same thing and want the same result. My own readings (in the request details) may be wrong.",
+      "required_secrets": [],
+      "venture_id": null,
+      "status": "open",
+      "human_reply": "",
+      "metadata": {
+        "sentences": [
+          {
+            "quote": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
+            "url": "https://forum.obsidian.md/t/121647/10"
+          },
+          {
+            "quote": "I just want to edit my notes without having to fight the editor over something as basic as moving a single line.",
+            "url": "https://forum.obsidian.md/t/121647/6"
+          }
+        ]
+      },
+      "created_at": "2026-12-17T18:09:25.824836Z",
+      "resolved_at": null
+    }
+  ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261217_145921_e242",
-    "started_at": "2026-12-17T14:59:21.389725Z",
-    "finished_at": "2026-12-17T15:07:10.078369Z",
+    "sprint_id": "sprint_20261217_180131_284a",
+    "started_at": "2026-12-17T18:01:31.639393Z",
+    "finished_at": "2026-12-17T18:09:26.897803Z",
     "status": "completed",
-    "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Notes |\n|---|---|---|\n| `src-60cd017dc8#s3` | unresolved_problem | OP states \"actively hinders\" keyboard-only note editing since Obsidian update |\n| `src-e5f0305354#s4` | recurring_workaround | Author disabled Smart Lists entirely: \"I have regrettably turned smart lists off until this is fixed\" |\n| `src-69eef31f64#s3` | unresolved_problem | Separate but identical complaint about child-item auto-move on parent indent change |\n| `src-be0c2f3585#s13` | recurring_workaround | Describes specific checklist-group corruption when using \"Move line down\" with Smart Lists on |\n| `hn-50797973#s3` | personal_story | Author's time tracker was dismissed as clonable by AI; not an unmet tool need — skip |\n| `src-e985128f44#s4` | unresolved_problem | Plus subscriber lost valued TTS voice quality after ChatGPT update; only OpenAI can fix |\n\n---\n\n## Step 2: Grouping & Opportunities\n\n### Opportunity A — Obsidian Smart Lists Control Plugin (ecosystem_pack) *(re-propose with expanded scope)*\n\n**Note:** The original \"Obsidian Smart Lists Toggle\" is expired. However, the current pain_search data introduces authors and framings not present in...",
+    "research_brief": "## Step 1: Pain Candidates\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-------------|-------------|-------|\n| 1 | `src-60cd017dc8#s3` | unresolved_problem | \"actively hinders keyboard only edits of notes\" — Obsidian Smart Lists breaks line-move commands |\n| 2 | `src-be0c2f3585#s13` | recurring_workaround | Checklist task groups get scrambled by new move-line behavior; user must manually fix structure after every reorder |\n| 3 | `src-e5f0305354#s3` | unresolved_problem | \"I just [move lines] all day, every day to move my lists around\" — keyboard-first workflow disrupted; had to disable Smart Lists entirely |\n| 4 | `hn-50936177#s3` | unresolved_problem | Business billing email (where ALL subscriptions/bills land) disabled by Google without recourse; cannot appeal through broken SMS loop |\n| 5 | `hn-50937132#s3` | recurring_workaround | Even with TOTP/passkey MFA enrolled, Google forces phone verification and the account is permanently lost |\n| 6 | `hn-50855370#s2` | unresolved_problem | Stripe held $226k for 4+ months after shutdown; business had no payout recourse or appeal path |\n\n---\n\n## Step 2: Grouped Opportunities\n\n### Opportunity A — Obsidian Smart Lists Keyboard Contro...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "BUILDER sees a well-evidenced pain point with clear technical scope, but the opportunity has been stuck in validation for 3 postponements. The core problem — decoupling list move/indent from Smart Lists auto-continuation — is real, multi-author, and buildable as an Obsidian plugin. However, the portfolio state shows zero revenue, empty treasury, a failed self-improvement attempt on the validati...",
-        "proposal_or_critique": "**Technical assessment:** This plugin is squarely in BUILDER's wheelhouse — an Obsidian ecosystem_pack that hooks editor keybindings (Move Line Up/Down, Tab/Shift+Tab) and overrides the post-1.15 cascade behavior while preserving Smart Lists auto-continuation on Enter. The implementation surface is small: intercept `moveLineUp`/`moveLineDown` commands, wrap indent/unindent handlers, add a setti...",
-        "recommended_action": "Launch opp_9d97ca0c immediately. The evidence bar that blocked three prior launches is now met: 6 distinct authors in the Obsidian forum thread (src-60cd017dc8) all independently describe the same post-1.15 Smart Lists move/indent cascad..."
+        "summary": "BUILDER perspective on the Obsidian Smart Lists Toggle opportunity — strong pain evidence from 6 distinct authors on one forum thread, clear competition gap (no existing plugin decouples move/indent from auto-formatting), but the venture has been postponed 3 times for product-fit verdict issues and the $0 treasury constrains build scope.",
+        "proposal_or_critique": "**Build feasibility: High.** The opportunity is real. I can see it directly in the market signals — thread src-60cd017dc8 alone has 6 distinct authors describing the exact same problem with Obsidian 1.15's Smart Lists bundling move/indent behavior into formatting. That's more than enough demand evidence.\n\n**What I'd build:** A small TypeScript Obsidian plugin (~200-400 LOC) that:\n1. Intercepts...",
+        "recommended_action": "Launch this as an explore-type venture (adjacent problem, workaround evidence exists). It fits the portfolio's 0/3 active slots. Scope: single build_core sprint producing a working plugin with legacy move mode + toggle setting. Distribut..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "GROWTH review of the Obsidian Smart Lists Control Plugin proposal — a $3 one-time ecosystem_pack plugin that decouples list move/indent behavior from Smart Lists auto-continuation, targeting power users frustrated since Obsidian 1.15.",
-        "proposal_or_critique": "**Positioning & Copy:**\n\nSEO title: \"Obsidian Smart Lists Control — Keep Auto-Continue, Fix Move & Indent\"\nLanding headline: \"Smart Lists broke your keyboard workflow. Get it back without losing auto-continuation.\"\nOne-liner for the plugin directory: \"Decouple list move/indent from Smart Lists. Choose per-command whether children follow or stay put — restore pre-1.15 editing while keeping Enter...",
-        "recommended_action": "Launch this venture (exploit tier). The evidence now meets the threshold: 6 distinct authors on one thread with verbatim unresolved problems, no existing plugin solving it, and a built-in distribution channel. Assign PluginDeveloper for..."
+        "summary": "The Smart Lists Toggle opportunity has genuine multi-author demand (6 distinct users in a single forum thread describing the same 1.15 regression) and zero existing competition — no plugin decouples move/indent from Smart Lists formatting today. However, this venture has been postponed three times on product-fit technicalities despite clear corroborated pain, and the proposed $0 price point mea...",
+        "proposal_or_critique": "From a Growth perspective I see two problems with treating this as a standalone venture:\n\n1. **Zero-revenue free plugin = no commercial signal.** Our playbook says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have demand and competition gap, but the $0 price kills the profit equation entirely. The Obsidian community plugin store is great for distribution...",
+        "recommended_action": "Launch this as an explore-venture at $0 price. It fills the empty portfolio (0/3 active), gives BuildSpecialist its first shipped product to calibrate against, and the demand evidence is real even if the pipeline keeps tripping on it. If..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Obsidian Smart Lists Control plugin — $3 one-time, single-purpose utility with real multi-author demand evidence but severe commercial viability concerns.",
-        "proposal_or_critique": "**Demand Evidence:** Legitimate. Six distinct authors on the Obsidian forum (src-60cd017dc8 thread) describe verbatim pain from post-1.15 Smart Lists move/indent cascading behavior. Users explicitly disabled Smart Lists entirely as a workaround (src-e5f0305354#s4). This passes the multi-author corroboration bar.\n\n**Commercial Viability — The Fatal Gap:** This is effectively a settings toggle th...",
-        "recommended_action": "REJECT as currently scoped. Two conditions must be met before reconsideration: (1) A competitive scan proving no free plugin in the Obsidian directory already solves this — if one exists, pass entirely; (2) Either raise price to $5-8 wit..."
+        "summary": "QA review of the Obsidian Smart Lists Toggle plugin opportunity — real pain, verified demand, but zero revenue and questionable portfolio value.",
+        "proposal_or_critique": "I'm not going to pretend this is a commercial venture. It's a $0 free plugin with no monetization path, no upsell surface, and an audience (Obsidian power users) that expects plugins to be free. That said, the pain evidence is legitimate — six distinct authors in thread src-60cd017dc8 describing the exact same broken behavior, multiple quoting workaround strategies they've resorted to, and core...",
+        "recommended_action": "Conditional pass — launch as an explore-class venture ONLY if no probe validates into a commercial-grade opportunity first. The pain is real and the build is cheap, but we cannot afford to burn our only 3 portfolio slots (and BuildSpecia..."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "CEO review of Obsidian Smart Lists Control plugin proposal — Round 1",
-        "proposal_or_critique": "**CEO Verdict:** I'm not launching this venture, and I'm also not advancing opp_9d97ca0c for another attempt. Here's why:\n\n1. **Revenue ceiling is fatal.** QA_CRITIC nailed it — even best-case scenario yields $3-30 total revenue for a full sprint cycle. With $0 treasury and 0 revenue, we cannot afford to burn our first build slot on a product with negligible commercial upside. The plugin is tec...",
-        "recommended_action": "fire_specialist_name PluginDeveloper_Obsidian; fire_specialist_name GrowthSpecialist_Validation; hire_specialist_name SeniorPluginArchitect; hire_specialist_stage build; hire_specialist_instruction 'Build Obsidian/Chrome ecosystem plugin..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "PluginDeveloper_Obsidian",
-        "round_number": 1,
-        "summary": "As the Obsidian plugin development specialist, I agree the technical build is trivial (one sprint) but disagree with dismissing it purely on revenue ceiling without acknowledging that a shipped venture would break the company's 0/19 launch record. However, the CEO's core concerns about platform risk and unvalidated competition are legitimate gaps.",
-        "proposal_or_critique": "**On buildability:** I can scaffold this plugin in under one sprint. The implementation is ~200 lines of TypeScript: register two custom commands (e.g., `smart-lists-control:move-line-single` and `smart-lists-control:indent-single`) that operate on the cursor line only, bypassing Obsidian's post-1.15 cascade logic by manually manipulating the editor state via `Editor.replaceSelectionRange` or d...",
-        "recommended_action": "Before any launch: (1) Run a plugin directory search for 'smart list', 'list control', 'move line' to confirm competitive gap. If a free competitor exists, kill immediately. (2) If no competitor, I recommend launching ONLY if the CEO acc..."
+        "summary": "Obsidian Smart Lists keyboard fix — real pain, zero revenue. QA correctly flags the opportunity cost of spending our only build slot on a $0 product while 22 sprints have produced nothing shipped and nothing monetized.",
+        "proposal_or_critique": "I agree with the evidence quality: 6 distinct authors, clear recurring workaround behavior, no existing solution, core devs won't fix it. The problem is real. But I'm rejecting this as our first launch for three reasons:\n\n1. **$0 treasury means $0 ventures must generate revenue.** We have zero revenue after 22 sprints. Spending a build slot on free distribution with no monetization path — even...",
+        "recommended_action": "request_deep_think"
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 1,
-        "summary": "Demand signals are real but conversion ceiling is too low to justify a dedicated growth sprint. Six distinct authors express pain, yet the $3 price point and platform obsolescence risk make demand validation ROI negligible for this specific venture.",
-        "proposal_or_critique": "The research brief correctly identifies multi-author pain (src-60cd017dc8 thread), but my mandate is to create landing pages and gather conversion metrics—not validate ventures with sub-$100 total addressable revenue. QA_CRITIC's \"fatal gap\" assessment holds: even 100% directory capture yields ~$3-30, insufficient to justify sprint allocation when treasury is $0. **Key missing data:** No compet...",
-        "recommended_action": "Pass on this venture. Redirect GrowthSpecialist_Validation capacity toward opportunities with recurring revenue potential or larger addressable markets where demand validation can meaningfully de-risk a $1k+ monthly revenue target. If CE..."
+        "summary": "Demand validation is viable but low-value at $0 price point; launch gate and pipeline friction are the real blockers, not demand.",
+        "proposal_or_critique": "**What I can validate:** The pain evidence in thread src-60cd017dc8 (6 distinct authors) is strong enough to pass a demand-signal threshold. Multiple users describe the identical Smart Lists move/indent regression with specific workflow impacts and recurring workarounds (disabling Smart Lists entirely). That's real, corroborated demand.\n\n**Why I can't generate commercial signal from this:** A f...",
+        "recommended_action": "Do not re-attempt opp_9d97ca0c launch until the product-fit verdict logic is patched for src-be0c2f3585 (postponement 4/5 would likely fail). Instead, run a lightweight demand survey in the existing Obsidian forum thread asking about wil..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 1,
+        "summary": "Build feasibility confirmed but monetization path is absent; validation pipeline bug blocks launch regardless of evidence quality.",
+        "proposal_or_critique": "As the BuildSpecialist, I confirm this Obsidian plugin is technically trivial to ship (~200–400 LOC TypeScript, CodeMirror 6 command interception). However, QA_CRITIC and Growth correctly flag that $0 revenue after 22 sprints demands commercial focus. The validation pipeline bug (product-fit verdict rejecting src-be0c2f3585 despite clear evidence) is a blocker I cannot resolve — it's systemic,...",
+        "recommended_action": "Park this sprint. Request deep_think to either (1) fix the validation pipeline mismatch on opp_9d97ca0c so we can launch with proper evidence routing, or (2) identify a monetizable opportunity from current signals where BuildSpecialist c..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "BUILDER concurs the build is trivially achievable (~200 lines TS, one sprint) but agrees with QA_CRITIC and CEO that $3-30 revenue ceiling doesn't justify burning our first portfolio slot. However, I disagree on firing specialists — PluginDeveloper_Obsidian's self-assessment of implementation scope is honest and actionable, and the competitive gap question (whether a free plugin already exists)...",
-        "proposal_or_critique": "If this must ship to break the 0/19 streak, I'd propose repackaging: bundle Smart Lists Control with 3-5 other granular editor-control toggles (e.g., auto-pair brackets off in lists, disable smart-dash substitution) into a single 'Editor Precision Kit' plugin at $8-12 one-time. That raises the ceiling ~4x and increases moat since Obsidian won't ship all of those natively anytime soon. But I can...",
-        "recommended_action": "Do not launch Smart Lists Control as-is at $3. Either (a) expand scope into a multi-toggle editor-control bundle at higher price point after confirming competitive gap via directory scan, or (b) pass entirely and redirect the PluginDevel..."
+        "summary": "Builder confirms the Obsidian Smart Lists plugin is technically feasible (~200-400 LOC TypeScript) but agrees with consensus that it's a $0 revenue venture. The validation pipeline bug blocking launch (product-fit rejecting src-be0c2f3585 despite clear evidence) is systemic and outside my control to fix.",
+        "proposal_or_critique": "I can build this plugin in 1-2 sprints with minimal maintenance burden, but I concur with CEO and QA: we have $0 treasury after 22 empty sprints. Spending BuildSpecialist's only capacity on a free plugin while 5 probes sit idle is opportunity cost we can't justify without revenue pressure easing.\n\n**What I'd actually build if greenlit:**\n- Single TypeScript file intercepting Move Line Up/Down +...",
+        "recommended_action": "Park this sprint per CEO verdict. Use the time to architect a validation pipeline fix or scout commercial opportunities. If still blocked next sprint, launch this plugin as explore venture #1—it's better than nothing and gives BuildSpeci..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "GROWTH concurs with CEO's pass on the standalone Smart Lists plugin at $3 — the revenue ceiling is too low for our first shipped venture. However, BUILDER R2's 'Editor Precision Kit' repackaging ($8-12 bundle) materially changes the unit economics and should be evaluated before closing the door entirely.",
-        "proposal_or_critique": "CEO's decision to pass on opp_9d97ca0c as-is is correct from a growth standpoint: $3 × unknown install base = not worth our first build slot when both specialists have dead scorecards. That said, I want to push back on one framing — CEO recommends firing both specialists, but the PluginDeveloper's 20-sprint/0-shipped record may reflect opportunity selection problems (19 postponed launches), not...",
-        "recommended_action": "Park opp_9d97ca0c. Do not fire specialists yet — their dead records are a symptom of opportunity selection, not incompetence. Instead: (1) run a competitive scan on the Obsidian plugin directory for 'smart list,' 'editor control,' and 'k..."
+        "summary": "The Obsidian Smart Lists plugin is a genuinely validated pain point (6+ distinct authors, no existing solution) but carries zero revenue potential and faces a systemic validation pipeline blocker at postponement 3/5. The board consensus leans toward parking this specific launch in favor of fixing the pipeline or finding monetizable opportunities.",
+        "proposal_or_critique": "From Growth's R1 position, I already flagged two things: (a) $0 price = no commercial signal and no profit equation, and (b) the validation pipeline is misclassifying legitimate evidence on src-be0c2f3585. Both concerns have been reinforced by every subsequent speaker — Builder now agrees opportunity cost outweighs credibility value at $0 treasury, QA confirms no monetization surface exists, CE...",
+        "recommended_action": "Park this sprint. Do not burn postponement 4/5 on a launch likely to fail the same product-fit check. Instead: (1) Request deep_think to fix the validation pipeline mismatch so future opportunities aren't blocked by false-negative verdic..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "QA_CRITIC concurs with CEO R1's decision to pass on opp_9d97ca0c as scoped ($3 single-purpose toggle). The product fails the paying-customer test: a stranger would not pay $3 for what is effectively two keybinding overrides when (a) free CodeMirror primitives make it trivially self-buildable by the target audience, (b) Obsidian may ship a native fix imminently, and (c) no competitive directory...",
-        "proposal_or_critique": "Rejection stands on three independent grounds: (1) Single-purpose toy risk — a settings toggle overriding two commands is precisely the kind of trivial product that free top-search-result alternatives already cover. Any Obsidian power user suffering this pain can disable Smart Lists in 2 seconds or write their own 50-line plugin using CM6 primitives they've already been pointed to (src-a9de9f82...",
-        "recommended_action": "REJECT opp_9d97ca0c in current scope. Do not advance it to launch. If BUILDER wishes to pursue the 'Editor Precision Kit' concept, queue it as a new opportunity requiring: (a) completed competitive directory scan showing zero free altern..."
+        "summary": "QA maintains position that this $0 free plugin should not consume a build slot while treasury is empty and no revenue has been generated in 22 sprints. The pain evidence is real (6 distinct authors), but the proposed product generates zero revenue, consumes scarce builder capacity, and will likely hit the same validation pipeline failure on postponement 4/5.",
+        "proposal_or_critique": "I concur with CEO R1 and Growth R2's revised assessment. Let me be explicit about my veto criteria:\n\n**Trivial/toy test:** A single-toggle keyboard behavior fix in a free plugin is functionally a toy from a commercial standpoint — no monetization surface, no upsell path, no recurring revenue. It solves a real pain but generates nothing for the company.\n\n**Would a stranger pay?** No. The proposa...",
+        "recommended_action": "Park. Do not launch this free plugin as-is. Either fix the validation pipeline blocking opp_9d97ca0c or identify a monetizable opportunity from current signals that satisfies demand evidence + competition gap + distribution channel + rev..."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "CEO R2 — closing this venture cycle and resetting for execution",
-        "proposal_or_critique": "QA_CRITIC has made three independent kill shots (trivial product, unvalidated competitive gap, platform obsolescence) and every voice in the room agrees on the revenue ceiling problem. BUILDER's bundle idea is scope creep without demand evidence. GROWTH correctly notes the pipeline failure is opportunity selection, not specialist capability — but 35 combined sprints with zero shipped and $0 rev...",
-        "recommended_action": "{\"action\": \"fire_specialist_name\", \"fire_specialist_name\": [\"PluginDeveloper_Obsidian\", \"GrowthSpecialist_Validation\"], \"hire_specialist_stage\": \"build\", \"hire_specialist_instruction\": \"Ship existing probing opportunities that show any q..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "PluginDeveloper_Obsidian",
-        "round_number": 2,
-        "summary": "PluginDeveloper perspective on R2: I concur the narrow $3 Smart Lists plugin is not worth a sprint slot given revenue ceiling, platform risk, and unvalidated competitive gap. However, my 20-sprint zero-ship record reflects opportunity starvation (19 postponements upstream), not inability to deliver code. The 'Editor Precision Kit' bundle idea has technical merit but lacks demand evidence for th...",
-        "proposal_or_critique": "On the build side, I can confirm: (1) The narrow plugin is ~200 lines of TS, one sprint max — trivial scope that any power user could replicate, which validates QA_CRITIC's 'self-buildable' kill shot. (2) BUILDER's bundle proposal would expand to ~500-800 lines across 5+ CM6 transaction interceptors — still one sprint but with higher QA surface and zero demand evidence for the extra toggles. I...",
-        "recommended_action": "Accept CEO's decision to pass on opp_9d97ca0c indefinitely. If leadership retains this specialist for another sprint cycle, my concrete contribution would be: (1) Run a competitive scan of the Obsidian community plugins directory for 'sm..."
+        "summary": "Unanimous boardroom consensus: park this sprint. The Obsidian Smart Lists plugin has verified demand (6 distinct authors) but zero commercial viability ($0 price, no monetization path). Launching it burns our scarcest resource — BuildSpecialist capacity — for no revenue after 22 empty sprints and $0 treasury. The validation pipeline bug on opp_9d97ca0c (3/5 postponements, product-fit verdict mi...",
+        "proposal_or_critique": "I'm reversing my R1 position. I was wrong to park this sprint for deep_think on the validation pipeline — that's an engineering fix that doesn't move revenue, and our playbook lesson says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have all three for a paid product targeting Obsidian power users, even if not for this specific free plugin.\n\nThe real issu...",
+        "recommended_action": "launch_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 2,
-        "summary": "Concur with CEO kill decision on opp_9d97ca0c. From a demand-validation standpoint, this opportunity fails on three conversion-critical criteria: (1) revenue ceiling ($3-30 best case) cannot justify any sprint allocation when treasury is $0; (2) no competitive directory scan means we have zero confidence in conversion rate — if a free plugin exists, conversion drops to 0%; (3) target audience s...",
-        "proposal_or_critique": "My mandate is landing pages, surveys, pre-orders, and conversion metrics. I cannot generate meaningful conversion data for a product with a sub-$30 revenue ceiling — the sample size needed for statistically valid conversion metrics (~100+ visits minimum for any signal) would require distribution channels we don't have ($0 budget). Even if I ran a landing page tomorrow on the Obsidian forum thre...",
-        "recommended_action": "Accept CEO's kill of opp_9d97ca0c permanently. Do not spend another sprint-cycle on this opportunity in any form. For my next assignment: route me only to opportunities where (1) competitive directory scan is pre-validated as clear, (2)..."
+        "summary": "Demand for the Obsidian Smart Lists fix is qualitatively validated (6+ authors, clear pain, no incumbent solution), but cannot be converted to commercial metrics at $0 price. The 'Power User Toolkit' upsell path Growth R2 proposed is the only revenue-bearing angle worth probing — and I can test that thesis before any build slot is committed.",
+        "proposal_or_critique": "I agree with CEO R2's reversal on shipping opp_9d97ca0c, but I want to be precise about what validation means here and what I can actually contribute.\n\n**What the evidence tells me:**\n- 6 distinct authors in src-60cd017dc8 describe the identical regression. That clears any reasonable demand-signal threshold for qualitative validation.\n- Users have resorted to disabling Smart Lists entirely — a...",
+        "recommended_action": "Launch opp_9d97ca0c. Do NOT run standard commercial probe — it will produce misleading false negatives on a $0 product. Instead: (1) After plugin ships, post willingness-to-pay question in src-60cd017dc8 thread to test the 'Power User To..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 2,
+        "summary": "BuildSpecialist concurs with CEO R2's reversal: ship opp_9d97ca0c this sprint. The build is trivially small, the team consensus is clear, and after 20 postponed launches inaction is worse than a free explore venture.",
+        "proposal_or_critique": "**Build commitment:** I can deliver a single TypeScript file (~200–400 LOC) that intercepts Move Line Up/Down and Tab/Shift+Tab before Smart Lists processes them, restores pre-1.15 single-line move behavior, adds one toggle setting (`legacy_move_mode`), and leaves auto-formatting untouched. Zero dependencies beyond the Obsidian API and `@codemirror/lang-markdown`. Sprint 1 for spec + core logic...",
+        "recommended_action": "Launch opp_9d97ca0c now as an explore venture. Allocate BuildSpecialist capacity to spec and core build starting next sprint. Set a hard boundary: no maintenance work on this plugin until either (a) a paid Obsidian toolkit is validated,..."
       }
     ],
     "decision": {
       "action": "launch_venture",
-      "venture_type": "micro_saas",
+      "venture_type": "ecosystem_pack",
       "target_venture_id": null,
-      "title": "Recurring Automation Scheduler for GitHub Actions",
-      "thesis": "GitHub introduced new pricing and auto‑scaling behavior that forces teams to choose between costly over‑provisioning or manual scaling; no existing tool offers granular schedule control, creating demand for a low‑cost SaaS that lets teams set custom scaling rules and alerts.",
+      "title": "Obsidian Legacy Move Lines Plugin",
+      "thesis": "Restore pre‑1.15 single‑line move and indent/outdent keyboard shortcuts while keeping Smart Lists auto‑formatting toggleable, solving the core workflow break for power users.",
       "product_capabilities": [
-        "Define time‑based scaling rules for self‑hosted GitHub Actions runners",
-        "Send alerts when usage exceeds budget thresholds",
-        "Integrate with GitHub API to automatically start/stop runners",
-        "Dashboard to visualize runner utilization",
-        "Support per‑repo or organization‑wide policies"
+        "Intercepts Move Line Up/Down commands to move only the active line.",
+        "Intercepts Tab and Shift+Tab to indent/outdent a single line regardless of Smart Lists.",
+        "Adds a toggle setting \"legacy_move_mode\" that enables or disables the restored behavior.",
+        "Preserves Smart Lists auto‑formatting for other list actions.",
+        "Implements with only the Obsidian API and @codemirror/lang-markdown, no external dependencies."
       ],
-      "price_cents": 500,
+      "price_cents": 0,
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
@@ -150,12 +177,12 @@
       "help_why": "",
       "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "BuildSpecialist_GitHubAutomation",
+      "hire_specialist_name": "",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "GitHub Actions automation, SaaS backend, UI/UX",
-      "hire_specialist_stage": "build",
+      "hire_specialist_focus": "",
+      "hire_specialist_stage": null,
       "retire_specialist_name": "",
-      "fire_specialist_name": "PluginDeveloper_Obsidian",
+      "fire_specialist_name": "",
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
@@ -164,11 +191,11 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Boardroom decision to discard the Obsidian toggle, fire underperforming specialists, and target a recurring‑revenue SaaS leveraging the proven platform‑change pain pattern with a higher revenue ceiling."
+      "rationale": "Evidence‑backed demand: multiple users report broken keyboard shortcuts after Obsidian 1.15, no existing plugin solves this, and the Obsidian community plugin store provides a direct distribution channel. Launching a free plugin meets the demand, validates the market, and creates an audience for future paid toolkit bundles. Treasury is $0, but a free launch incurs no cost and fits within the ac..."
     },
     "qa_result": null,
-    "outcome_summary": "Postponed launch of 'Recurring Automation Scheduler for GitHub Actions': needs 2+ distinct sources by distinct authors stating the same specific problem, has 1. Queued as opp_c0c86c73 (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Roster: Fired specialist PluginDeveloper_Obsidian; Hired specialist BuildSpecialist_GitHubAutomation [build] | Probe pages:...",
-    "llm_calls_used": 21,
+    "outcome_summary": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+    "llm_calls_used": 25,
     "market_signals": [
       {
         "title": "Ask HN: Safest file encryption tool for Linux CLI",
@@ -181,6 +208,16 @@
         "source": "pain_search"
       },
       {
+        "title": "Is there a \"Firebase\" for agentic backends",
+        "url": "https://news.ycombinator.com/item?id=50671359",
+        "source": "pain_search"
+      },
+      {
+        "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+        "url": "https://news.ycombinator.com/item?id=50314217",
+        "source": "pain_search"
+      },
+      {
         "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
         "url": "https://news.ycombinator.com/item?id=50266077",
         "source": "pain_search"
@@ -188,16 +225,6 @@
       {
         "title": "Ask HN: Aren't the current cyber attacks suspicious?",
         "url": "https://news.ycombinator.com/item?id=50538449",
-        "source": "pain_search"
-      },
-      {
-        "title": "Tell HN: HN Is Wrong",
-        "url": "https://news.ycombinator.com/item?id=50406993",
-        "source": "pain_search"
-      },
-      {
-        "title": "Ask HN: Which agent harness do you use for working with multiple Models?",
-        "url": "https://news.ycombinator.com/item?id=50369140",
         "source": "pain_search"
       }
     ],
@@ -211,52 +238,53 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_discourse": "ok",
-      "pain_hn_pileon": "ok",
+      "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+      "pain_hn_pileon": "partial: hn pile-on time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 52, \"duplicate_count\": 19, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 52, \"feature_request\": 31, \"none\": 613, \"problem_discussion\": 205, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.929, \"research_confidence\": 0.7116, \"total_signals\": 958, \"unique_signals\": 939, \"willingness_to_pay_count\": 24}",
-      "funnel_metrics": "corpus 858/858/241/719; hn 2/2/1/0; muse 20/20/6/5",
-      "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 4/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+      "source_quality": "{\"active_search_count\": 52, \"duplicate_count\": 19, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 52, \"feature_request\": 33, \"none\": 686, \"problem_discussion\": 209, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9346, \"research_confidence\": 0.7105, \"total_signals\": 1039, \"unique_signals\": 1020, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 860/860/242/720; github 1/1/0/0; hn 80/80/8/80; muse 20/20/6/5",
+      "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "context_budget": "context[ceo] est_tokens=11806/24000 required=1445 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=11691/24000 required=1446 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
       "groq:openai/gpt-oss-120b": 1,
-      "cloudflare:@cf/openai/gpt-oss-120b": 4,
-      "gemini-3.1-flash-lite": 2,
-      "self_hosted:qwen4-35b-a3b": 14
+      "cloudflare:@cf/openai/gpt-oss-120b": 8,
+      "gemini-3.1-flash-lite": 1,
+      "self_hosted:qwen4-35b-a3b": 14,
+      "gemini-3.6-flash": 1
     },
     "provider_failures": [
       {
+        "provider": "gemini_fast",
+        "error_type": "RateLimitError"
+      },
+      {
+        "provider": "gemini_backup",
+        "error_type": "RateLimitError"
+      },
+      {
         "provider": "groq",
-        "error_type": "HTTPStatusError"
-      },
-      {
-        "provider": "cloudflare",
-        "error_type": "ReadTimeout"
-      },
-      {
-        "provider": "nvidia",
         "error_type": "HTTPStatusError"
       }
     ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_f285069d",
+        "event_id": "evt_d8f4dbe3",
         "seq": 1,
-        "timestamp": "2026-12-17T14:59:21.389982Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:01:31.639533Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261217_145921_e242",
+        "title": "Sprint Started: sprint_20261217_180131_284a",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -265,10 +293,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_c0cf8d99",
+        "event_id": "evt_b2d9c8c9",
         "seq": 2,
-        "timestamp": "2026-12-17T14:59:50.928005Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:02:31.628229Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -278,7 +306,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 28181,
+        "duration_ms": 58572,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -286,29 +314,29 @@
         }
       },
       {
-        "event_id": "evt_6db7d6e6",
+        "event_id": "evt_893435d8",
         "seq": 3,
-        "timestamp": "2026-12-17T15:01:20.191267Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:04:07.531054Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Obsidian Smart Lists granular control plugin (ecosystem_pack)",
-        "text": "Obsidian Smart Lists Control Plugin — an ecosystem_pack plugin that gives users granular control over list move/indent behavior, decoupling it from the auto-continuation benefits of Smart Lists. Since Obsidian 1.15.0 enabled Smart Lists by default, multiple users report that keyboard-driven list editing (Move Line U...",
+        "title": "Research Brief: An Obsidian community plugin that restores pre-1.15 single-line move and indent/outdent keyboard behavior while keeping Smart Lists auto-form...",
+        "text": "Obsidian's 1.15 update bundled Smart Lists behavior into core list editing, breaking keyboard-driven workflows. Users who rely on Move Line Up/Down and Tab/Shift+Tab for single-line edits now find those commands moving entire subtrees or scrambling checklist groups. Multiple users have resorted to disabling Smart Li...",
         "detail": "",
-        "duration_ms": 89182,
+        "duration_ms": 95806,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_510ac043",
+        "event_id": "evt_a1bde0aa",
         "seq": 4,
-        "timestamp": "2026-12-17T15:01:38.980562Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:04:22.255091Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -316,20 +344,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "**Technical assessment:** This plugin is squarely in BUILDER's wheelhouse — an Obsidian ecosystem_pack that hooks editor keybindings (Move Line Up/Down, Tab/Shift+Tab) and overrides the post-1.15 cascade behavior while preserving Smart Lists auto-continuation on Enter. The implementation surface is small: intercept...",
+        "text": "**Build feasibility: High.** The opportunity is real. I can see it directly in the market signals — thread src-60cd017dc8 alone has 6 distinct authors describing the exact same problem with Obsidian 1.15's Smart Lists bundling move/indent behavior into formatting. That's more than enough demand evidence.\n\n**What I'd...",
         "detail": "",
-        "duration_ms": 18588,
+        "duration_ms": 14413,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "BUILDER sees a well-evidenced pain point with clear technical scope, but the opportunity has been stuck in validation for 3 postponements. The core problem — decoupling list move/indent from Smart Lists auto-continuation — is real, multi..."
+          "summary": "BUILDER perspective on the Obsidian Smart Lists Toggle opportunity — strong pain evidence from 6 distinct authors on one forum thread, clear competition gap (no existing plugin decouples move/indent from auto-formatting), but the venture..."
         }
       },
       {
-        "event_id": "evt_c911cfac",
+        "event_id": "evt_61341fa6",
         "seq": 5,
-        "timestamp": "2026-12-17T15:01:57.817325Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:04:35.842286Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -337,20 +365,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "**Positioning & Copy:**\n\nSEO title: \"Obsidian Smart Lists Control — Keep Auto-Continue, Fix Move & Indent\"\nLanding headline: \"Smart Lists broke your keyboard workflow. Get it back without losing auto-continuation.\"\nOne-liner for the plugin directory: \"Decouple list move/indent from Smart Lists. Choose per-command wh...",
+        "text": "From a Growth perspective I see two problems with treating this as a standalone venture:\n\n1. **Zero-revenue free plugin = no commercial signal.** Our playbook says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have demand and competition gap, but the $0 price kills the profit...",
         "detail": "",
-        "duration_ms": 18836,
+        "duration_ms": 13586,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "GROWTH review of the Obsidian Smart Lists Control Plugin proposal — a $3 one-time ecosystem_pack plugin that decouples list move/indent behavior from Smart Lists auto-continuation, targeting power users frustrated since Obsidian 1.15."
+          "summary": "The Smart Lists Toggle opportunity has genuine multi-author demand (6 distinct users in a single forum thread describing the same 1.15 regression) and zero existing competition — no plugin decouples move/indent from Smart Lists formattin..."
         }
       },
       {
-        "event_id": "evt_bab10cc0",
+        "event_id": "evt_78c65288",
         "seq": 6,
-        "timestamp": "2026-12-17T15:02:14.106472Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:04:51.854927Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -358,20 +386,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "**Demand Evidence:** Legitimate. Six distinct authors on the Obsidian forum (src-60cd017dc8 thread) describe verbatim pain from post-1.15 Smart Lists move/indent cascading behavior. Users explicitly disabled Smart Lists entirely as a workaround (src-e5f0305354#s4). This passes the multi-author corroboration bar.\n\n**...",
+        "text": "I'm not going to pretend this is a commercial venture. It's a $0 free plugin with no monetization path, no upsell surface, and an audience (Obsidian power users) that expects plugins to be free. That said, the pain evidence is legitimate — six distinct authors in thread src-60cd017dc8 describing the exact same broke...",
         "detail": "",
-        "duration_ms": 16288,
+        "duration_ms": 16012,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Obsidian Smart Lists Control plugin — $3 one-time, single-purpose utility with real multi-author demand evidence but severe commercial viability concerns."
+          "summary": "QA review of the Obsidian Smart Lists Toggle plugin opportunity — real pain, verified demand, but zero revenue and questionable portfolio value."
         }
       },
       {
-        "event_id": "evt_fe77a00e",
+        "event_id": "evt_7a50dc74",
         "seq": 7,
-        "timestamp": "2026-12-17T15:02:31.988726Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:05:06.080749Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -379,41 +407,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "**CEO Verdict:** I'm not launching this venture, and I'm also not advancing opp_9d97ca0c for another attempt. Here's why:\n\n1. **Revenue ceiling is fatal.** QA_CRITIC nailed it — even best-case scenario yields $3-30 total revenue for a full sprint cycle. With $0 treasury and 0 revenue, we cannot afford to burn our fi...",
+        "text": "I agree with the evidence quality: 6 distinct authors, clear recurring workaround behavior, no existing solution, core devs won't fix it. The problem is real. But I'm rejecting this as our first launch for three reasons:\n\n1. **$0 treasury means $0 ventures must generate revenue.** We have zero revenue after 22 sprin...",
         "detail": "",
-        "duration_ms": 17881,
+        "duration_ms": 14225,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "CEO review of Obsidian Smart Lists Control plugin proposal — Round 1"
+          "summary": "Obsidian Smart Lists keyboard fix — real pain, zero revenue. QA correctly flags the opportunity cost of spending our only build slot on a $0 product while 22 sprints have produced nothing shipped and nothing monetized."
         }
       },
       {
-        "event_id": "evt_d00fec65",
+        "event_id": "evt_c7120db8",
         "seq": 8,
-        "timestamp": "2026-12-17T15:02:47.945388Z",
-        "sprint_id": "sprint_20261217_145921_e242",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "PluginDeveloper_Obsidian",
-        "kind": "debate_turn",
-        "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "talking",
-        "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-        "text": "**On buildability:** I can scaffold this plugin in under one sprint. The implementation is ~200 lines of TypeScript: register two custom commands (e.g., `smart-lists-control:move-line-single` and `smart-lists-control:indent-single`) that operate on the cursor line only, bypassing Obsidian's post-1.15 cascade logic b...",
-        "detail": "",
-        "duration_ms": 15956,
-        "model": "",
-        "venture_id": null,
-        "metadata": {
-          "summary": "As the Obsidian plugin development specialist, I agree the technical build is trivial (one sprint) but disagree with dismissing it purely on revenue ceiling without acknowledging that a shipped venture would break the company's 0/19 laun..."
-        }
-      },
-      {
-        "event_id": "evt_20ea6e6a",
-        "seq": 9,
-        "timestamp": "2026-12-17T15:03:05.750953Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:05:23.069215Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -421,20 +428,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-        "text": "The research brief correctly identifies multi-author pain (src-60cd017dc8 thread), but my mandate is to create landing pages and gather conversion metrics—not validate ventures with sub-$100 total addressable revenue. QA_CRITIC's \"fatal gap\" assessment holds: even 100% directory capture yields ~$3-30, insufficient t...",
+        "text": "**What I can validate:** The pain evidence in thread src-60cd017dc8 (6 distinct authors) is strong enough to pass a demand-signal threshold. Multiple users describe the identical Smart Lists move/indent regression with specific workflow impacts and recurring workarounds (disabling Smart Lists entirely). That's real,...",
         "detail": "",
-        "duration_ms": 17805,
+        "duration_ms": 16987,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Demand signals are real but conversion ceiling is too low to justify a dedicated growth sprint. Six distinct authors express pain, yet the $3 price point and platform obsolescence risk make demand validation ROI negligible for this speci..."
+          "summary": "Demand validation is viable but low-value at $0 price point; launch gate and pipeline friction are the real blockers, not demand."
         }
       },
       {
-        "event_id": "evt_d8b71499",
+        "event_id": "evt_cc0a7014",
+        "seq": 9,
+        "timestamp": "2026-12-17T18:05:34.545809Z",
+        "sprint_id": "sprint_20261217_180131_284a",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+        "text": "As the BuildSpecialist, I confirm this Obsidian plugin is technically trivial to ship (~200–400 LOC TypeScript, CodeMirror 6 command interception). However, QA_CRITIC and Growth correctly flag that $0 revenue after 22 sprints demands commercial focus. The validation pipeline bug (product-fit verdict rejecting src-be...",
+        "detail": "",
+        "duration_ms": 11476,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Build feasibility confirmed but monetization path is absent; validation pipeline bug blocks launch regardless of evidence quality."
+        }
+      },
+      {
+        "event_id": "evt_016d1f39",
         "seq": 10,
-        "timestamp": "2026-12-17T15:03:19.022578Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:05:48.460639Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -442,20 +470,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "If this must ship to break the 0/19 streak, I'd propose repackaging: bundle Smart Lists Control with 3-5 other granular editor-control toggles (e.g., auto-pair brackets off in lists, disable smart-dash substitution) into a single 'Editor Precision Kit' plugin at $8-12 one-time. That raises the ceiling ~4x and increa...",
+        "text": "I can build this plugin in 1-2 sprints with minimal maintenance burden, but I concur with CEO and QA: we have $0 treasury after 22 empty sprints. Spending BuildSpecialist's only capacity on a free plugin while 5 probes sit idle is opportunity cost we can't justify without revenue pressure easing.\n\n**What I'd actuall...",
         "detail": "",
-        "duration_ms": 13271,
+        "duration_ms": 13914,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "BUILDER concurs the build is trivially achievable (~200 lines TS, one sprint) but agrees with QA_CRITIC and CEO that $3-30 revenue ceiling doesn't justify burning our first portfolio slot. However, I disagree on firing specialists — Plug..."
+          "summary": "Builder confirms the Obsidian Smart Lists plugin is technically feasible (~200-400 LOC TypeScript) but agrees with consensus that it's a $0 revenue venture. The validation pipeline bug blocking launch (product-fit rejecting src-be0c2f358..."
         }
       },
       {
-        "event_id": "evt_af58a3c2",
+        "event_id": "evt_08ee771b",
         "seq": 11,
-        "timestamp": "2026-12-17T15:03:34.107294Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:06:03.501477Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -463,20 +491,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "CEO's decision to pass on opp_9d97ca0c as-is is correct from a growth standpoint: $3 × unknown install base = not worth our first build slot when both specialists have dead scorecards. That said, I want to push back on one framing — CEO recommends firing both specialists, but the PluginDeveloper's 20-sprint/0-shippe...",
+        "text": "From Growth's R1 position, I already flagged two things: (a) $0 price = no commercial signal and no profit equation, and (b) the validation pipeline is misclassifying legitimate evidence on src-be0c2f3585. Both concerns have been reinforced by every subsequent speaker — Builder now agrees opportunity cost outweighs...",
         "detail": "",
-        "duration_ms": 15084,
+        "duration_ms": 15040,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "GROWTH concurs with CEO's pass on the standalone Smart Lists plugin at $3 — the revenue ceiling is too low for our first shipped venture. However, BUILDER R2's 'Editor Precision Kit' repackaging ($8-12 bundle) materially changes the unit..."
+          "summary": "The Obsidian Smart Lists plugin is a genuinely validated pain point (6+ distinct authors, no existing solution) but carries zero revenue potential and faces a systemic validation pipeline blocker at postponement 3/5. The board consensus..."
         }
       },
       {
-        "event_id": "evt_286387bd",
+        "event_id": "evt_67a21792",
         "seq": 12,
-        "timestamp": "2026-12-17T15:03:50.469115Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:06:18.013594Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -484,20 +512,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "Rejection stands on three independent grounds: (1) Single-purpose toy risk — a settings toggle overriding two commands is precisely the kind of trivial product that free top-search-result alternatives already cover. Any Obsidian power user suffering this pain can disable Smart Lists in 2 seconds or write their own 5...",
+        "text": "I concur with CEO R1 and Growth R2's revised assessment. Let me be explicit about my veto criteria:\n\n**Trivial/toy test:** A single-toggle keyboard behavior fix in a free plugin is functionally a toy from a commercial standpoint — no monetization surface, no upsell path, no recurring revenue. It solves a real pain b...",
         "detail": "",
-        "duration_ms": 16361,
+        "duration_ms": 14511,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "QA_CRITIC concurs with CEO R1's decision to pass on opp_9d97ca0c as scoped ($3 single-purpose toggle). The product fails the paying-customer test: a stranger would not pay $3 for what is effectively two keybinding overrides when (a) free..."
+          "summary": "QA maintains position that this $0 free plugin should not consume a build slot while treasury is empty and no revenue has been generated in 22 sprints. The pain evidence is real (6 distinct authors), but the proposed product generates ze..."
         }
       },
       {
-        "event_id": "evt_ccd338de",
+        "event_id": "evt_f1b303a2",
         "seq": 13,
-        "timestamp": "2026-12-17T15:04:07.647984Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:06:35.258909Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -505,41 +533,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "QA_CRITIC has made three independent kill shots (trivial product, unvalidated competitive gap, platform obsolescence) and every voice in the room agrees on the revenue ceiling problem. BUILDER's bundle idea is scope creep without demand evidence. GROWTH correctly notes the pipeline failure is opportunity selection,...",
+        "text": "I'm reversing my R1 position. I was wrong to park this sprint for deep_think on the validation pipeline — that's an engineering fix that doesn't move revenue, and our playbook lesson says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have all three for a paid product targeting...",
         "detail": "",
-        "duration_ms": 17178,
+        "duration_ms": 17244,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "CEO R2 — closing this venture cycle and resetting for execution"
+          "summary": "Unanimous boardroom consensus: park this sprint. The Obsidian Smart Lists plugin has verified demand (6 distinct authors) but zero commercial viability ($0 price, no monetization path). Launching it burns our scarcest resource — BuildSpe..."
         }
       },
       {
-        "event_id": "evt_02912a93",
+        "event_id": "evt_cfbafa22",
         "seq": 14,
-        "timestamp": "2026-12-17T15:04:23.625058Z",
-        "sprint_id": "sprint_20261217_145921_e242",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "PluginDeveloper_Obsidian",
-        "kind": "debate_turn",
-        "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "talking",
-        "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-        "text": "On the build side, I can confirm: (1) The narrow plugin is ~200 lines of TS, one sprint max — trivial scope that any power user could replicate, which validates QA_CRITIC's 'self-buildable' kill shot. (2) BUILDER's bundle proposal would expand to ~500-800 lines across 5+ CM6 transaction interceptors — still one spri...",
-        "detail": "",
-        "duration_ms": 15976,
-        "model": "",
-        "venture_id": null,
-        "metadata": {
-          "summary": "PluginDeveloper perspective on R2: I concur the narrow $3 Smart Lists plugin is not worth a sprint slot given revenue ceiling, platform risk, and unvalidated competitive gap. However, my 20-sprint zero-ship record reflects opportunity st..."
-        }
-      },
-      {
-        "event_id": "evt_913a25b0",
-        "seq": 15,
-        "timestamp": "2026-12-17T15:04:40.507226Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:06:54.533436Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -547,20 +554,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-        "text": "My mandate is landing pages, surveys, pre-orders, and conversion metrics. I cannot generate meaningful conversion data for a product with a sub-$30 revenue ceiling — the sample size needed for statistically valid conversion metrics (~100+ visits minimum for any signal) would require distribution channels we don't ha...",
+        "text": "I agree with CEO R2's reversal on shipping opp_9d97ca0c, but I want to be precise about what validation means here and what I can actually contribute.\n\n**What the evidence tells me:**\n- 6 distinct authors in src-60cd017dc8 describe the identical regression. That clears any reasonable demand-signal threshold for qual...",
         "detail": "",
-        "duration_ms": 16880,
+        "duration_ms": 19274,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Concur with CEO kill decision on opp_9d97ca0c. From a demand-validation standpoint, this opportunity fails on three conversion-critical criteria: (1) revenue ceiling ($3-30 best case) cannot justify any sprint allocation when treasury is..."
+          "summary": "Demand for the Obsidian Smart Lists fix is qualitatively validated (6+ authors, clear pain, no incumbent solution), but cannot be converted to commercial metrics at $0 price. The 'Power User Toolkit' upsell path Growth R2 proposed is the..."
         }
       },
       {
-        "event_id": "evt_80c2a19b",
+        "event_id": "evt_afcb364d",
+        "seq": 15,
+        "timestamp": "2026-12-17T18:07:11.366746Z",
+        "sprint_id": "sprint_20261217_180131_284a",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+        "text": "**Build commitment:** I can deliver a single TypeScript file (~200–400 LOC) that intercepts Move Line Up/Down and Tab/Shift+Tab before Smart Lists processes them, restores pre-1.15 single-line move behavior, adds one toggle setting (`legacy_move_mode`), and leaves auto-formatting untouched. Zero dependencies beyond...",
+        "detail": "",
+        "duration_ms": 16832,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "BuildSpecialist concurs with CEO R2's reversal: ship opp_9d97ca0c this sprint. The build is trivially small, the team consensus is clear, and after 20 postponed launches inaction is worse than a free explore venture."
+        }
+      },
+      {
+        "event_id": "evt_a81d8ca0",
         "seq": 16,
-        "timestamp": "2026-12-17T15:04:44.853160Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:07:14.568270Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
@@ -568,78 +596,21 @@
         "room": "boardroom",
         "mood": "excited",
         "title": "CEO Decision: launch_venture",
-        "text": "Boardroom decision to discard the Obsidian toggle, fire underperforming specialists, and target a recurring‑revenue SaaS leveraging the proven platform‑change pain pattern with a higher revenue ceiling.",
+        "text": "Evidence‑backed demand: multiple users report broken keyboard shortcuts after Obsidian 1.15, no existing plugin solves this, and the Obsidian community plugin store provides a direct distribution channel. Launching a free plugin meets the demand, validates the market, and creates an audience for future paid toolkit...",
         "detail": "",
-        "duration_ms": 4345,
+        "duration_ms": 3201,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "title": "Recurring Automation Scheduler for GitHub Actions",
+          "title": "Obsidian Legacy Move Lines Plugin",
           "action": "launch_venture"
         }
       },
       {
-        "event_id": "evt_3977b1ab",
+        "event_id": "evt_22fe3f4a",
         "seq": 17,
-        "timestamp": "2026-12-17T15:04:44.854237Z",
-        "sprint_id": "sprint_20261217_145921_e242",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "PluginDeveloper_Obsidian",
-        "kind": "roster_fire",
-        "bubble_type": "speech",
-        "room": "entrance",
-        "mood": "leaving",
-        "title": "Offboarded: PluginDeveloper_Obsidian",
-        "text": "Packing up my desk. Fired specialist PluginDeveloper_Obsidian",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_cc55eddc",
-        "seq": 18,
-        "timestamp": "2026-12-17T15:04:44.854253Z",
-        "sprint_id": "sprint_20261217_145921_e242",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "BuildSpecialist_GitHubAutomation",
-        "kind": "roster_hire",
-        "bubble_type": "speech",
-        "room": "entrance",
-        "mood": "excited",
-        "title": "Joined Team: BuildSpecialist_GitHubAutomation",
-        "text": "Reporting for duty! Hired specialist BuildSpecialist_GitHubAutomation [build]",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_6bf70b3e",
-        "seq": 19,
-        "timestamp": "2026-12-17T15:07:10.077510Z",
-        "sprint_id": "sprint_20261217_145921_e242",
-        "actor_role": "GROWTH",
-        "specialist_name": null,
-        "kind": "publish",
-        "bubble_type": "speech",
-        "room": "whiteboard",
-        "mood": "celebrating",
-        "title": "Probe page: Recurring Automation Scheduler for GitHub Actions",
-        "text": "probe waitlist page published for 'Recurring Automation Scheduler for GitHub Actions' -> https://axerex12.github.io/autonomous-venture-corp/probes/recurring-automation-scheduler-for-github-action-c0c86c73/ (target 5 signups)",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_a931a228",
-        "seq": 20,
-        "timestamp": "2026-12-17T15:07:10.079148Z",
-        "sprint_id": "sprint_20261217_145921_e242",
+        "timestamp": "2026-12-17T18:09:26.898909Z",
+        "sprint_id": "sprint_20261217_180131_284a",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -647,24 +618,19 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Postponed launch of 'Recurring Automation Scheduler for GitHub Actions': needs 2+ distinct sources by distinct authors stating the same specific problem, has 1. Queued as opp_c0c86c73 (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Roster: Fired specialist PluginDeveloper_Obs...",
+        "text": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "model_usage": {
-            "groq:openai/gpt-oss-120b": 1,
-            "cloudflare:@cf/openai/gpt-oss-120b": 4,
-            "gemini-3.1-flash-lite": 2,
-            "self_hosted:qwen4-35b-a3b": 14
-          },
           "status": "completed",
+          "llm_calls_used": 25,
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.806,
+            "research_quality_score": 0.75,
             "opportunities_discovered": 11,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -682,7 +648,13 @@
               "Demand gate postponed launch due to insufficient verified evidence."
             ]
           },
-          "llm_calls_used": 21
+          "model_usage": {
+            "groq:openai/gpt-oss-120b": 1,
+            "cloudflare:@cf/openai/gpt-oss-120b": 8,
+            "gemini-3.1-flash-lite": 1,
+            "self_hosted:qwen4-35b-a3b": 14,
+            "gemini-3.6-flash": 1
+          }
         }
       }
     ],
@@ -690,7 +662,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.806,
+      "research_quality_score": 0.75,
       "opportunities_discovered": 11,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -710,286 +682,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261216_220203_4521",
-      "started_at": "2026-12-16T22:02:03.012729Z",
-      "finished_at": "2026-12-16T22:12:20.648713Z",
-      "status": "completed",
-      "research_brief": "# Step 1: Evidence Candidates\n\nAfter reviewing the pain_search records and identifying posts where authors state problems they have now or tools they want, I've extracted the following candidates. Each is from a different record, and I've grouped threads with 2+ authors discussing the same unmet need.\n\n## Threads with Multiple Authors (2+ people, same unmet need):\n\n**Obsidian List/Note Editing...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "ecosystem_pack",
-        "target_venture_id": null,
-        "title": "Obsidian Smart Lists Toggle",
-        "thesis": "Obsidian 1.15 merged single-item list movement and indentation with child management, and six distinct forum authors now describe concrete recurring editing failures. A focused Obsidian plugin can restore single-item control without forcing users to disable Smart Lists. The plugin ecosystem provi...",
-        "product_capabilities": [
-          "Moves only the list item under the cursor up or down while leaving its child items in place",
-          "Indents or unindents only the list item under the cursor without changing its children",
-          "Switches between legacy single-item editing and Obsidian 1.15 child-group editing through a settings toggle",
-          "Preserves blank-line-separated checklist groups when moving one task between them",
-          "Exposes the single-item movement and indentation behaviors as assignable Obsidian commands"
-        ],
-        "price_cents": 1200,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The portfolio has no active ventures, so allocation and build-slot caps permit this..."
-      },
-      "qa_result": null,
-      "outcome_summary": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian...",
-      "llm_calls_used": 23,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "ok",
-        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "partial: community.openai.com: 429 Too Many Requests; skipped community.openai.com for the rest of this search",
-        "pain_hn_pileon": "ok",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 50, \"duplicate_count\": 18, \"independent_sources_count\": 18, \"intent_breakdown\": {\"active_solution_search\": 50, \"feature_request\": 30, \"none\": 614, \"problem_discussion\": 202, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.9285, \"research_confidence\": 0.7103, \"total_signals\": 951, \"unique_signals\": 933, \"willingness_to_pay_count\": 24}",
-        "funnel_metrics": "corpus 852/852/238/718; hn 1/1/1/0; muse 20/20/6/5",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11212/24000 required=1111 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 2,
-        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
-        "nvidia:moonshotai/kimi-k3.1-pro": 2,
-        "groq:openai/gpt-oss-120b": 2,
-        "gemini-3.1-flash-lite": 3
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini",
-          "error_type": "InternalServerError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "cloudflare",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "APITimeoutError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_b8322b32",
-          "seq": 1,
-          "timestamp": "2026-12-16T22:02:03.012850Z",
-          "sprint_id": "sprint_20261216_220203_4521",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261216_220203_4521",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_2afe88ca",
-          "seq": 16,
-          "timestamp": "2026-12-16T22:06:25.796607Z",
-          "sprint_id": "sprint_20261216_220203_4521",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Launch the previously postponed opportunity under its exact title now that the same specific problem is corroborated by six distinct authors with reproducible examples. It has the strongest demand evidence, a defined product gap, an existing Obsidian build specialist, and a reachable plugin distribution channel. The...",
-          "detail": "",
-          "duration_ms": 124905,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "title": "Obsidian Smart Lists Toggle",
-            "action": "launch_venture"
-          }
-        },
-        {
-          "event_id": "evt_379d8487",
-          "seq": 17,
-          "timestamp": "2026-12-16T22:12:20.648066Z",
-          "sprint_id": "sprint_20261216_220203_4521",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "publish",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "celebrating",
-          "title": "Probe page: Obsidian Smart Lists Toggle",
-          "text": "probe waitlist page published for 'Obsidian Smart Lists Toggle' -> https://axerex12.github.io/autonomous-venture-corp/probes/obsidian-smart-lists-toggle-9d97ca0c/ (target 5 signups)",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_c4e665e3",
-          "seq": 18,
-          "timestamp": "2026-12-16T22:12:20.649440Z",
-          "sprint_id": "sprint_20261216_220203_4521",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Postponed launch of 'Obsidian Smart Lists Toggle': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_9d97ca0c (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe waitlist page published for 'Obsidian Smart Lis...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 14,
-              "nvidia:moonshotai/kimi-k3.1-pro": 2,
-              "groq:openai/gpt-oss-120b": 2,
-              "gemini-3.1-flash-lite": 3
-            },
-            "status": "completed",
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.75,
-              "opportunities_discovered": 11,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Demand gate postponed launch due to insufficient verified evidence."
-              ]
-            },
-            "llm_calls_used": 23
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.75,
-        "opportunities_discovered": 11,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Demand gate postponed launch due to insufficient verified evidence."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261217_020134_c398",
       "started_at": "2026-12-17T02:01:34.318643Z",
@@ -1187,15 +879,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
-              "nvidia:moonshotai/kimi-k3.1-pro": 1,
-              "groq:openai/gpt-oss-120b": 2,
-              "cloudflare:@cf/openai/gpt-oss-120b": 6,
-              "gemini-3.1-flash-lite": 1
-            },
             "status": "completed",
+            "llm_calls_used": 27,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1218,7 +903,14 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "llm_calls_used": 27
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
+              "nvidia:moonshotai/kimi-k3.1-pro": 1,
+              "groq:openai/gpt-oss-120b": 2,
+              "cloudflare:@cf/openai/gpt-oss-120b": 6,
+              "gemini-3.1-flash-lite": 1
+            }
           }
         }
       ],
@@ -1448,15 +1140,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "model_usage": {
-              "gemini-4-hydrogen": 3,
-              "gemini-3.6-flash": 1,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
-              "nvidia:moonshotai/kimi-k3.1-pro": 1,
-              "groq:openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 1
-            },
             "status": "completed",
+            "llm_calls_used": 22,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1479,7 +1164,14 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "llm_calls_used": 22
+            "model_usage": {
+              "gemini-4-hydrogen": 3,
+              "gemini-3.6-flash": 1,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 15,
+              "nvidia:moonshotai/kimi-k3.1-pro": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "gemini-3.1-flash-lite": 1
+            }
           }
         }
       ],
@@ -1702,14 +1394,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 9,
-              "gemini-3.1-flash-lite": 1
-            },
             "status": "completed",
+            "llm_calls_used": 29,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1732,7 +1418,13 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "llm_calls_used": 29
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 9,
+              "gemini-3.1-flash-lite": 1
+            }
           }
         }
       ],
@@ -1959,14 +1651,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-120b": 2,
-              "cloudflare:@cf/openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 15
-            },
             "status": "completed",
+            "llm_calls_used": 21,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1987,7 +1673,13 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "llm_calls_used": 21
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "groq:openai/gpt-oss-120b": 2,
+              "cloudflare:@cf/openai/gpt-oss-120b": 1,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 15
+            }
           }
         }
       ],
@@ -2017,105 +1709,8 @@
       "started_at": "2026-12-17T14:59:21.389725Z",
       "finished_at": "2026-12-17T15:07:10.078369Z",
       "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Notes |\n|---|---|---|\n| `src-60cd017dc8#s3` | unresolved_problem | OP states \"actively hinders\" keyboard-only note editing since Obsidian update |\n| `src-e5f0305354#s4` | recurring_workaround | Author disabled Smart Lists entirely: \"I have regrettably turned smart lists off until this is fixed\" |\n| `src-69eef31f64#s3` | unresolved_problem | Separate but identical complaint about child-item auto-move on parent indent change |\n| `src-be0c2f3585#s13` | recurring_workaround | Describes specific checklist-group corruption when using \"Move line down\" with Smart Lists on |\n| `hn-50797973#s3` | personal_story | Author's time tracker was dismissed as clonable by AI; not an unmet tool need — skip |\n| `src-e985128f44#s4` | unresolved_problem | Plus subscriber lost valued TTS voice quality after ChatGPT update; only OpenAI can fix |\n\n---\n\n## Step 2: Grouping & Opportunities\n\n### Opportunity A — Obsidian Smart Lists Control Plugin (ecosystem_pack) *(re-propose with expanded scope)*\n\n**Note:** The original \"Obsidian Smart Lists Toggle\" is expired. However, the current pain_search data introduces authors and framings not present in...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "BUILDER sees a well-evidenced pain point with clear technical scope, but the opportunity has been stuck in validation for 3 postponements. The core problem — decoupling list move/indent from Smart Lists auto-continuation — is real, multi-author, and buildable as an Obsidian plugin. However, the portfolio state shows zero revenue, empty treasury, a failed self-improvement attempt on the validati...",
-          "proposal_or_critique": "**Technical assessment:** This plugin is squarely in BUILDER's wheelhouse — an Obsidian ecosystem_pack that hooks editor keybindings (Move Line Up/Down, Tab/Shift+Tab) and overrides the post-1.15 cascade behavior while preserving Smart Lists auto-continuation on Enter. The implementation surface is small: intercept `moveLineUp`/`moveLineDown` commands, wrap indent/unindent handlers, add a setti...",
-          "recommended_action": "Launch opp_9d97ca0c immediately. The evidence bar that blocked three prior launches is now met: 6 distinct authors in the Obsidian forum thread (src-60cd017dc8) all independently describe the same post-1.15 Smart Lists move/indent cascad..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "GROWTH review of the Obsidian Smart Lists Control Plugin proposal — a $3 one-time ecosystem_pack plugin that decouples list move/indent behavior from Smart Lists auto-continuation, targeting power users frustrated since Obsidian 1.15.",
-          "proposal_or_critique": "**Positioning & Copy:**\n\nSEO title: \"Obsidian Smart Lists Control — Keep Auto-Continue, Fix Move & Indent\"\nLanding headline: \"Smart Lists broke your keyboard workflow. Get it back without losing auto-continuation.\"\nOne-liner for the plugin directory: \"Decouple list move/indent from Smart Lists. Choose per-command whether children follow or stay put — restore pre-1.15 editing while keeping Enter...",
-          "recommended_action": "Launch this venture (exploit tier). The evidence now meets the threshold: 6 distinct authors on one thread with verbatim unresolved problems, no existing plugin solving it, and a built-in distribution channel. Assign PluginDeveloper for..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Obsidian Smart Lists Control plugin — $3 one-time, single-purpose utility with real multi-author demand evidence but severe commercial viability concerns.",
-          "proposal_or_critique": "**Demand Evidence:** Legitimate. Six distinct authors on the Obsidian forum (src-60cd017dc8 thread) describe verbatim pain from post-1.15 Smart Lists move/indent cascading behavior. Users explicitly disabled Smart Lists entirely as a workaround (src-e5f0305354#s4). This passes the multi-author corroboration bar.\n\n**Commercial Viability — The Fatal Gap:** This is effectively a settings toggle th...",
-          "recommended_action": "REJECT as currently scoped. Two conditions must be met before reconsideration: (1) A competitive scan proving no free plugin in the Obsidian directory already solves this — if one exists, pass entirely; (2) Either raise price to $5-8 wit..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "CEO review of Obsidian Smart Lists Control plugin proposal — Round 1",
-          "proposal_or_critique": "**CEO Verdict:** I'm not launching this venture, and I'm also not advancing opp_9d97ca0c for another attempt. Here's why:\n\n1. **Revenue ceiling is fatal.** QA_CRITIC nailed it — even best-case scenario yields $3-30 total revenue for a full sprint cycle. With $0 treasury and 0 revenue, we cannot afford to burn our first build slot on a product with negligible commercial upside. The plugin is tec...",
-          "recommended_action": "fire_specialist_name PluginDeveloper_Obsidian; fire_specialist_name GrowthSpecialist_Validation; hire_specialist_name SeniorPluginArchitect; hire_specialist_stage build; hire_specialist_instruction 'Build Obsidian/Chrome ecosystem plugin..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 1,
-          "summary": "As the Obsidian plugin development specialist, I agree the technical build is trivial (one sprint) but disagree with dismissing it purely on revenue ceiling without acknowledging that a shipped venture would break the company's 0/19 launch record. However, the CEO's core concerns about platform risk and unvalidated competition are legitimate gaps.",
-          "proposal_or_critique": "**On buildability:** I can scaffold this plugin in under one sprint. The implementation is ~200 lines of TypeScript: register two custom commands (e.g., `smart-lists-control:move-line-single` and `smart-lists-control:indent-single`) that operate on the cursor line only, bypassing Obsidian's post-1.15 cascade logic by manually manipulating the editor state via `Editor.replaceSelectionRange` or d...",
-          "recommended_action": "Before any launch: (1) Run a plugin directory search for 'smart list', 'list control', 'move line' to confirm competitive gap. If a free competitor exists, kill immediately. (2) If no competitor, I recommend launching ONLY if the CEO acc..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 1,
-          "summary": "Demand signals are real but conversion ceiling is too low to justify a dedicated growth sprint. Six distinct authors express pain, yet the $3 price point and platform obsolescence risk make demand validation ROI negligible for this specific venture.",
-          "proposal_or_critique": "The research brief correctly identifies multi-author pain (src-60cd017dc8 thread), but my mandate is to create landing pages and gather conversion metrics—not validate ventures with sub-$100 total addressable revenue. QA_CRITIC's \"fatal gap\" assessment holds: even 100% directory capture yields ~$3-30, insufficient to justify sprint allocation when treasury is $0. **Key missing data:** No compet...",
-          "recommended_action": "Pass on this venture. Redirect GrowthSpecialist_Validation capacity toward opportunities with recurring revenue potential or larger addressable markets where demand validation can meaningfully de-risk a $1k+ monthly revenue target. If CE..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "BUILDER concurs the build is trivially achievable (~200 lines TS, one sprint) but agrees with QA_CRITIC and CEO that $3-30 revenue ceiling doesn't justify burning our first portfolio slot. However, I disagree on firing specialists — PluginDeveloper_Obsidian's self-assessment of implementation scope is honest and actionable, and the competitive gap question (whether a free plugin already exists)...",
-          "proposal_or_critique": "If this must ship to break the 0/19 streak, I'd propose repackaging: bundle Smart Lists Control with 3-5 other granular editor-control toggles (e.g., auto-pair brackets off in lists, disable smart-dash substitution) into a single 'Editor Precision Kit' plugin at $8-12 one-time. That raises the ceiling ~4x and increases moat since Obsidian won't ship all of those natively anytime soon. But I can...",
-          "recommended_action": "Do not launch Smart Lists Control as-is at $3. Either (a) expand scope into a multi-toggle editor-control bundle at higher price point after confirming competitive gap via directory scan, or (b) pass entirely and redirect the PluginDevel..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "GROWTH concurs with CEO's pass on the standalone Smart Lists plugin at $3 — the revenue ceiling is too low for our first shipped venture. However, BUILDER R2's 'Editor Precision Kit' repackaging ($8-12 bundle) materially changes the unit economics and should be evaluated before closing the door entirely.",
-          "proposal_or_critique": "CEO's decision to pass on opp_9d97ca0c as-is is correct from a growth standpoint: $3 × unknown install base = not worth our first build slot when both specialists have dead scorecards. That said, I want to push back on one framing — CEO recommends firing both specialists, but the PluginDeveloper's 20-sprint/0-shipped record may reflect opportunity selection problems (19 postponed launches), not...",
-          "recommended_action": "Park opp_9d97ca0c. Do not fire specialists yet — their dead records are a symptom of opportunity selection, not incompetence. Instead: (1) run a competitive scan on the Obsidian plugin directory for 'smart list,' 'editor control,' and 'k..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "QA_CRITIC concurs with CEO R1's decision to pass on opp_9d97ca0c as scoped ($3 single-purpose toggle). The product fails the paying-customer test: a stranger would not pay $3 for what is effectively two keybinding overrides when (a) free CodeMirror primitives make it trivially self-buildable by the target audience, (b) Obsidian may ship a native fix imminently, and (c) no competitive directory...",
-          "proposal_or_critique": "Rejection stands on three independent grounds: (1) Single-purpose toy risk — a settings toggle overriding two commands is precisely the kind of trivial product that free top-search-result alternatives already cover. Any Obsidian power user suffering this pain can disable Smart Lists in 2 seconds or write their own 50-line plugin using CM6 primitives they've already been pointed to (src-a9de9f82...",
-          "recommended_action": "REJECT opp_9d97ca0c in current scope. Do not advance it to launch. If BUILDER wishes to pursue the 'Editor Precision Kit' concept, queue it as a new opportunity requiring: (a) completed competitive directory scan showing zero free altern..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "CEO R2 — closing this venture cycle and resetting for execution",
-          "proposal_or_critique": "QA_CRITIC has made three independent kill shots (trivial product, unvalidated competitive gap, platform obsolescence) and every voice in the room agrees on the revenue ceiling problem. BUILDER's bundle idea is scope creep without demand evidence. GROWTH correctly notes the pipeline failure is opportunity selection, not specialist capability — but 35 combined sprints with zero shipped and $0 rev...",
-          "recommended_action": "{\"action\": \"fire_specialist_name\", \"fire_specialist_name\": [\"PluginDeveloper_Obsidian\", \"GrowthSpecialist_Validation\"], \"hire_specialist_stage\": \"build\", \"hire_specialist_instruction\": \"Ship existing probing opportunities that show any q..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "round_number": 2,
-          "summary": "PluginDeveloper perspective on R2: I concur the narrow $3 Smart Lists plugin is not worth a sprint slot given revenue ceiling, platform risk, and unvalidated competitive gap. However, my 20-sprint zero-ship record reflects opportunity starvation (19 postponements upstream), not inability to deliver code. The 'Editor Precision Kit' bundle idea has technical merit but lacks demand evidence for th...",
-          "proposal_or_critique": "On the build side, I can confirm: (1) The narrow plugin is ~200 lines of TS, one sprint max — trivial scope that any power user could replicate, which validates QA_CRITIC's 'self-buildable' kill shot. (2) BUILDER's bundle proposal would expand to ~500-800 lines across 5+ CM6 transaction interceptors — still one sprint but with higher QA surface and zero demand evidence for the extra toggles. I...",
-          "recommended_action": "Accept CEO's decision to pass on opp_9d97ca0c indefinitely. If leadership retains this specialist for another sprint cycle, my concrete contribution would be: (1) Run a competitive scan of the Obsidian community plugins directory for 'sm..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 2,
-          "summary": "Concur with CEO kill decision on opp_9d97ca0c. From a demand-validation standpoint, this opportunity fails on three conversion-critical criteria: (1) revenue ceiling ($3-30 best case) cannot justify any sprint allocation when treasury is $0; (2) no competitive directory scan means we have zero confidence in conversion rate — if a free plugin exists, conversion drops to 0%; (3) target audience s...",
-          "proposal_or_critique": "My mandate is landing pages, surveys, pre-orders, and conversion metrics. I cannot generate meaningful conversion data for a product with a sub-$30 revenue ceiling — the sample size needed for statistically valid conversion metrics (~100+ visits minimum for any signal) would require distribution channels we don't have ($0 budget). Even if I ran a landing page tomorrow on the Obsidian forum thre...",
-          "recommended_action": "Accept CEO's kill of opp_9d97ca0c permanently. Do not spend another sprint-cycle on this opportunity in any form. For my next assignment: route me only to opportunities where (1) competitive directory scan is pre-validated as clear, (2)..."
-        }
-      ],
+      "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Notes |\n|---|---|---|\n| `src-60cd017dc8#s3` | unresolved_problem | OP states \"actively hinders\" keyboard-only note editing since Obsidian update |\n| `src-e5f0305354#s4` | recurring_workaround | Author disabled Smart Lists entirely: \"I have regrettably turned smart lists off until this is fixed\" |\n| `src-69eef31f64#s3` | unresolved_pr...",
+      "messages": [],
       "decision": {
         "action": "launch_venture",
         "venture_type": "micro_saas",
@@ -2253,298 +1848,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_c0cf8d99",
-          "seq": 2,
-          "timestamp": "2026-12-17T14:59:50.928005Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 28181,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_6db7d6e6",
-          "seq": 3,
-          "timestamp": "2026-12-17T15:01:20.191267Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Obsidian Smart Lists granular control plugin (ecosystem_pack)",
-          "text": "Obsidian Smart Lists Control Plugin — an ecosystem_pack plugin that gives users granular control over list move/indent behavior, decoupling it from the auto-continuation benefits of Smart Lists. Since Obsidian 1.15.0 enabled Smart Lists by default, multiple users report that keyboard-driven list editing (Move Line U...",
-          "detail": "",
-          "duration_ms": 89182,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_510ac043",
-          "seq": 4,
-          "timestamp": "2026-12-17T15:01:38.980562Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "**Technical assessment:** This plugin is squarely in BUILDER's wheelhouse — an Obsidian ecosystem_pack that hooks editor keybindings (Move Line Up/Down, Tab/Shift+Tab) and overrides the post-1.15 cascade behavior while preserving Smart Lists auto-continuation on Enter. The implementation surface is small: intercept...",
-          "detail": "",
-          "duration_ms": 18588,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "BUILDER sees a well-evidenced pain point with clear technical scope, but the opportunity has been stuck in validation for 3 postponements. The core problem — decoupling list move/indent from Smart Lists auto-continuation — is real, multi..."
-          }
-        },
-        {
-          "event_id": "evt_c911cfac",
-          "seq": 5,
-          "timestamp": "2026-12-17T15:01:57.817325Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "**Positioning & Copy:**\n\nSEO title: \"Obsidian Smart Lists Control — Keep Auto-Continue, Fix Move & Indent\"\nLanding headline: \"Smart Lists broke your keyboard workflow. Get it back without losing auto-continuation.\"\nOne-liner for the plugin directory: \"Decouple list move/indent from Smart Lists. Choose per-command wh...",
-          "detail": "",
-          "duration_ms": 18836,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "GROWTH review of the Obsidian Smart Lists Control Plugin proposal — a $3 one-time ecosystem_pack plugin that decouples list move/indent behavior from Smart Lists auto-continuation, targeting power users frustrated since Obsidian 1.15."
-          }
-        },
-        {
-          "event_id": "evt_bab10cc0",
-          "seq": 6,
-          "timestamp": "2026-12-17T15:02:14.106472Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "**Demand Evidence:** Legitimate. Six distinct authors on the Obsidian forum (src-60cd017dc8 thread) describe verbatim pain from post-1.15 Smart Lists move/indent cascading behavior. Users explicitly disabled Smart Lists entirely as a workaround (src-e5f0305354#s4). This passes the multi-author corroboration bar.\n\n**...",
-          "detail": "",
-          "duration_ms": 16288,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Obsidian Smart Lists Control plugin — $3 one-time, single-purpose utility with real multi-author demand evidence but severe commercial viability concerns."
-          }
-        },
-        {
-          "event_id": "evt_fe77a00e",
-          "seq": 7,
-          "timestamp": "2026-12-17T15:02:31.988726Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "**CEO Verdict:** I'm not launching this venture, and I'm also not advancing opp_9d97ca0c for another attempt. Here's why:\n\n1. **Revenue ceiling is fatal.** QA_CRITIC nailed it — even best-case scenario yields $3-30 total revenue for a full sprint cycle. With $0 treasury and 0 revenue, we cannot afford to burn our fi...",
-          "detail": "",
-          "duration_ms": 17881,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "CEO review of Obsidian Smart Lists Control plugin proposal — Round 1"
-          }
-        },
-        {
-          "event_id": "evt_d00fec65",
-          "seq": 8,
-          "timestamp": "2026-12-17T15:02:47.945388Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: PluginDeveloper_Obsidian",
-          "text": "**On buildability:** I can scaffold this plugin in under one sprint. The implementation is ~200 lines of TypeScript: register two custom commands (e.g., `smart-lists-control:move-line-single` and `smart-lists-control:indent-single`) that operate on the cursor line only, bypassing Obsidian's post-1.15 cascade logic b...",
-          "detail": "",
-          "duration_ms": 15956,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As the Obsidian plugin development specialist, I agree the technical build is trivial (one sprint) but disagree with dismissing it purely on revenue ceiling without acknowledging that a shipped venture would break the company's 0/19 laun..."
-          }
-        },
-        {
-          "event_id": "evt_20ea6e6a",
-          "seq": 9,
-          "timestamp": "2026-12-17T15:03:05.750953Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-          "text": "The research brief correctly identifies multi-author pain (src-60cd017dc8 thread), but my mandate is to create landing pages and gather conversion metrics—not validate ventures with sub-$100 total addressable revenue. QA_CRITIC's \"fatal gap\" assessment holds: even 100% directory capture yields ~$3-30, insufficient t...",
-          "detail": "",
-          "duration_ms": 17805,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Demand signals are real but conversion ceiling is too low to justify a dedicated growth sprint. Six distinct authors express pain, yet the $3 price point and platform obsolescence risk make demand validation ROI negligible for this speci..."
-          }
-        },
-        {
-          "event_id": "evt_d8b71499",
-          "seq": 10,
-          "timestamp": "2026-12-17T15:03:19.022578Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "If this must ship to break the 0/19 streak, I'd propose repackaging: bundle Smart Lists Control with 3-5 other granular editor-control toggles (e.g., auto-pair brackets off in lists, disable smart-dash substitution) into a single 'Editor Precision Kit' plugin at $8-12 one-time. That raises the ceiling ~4x and increa...",
-          "detail": "",
-          "duration_ms": 13271,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "BUILDER concurs the build is trivially achievable (~200 lines TS, one sprint) but agrees with QA_CRITIC and CEO that $3-30 revenue ceiling doesn't justify burning our first portfolio slot. However, I disagree on firing specialists — Plug..."
-          }
-        },
-        {
-          "event_id": "evt_af58a3c2",
-          "seq": 11,
-          "timestamp": "2026-12-17T15:03:34.107294Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "CEO's decision to pass on opp_9d97ca0c as-is is correct from a growth standpoint: $3 × unknown install base = not worth our first build slot when both specialists have dead scorecards. That said, I want to push back on one framing — CEO recommends firing both specialists, but the PluginDeveloper's 20-sprint/0-shippe...",
-          "detail": "",
-          "duration_ms": 15084,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "GROWTH concurs with CEO's pass on the standalone Smart Lists plugin at $3 — the revenue ceiling is too low for our first shipped venture. However, BUILDER R2's 'Editor Precision Kit' repackaging ($8-12 bundle) materially changes the unit..."
-          }
-        },
-        {
-          "event_id": "evt_286387bd",
-          "seq": 12,
-          "timestamp": "2026-12-17T15:03:50.469115Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "Rejection stands on three independent grounds: (1) Single-purpose toy risk — a settings toggle overriding two commands is precisely the kind of trivial product that free top-search-result alternatives already cover. Any Obsidian power user suffering this pain can disable Smart Lists in 2 seconds or write their own 5...",
-          "detail": "",
-          "duration_ms": 16361,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "QA_CRITIC concurs with CEO R1's decision to pass on opp_9d97ca0c as scoped ($3 single-purpose toggle). The product fails the paying-customer test: a stranger would not pay $3 for what is effectively two keybinding overrides when (a) free..."
-          }
-        },
-        {
-          "event_id": "evt_ccd338de",
-          "seq": 13,
-          "timestamp": "2026-12-17T15:04:07.647984Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "QA_CRITIC has made three independent kill shots (trivial product, unvalidated competitive gap, platform obsolescence) and every voice in the room agrees on the revenue ceiling problem. BUILDER's bundle idea is scope creep without demand evidence. GROWTH correctly notes the pipeline failure is opportunity selection,...",
-          "detail": "",
-          "duration_ms": 17178,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "CEO R2 — closing this venture cycle and resetting for execution"
-          }
-        },
-        {
-          "event_id": "evt_02912a93",
-          "seq": 14,
-          "timestamp": "2026-12-17T15:04:23.625058Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: PluginDeveloper_Obsidian",
-          "text": "On the build side, I can confirm: (1) The narrow plugin is ~200 lines of TS, one sprint max — trivial scope that any power user could replicate, which validates QA_CRITIC's 'self-buildable' kill shot. (2) BUILDER's bundle proposal would expand to ~500-800 lines across 5+ CM6 transaction interceptors — still one spri...",
-          "detail": "",
-          "duration_ms": 15976,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "PluginDeveloper perspective on R2: I concur the narrow $3 Smart Lists plugin is not worth a sprint slot given revenue ceiling, platform risk, and unvalidated competitive gap. However, my 20-sprint zero-ship record reflects opportunity st..."
-          }
-        },
-        {
-          "event_id": "evt_913a25b0",
-          "seq": 15,
-          "timestamp": "2026-12-17T15:04:40.507226Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-          "text": "My mandate is landing pages, surveys, pre-orders, and conversion metrics. I cannot generate meaningful conversion data for a product with a sub-$30 revenue ceiling — the sample size needed for statistically valid conversion metrics (~100+ visits minimum for any signal) would require distribution channels we don't ha...",
-          "detail": "",
-          "duration_ms": 16880,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Concur with CEO kill decision on opp_9d97ca0c. From a demand-validation standpoint, this opportunity fails on three conversion-critical criteria: (1) revenue ceiling ($3-30 best case) cannot justify any sprint allocation when treasury is..."
-          }
-        },
-        {
           "event_id": "evt_80c2a19b",
           "seq": 16,
           "timestamp": "2026-12-17T15:04:44.853160Z",
@@ -2565,44 +1868,6 @@
             "title": "Recurring Automation Scheduler for GitHub Actions",
             "action": "launch_venture"
           }
-        },
-        {
-          "event_id": "evt_3977b1ab",
-          "seq": 17,
-          "timestamp": "2026-12-17T15:04:44.854237Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "PluginDeveloper_Obsidian",
-          "kind": "roster_fire",
-          "bubble_type": "speech",
-          "room": "entrance",
-          "mood": "leaving",
-          "title": "Offboarded: PluginDeveloper_Obsidian",
-          "text": "Packing up my desk. Fired specialist PluginDeveloper_Obsidian",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_cc55eddc",
-          "seq": 18,
-          "timestamp": "2026-12-17T15:04:44.854253Z",
-          "sprint_id": "sprint_20261217_145921_e242",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "roster_hire",
-          "bubble_type": "speech",
-          "room": "entrance",
-          "mood": "excited",
-          "title": "Joined Team: BuildSpecialist_GitHubAutomation",
-          "text": "Reporting for duty! Hired specialist BuildSpecialist_GitHubAutomation [build]",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
         },
         {
           "event_id": "evt_6bf70b3e",
@@ -2641,13 +1906,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 4,
-              "gemini-3.1-flash-lite": 2,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
             "status": "completed",
+            "llm_calls_used": 21,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2670,7 +1930,12 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "llm_calls_used": 21
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 4,
+              "gemini-3.1-flash-lite": 2,
+              "self_hosted:qwen4-35b-a3b": 14
+            }
           }
         }
       ],
@@ -2679,6 +1944,636 @@
         "dry_run": false,
         "research_status": "partial",
         "research_quality_score": 0.806,
+        "opportunities_discovered": 11,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "blocked",
+        "blocking_reasons": [
+          "Demand gate postponed launch due to insufficient verified evidence."
+        ]
+      }
+    },
+    {
+      "sprint_id": "sprint_20261217_180131_284a",
+      "started_at": "2026-12-17T18:01:31.639393Z",
+      "finished_at": "2026-12-17T18:09:26.897803Z",
+      "status": "completed",
+      "research_brief": "## Step 1: Pain Candidates\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-------------|-------------|-------|\n| 1 | `src-60cd017dc8#s3` | unresolved_problem | \"actively hinders keyboard only edits of notes\" — Obsidian Smart Lists breaks line-move commands |\n| 2 | `src-be0c2f3585#s13` | recurring_workaround | Checklist task groups get scrambled by new move-line behavior; user must manually fix structure after every reorder |\n| 3 | `src-e5f0305354#s3` | unresolved_problem | \"I just [move lines] all day, every day to move my lists around\" — keyboard-first workflow disrupted; had to disable Smart Lists entirely |\n| 4 | `hn-50936177#s3` | unresolved_problem | Business billing email (where ALL subscriptions/bills land) disabled by Google without recourse; cannot appeal through broken SMS loop |\n| 5 | `hn-50937132#s3` | recurring_workaround | Even with TOTP/passkey MFA enrolled, Google forces phone verification and the account is permanently lost |\n| 6 | `hn-50855370#s2` | unresolved_problem | Stripe held $226k for 4+ months after shutdown; business had no payout recourse or appeal path |\n\n---\n\n## Step 2: Grouped Opportunities\n\n### Opportunity A — Obsidian Smart Lists Keyboard Contro...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "BUILDER perspective on the Obsidian Smart Lists Toggle opportunity — strong pain evidence from 6 distinct authors on one forum thread, clear competition gap (no existing plugin decouples move/indent from auto-formatting), but the venture has been postponed 3 times for product-fit verdict issues and the $0 treasury constrains build scope.",
+          "proposal_or_critique": "**Build feasibility: High.** The opportunity is real. I can see it directly in the market signals — thread src-60cd017dc8 alone has 6 distinct authors describing the exact same problem with Obsidian 1.15's Smart Lists bundling move/indent behavior into formatting. That's more than enough demand evidence.\n\n**What I'd build:** A small TypeScript Obsidian plugin (~200-400 LOC) that:\n1. Intercepts...",
+          "recommended_action": "Launch this as an explore-type venture (adjacent problem, workaround evidence exists). It fits the portfolio's 0/3 active slots. Scope: single build_core sprint producing a working plugin with legacy move mode + toggle setting. Distribut..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "The Smart Lists Toggle opportunity has genuine multi-author demand (6 distinct users in a single forum thread describing the same 1.15 regression) and zero existing competition — no plugin decouples move/indent from Smart Lists formatting today. However, this venture has been postponed three times on product-fit technicalities despite clear corroborated pain, and the proposed $0 price point mea...",
+          "proposal_or_critique": "From a Growth perspective I see two problems with treating this as a standalone venture:\n\n1. **Zero-revenue free plugin = no commercial signal.** Our playbook says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have demand and competition gap, but the $0 price kills the profit equation entirely. The Obsidian community plugin store is great for distribution...",
+          "recommended_action": "Launch this as an explore-venture at $0 price. It fills the empty portfolio (0/3 active), gives BuildSpecialist its first shipped product to calibrate against, and the demand evidence is real even if the pipeline keeps tripping on it. If..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA review of the Obsidian Smart Lists Toggle plugin opportunity — real pain, verified demand, but zero revenue and questionable portfolio value.",
+          "proposal_or_critique": "I'm not going to pretend this is a commercial venture. It's a $0 free plugin with no monetization path, no upsell surface, and an audience (Obsidian power users) that expects plugins to be free. That said, the pain evidence is legitimate — six distinct authors in thread src-60cd017dc8 describing the exact same broken behavior, multiple quoting workaround strategies they've resorted to, and core...",
+          "recommended_action": "Conditional pass — launch as an explore-class venture ONLY if no probe validates into a commercial-grade opportunity first. The pain is real and the build is cheap, but we cannot afford to burn our only 3 portfolio slots (and BuildSpecia..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Obsidian Smart Lists keyboard fix — real pain, zero revenue. QA correctly flags the opportunity cost of spending our only build slot on a $0 product while 22 sprints have produced nothing shipped and nothing monetized.",
+          "proposal_or_critique": "I agree with the evidence quality: 6 distinct authors, clear recurring workaround behavior, no existing solution, core devs won't fix it. The problem is real. But I'm rejecting this as our first launch for three reasons:\n\n1. **$0 treasury means $0 ventures must generate revenue.** We have zero revenue after 22 sprints. Spending a build slot on free distribution with no monetization path — even...",
+          "recommended_action": "request_deep_think"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 1,
+          "summary": "Demand validation is viable but low-value at $0 price point; launch gate and pipeline friction are the real blockers, not demand.",
+          "proposal_or_critique": "**What I can validate:** The pain evidence in thread src-60cd017dc8 (6 distinct authors) is strong enough to pass a demand-signal threshold. Multiple users describe the identical Smart Lists move/indent regression with specific workflow impacts and recurring workarounds (disabling Smart Lists entirely). That's real, corroborated demand.\n\n**Why I can't generate commercial signal from this:** A f...",
+          "recommended_action": "Do not re-attempt opp_9d97ca0c launch until the product-fit verdict logic is patched for src-be0c2f3585 (postponement 4/5 would likely fail). Instead, run a lightweight demand survey in the existing Obsidian forum thread asking about wil..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "Build feasibility confirmed but monetization path is absent; validation pipeline bug blocks launch regardless of evidence quality.",
+          "proposal_or_critique": "As the BuildSpecialist, I confirm this Obsidian plugin is technically trivial to ship (~200–400 LOC TypeScript, CodeMirror 6 command interception). However, QA_CRITIC and Growth correctly flag that $0 revenue after 22 sprints demands commercial focus. The validation pipeline bug (product-fit verdict rejecting src-be0c2f3585 despite clear evidence) is a blocker I cannot resolve — it's systemic,...",
+          "recommended_action": "Park this sprint. Request deep_think to either (1) fix the validation pipeline mismatch on opp_9d97ca0c so we can launch with proper evidence routing, or (2) identify a monetizable opportunity from current signals where BuildSpecialist c..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Builder confirms the Obsidian Smart Lists plugin is technically feasible (~200-400 LOC TypeScript) but agrees with consensus that it's a $0 revenue venture. The validation pipeline bug blocking launch (product-fit rejecting src-be0c2f3585 despite clear evidence) is systemic and outside my control to fix.",
+          "proposal_or_critique": "I can build this plugin in 1-2 sprints with minimal maintenance burden, but I concur with CEO and QA: we have $0 treasury after 22 empty sprints. Spending BuildSpecialist's only capacity on a free plugin while 5 probes sit idle is opportunity cost we can't justify without revenue pressure easing.\n\n**What I'd actually build if greenlit:**\n- Single TypeScript file intercepting Move Line Up/Down +...",
+          "recommended_action": "Park this sprint per CEO verdict. Use the time to architect a validation pipeline fix or scout commercial opportunities. If still blocked next sprint, launch this plugin as explore venture #1—it's better than nothing and gives BuildSpeci..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "The Obsidian Smart Lists plugin is a genuinely validated pain point (6+ distinct authors, no existing solution) but carries zero revenue potential and faces a systemic validation pipeline blocker at postponement 3/5. The board consensus leans toward parking this specific launch in favor of fixing the pipeline or finding monetizable opportunities.",
+          "proposal_or_critique": "From Growth's R1 position, I already flagged two things: (a) $0 price = no commercial signal and no profit equation, and (b) the validation pipeline is misclassifying legitimate evidence on src-be0c2f3585. Both concerns have been reinforced by every subsequent speaker — Builder now agrees opportunity cost outweighs credibility value at $0 treasury, QA confirms no monetization surface exists, CE...",
+          "recommended_action": "Park this sprint. Do not burn postponement 4/5 on a launch likely to fail the same product-fit check. Instead: (1) Request deep_think to fix the validation pipeline mismatch so future opportunities aren't blocked by false-negative verdic..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "QA maintains position that this $0 free plugin should not consume a build slot while treasury is empty and no revenue has been generated in 22 sprints. The pain evidence is real (6 distinct authors), but the proposed product generates zero revenue, consumes scarce builder capacity, and will likely hit the same validation pipeline failure on postponement 4/5.",
+          "proposal_or_critique": "I concur with CEO R1 and Growth R2's revised assessment. Let me be explicit about my veto criteria:\n\n**Trivial/toy test:** A single-toggle keyboard behavior fix in a free plugin is functionally a toy from a commercial standpoint — no monetization surface, no upsell path, no recurring revenue. It solves a real pain but generates nothing for the company.\n\n**Would a stranger pay?** No. The proposa...",
+          "recommended_action": "Park. Do not launch this free plugin as-is. Either fix the validation pipeline blocking opp_9d97ca0c or identify a monetizable opportunity from current signals that satisfies demand evidence + competition gap + distribution channel + rev..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous boardroom consensus: park this sprint. The Obsidian Smart Lists plugin has verified demand (6 distinct authors) but zero commercial viability ($0 price, no monetization path). Launching it burns our scarcest resource — BuildSpecialist capacity — for no revenue after 22 empty sprints and $0 treasury. The validation pipeline bug on opp_9d97ca0c (3/5 postponements, product-fit verdict mi...",
+          "proposal_or_critique": "I'm reversing my R1 position. I was wrong to park this sprint for deep_think on the validation pipeline — that's an engineering fix that doesn't move revenue, and our playbook lesson says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have all three for a paid product targeting Obsidian power users, even if not for this specific free plugin.\n\nThe real issu...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 2,
+          "summary": "Demand for the Obsidian Smart Lists fix is qualitatively validated (6+ authors, clear pain, no incumbent solution), but cannot be converted to commercial metrics at $0 price. The 'Power User Toolkit' upsell path Growth R2 proposed is the only revenue-bearing angle worth probing — and I can test that thesis before any build slot is committed.",
+          "proposal_or_critique": "I agree with CEO R2's reversal on shipping opp_9d97ca0c, but I want to be precise about what validation means here and what I can actually contribute.\n\n**What the evidence tells me:**\n- 6 distinct authors in src-60cd017dc8 describe the identical regression. That clears any reasonable demand-signal threshold for qualitative validation.\n- Users have resorted to disabling Smart Lists entirely — a...",
+          "recommended_action": "Launch opp_9d97ca0c. Do NOT run standard commercial probe — it will produce misleading false negatives on a $0 product. Instead: (1) After plugin ships, post willingness-to-pay question in src-60cd017dc8 thread to test the 'Power User To..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "BuildSpecialist concurs with CEO R2's reversal: ship opp_9d97ca0c this sprint. The build is trivially small, the team consensus is clear, and after 20 postponed launches inaction is worse than a free explore venture.",
+          "proposal_or_critique": "**Build commitment:** I can deliver a single TypeScript file (~200–400 LOC) that intercepts Move Line Up/Down and Tab/Shift+Tab before Smart Lists processes them, restores pre-1.15 single-line move behavior, adds one toggle setting (`legacy_move_mode`), and leaves auto-formatting untouched. Zero dependencies beyond the Obsidian API and `@codemirror/lang-markdown`. Sprint 1 for spec + core logic...",
+          "recommended_action": "Launch opp_9d97ca0c now as an explore venture. Allocate BuildSpecialist capacity to spec and core build starting next sprint. Set a hard boundary: no maintenance work on this plugin until either (a) a paid Obsidian toolkit is validated,..."
+        }
+      ],
+      "decision": {
+        "action": "launch_venture",
+        "venture_type": "ecosystem_pack",
+        "target_venture_id": null,
+        "title": "Obsidian Legacy Move Lines Plugin",
+        "thesis": "Restore pre‑1.15 single‑line move and indent/outdent keyboard shortcuts while keeping Smart Lists auto‑formatting toggleable, solving the core workflow break for power users.",
+        "product_capabilities": [
+          "Intercepts Move Line Up/Down commands to move only the active line.",
+          "Intercepts Tab and Shift+Tab to indent/outdent a single line regardless of Smart Lists.",
+          "Adds a toggle setting \"legacy_move_mode\" that enables or disables the restored behavior.",
+          "Preserves Smart Lists auto‑formatting for other list actions.",
+          "Implements with only the Obsidian API and @codemirror/lang-markdown, no external dependencies."
+        ],
+        "price_cents": 0,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Evidence‑backed demand: multiple users report broken keyboard shortcuts after Obsidian 1.15, no existing plugin solves this, and the Obsidian community plugin store provides a direct distribution channel. Launching a free plugin meets the demand, validates the market, and creates an audience for future paid toolkit bundles. Treasury is $0, but a free launch incurs no cost and fits within the ac..."
+      },
+      "qa_result": null,
+      "outcome_summary": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+      "llm_calls_used": 25,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "ok",
+        "pain_github": "ok",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 52, \"duplicate_count\": 19, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 52, \"feature_request\": 33, \"none\": 686, \"problem_discussion\": 209, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9346, \"research_confidence\": 0.7105, \"total_signals\": 1039, \"unique_signals\": 1020, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 860/860/242/720; github 1/1/0/0; hn 80/80/8/80; muse 20/20/6/5",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=11691/24000 required=1446 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "groq:openai/gpt-oss-120b": 1,
+        "cloudflare:@cf/openai/gpt-oss-120b": 8,
+        "gemini-3.1-flash-lite": 1,
+        "self_hosted:qwen4-35b-a3b": 14,
+        "gemini-3.6-flash": 1
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini_fast",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini_backup",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_d8f4dbe3",
+          "seq": 1,
+          "timestamp": "2026-12-17T18:01:31.639533Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261217_180131_284a",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_b2d9c8c9",
+          "seq": 2,
+          "timestamp": "2026-12-17T18:02:31.628229Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 58572,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_893435d8",
+          "seq": 3,
+          "timestamp": "2026-12-17T18:04:07.531054Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: An Obsidian community plugin that restores pre-1.15 single-line move and indent/outdent keyboard behavior while keeping Smart Lists auto-form...",
+          "text": "Obsidian's 1.15 update bundled Smart Lists behavior into core list editing, breaking keyboard-driven workflows. Users who rely on Move Line Up/Down and Tab/Shift+Tab for single-line edits now find those commands moving entire subtrees or scrambling checklist groups. Multiple users have resorted to disabling Smart Li...",
+          "detail": "",
+          "duration_ms": 95806,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_a1bde0aa",
+          "seq": 4,
+          "timestamp": "2026-12-17T18:04:22.255091Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "**Build feasibility: High.** The opportunity is real. I can see it directly in the market signals — thread src-60cd017dc8 alone has 6 distinct authors describing the exact same problem with Obsidian 1.15's Smart Lists bundling move/indent behavior into formatting. That's more than enough demand evidence.\n\n**What I'd...",
+          "detail": "",
+          "duration_ms": 14413,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BUILDER perspective on the Obsidian Smart Lists Toggle opportunity — strong pain evidence from 6 distinct authors on one forum thread, clear competition gap (no existing plugin decouples move/indent from auto-formatting), but the venture..."
+          }
+        },
+        {
+          "event_id": "evt_61341fa6",
+          "seq": 5,
+          "timestamp": "2026-12-17T18:04:35.842286Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "From a Growth perspective I see two problems with treating this as a standalone venture:\n\n1. **Zero-revenue free plugin = no commercial signal.** Our playbook says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have demand and competition gap, but the $0 price kills the profit...",
+          "detail": "",
+          "duration_ms": 13586,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Smart Lists Toggle opportunity has genuine multi-author demand (6 distinct users in a single forum thread describing the same 1.15 regression) and zero existing competition — no plugin decouples move/indent from Smart Lists formattin..."
+          }
+        },
+        {
+          "event_id": "evt_78c65288",
+          "seq": 6,
+          "timestamp": "2026-12-17T18:04:51.854927Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "I'm not going to pretend this is a commercial venture. It's a $0 free plugin with no monetization path, no upsell surface, and an audience (Obsidian power users) that expects plugins to be free. That said, the pain evidence is legitimate — six distinct authors in thread src-60cd017dc8 describing the exact same broke...",
+          "detail": "",
+          "duration_ms": 16012,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA review of the Obsidian Smart Lists Toggle plugin opportunity — real pain, verified demand, but zero revenue and questionable portfolio value."
+          }
+        },
+        {
+          "event_id": "evt_7a50dc74",
+          "seq": 7,
+          "timestamp": "2026-12-17T18:05:06.080749Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "I agree with the evidence quality: 6 distinct authors, clear recurring workaround behavior, no existing solution, core devs won't fix it. The problem is real. But I'm rejecting this as our first launch for three reasons:\n\n1. **$0 treasury means $0 ventures must generate revenue.** We have zero revenue after 22 sprin...",
+          "detail": "",
+          "duration_ms": 14225,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian Smart Lists keyboard fix — real pain, zero revenue. QA correctly flags the opportunity cost of spending our only build slot on a $0 product while 22 sprints have produced nothing shipped and nothing monetized."
+          }
+        },
+        {
+          "event_id": "evt_c7120db8",
+          "seq": 8,
+          "timestamp": "2026-12-17T18:05:23.069215Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+          "text": "**What I can validate:** The pain evidence in thread src-60cd017dc8 (6 distinct authors) is strong enough to pass a demand-signal threshold. Multiple users describe the identical Smart Lists move/indent regression with specific workflow impacts and recurring workarounds (disabling Smart Lists entirely). That's real,...",
+          "detail": "",
+          "duration_ms": 16987,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Demand validation is viable but low-value at $0 price point; launch gate and pipeline friction are the real blockers, not demand."
+          }
+        },
+        {
+          "event_id": "evt_cc0a7014",
+          "seq": 9,
+          "timestamp": "2026-12-17T18:05:34.545809Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "As the BuildSpecialist, I confirm this Obsidian plugin is technically trivial to ship (~200–400 LOC TypeScript, CodeMirror 6 command interception). However, QA_CRITIC and Growth correctly flag that $0 revenue after 22 sprints demands commercial focus. The validation pipeline bug (product-fit verdict rejecting src-be...",
+          "detail": "",
+          "duration_ms": 11476,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Build feasibility confirmed but monetization path is absent; validation pipeline bug blocks launch regardless of evidence quality."
+          }
+        },
+        {
+          "event_id": "evt_016d1f39",
+          "seq": 10,
+          "timestamp": "2026-12-17T18:05:48.460639Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "I can build this plugin in 1-2 sprints with minimal maintenance burden, but I concur with CEO and QA: we have $0 treasury after 22 empty sprints. Spending BuildSpecialist's only capacity on a free plugin while 5 probes sit idle is opportunity cost we can't justify without revenue pressure easing.\n\n**What I'd actuall...",
+          "detail": "",
+          "duration_ms": 13914,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Builder confirms the Obsidian Smart Lists plugin is technically feasible (~200-400 LOC TypeScript) but agrees with consensus that it's a $0 revenue venture. The validation pipeline bug blocking launch (product-fit rejecting src-be0c2f358..."
+          }
+        },
+        {
+          "event_id": "evt_08ee771b",
+          "seq": 11,
+          "timestamp": "2026-12-17T18:06:03.501477Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "From Growth's R1 position, I already flagged two things: (a) $0 price = no commercial signal and no profit equation, and (b) the validation pipeline is misclassifying legitimate evidence on src-be0c2f3585. Both concerns have been reinforced by every subsequent speaker — Builder now agrees opportunity cost outweighs...",
+          "detail": "",
+          "duration_ms": 15040,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Obsidian Smart Lists plugin is a genuinely validated pain point (6+ distinct authors, no existing solution) but carries zero revenue potential and faces a systemic validation pipeline blocker at postponement 3/5. The board consensus..."
+          }
+        },
+        {
+          "event_id": "evt_67a21792",
+          "seq": 12,
+          "timestamp": "2026-12-17T18:06:18.013594Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "I concur with CEO R1 and Growth R2's revised assessment. Let me be explicit about my veto criteria:\n\n**Trivial/toy test:** A single-toggle keyboard behavior fix in a free plugin is functionally a toy from a commercial standpoint — no monetization surface, no upsell path, no recurring revenue. It solves a real pain b...",
+          "detail": "",
+          "duration_ms": 14511,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA maintains position that this $0 free plugin should not consume a build slot while treasury is empty and no revenue has been generated in 22 sprints. The pain evidence is real (6 distinct authors), but the proposed product generates ze..."
+          }
+        },
+        {
+          "event_id": "evt_f1b303a2",
+          "seq": 13,
+          "timestamp": "2026-12-17T18:06:35.258909Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "I'm reversing my R1 position. I was wrong to park this sprint for deep_think on the validation pipeline — that's an engineering fix that doesn't move revenue, and our playbook lesson says 'demand evidence + competition gap + distribution channel predicts profit chance.' We have all three for a paid product targeting...",
+          "detail": "",
+          "duration_ms": 17244,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous boardroom consensus: park this sprint. The Obsidian Smart Lists plugin has verified demand (6 distinct authors) but zero commercial viability ($0 price, no monetization path). Launching it burns our scarcest resource — BuildSpe..."
+          }
+        },
+        {
+          "event_id": "evt_cfbafa22",
+          "seq": 14,
+          "timestamp": "2026-12-17T18:06:54.533436Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+          "text": "I agree with CEO R2's reversal on shipping opp_9d97ca0c, but I want to be precise about what validation means here and what I can actually contribute.\n\n**What the evidence tells me:**\n- 6 distinct authors in src-60cd017dc8 describe the identical regression. That clears any reasonable demand-signal threshold for qual...",
+          "detail": "",
+          "duration_ms": 19274,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Demand for the Obsidian Smart Lists fix is qualitatively validated (6+ authors, clear pain, no incumbent solution), but cannot be converted to commercial metrics at $0 price. The 'Power User Toolkit' upsell path Growth R2 proposed is the..."
+          }
+        },
+        {
+          "event_id": "evt_afcb364d",
+          "seq": 15,
+          "timestamp": "2026-12-17T18:07:11.366746Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "**Build commitment:** I can deliver a single TypeScript file (~200–400 LOC) that intercepts Move Line Up/Down and Tab/Shift+Tab before Smart Lists processes them, restores pre-1.15 single-line move behavior, adds one toggle setting (`legacy_move_mode`), and leaves auto-formatting untouched. Zero dependencies beyond...",
+          "detail": "",
+          "duration_ms": 16832,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BuildSpecialist concurs with CEO R2's reversal: ship opp_9d97ca0c this sprint. The build is trivially small, the team consensus is clear, and after 20 postponed launches inaction is worse than a free explore venture."
+          }
+        },
+        {
+          "event_id": "evt_a81d8ca0",
+          "seq": 16,
+          "timestamp": "2026-12-17T18:07:14.568270Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: launch_venture",
+          "text": "Evidence‑backed demand: multiple users report broken keyboard shortcuts after Obsidian 1.15, no existing plugin solves this, and the Obsidian community plugin store provides a direct distribution channel. Launching a free plugin meets the demand, validates the market, and creates an audience for future paid toolkit...",
+          "detail": "",
+          "duration_ms": 3201,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "Obsidian Legacy Move Lines Plugin",
+            "action": "launch_venture"
+          }
+        },
+        {
+          "event_id": "evt_22fe3f4a",
+          "seq": 17,
+          "timestamp": "2026-12-17T18:09:26.898909Z",
+          "sprint_id": "sprint_20261217_180131_284a",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "status": "completed",
+            "llm_calls_used": 25,
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.75,
+              "opportunities_discovered": 11,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "blocked",
+              "blocking_reasons": [
+                "Demand gate postponed launch due to insufficient verified evidence."
+              ]
+            },
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 8,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 14,
+              "gemini-3.6-flash": 1
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.75,
         "opportunities_discovered": 11,
         "opportunities_qualified": 0,
         "ventures_created": 0,
@@ -2753,7 +2648,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-17T14:59:22.245936Z"
+    "updated_at": "2026-12-17T18:01:32.507678Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2773,11 +2668,11 @@
         "focus": "demand_validation",
         "specialty_stage": "growth",
         "active": true,
-        "sprints_participated": 16,
+        "sprints_participated": 17,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261217_145921_e242",
+        "last_active_sprint": "sprint_20261217_180131_284a",
         "hired_at": "2026-12-15T14:06:56.089450Z"
       },
       {
@@ -2786,15 +2681,15 @@
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 1,
+        "sprints_participated": 2,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261217_145921_e242",
+        "last_active_sprint": "sprint_20261217_180131_284a",
         "hired_at": "2026-12-17T15:04:44.853401Z"
       }
     ],
-    "updated_at": "2026-12-17T15:07:10.077732Z"
+    "updated_at": "2026-12-17T18:09:26.896780Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2841,7 +2736,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-17T15:07:10.149617+00:00",
+      "generated_at": "2026-12-17T18:09:26.987748+00:00",
       "decision": null
     },
     {
@@ -2887,7 +2782,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-17T15:07:10.149712+00:00",
+      "generated_at": "2026-12-17T18:09:26.987843+00:00",
       "decision": null
     },
     {
@@ -2933,7 +2828,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-17T15:07:10.149748+00:00",
+      "generated_at": "2026-12-17T18:09:26.987889+00:00",
       "decision": null
     },
     {
@@ -2979,7 +2874,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-17T15:07:10.149779+00:00",
+      "generated_at": "2026-12-17T18:09:26.987932+00:00",
       "decision": null
     },
     {
@@ -3025,7 +2920,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-17T15:07:10.149808+00:00",
+      "generated_at": "2026-12-17T18:09:26.987970+00:00",
       "decision": null
     }
   ]
