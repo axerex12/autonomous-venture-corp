@@ -4444,6 +4444,12 @@
         "sprint_id": "sprint_20261217_220203_d239",
         "reason": "product-fit verdict for src-e5f0305354 cites capability 1 for nothing in the verified sentence; portfolio allocation: probing cap reached",
         "infra": true
+      },
+      {
+        "at": "2026-12-18T10:10:46.276555+00:00",
+        "sprint_id": "sprint_20261218_100134_f45e",
+        "reason": "product-fit verdict for src-e5f0305354 cites capability 2 for nothing in the verified sentence; portfolio allocation: probing cap reached",
+        "infra": true
       }
     ],
     "evidence": {
@@ -4466,7 +4472,7 @@
             "evidence_id": "ev-9b31654ed9063082",
             "created_at": "2026-11-06T19:21:33.104000+00:00",
             "retrieved_at": "2026-12-16T12:16:05+00:00",
-            "need_claim_unverified": "User disabled Smart Lists entirely because the new behavior broke their workflow and no fix exists.",
+            "need_claim_unverified": "The user is forced to disable a feature they would otherwise want to use because it disrupts their established, muscle-memory-based workflow.",
             "demand_type_unverified": "recurring_workaround",
             "qualification": {
               "source_id": "src-e5f0305354",
@@ -4475,11 +4481,11 @@
               "affected": "the_author",
               "specificity": "concrete_task_blocked",
               "kind": "own_unresolved_problem",
-              "experience_evidence": "I have regrettably turned smart lists off until this is fixed",
-              "actor": "the author",
-              "task": "use smart lists",
-              "obstacle": "problematic smart lists behavior forces turning the feature off",
-              "desired_outcome": "have the smart lists issue fixed so the feature can be re-enabled"
+              "experience_evidence": "I have regrettably turned smart lists off until this is fixed..",
+              "actor": "I",
+              "task": "use smart lists to move list items",
+              "obstacle": "smart lists broken",
+              "desired_outcome": "smart lists fixed"
             }
           },
           {
@@ -4513,7 +4519,8 @@
               "task": "move a checklist line down into a lower group using Move line down",
               "obstacle": "the command pulls a lower line up into the upper group and misplaces the blank line boundary",
               "desired_outcome": "move the line down while keeping the blank line boundary intact between task groups"
-            }
+            },
+            "banked": true
           },
           {
             "source_id": "src-f463c84a53",
@@ -4546,7 +4553,8 @@
               "task": "edit Markdown files in Obsidian",
               "obstacle": "new behavior introduced by Smart Lists causes frustration",
               "desired_outcome": "edit Markdown files without Smart Lists interfering"
-            }
+            },
+            "banked": true
           }
         ],
         "competitors": []
@@ -4554,45 +4562,79 @@
       "unverified": {
         "pain_quotes": [
           {
-            "source_id": "src-0b1f8e9318",
-            "sentence_id": "src-0b1f8e9318#s3",
-            "quote": "Now with Obsidian 1.15.0, with \"Smart Lists\" enabled, it affects all children of this list.",
+            "source_id": "src-60cd017dc8",
+            "sentence_id": "src-60cd017dc8#s3",
+            "quote": "The new line movement logic added to lists in the latest release *actively hinders* keyboard only edits of notes.",
             "field": "summary",
-            "start": 161,
-            "end": 252,
-            "url": "https://forum.obsidian.md/t/121647/13",
+            "start": 227,
+            "end": 340,
+            "url": "https://forum.obsidian.md/t/121647/1",
+            "title": "Separate commands for moving/indenting a single list item vs. all of it's children (or add toggle to change the behavior)",
+            "author": "jjspace",
+            "domain": "forum.obsidian.md",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "muse",
+            "evidence_id": "ev-c6ddb59bb9c414d2",
+            "created_at": "2026-11-05T16:28:48.479000+00:00",
+            "retrieved_at": "2026-12-16T12:16:05+00:00",
+            "need_claim_unverified": "The user identifies that the new native behavior actively hinders their ability to perform keyboard-only edits on notes.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-60cd017dc8",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "people_or_users_in_general",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "The new line movement logic added to lists in the latest release *actively hinders* keyboard only edits of notes.",
+              "actor": "users",
+              "task": "edit notes using only the keyboard",
+              "obstacle": "new line movement logic hinders keyboard-only editing",
+              "desired_outcome": "be able to edit notes with keyboard only without hindrance"
+            },
+            "reason": "source qualification: does not say its author has the problem (people_or_users_in_general)"
+          },
+          {
+            "source_id": "src-be0c2f3585",
+            "sentence_id": "src-be0c2f3585#s13",
+            "quote": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
+            "field": "summary",
+            "start": 311,
+            "end": 535,
+            "url": "https://forum.obsidian.md/t/121647/10",
             "title": "",
-            "author": "RyzenFromFire",
+            "author": "gleam",
             "domain": "forum.obsidian.md",
             "source": "pain_search",
             "synthetic": false,
             "origin": "avc_researcher",
-            "evidence_id": "ev-d6a4993a475d1b1b",
-            "created_at": "2026-11-09T17:09:07.840000+00:00",
-            "retrieved_at": "2026-12-17T22:02:35.984033+00:00",
-            "need_claim_unverified": "Indent command now cascades to all children; user wants a separate toggle but none exists.",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
+            "created_at": "2026-11-04T17:27:43.721000+00:00",
+            "retrieved_at": "2026-12-18T10:02:13.518206+00:00",
+            "need_claim_unverified": "The user provides a technical example of how the new behavior causes data corruption in checklist grouping, necessitating a fix for independent move control.",
             "demand_type_unverified": "unresolved_problem",
             "qualification": {
-              "source_id": "src-0b1f8e9318",
+              "source_id": "src-be0c2f3585",
               "built_or_offers_evidence": "",
-              "solved_evidence": "",
-              "affected": "a_company_product_or_industry",
-              "specificity": "general_criticism",
-              "kind": "general_opinion",
-              "experience_evidence": "",
-              "actor": "Obsidian users",
-              "task": "indenting or unindenting a list item",
-              "obstacle": "Smart Lists mode automatically affects all child items under the list item",
-              "desired_outcome": "indent or unindent only the targeted line without affecting child items"
+              "solved_evidence": "Turning off Smart Lists fixes the move",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
+              "actor": "the author",
+              "task": "move the checklist item \"Work\" down to the lower group using the Move line down command",
+              "obstacle": "the command pulls the next item up and misplaces the blank line, breaking group boundaries",
+              "desired_outcome": "the item should move down while keeping the blank line as a separator, preserving the intended group layout"
             },
-            "reason": "source qualification: does not say its author has the problem (a_company_product_or_industry)"
+            "reason": "source qualification: comes from a post that says the problem is solved"
           }
         ],
         "competitors": [
           {
             "name": "Obsidian Sync",
             "url": "https://obsidian.md/sync",
-            "claimed_price": "$4/mo",
+            "claimed_price": "$4 - $5 per month",
             "status": "buyer_mismatch",
             "detail": "page buyer signals ['team', 'enterprise', 'company', 'developers'] do not match claimed buyer segment 'Obsidian power users'; paid plan buyer unproven",
             "price_evidence": [
@@ -4601,15 +4643,15 @@
               "$8",
               "$10"
             ],
-            "checked_at": "2026-12-17T22:11:57.079835Z",
+            "checked_at": "2026-12-18T10:10:19.838142Z",
             "relation": "adjacent",
             "same_job_evidence": [
               "sync"
             ],
             "job_terms": [
               "sync",
-              "encrypted",
-              "cross-device"
+              "backup",
+              "official"
             ],
             "buyer_segment": "Obsidian power users",
             "buyer_signals": [
@@ -4622,34 +4664,13 @@
               "\u00a9 2026"
             ],
             "latest_page_year": 2026
-          },
-          {
-            "name": "Templater (Patrick Marszczak)",
-            "url": "",
-            "claimed_price": "donation-based",
-            "status": "invalid_url",
-            "detail": "not an https URL",
-            "price_evidence": [],
-            "checked_at": "2026-12-17T22:11:57.079861Z",
-            "relation": "free_substitute",
-            "same_job_evidence": [],
-            "job_terms": [
-              "template",
-              "automation",
-              "scripting"
-            ],
-            "buyer_segment": "Obsidian power users",
-            "buyer_signals": [],
-            "recency_signals": [],
-            "latest_page_year": null
           }
         ]
       },
       "assumptions": {
-        "differentiator": "No existing plugin decouples Smart Lists sub-behaviors into individual toggles or restores pre-1.15 Move Line semantics while keeping other Smart List features (auto-continuation, numbering) active. Users must currently choose all-or-nothing; this plugin gives granular control.",
+        "differentiator": "Unlike native Obsidian updates which prioritize 'Smart Lists' as a monolithic behavior, our plugin provides granular toggles to restore legacy line-move logic. It satisfies power users who want the auto-bullet feature but require precision in their keyboard-driven editing, solving the 'all-or-nothing' trade-off that currently forces them to disable productivity features.",
         "claimed_competitor_prices": {
-          "Obsidian Sync": "$4/mo",
-          "Templater (Patrick Marszczak)": "donation-based"
+          "Obsidian Sync": "$4 - $5 per month"
         }
       },
       "commercial": {
@@ -4670,9 +4691,9 @@
         "willingness_to_pay_established": false,
         "note": "corroboration is not willingness to pay; levels from explicit quote words only",
         "source_quality": {
-          "mean_overall_quality_score": 0.6933,
+          "mean_overall_quality_score": 0.691,
           "min_source_reliability": 0.95,
-          "assessed_quotes": 4
+          "assessed_quotes": 5
         }
       },
       "problem_match": {
@@ -4710,39 +4731,39 @@
             "authors": [
               {
                 "sentence_id": "src-e5f0305354#s4",
-                "evidence": "turned smart lists off until this is fixed..",
-                "actor": "markdown list editor",
-                "task": "move lines of lists in markdown notes using keyboard shortcuts",
-                "desired_outcome": "move lines predictably without smart lists altering standard line movement behavior",
-                "obstacle": "smart lists feature modifies standard line movement behavior",
-                "manifestation": "author disabled smart lists entirely and must manually type list dashes"
+                "evidence": "turned smart lists off until this is fixed",
+                "actor": "the user",
+                "task": "move multiple lines (or lists) in the editor",
+                "desired_outcome": "have the smart\u2011lists behavior fixed so it can stay enabled",
+                "obstacle": "the new Smart Lists behavior is infuriatingly obtuse",
+                "manifestation": "the user disabled Smart Lists"
               },
               {
                 "sentence_id": "src-be0c2f3585#s13",
-                "evidence": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
-                "actor": "Obsidian checklist user",
-                "task": "move a checklist line down past a blank line using the Move line down command",
-                "desired_outcome": "move lines down while retaining original blank line separation and list continuation",
-                "obstacle": "smart lists feature alters how Move line down behaves across list groups",
-                "manifestation": "improperly shifts items from lower list groups into upper list groups"
+                "evidence": "it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place",
+                "actor": "the user",
+                "task": "move a checklist item into the lower group using the Move line down command",
+                "desired_outcome": "the line moves correctly while the blank line stays between groups",
+                "obstacle": "Smart Lists causes lines to shift incorrectly when moving items",
+                "manifestation": "the item moves wrong and the blank line is misplaced"
               },
               {
                 "sentence_id": "src-f463c84a53#s1",
-                "evidence": "This new behavior introduced by **Smart Lists** has been causing me so much frustration when editing Markdown files in Obsidian.",
-                "actor": "Obsidian note editor",
-                "task": "move single lines up or down while editing markdown notes",
-                "desired_outcome": "move lines up and down using the original editor behavior without smart lists interfering",
-                "obstacle": "smart lists feature introduced new unwanted behavior for move line commands",
-                "manifestation": "frustration and fighting with the editor when moving single lines"
+                "evidence": "causing me so much frustration when editing Markdown files in Obsidian",
+                "actor": "the user",
+                "task": "edit Markdown files in Obsidian",
+                "desired_outcome": "be able to edit notes without fighting the editor over moving a single line (restore original move\u2011line behavior)",
+                "obstacle": "the new Smart Lists behavior interferes with line movement",
+                "manifestation": "the user feels frustration while editing"
               }
             ],
-            "manifestation_differences": "Author 1 disabled Smart Lists completely and manually types dashes; Author 2 experiences misplaced blank lines and displaced items when moving checklist lines down; Author 3 experiences general editor friction when moving single lines.",
-            "differences_explanation": "These manifestation differences do not change the underlying need; all three authors are trying to use line movement commands in Obsidian without Smart Lists modifying standard Move Line Up/Down behavior.",
+            "manifestation_differences": "One author disabled Smart Lists, another sees lines and blank lines moving incorrectly, and the third reports general frustration; all stem from the same Smart Lists change but appear as different symptoms.",
+            "differences_explanation": "The different manifestations do not change the core need: each author wants to move lines correctly while keeping Smart Lists enabled. The underlying obstacle is the same, so the differences are only in how it shows up for each user.",
             "same_task": "yes",
             "same_desired_outcome": "yes",
             "same_obstacle": "yes",
             "relation": "same_specific_need",
-            "shared_problem": "Move lines up or down in Obsidian using standard line movement without Smart Lists altering the move line behavior.",
+            "shared_problem": "move lines correctly in Obsidian without disabling Smart Lists",
             "authors_with_shared_need": [
               "src-e5f0305354#s4",
               "src-be0c2f3585#s13",
@@ -4753,39 +4774,39 @@
             "authors": [
               {
                 "sentence_id": "src-f463c84a53#s1",
-                "evidence": "This new behavior introduced by **Smart Lists** has been causing me so much frustration when editing Markdown files in Obsidian.",
-                "actor": "Obsidian note editor",
-                "task": "Move lines up or down while editing Markdown files in Obsidian.",
-                "desired_outcome": "Move lines without the Smart Lists feature altering standard line moving behavior.",
-                "obstacle": "The Smart Lists feature changes the default behavior of the Move Line Up/Down commands.",
-                "manifestation": "Causes frustration whenever the editor alters line movements instead of performing basic line moves."
+                "evidence": "new behavior introduced by Smart Lists",
+                "actor": "author",
+                "task": "edit Markdown files (notes) in Obsidian",
+                "desired_outcome": "edit notes without having to fight the editor over basic actions like moving a single line",
+                "obstacle": "new Smart Lists behavior that changes line\u2011moving handling",
+                "manifestation": "causing frustration when trying to edit and move lines"
               },
               {
                 "sentence_id": "src-be0c2f3585#s13",
-                "evidence": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
-                "actor": "Obsidian user managing list groups",
-                "task": "Move a list item down past a blank line into another group using the Move line down command.",
-                "desired_outcome": "Move the item down while keeping blank lines and list items in expected positions without smart list adjustments.",
-                "obstacle": "Smart Lists intercepts the Move line down command around list groups.",
-                "manifestation": "Pulls an item from the lower group into the upper group and leaves the blank line out of place."
+                "evidence": "it pulls Study 1. pom up into the upper group",
+                "actor": "author",
+                "task": "move a checklist item to a lower group using the Move line down command",
+                "desired_outcome": "move the line while keeping the blank line between groups unchanged",
+                "obstacle": "Smart Lists feature that reorders lines and misplaces the separating blank line",
+                "manifestation": "the moved item pulls the next item up and leaves the blank line in the wrong place"
               },
               {
                 "sentence_id": "src-e5f0305354#s4",
-                "evidence": "I have regrettably turned smart lists off until this is fixed..",
-                "actor": "Obsidian user reorganizing lists",
-                "task": "Move single or multiple list lines up and down using keyboard shortcuts.",
-                "desired_outcome": "Move list lines up/down standardly like in traditional code editors while keeping smart list continuation features.",
-                "obstacle": "Smart Lists alters line movement logic when enabled.",
-                "manifestation": "Forced to disable Smart Lists completely to restore expected line movement behavior, losing automatic list item creation on Enter."
+                "evidence": "turned smart lists off until this is fixed",
+                "actor": "author",
+                "task": "use Smart Lists (e.g., checklist continuation) while being able to move lines correctly",
+                "desired_outcome": "have Smart Lists work correctly so it can stay enabled",
+                "obstacle": "problematic Smart Lists behavior that breaks normal line\u2011moving",
+                "manifestation": "the author disabled Smart Lists as a workaround and expressed frustration"
               }
             ],
-            "manifestation_differences": "Author 1 experiences general editing frustration; Author 2 observes specific unwanted list item swapping across blank lines when moving a line down; Author 3 was forced to disable Smart Lists entirely to preserve expected keyboard line moving behavior.",
-            "differences_explanation": "These differences are specific manifestations of the same core problem: Smart Lists modifies the default behavior of line movement commands in Obsidian.",
+            "manifestation_differences": "One author reports general frustration, another describes a concrete mis\u2011placement of a blank line when moving a list item, and the third has disabled the feature entirely as a workaround.",
+            "differences_explanation": "The differences are only in how the Smart Lists bug shows up (general annoyance, specific line\u2011reordering error, or turning the feature off). They do not change the underlying task of editing/moving list lines nor the desired result of correct movement.",
             "same_task": "yes",
             "same_desired_outcome": "yes",
             "same_obstacle": "yes",
             "relation": "same_specific_need",
-            "shared_problem": "Move lines up and down in Obsidian without Smart Lists altering standard line movement behavior.",
+            "shared_problem": "move list lines correctly in Obsidian while keeping Smart Lists enabled",
             "authors_with_shared_need": [
               "src-f463c84a53#s1",
               "src-be0c2f3585#s13",
@@ -4797,84 +4818,74 @@
       "competitor_check": {
         "required": false,
         "verified": false,
-        "note": "no competitor's paid offering could be verified (Obsidian Sync: buyer_mismatch, Templater (Patrick Marszczak): invalid_url); advisory only, not required"
+        "note": "no competitor's paid offering could be verified (Obsidian Sync: buyer_mismatch); advisory only, not required"
       },
       "product_fit": {
         "capabilities": [
-          "intercepts Move Line Up/Down and Tab/Shift+Tab keyboard commands within Obsidian list contexts",
-          "restores single-line move semantics by default without cascading changes to child items",
-          "provides independent toggle settings to enable or disable child-tracking line moves and indent cascading",
-          "automatically disables itself when Obsidian detects native granular toggle settings in future releases"
+          "Moves a list line up without moving its child items",
+          "Moves a list line down without moving its child items",
+          "Indents a list item without indenting its children",
+          "Unindents a list item without unindenting its children",
+          "Toggle to enable/disable legacy line\u2011move behavior",
+          "Toggle to enable/disable legacy indent behavior"
         ],
         "capabilities_status": "proposed, not verified in the built product",
         "verdicts": [
           {
             "source_id": "src-e5f0305354",
-            "sentence_evidence": "turned smart lists off until this is fixed",
-            "author_problem": "The author had to turn off smart lists entirely because of new, undesirable list editing behavior and a lack of granular controls.",
+            "sentence_evidence": "I have regrettably turned smart lists off until this is fixed..",
+            "author_problem": "Smart lists cause unwanted collective line movement, forcing the user to disable the feature.",
             "verdict": "directly_solves",
             "citations": [
               {
                 "number": 1,
-                "how_it_solves": "It intercepts the keyboard shortcut commands in Obsidian list contexts where the unwanted smart list behavior occurs."
+                "how_it_solves": "Moves a list line up without moving its child items, preventing the unwanted collective movement that caused the user to disable smart lists."
               },
               {
                 "number": 2,
-                "how_it_solves": "It fixes the issue by restoring default single-line move behavior without unwanted cascading changes to child items."
-              },
-              {
-                "number": 3,
-                "how_it_solves": "It provides independent toggle controls for smart list sub-features, allowing the user to turn smart lists back on without the problematic behavior."
+                "how_it_solves": "Moves a list line down without moving its child items, similarly avoiding the problematic behavior."
               }
             ],
-            "explanation": "The plugin directly solves the problem by intercepting list movement shortcuts, restoring predictable single-line editing semantics, and providing independent toggles for smart list features so the user does not need to keep smart lists disabled."
+            "explanation": "The plugin restores independent line movement, eliminating the need to turn off smart lists."
           },
           {
             "source_id": "src-be0c2f3585",
             "sentence_evidence": "it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place",
-            "author_problem": "Using the Move line down command on a list item incorrectly pulls up the item below it and leaves the blank line in the wrong location.",
+            "author_problem": "Moving a list line down incorrectly pulls the next item up and misplaces the blank line separating groups",
             "verdict": "directly_solves",
             "citations": [
               {
-                "number": 1,
-                "how_it_solves": "It intercepts the Move line down command when used within Obsidian list contexts."
-              },
-              {
                 "number": 2,
-                "how_it_solves": "It restores single-line move semantics by default so moving `- [ ] Work` down moves only that line without pulling `Study 1. pom` into the upper group or misplacing the blank line."
+                "how_it_solves": "Moves a list line down without moving its child items, preventing the next item from being pulled up and keeping the blank line in place"
               }
             ],
-            "explanation": "By intercepting line move commands in list contexts and enforcing single-line move semantics, the product prevents moving a list item from incorrectly pulling up lower items and misplacing blank lines."
+            "explanation": "Capability 2 directly fixes the incorrect move behavior described."
           },
           {
             "source_id": "src-f463c84a53",
-            "sentence_evidence": "This new behavior introduced by **Smart Lists** has been causing me so much frustration",
-            "author_problem": "The author experiences frustration caused by the new behavior introduced by Smart Lists when editing Markdown files in Obsidian.",
+            "sentence_evidence": "This new behavior introduced by Smart Lists has been causing me so much frustration when editing Markdown files in Obsidian.",
+            "author_problem": "The new Smart Lists behavior causes frustration when editing Markdown files, especially when trying to move a single line.",
             "verdict": "directly_solves",
             "citations": [
               {
-                "number": 1,
-                "how_it_solves": "It intercepts list keyboard commands in Obsidian to allow overriding the new Smart Lists behavior."
-              },
-              {
-                "number": 2,
-                "how_it_solves": "It restores single-line move semantics without cascading changes to child items, eliminating the new Smart Lists behavior causing frustration."
+                "number": 5,
+                "how_it_solves": "It restores the original Move Line Up/Down behavior, removing the frustrating new Smart Lists behavior."
               }
             ],
-            "explanation": "By intercepting keyboard shortcuts in Obsidian list contexts and restoring single-line move semantics, the product removes the Smart Lists behavior causing the author's frustration."
+            "explanation": "Enabling the legacy line\u2011move toggle directly eliminates the frustrating behavior described."
           }
         ]
       },
       "source_quality": {
         "gate_passed": false,
-        "assessed_quotes": 4,
-        "mean_overall_quality_score": 0.6933,
+        "assessed_quotes": 5,
+        "mean_overall_quality_score": 0.691,
         "min_source_reliability": 0.95,
         "per_quote": [
           {
             "source_id": "src-e5f0305354",
             "evidence_id": "ev-9b31654ed9063082",
-            "overall_quality_score": 0.693,
+            "overall_quality_score": 0.6923,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -4883,7 +4894,7 @@
           {
             "source_id": "src-be0c2f3585",
             "evidence_id": "ev-0f2bd6dc4e23c833",
-            "overall_quality_score": 0.6903,
+            "overall_quality_score": 0.6897,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -4892,16 +4903,25 @@
           {
             "source_id": "src-f463c84a53",
             "evidence_id": "ev-1f61ac5359625ee2",
-            "overall_quality_score": 0.693,
+            "overall_quality_score": 0.6924,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
             "gate_outcome": "gate_passed"
           },
           {
-            "source_id": "src-0b1f8e9318",
-            "evidence_id": "ev-d6a4993a475d1b1b",
-            "overall_quality_score": 0.6971,
+            "source_id": "src-60cd017dc8",
+            "evidence_id": "ev-c6ddb59bb9c414d2",
+            "overall_quality_score": 0.6909,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": "gate_rejected"
+          },
+          {
+            "source_id": "src-be0c2f3585",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
+            "overall_quality_score": 0.6897,
             "source_reliability": 0.95,
             "intent_tier": "problem_discussion",
             "has_provenance": true,
@@ -4930,7 +4950,13 @@
           {
             "source": "pain_search",
             "domain": "forum.obsidian.md",
-            "evidence_id": "ev-d6a4993a475d1b1b",
+            "evidence_id": "ev-c6ddb59bb9c414d2",
+            "outcome": "gate_rejected"
+          },
+          {
+            "source": "pain_search",
+            "domain": "forum.obsidian.md",
+            "evidence_id": "ev-0f2bd6dc4e23c833",
             "outcome": "gate_rejected"
           }
         ],
@@ -5055,6 +5081,6 @@
     "venture_id": null,
     "outcome": "",
     "created_at": "2026-12-17T22:13:12.371348Z",
-    "updated_at": "2026-12-17T22:13:12.371640Z"
+    "updated_at": "2026-12-18T10:10:46.276925Z"
   }
 ]
