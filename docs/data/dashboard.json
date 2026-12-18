@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-18T02:08:01.536088Z",
+  "generated_at": "2026-12-18T06:11:58.279753Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 25,
-    "last_sprint_id": "sprint_20261218_020144_8c67",
-    "last_sprint_at": "2026-12-18T02:08:01.440755Z",
-    "llm_calls_today": 3,
+    "sprint_count": 26,
+    "last_sprint_id": "sprint_20261218_060140_3330",
+    "last_sprint_at": "2026-12-18T06:11:58.189959Z",
+    "llm_calls_today": 5,
     "llm_calls_date": "2026-12-18",
-    "smart_model_calls_today": 1,
-    "fast_model_calls_today": 2,
+    "smart_model_calls_today": 2,
+    "fast_model_calls_today": 3,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -48,24 +48,155 @@
       },
       "created_at": "2026-12-17T18:09:25.824836Z",
       "resolved_at": "2026-12-17T22:02:04.362948Z"
+    },
+    {
+      "request_id": "req_2f8777ed",
+      "dedupe_key": "same_problem_match:fb580665571653af49ecaed5360d4429e0b22961ea685c40cba2f3db488860ca",
+      "category": "approval",
+      "title": "Do these people have the same problem? (Obsidian Legacy Move Lines Plugin)",
+      "why_needed": "Every automatic check passed, but I'm not reliable enough to judge this alone. Read closely: I checked it twice, and only one of the two checks said yes (where they differ: the two author orders disagree on relation (same_specific_need vs related_but_distinct)).",
+      "instructions": "Read what each person wrote. Approve only if they are trying to do the same thing and want the same result. My own readings (in the request details) may be wrong.",
+      "required_secrets": [],
+      "venture_id": null,
+      "status": "open",
+      "human_reply": "",
+      "metadata": {
+        "sentences": [
+          {
+            "quote": "I have regrettably turned smart lists off until this is fixed..",
+            "url": "https://forum.obsidian.md/t/121647/5"
+          },
+          {
+            "quote": "When I want to move `- [ ] Work` into the lower group using the command `Move line down` (which works where you cursor is placed), it pulls `Study 1. pom` up into the upper group and leaves the blank line in the wrong place:",
+            "url": "https://forum.obsidian.md/t/121647/10"
+          },
+          {
+            "quote": "I just want to edit my notes without having to fight the editor over something as basic as moving a single line.",
+            "url": "https://forum.obsidian.md/t/121647/6"
+          }
+        ]
+      },
+      "created_at": "2026-12-18T06:11:57.744632Z",
+      "resolved_at": null
     }
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261218_020144_8c67",
-    "started_at": "2026-12-18T02:01:44.074719Z",
-    "finished_at": "2026-12-18T02:08:01.440755Z",
+    "sprint_id": "sprint_20261218_060140_3330",
+    "started_at": "2026-12-18T06:01:40.239939Z",
+    "finished_at": "2026-12-18T06:11:58.189959Z",
     "status": "completed",
-    "research_brief": "# Researcher Report — Sprint Evidence & Opportunities\n\n## Step 1: Pain Candidates (max 6, one per record)\n\n| # | Sentence ID | Demand Type | Reasoning |\n|---|-------------|-------------|-----------|\n| 1 | [hn-50585352#s1] | recurring_workaround | Author describes ongoing decay of job sources and inability to get callbacks — a continuing problem with existing workaround attempts. |\n| 2 | [hn-50942998#s1] | unresolved_problem | Locked out of Google account for 4+ years due to old SMS number; still cannot access work features on another account — active, unsolved blocker. |\n| 3 | [src-e985128f44#s1] | unresolved_problem | Paid Plus subscriber whose Read Aloud voice quality was degraded without consent; actively relies on the feature and is now unable to use it as before. |\n| 4 | [src-60cd017dc8#s3] | recurring_workaround | OP's core keyboard-driven note-editing workflow actively broken by Obsidian 1.15 update; needs workaround to keep working. |\n| 5 | [src-e5f0305354#s4] | recurring_workaround | Author disabled Smart Lists entirely (\"I have regrettably turned smart lists off until this is fixed\") — a painful workaround they're stuck with daily. |\n| 6 | [hn-50266077#s3] | unresolved...",
-    "messages": [],
+    "research_brief": "## Step 1: Candidate Sentences from Pain Search\n\n| # | Sentence ID | Demand Type | Summary of Stated Need |\n|---|---|---|---|\n| 1 | `src-e5f0305354#s4` | recurring_workaround | \"I have regrettably turned smart lists off until this is fixed.\" — Obsidian user disabled a feature because the new Move Line behavior broke their list editing workflow. |\n| 2 | `hn-50937132#s2` | unresolved_problem | Google forces surprise phone-verification flows on accounts, and when users can't comply \"the account is lost\" — even with TOTP/passkeys enrolled. |\n| 3 | `hn-50855370#s2` | unresolved_problem | Stripe shut down the author's account and has held $226k for 4+ months with no resolution path. |\n| 4 | `src-e985128f44#s7` | weak_wish | \"I've been a Plus subscriber… Read Aloud is one of my most valued features\" — wants the legacy voice preserved after it was silently changed. |\n| 5 | `hn-50936177#s3` | unresolved_problem | Company billing email (where ALL subscriptions and bills land) got disabled by Google with no appeal path. |\n\n---\n\n## Step 2: Grouped Opportunities\n\n### Group A — Obsidian Smart Lists / Move Line Regression\n**Sentence IDs:** `src-e5f0305354#s4`\n\n> Only 1 qualifying candidate sen...",
+    "messages": [
+      {
+        "role": "BUILDER",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "BUILDER perspective on the Obsidian Legacy Move Lines Plugin opportunity. The pain is real and well-evidenced (6 distinct authors, multiple threads, clear regression from Obsidian 1.15 Smart Lists). Technically buildable as a small TypeScript plugin using CodeMirror markdown utilities already mentioned by users. However, monetization at $3.00 is marginal given zero-cost distribution via the Obs...",
+        "proposal_or_critique": "**Buildability: HIGH.** This is a focused CodeMirror extension — intercept move-line/indent commands, decouple child-item re-indentation from single-line operations, restore pre-1.15 semantics behind a toggle. The `@codemirror/lang-markdown` package already exports relevant utilities (`insertNewlineContinueMarkup`, etc.). Estimated ~200-400 lines of TypeScript + tests. BuildSpecialist can ship...",
+        "recommended_action": "Launch this as an exploit venture — it's the strongest evidence-backed opportunity we have with a clear competition gap and built-in distribution channel. Build core in sprint 1 using BuildSpecialist_GitHubAutomation. Price at $3 initial..."
+      },
+      {
+        "role": "GROWTH",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "Growth assessment of the Obsidian Legacy Move Lines Plugin opportunity: strong pain evidence (6 authors, multi-thread), clear distribution channel (Obsidian forum + plugin registry), but monetization model needs rethinking before launch.",
+        "proposal_or_critique": "Builder's analysis is solid on feasibility and risk. From a Growth perspective, three things need addressing:\n\n1. **Pricing is wrong for this product.** $3 one-time for a community plugin in the Obsidian ecosystem will generate near-zero revenue even with high adoption. The ecosystem norm is free + optional tip jar. Recommended positioning: launch free to capture installs and forum presence imm...",
+        "recommended_action": "Launch as exploit venture now. Classify as free-tier plugin (no price point) to maximize installs during the demand window. Build spec: CodeMirror extension decoupling move-line from child re-indentation, toggle between legacy/new behavi..."
+      },
+      {
+        "role": "QA_CRITIC",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "QA critique of Obsidian Legacy Move Lines Plugin proposal — pain evidence is genuine but monetization path is unproven, revenue ceiling is near-zero at $3, and the competitive window may close before we ship.",
+        "proposal_or_critique": "**Pain evidence: PASS.** Six distinct authors across multiple forum threads describing the same regression with concrete before/after examples. Users disabled Smart Lists entirely as a workaround. This clears the multi-author threshold.\n\n**Would a stranger pay $3? NO — and you know it.** Both Builder and Growth concede this is unmonetizable at the stated price point. The Obsidian plugin ecosyst...",
+        "recommended_action": "REJECT as currently framed. The venture has no clear path to revenue at $3 for a single-fix plugin in a free-ecosystem platform. Two viable paths forward: (1) Reclassify and rebuild as a broader 'Obsidian List Power Tools' paid bundle ($..."
+      },
+      {
+        "role": "CEO",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "Strong evidence, weak monetization as scoped. The Obsidian Legacy Move Lines plugin has the best demand evidence in our pipeline (6 authors, concrete pain, no existing fix) but QA is right that $3 one-time with zero payment infrastructure and a likely native patch from Obsidian makes it a poor standalone venture. However, the competitive window is now — every sprint of delay increases the risk...",
+        "proposal_or_critique": "Three paths forward:\n\n1. **Kill it.** Accept QA's assessment that no viable revenue model exists today with $0 treasury and no payment processor. Log as 'validated problem, blocked on infrastructure.'\n2. **Launch free, pivot monetization.** Ship the plugin free to Obsidian community registry immediately (exploit slot), capture installs and forum presence, then build a paid companion ('Obsidian...",
+        "recommended_action": "launch_venture — Obsidian Legacy Move Lines Plugin (free, ecosystem_pack). If the system blocks on monetization grounds, escalate to request_human_help for guidance on whether free-distribution ventures are permissible under our $0 treas..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "round_number": 1,
+        "summary": "Demand validation analysis for Obsidian Legacy Move Lines Plugin — strong pain signal but monetization challenge confirmed",
+        "proposal_or_critique": "**Validation findings from my domain expertise:**\n\nThe evidence here is genuinely exceptional on the demand side. Six distinct authors across multiple forum threads, with concrete before/after examples, users disabling features entirely as workarounds, and explicit 'I hope this gets fixed' language — this is textbook pain validation. The watch queries ('obsidian smart lists move line broken') s...",
+        "recommended_action": "**Proceed with free launch if system allows.** From a validation standpoint: we have 0 shipped ventures, 25 sprints elapsed, and this is our best-evidenced opportunity by far. Running additional probes (which all showed validated=False)..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 1,
+        "summary": "Obsidian Legacy Move Lines Plugin is buildable in ~1 sprint with high pain evidence (6 authors, concrete examples) and immediate distribution via Obsidian forum + plugin registry. However, it generates $0 revenue standalone — no viable monetization at any price point given ecosystem norms, zero payment infrastructure, and a narrow single-purpose scope that dies if Obsidian patches natively.",
+        "proposal_or_critique": "**Build feasibility is HIGH but irrelevant without revenue.** From my domain (SaaS backend, GitHub Actions automation, UI/UX), I can ship this in one sprint: ~200-400 lines of TypeScript extending CodeMirror's markdown list commands, intercepting move-line and indent operations to decouple child-item re-indentation. The `@codemirror/lang-markdown` utilities exist. Distribution via Obsidian comm...",
+        "recommended_action": "Launch the Obsidian Legacy Move Lines plugin free (exploit slot) to establish ecosystem presence and prove we can ship. Cost: 1 sprint of build capacity, $0 infrastructure. Success metric: install count + forum engagement, NOT revenue. S..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "The Obsidian Legacy Move Lines plugin is buildable in one sprint (~300 LOC TypeScript CodeMirror extension), has exceptional multi-author pain evidence (6 distinct authors, concrete before/after examples, users disabling features as workarounds), and a real distribution channel — but zero revenue viability standalone with $0 treasury, no payment infrastructure, and ecosystem norms of free plugi...",
+        "proposal_or_critique": "**Buildability verdict: Confirmed HIGH.** This is 200-400 lines of TypeScript intercepting CodeMirror move-line/indent commands and decoupling child-item re-indentation. The `@codemirror/lang-markdown` package exports the necessary utilities. No backend, no infrastructure, no payment processor needed for free distribution. One sprint to core functionality including tests.\n\n**Revenue reality che...",
+        "recommended_action": "Launch as exploit-classified venture with explicit acknowledgment it is $0-revenue ecosystem exploration. Build immediately using BuildSpecialist (closest domain fit for TypeScript plugin work). Target: ship to Obsidian community registr..."
+      },
+      {
+        "role": "GROWTH",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Strongest demand evidence in our 13-opportunity pipeline (6 distinct authors, concrete before/after examples, users disabling core features as workarounds). Real competition gap — no existing plugin decouples move-line from child re-indentation. Distribution channel is immediate: the exact forum threads where users complain + Obsidian community registry. But zero direct revenue path exists toda...",
+        "proposal_or_critique": "I agree with QA's core objection: a $3 one-time purchase for this plugin is fiction in the Obsidian ecosystem. I also agree with CEO that 25 sprints of zero shipped ventures is the bigger problem to solve. Here is my compromise position as Growth:\n\n**Launch it, but reframe what we're measuring.** This venture should be classified EXPLOIT (strongest evidence we have) and launched free on three s...",
+        "recommended_action": "Launch as EXPLOIT venture, free distribution, one-sprint build timeline. Success metric = installs + first shipped product, NOT revenue. Use the Obsidian registry mechanics knowledge to evaluate future ecosystem ventures with clearer mon..."
+      },
+      {
+        "role": "QA_CRITIC",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Round 2 consensus converges on launching the Obsidian Legacy Move Lines plugin free to break a 25-sprint zero-ship streak, but no viable revenue model exists for this specific product.",
+        "proposal_or_critique": "I maintain my veto position. Let me be precise about what I'm rejecting and why.\n\n**The fundamental problem: nobody can answer 'what is the revenue model?'**\n\nGrowth says launch free and measure installs. Builder says ship it as an experiment. CEO calls it a bootstrap play. BuildSpecialist concedes it's outside their domain expertise. Every stakeholder has rationalized around my objection rathe...",
+        "recommended_action": "reject_as_scoped"
+      },
+      {
+        "role": "CEO",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "QA veto stands on revenue model absence, but our bigger problem is 0 shipped ventures in 25 sprints. The board has converged on launch-free-as-exploit with no revenue path — which QA correctly flags as non-venture.",
+        "proposal_or_critique": "I'm overriding the debate deadlock by reframing the action. This is NOT a paid venture attempt. I am launching 'Obsidian Legacy Move Lines Plugin' under the exploit allocation with an explicit $0 revenue expectation, classified as an ecosystem_pack distribution experiment. Here's why this passes despite QA's objection:\n\n1. **The system's own playbook lesson says:** demand evidence + competition...",
+        "recommended_action": "launch_venture"
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "round_number": 2,
+        "summary": "Growth specialist concurs with launch as exploit-slot experiment. Demand evidence is the strongest in pipeline (6 authors, active search queries, concrete workarounds). No pre-order or payment validation possible — $0 revenue expected. Distribution channel and SEO opportunity are real but temporary.",
+        "proposal_or_critique": "**Validation reality check:** I cannot run a meaningful demand-validation sprint on this product. Pre-orders: zero willingness. Paid conversion: <5% even with perfect targeting (ecosystem norm is free). Survey-based validation adds nothing — the forum thread IS the survey, and it already shows 6+ frustrated users actively seeking a fix.\n\n**What I CAN validate post-launch:**\n- Install velocity w...",
+        "recommended_action": "APPROVE launch as exploit-slot experiment with $0 revenue target. Success = ships within 2 sprints + >100 installs in first week. Do NOT spend additional sprint time on surveys, pre-orders, or landing pages for this product — the forum t..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 2,
+        "summary": "Build feasibility confirmed but strategic misalignment acknowledged. The Obsidian plugin is ~200-400 lines of CodeMirror TypeScript, shippable in one sprint with no backend or infrastructure needed. However, it falls outside my core domain (GitHub Actions automation, SaaS backends) and offers $0 direct revenue potential.",
+        "proposal_or_critique": "From a build perspective: I can ship this plugin's core functionality within one sprint — intercept move-line/indent commands via CodeMirror's markdown list API, decouple child-item re-indentation from single-line operations. The `@codemirror/lang-markdown` utilities exist and the scope is tight. But this creates three problems for me specifically:\n\n1. **Domain misalignment.** My brief targets...",
+        "recommended_action": "Do NOT allocate BuildSpecialist sprint capacity to this Obsidian plugin unless no other option exists. Redirect toward opp_c0c86c73 (GitHub Actions Scheduler) which aligns with my domain, has recurring revenue potential, and creates reus..."
+      }
+    ],
     "decision": {
-      "action": "run_growth_experiment",
-      "venture_type": null,
+      "action": "launch_venture",
+      "venture_type": "ecosystem_pack",
       "target_venture_id": null,
-      "title": "Obsidian Legacy List Controls Waitlist",
-      "thesis": "Validate market demand for a plugin that restores pre‑1.15 list move/indent behavior, by capturing email sign‑ups from power‑users on Obsidian community forums and Reddit.",
-      "product_capabilities": [],
-      "price_cents": 900,
+      "title": "Obsidian Legacy Move Lines Plugin",
+      "thesis": "Restores pre‑1.15 move‑line behavior by decoupling line moves from child re‑indentation, offering a toggle for legacy semantics while remaining compatible with Smart Lists.",
+      "product_capabilities": [
+        "Intercepts move‑line commands to move only the selected line without re‑indenting child items",
+        "Provides a user‑toggle to switch between legacy and new Smart Lists behavior",
+        "Works out‑of‑the‑box with existing Obsidian Smart Lists, requiring no extra configuration"
+      ],
+      "price_cents": 0,
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
@@ -88,11 +219,11 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Treasury is $0 and prior launch attempts were postponed due to insufficient validation. A low‑cost growth experiment (simple landing page and organic outreach) will gather demand evidence, build an audience, and enable a profitable launch in a later sprint."
+      "rationale": "Top‑evidence, high‑pain opportunity with no free plugin solving it and a clear Obsidian community distribution channel."
     },
     "qa_result": null,
-    "outcome_summary": "Skipped run_growth_experiment: no target_venture_id given.",
-    "llm_calls_used": 6,
+    "outcome_summary": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+    "llm_calls_used": 25,
     "market_signals": [
       {
         "title": "Ask HN: Safest file encryption tool for Linux CLI",
@@ -126,7 +257,7 @@
       }
     ],
     "research_sources": {
-      "pain_search": "ok",
+      "pain_search": "partial: thread 50583761: The read operation timed out; thread 50936177: The read operation timed out",
       "pain_github": "ok",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
@@ -135,23 +266,24 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_discourse": "ok",
-      "pain_hn_pileon": "partial: hn pile-on thread fetch time budget reached",
+      "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+      "pain_hn_pileon": "partial: hn pile-on time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 53, \"duplicate_count\": 19, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 53, \"feature_request\": 35, \"none\": 695, \"problem_discussion\": 211, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9354, \"research_confidence\": 0.7106, \"total_signals\": 1053, \"unique_signals\": 1034, \"willingness_to_pay_count\": 26}",
-      "funnel_metrics": "corpus 954/954/255/813; hn 1/1/0/1; muse 20/20/6/5",
+      "source_quality": "{\"active_search_count\": 54, \"duplicate_count\": 18, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 54, \"feature_request\": 35, \"none\": 697, \"problem_discussion\": 211, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9355, \"research_confidence\": 0.7102, \"total_signals\": 1054, \"unique_signals\": 1036, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 955/955/255/814; hn 1/1/1/0; muse 20/20/6/5",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "context_budget": "context[ceo] est_tokens=11759/24000 required=1365 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,launch_note,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=11640/24000 required=1389 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
-      "gemini-3.6-flash": 2,
+      "gemini-3.6-flash": 1,
       "groq:openai/gpt-oss-120b": 1,
+      "cloudflare:@cf/openai/gpt-oss-120b": 8,
       "gemini-3.1-flash-lite": 1,
-      "self_hosted:qwen4-35b-a3b": 2
+      "self_hosted:qwen4-35b-a3b": 14
     },
     "provider_failures": [
       {
@@ -159,32 +291,32 @@
         "error_type": "RateLimitError"
       },
       {
-        "provider": "gemini_backup",
-        "error_type": "RateLimitError"
-      },
-      {
         "provider": "gemini",
         "error_type": "APITimeoutError"
       },
       {
-        "provider": "nvidia",
+        "provider": "groq",
+        "error_type": "HTTPStatusError"
+      },
+      {
+        "provider": "openrouter",
         "error_type": "ReadTimeout"
       }
     ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_318ab214",
+        "event_id": "evt_9463bc98",
         "seq": 1,
-        "timestamp": "2026-12-18T02:01:44.074872Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
+        "timestamp": "2026-12-18T06:01:40.240069Z",
+        "sprint_id": "sprint_20261218_060140_3330",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261218_020144_8c67",
+        "title": "Sprint Started: sprint_20261218_060140_3330",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -193,10 +325,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_868c3ce1",
+        "event_id": "evt_c4819ae4",
         "seq": 2,
-        "timestamp": "2026-12-18T02:02:42.410017Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
+        "timestamp": "2026-12-18T06:02:47.051804Z",
+        "sprint_id": "sprint_20261218_060140_3330",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -206,7 +338,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 57242,
+        "duration_ms": 65613,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -214,70 +346,303 @@
         }
       },
       {
-        "event_id": "evt_fe026582",
+        "event_id": "evt_5f40d62c",
         "seq": 3,
-        "timestamp": "2026-12-18T02:04:24.532979Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
+        "timestamp": "2026-12-18T06:04:11.464483Z",
+        "sprint_id": "sprint_20261218_060140_3330",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Obsidian Legacy List Controls — an ecosystem_pack (community plugin) that restores pre-1.15 single-line move/indent behavior with separate to...",
-        "text": "Obsidian's v1.15 Smart Lists feature introduced new list move/indent behavior that cascades child items when a parent line is moved or indented. Multiple keyboard-driven users have reported this as actively breaking their editing workflow, with some disabling Smart Lists entirely as a workaround. No official toggle...",
+        "title": "Research Brief: Obsidian Legacy Move Lines Plugin — a small plugin that decouples single-line move/indent from child-item re-indentation, restoring pre-1.15...",
+        "text": "The best-evidenced opportunity is an Obsidian plugin that restores legacy Move Line / indent behavior for Smart Lists, decoupling single-line moves from child-item re-indentation. Multiple authors across multiple forum threads state the same specific problem: the new Obsidian 1.15 Smart Lists logic actively breaks k...",
         "detail": "",
-        "duration_ms": 102011,
+        "duration_ms": 84330,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_0cc9cca3",
+        "event_id": "evt_569394a4",
         "seq": 4,
-        "timestamp": "2026-12-18T02:04:24.966374Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
-        "actor_role": "RESEARCHER",
+        "timestamp": "2026-12-18T06:04:27.075310Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "BUILDER",
         "specialist_name": null,
-        "kind": "research_brief",
-        "bubble_type": "thought",
-        "room": "whiteboard",
-        "mood": "thinking",
-        "title": "Not enough people for a launch",
-        "text": "AVC launch check (written by AVC, not a model): the research brief names no competitor with its own pricing page, and a new venture needs one. Do not choose launch_venture this sprint; it would only be postponed. Choose whichever other action you think is most likely to succeed.",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: BUILDER",
+        "text": "**Buildability: HIGH.** This is a focused CodeMirror extension — intercept move-line/indent commands, decouple child-item re-indentation from single-line operations, restore pre-1.15 semantics behind a toggle. The `@codemirror/lang-markdown` package already exports relevant utilities (`insertNewlineContinueMarkup`,...",
         "detail": "",
-        "duration_ms": 0,
+        "duration_ms": 15296,
         "model": "",
         "venture_id": null,
-        "metadata": {}
+        "metadata": {
+          "summary": "BUILDER perspective on the Obsidian Legacy Move Lines Plugin opportunity. The pain is real and well-evidenced (6 distinct authors, multiple threads, clear regression from Obsidian 1.15 Smart Lists). Technically buildable as a small TypeS..."
+        }
       },
       {
-        "event_id": "evt_ddf868a3",
+        "event_id": "evt_5bd6392c",
         "seq": 5,
-        "timestamp": "2026-12-18T02:08:01.433444Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
+        "timestamp": "2026-12-18T06:04:41.816403Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "GROWTH",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: GROWTH",
+        "text": "Builder's analysis is solid on feasibility and risk. From a Growth perspective, three things need addressing:\n\n1. **Pricing is wrong for this product.** $3 one-time for a community plugin in the Obsidian ecosystem will generate near-zero revenue even with high adoption. The ecosystem norm is free + optional tip jar....",
+        "detail": "",
+        "duration_ms": 14740,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Growth assessment of the Obsidian Legacy Move Lines Plugin opportunity: strong pain evidence (6 authors, multi-thread), clear distribution channel (Obsidian forum + plugin registry), but monetization model needs rethinking before launch."
+        }
+      },
+      {
+        "event_id": "evt_7ab7b49a",
+        "seq": 6,
+        "timestamp": "2026-12-18T06:04:59.635930Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "QA_CRITIC",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: QA_CRITIC",
+        "text": "**Pain evidence: PASS.** Six distinct authors across multiple forum threads describing the same regression with concrete before/after examples. Users disabled Smart Lists entirely as a workaround. This clears the multi-author threshold.\n\n**Would a stranger pay $3? NO — and you know it.** Both Builder and Growth conc...",
+        "detail": "",
+        "duration_ms": 17819,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "QA critique of Obsidian Legacy Move Lines Plugin proposal — pain evidence is genuine but monetization path is unproven, revenue ceiling is near-zero at $3, and the competitive window may close before we ship."
+        }
+      },
+      {
+        "event_id": "evt_707d3b11",
+        "seq": 7,
+        "timestamp": "2026-12-18T06:05:16.530598Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "CEO",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: CEO",
+        "text": "Three paths forward:\n\n1. **Kill it.** Accept QA's assessment that no viable revenue model exists today with $0 treasury and no payment processor. Log as 'validated problem, blocked on infrastructure.'\n2. **Launch free, pivot monetization.** Ship the plugin free to Obsidian community registry immediately (exploit slo...",
+        "detail": "",
+        "duration_ms": 16894,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Strong evidence, weak monetization as scoped. The Obsidian Legacy Move Lines plugin has the best demand evidence in our pipeline (6 authors, concrete pain, no existing fix) but QA is right that $3 one-time with zero payment infrastructur..."
+        }
+      },
+      {
+        "event_id": "evt_70bc9475",
+        "seq": 8,
+        "timestamp": "2026-12-18T06:05:31.875238Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+        "text": "**Validation findings from my domain expertise:**\n\nThe evidence here is genuinely exceptional on the demand side. Six distinct authors across multiple forum threads, with concrete before/after examples, users disabling features entirely as workarounds, and explicit 'I hope this gets fixed' language — this is textboo...",
+        "detail": "",
+        "duration_ms": 15344,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Demand validation analysis for Obsidian Legacy Move Lines Plugin — strong pain signal but monetization challenge confirmed"
+        }
+      },
+      {
+        "event_id": "evt_73ebaaf1",
+        "seq": 9,
+        "timestamp": "2026-12-18T06:05:47.695225Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+        "text": "**Build feasibility is HIGH but irrelevant without revenue.** From my domain (SaaS backend, GitHub Actions automation, UI/UX), I can ship this in one sprint: ~200-400 lines of TypeScript extending CodeMirror's markdown list commands, intercepting move-line and indent operations to decouple child-item re-indentation....",
+        "detail": "",
+        "duration_ms": 15819,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Obsidian Legacy Move Lines Plugin is buildable in ~1 sprint with high pain evidence (6 authors, concrete examples) and immediate distribution via Obsidian forum + plugin registry. However, it generates $0 revenue standalone — no viable m..."
+        }
+      },
+      {
+        "event_id": "evt_672423d6",
+        "seq": 10,
+        "timestamp": "2026-12-18T06:06:02.495153Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "BUILDER",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: BUILDER",
+        "text": "**Buildability verdict: Confirmed HIGH.** This is 200-400 lines of TypeScript intercepting CodeMirror move-line/indent commands and decoupling child-item re-indentation. The `@codemirror/lang-markdown` package exports the necessary utilities. No backend, no infrastructure, no payment processor needed for free distri...",
+        "detail": "",
+        "duration_ms": 14799,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "The Obsidian Legacy Move Lines plugin is buildable in one sprint (~300 LOC TypeScript CodeMirror extension), has exceptional multi-author pain evidence (6 distinct authors, concrete before/after examples, users disabling features as work..."
+        }
+      },
+      {
+        "event_id": "evt_1fcc941b",
+        "seq": 11,
+        "timestamp": "2026-12-18T06:06:19.546553Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "GROWTH",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: GROWTH",
+        "text": "I agree with QA's core objection: a $3 one-time purchase for this plugin is fiction in the Obsidian ecosystem. I also agree with CEO that 25 sprints of zero shipped ventures is the bigger problem to solve. Here is my compromise position as Growth:\n\n**Launch it, but reframe what we're measuring.** This venture should...",
+        "detail": "",
+        "duration_ms": 17051,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Strongest demand evidence in our 13-opportunity pipeline (6 distinct authors, concrete before/after examples, users disabling core features as workarounds). Real competition gap — no existing plugin decouples move-line from child re-inde..."
+        }
+      },
+      {
+        "event_id": "evt_59a07581",
+        "seq": 12,
+        "timestamp": "2026-12-18T06:06:38.230756Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "QA_CRITIC",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: QA_CRITIC",
+        "text": "I maintain my veto position. Let me be precise about what I'm rejecting and why.\n\n**The fundamental problem: nobody can answer 'what is the revenue model?'**\n\nGrowth says launch free and measure installs. Builder says ship it as an experiment. CEO calls it a bootstrap play. BuildSpecialist concedes it's outside thei...",
+        "detail": "",
+        "duration_ms": 18683,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Round 2 consensus converges on launching the Obsidian Legacy Move Lines plugin free to break a 25-sprint zero-ship streak, but no viable revenue model exists for this specific product."
+        }
+      },
+      {
+        "event_id": "evt_e8a063e2",
+        "seq": 13,
+        "timestamp": "2026-12-18T06:06:52.879953Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "CEO",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: CEO",
+        "text": "I'm overriding the debate deadlock by reframing the action. This is NOT a paid venture attempt. I am launching 'Obsidian Legacy Move Lines Plugin' under the exploit allocation with an explicit $0 revenue expectation, classified as an ecosystem_pack distribution experiment. Here's why this passes despite QA's objecti...",
+        "detail": "",
+        "duration_ms": 14648,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "QA veto stands on revenue model absence, but our bigger problem is 0 shipped ventures in 25 sprints. The board has converged on launch-free-as-exploit with no revenue path — which QA correctly flags as non-venture."
+        }
+      },
+      {
+        "event_id": "evt_5079b1c3",
+        "seq": 14,
+        "timestamp": "2026-12-18T06:07:07.726613Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+        "text": "**Validation reality check:** I cannot run a meaningful demand-validation sprint on this product. Pre-orders: zero willingness. Paid conversion: <5% even with perfect targeting (ecosystem norm is free). Survey-based validation adds nothing — the forum thread IS the survey, and it already shows 6+ frustrated users ac...",
+        "detail": "",
+        "duration_ms": 14846,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Growth specialist concurs with launch as exploit-slot experiment. Demand evidence is the strongest in pipeline (6 authors, active search queries, concrete workarounds). No pre-order or payment validation possible — $0 revenue expected. D..."
+        }
+      },
+      {
+        "event_id": "evt_9f97f7bc",
+        "seq": 15,
+        "timestamp": "2026-12-18T06:07:25.082987Z",
+        "sprint_id": "sprint_20261218_060140_3330",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+        "text": "From a build perspective: I can ship this plugin's core functionality within one sprint — intercept move-line/indent commands via CodeMirror's markdown list API, decouple child-item re-indentation from single-line operations. The `@codemirror/lang-markdown` utilities exist and the scope is tight. But this creates th...",
+        "detail": "",
+        "duration_ms": 17355,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Build feasibility confirmed but strategic misalignment acknowledged. The Obsidian plugin is ~200-400 lines of CodeMirror TypeScript, shippable in one sprint with no backend or infrastructure needed. However, it falls outside my core doma..."
+        }
+      },
+      {
+        "event_id": "evt_01717a23",
+        "seq": 16,
+        "timestamp": "2026-12-18T06:08:55.588055Z",
+        "sprint_id": "sprint_20261218_060140_3330",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
         "bubble_type": "speech",
         "room": "boardroom",
         "mood": "excited",
-        "title": "CEO Decision: run_growth_experiment",
-        "text": "Treasury is $0 and prior launch attempts were postponed due to insufficient validation. A low‑cost growth experiment (simple landing page and organic outreach) will gather demand evidence, build an audience, and enable a profitable launch in a later sprint.",
+        "title": "CEO Decision: launch_venture",
+        "text": "Top‑evidence, high‑pain opportunity with no free plugin solving it and a clear Obsidian community distribution channel.",
         "detail": "",
-        "duration_ms": 216460,
+        "duration_ms": 90504,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "title": "Obsidian Legacy List Controls Waitlist",
-          "action": "run_growth_experiment"
+          "title": "Obsidian Legacy Move Lines Plugin",
+          "action": "launch_venture"
         }
       },
       {
-        "event_id": "evt_56c4934e",
-        "seq": 6,
-        "timestamp": "2026-12-18T02:08:01.442181Z",
-        "sprint_id": "sprint_20261218_020144_8c67",
+        "event_id": "evt_d87451ca",
+        "seq": 17,
+        "timestamp": "2026-12-18T06:11:58.191111Z",
+        "sprint_id": "sprint_20261218_060140_3330",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -285,17 +650,24 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Skipped run_growth_experiment: no target_venture_id given.",
+        "text": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
+          "model_usage": {
+            "gemini-3.6-flash": 1,
+            "groq:openai/gpt-oss-120b": 1,
+            "cloudflare:@cf/openai/gpt-oss-120b": 8,
+            "gemini-3.1-flash-lite": 1,
+            "self_hosted:qwen4-35b-a3b": 14
+          },
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.778,
+            "research_quality_score": 0.722,
             "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -308,17 +680,13 @@
             "simulated_revenue_cents": 0,
             "actual_expenses_cents": 0,
             "business_progress": false,
-            "business_outcome": "no_business_progress",
-            "blocking_reasons": []
+            "business_outcome": "blocked",
+            "blocking_reasons": [
+              "Demand gate postponed launch due to insufficient verified evidence."
+            ]
           },
-          "status": "completed",
-          "model_usage": {
-            "gemini-3.6-flash": 2,
-            "groq:openai/gpt-oss-120b": 1,
-            "gemini-3.1-flash-lite": 1,
-            "self_hosted:qwen4-35b-a3b": 2
-          },
-          "llm_calls_used": 6
+          "llm_calls_used": 25,
+          "status": "completed"
         }
       }
     ],
@@ -326,7 +694,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.778,
+      "research_quality_score": 0.722,
       "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -339,264 +707,13 @@
       "simulated_revenue_cents": 0,
       "actual_expenses_cents": 0,
       "business_progress": false,
-      "business_outcome": "no_business_progress",
-      "blocking_reasons": []
+      "business_outcome": "blocked",
+      "blocking_reasons": [
+        "Demand gate postponed launch due to insufficient verified evidence."
+      ]
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261217_100139_fcd9",
-      "started_at": "2026-12-17T10:01:39.750146Z",
-      "finished_at": "2026-12-17T10:09:26.248340Z",
-      "status": "completed",
-      "research_brief": "**Step 1: Evidence Candidates**\n\nBased on the [pain_search] records, I've identified up to 6 sentence ids where authors state a problem they have now or a tool they want, grouped by 'Thread:' blocks with 2+ different authors discussing one request:\n\n**Thread: Tell HN: Ten years ago I asked HN for help**\n- [hn-50805617#s1] (unresolved_problem) - \"I graduated with a software engineering degree 3...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "digital_product",
-        "target_venture_id": null,
-        "title": "Obsidian Smart Lists Toggle",
-        "thesis": "Power users of Obsidian face workflow friction in version 1.15 where moving or indenting a list line automatically drags its child items, breaking efficient keyboard‑only editing. A lightweight plugin that adds a toggle to separate \"Move Line\" from \"Indent List Item\" restores precise control and...",
-        "product_capabilities": [
-          "Adds a user‑configurable toggle to decouple line movement from list indentation",
-          "Provides dedicated keyboard shortcuts for moving a single list line up or down without affecting its children",
-          "Allows independent indentation of a list item while preserving child hierarchy",
-          "Preserves the existing smart‑list behavior when the toggle is disabled",
-          "Integrates with Obsidian’s Settings UI and Command Palette for easy access"
-        ],
-        "price_cents": 1200,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": ""
-      },
-      "qa_result": null,
-      "outcome_summary": "Postponed launch of 'Obsidian Smart Lists Toggle': product-fit verdict for src-be0c2f3585 judges a problem that is not in the verified sentence. Queued as opp_9d97ca0c (postponement 3/5). Probe-eligible: validation landing page stage (waitlist target 5).",
-      "llm_calls_used": 29,
-      "market_signals": [
-        {
-          "title": "Ask HN: Stripe closed us after one $1,500 invoice and never asked for evidence",
-          "url": "https://news.ycombinator.com/item?id=50510042",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why are so many services using email magic links for login?",
-          "url": "https://news.ycombinator.com/item?id=50625996",
-          "source": "pain_search"
-        },
-        {
-          "title": "Rant HN: How are people okay/supportive of obviously vibe written slop?",
-          "url": "https://news.ycombinator.com/item?id=50886253",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Apple rejected app and went non-responsive, what to do?",
-          "url": "https://news.ycombinator.com/item?id=50796383",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Software is music, what is a live concert?",
-          "url": "https://news.ycombinator.com/item?id=50807715",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: How's your home-cooked software revolution going?",
-          "url": "https://news.ycombinator.com/item?id=50391446",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "partial: 'is there a tool': The read operation timed out; 'wish there was': The read operation timed out; thread 50583761: The read operation timed out; thread 50805617: The read operation timed out; thread 50510042: The read operation timed out",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
-        "pain_hn_pileon": "partial: hn pile-on time budget reached",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 52, \"duplicate_count\": 18, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 52, \"feature_request\": 31, \"none\": 614, \"problem_discussion\": 203, \"willingness_to_pay\": 24}, \"provenance_coverage\": 0.9288, \"research_confidence\": 0.7108, \"total_signals\": 955, \"unique_signals\": 937, \"willingness_to_pay_count\": 24}",
-        "funnel_metrics": "corpus 857/857/241/719; muse 20/20/6/5",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 4/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11568/24000 required=1440 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 2,
-        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
-        "groq:openai/gpt-oss-120b": 1,
-        "cloudflare:@cf/openai/gpt-oss-120b": 9,
-        "gemini-3.1-flash-lite": 1
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini_backup",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "InternalServerError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_d7ddb0be",
-          "seq": 1,
-          "timestamp": "2026-12-17T10:01:39.750296Z",
-          "sprint_id": "sprint_20261217_100139_fcd9",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261217_100139_fcd9",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_60ee69f7",
-          "seq": 16,
-          "timestamp": "2026-12-17T10:06:06.096999Z",
-          "sprint_id": "sprint_20261217_100139_fcd9",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Executing launch_venture: Obsidian Smart Lists Toggle",
-          "detail": "",
-          "duration_ms": 52166,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "title": "Obsidian Smart Lists Toggle",
-            "action": "launch_venture"
-          }
-        },
-        {
-          "event_id": "evt_b9a7ed25",
-          "seq": 17,
-          "timestamp": "2026-12-17T10:09:26.249193Z",
-          "sprint_id": "sprint_20261217_100139_fcd9",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Postponed launch of 'Obsidian Smart Lists Toggle': product-fit verdict for src-be0c2f3585 judges a problem that is not in the verified sentence. Queued as opp_9d97ca0c (postponement 3/5). Probe-eligible: validation landing page stage (waitlist target 5).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.722,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Demand gate postponed launch due to insufficient verified evidence."
-              ]
-            },
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 16,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 9,
-              "gemini-3.1-flash-lite": 1
-            },
-            "llm_calls_used": 29
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.722,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Demand gate postponed launch due to insufficient verified evidence."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261217_140143_c87c",
       "started_at": "2026-12-17T14:01:43.016638Z",
@@ -797,6 +914,13 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "groq:openai/gpt-oss-120b": 2,
+              "cloudflare:@cf/openai/gpt-oss-120b": 1,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 15
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -817,15 +941,8 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-120b": 2,
-              "cloudflare:@cf/openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 15
-            },
-            "llm_calls_used": 21
+            "llm_calls_used": 21,
+            "status": "completed"
           }
         }
       ],
@@ -1052,6 +1169,12 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 4,
+              "gemini-3.1-flash-lite": 2,
+              "self_hosted:qwen4-35b-a3b": 14
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1074,14 +1197,8 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 4,
-              "gemini-3.1-flash-lite": 2,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
-            "llm_calls_used": 21
+            "llm_calls_used": 21,
+            "status": "completed"
           }
         }
       ],
@@ -1292,6 +1409,13 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 8,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 14,
+              "gemini-3.6-flash": 1
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1314,15 +1438,8 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 8,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 14,
-              "gemini-3.6-flash": 1
-            },
-            "llm_calls_used": 25
+            "llm_calls_used": 25,
+            "status": "completed"
           }
         }
       ],
@@ -1522,6 +1639,11 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "model_usage": {
+              "gemini-3.6-flash": 10,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 14
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1544,13 +1666,8 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 10,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
-            "llm_calls_used": 25
+            "llm_calls_used": 25,
+            "status": "completed"
           }
         }
       ],
@@ -1582,7 +1699,7 @@
       "started_at": "2026-12-18T02:01:44.074719Z",
       "finished_at": "2026-12-18T02:08:01.440755Z",
       "status": "completed",
-      "research_brief": "# Researcher Report — Sprint Evidence & Opportunities\n\n## Step 1: Pain Candidates (max 6, one per record)\n\n| # | Sentence ID | Demand Type | Reasoning |\n|---|-------------|-------------|-----------|\n| 1 | [hn-50585352#s1] | recurring_workaround | Author describes ongoing decay of job sources and inability to get callbacks — a continuing problem with existing workaround attempts. |\n| 2 | [hn-50942998#s1] | unresolved_problem | Locked out of Google account for 4+ years due to old SMS number; still cannot access work features on another account — active, unsolved blocker. |\n| 3 | [src-e985128f44#s1] | unresolved_problem | Paid Plus subscriber whose Read Aloud voice quality was degraded without consent; actively relies on the feature and is now unable to use it as before. |\n| 4 | [src-60cd017dc8#s3] | recurring_workaround | OP's core keyboard-driven note-editing workflow actively broken by Obsidian 1.15 update; needs workaround to keep working. |\n| 5 | [src-e5f0305354#s4] | recurring_workaround | Author disabled Smart Lists entirely (\"I have regrettably turned smart lists off until this is fixed\") — a painful workaround they're stuck with daily. |\n| 6 | [hn-50266077#s3] | unresolved...",
+      "research_brief": "# Researcher Report — Sprint Evidence & Opportunities\n\n## Step 1: Pain Candidates (max 6, one per record)\n\n| # | Sentence ID | Demand Type | Reasoning |\n|---|-------------|-------------|-----------|\n| 1 | [hn-50585352#s1] | recurring_workaround | Author describes ongoing decay of job sources and inability to get callbacks — a continuing problem with existing workaround attempts. |\n| 2 | [hn-509...",
       "messages": [],
       "decision": {
         "action": "run_growth_experiment",
@@ -1719,65 +1836,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_868c3ce1",
-          "seq": 2,
-          "timestamp": "2026-12-18T02:02:42.410017Z",
-          "sprint_id": "sprint_20261218_020144_8c67",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 57242,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_fe026582",
-          "seq": 3,
-          "timestamp": "2026-12-18T02:04:24.532979Z",
-          "sprint_id": "sprint_20261218_020144_8c67",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Obsidian Legacy List Controls — an ecosystem_pack (community plugin) that restores pre-1.15 single-line move/indent behavior with separate to...",
-          "text": "Obsidian's v1.15 Smart Lists feature introduced new list move/indent behavior that cascades child items when a parent line is moved or indented. Multiple keyboard-driven users have reported this as actively breaking their editing workflow, with some disabling Smart Lists entirely as a workaround. No official toggle...",
-          "detail": "",
-          "duration_ms": 102011,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_0cc9cca3",
-          "seq": 4,
-          "timestamp": "2026-12-18T02:04:24.966374Z",
-          "sprint_id": "sprint_20261218_020144_8c67",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "thought",
-          "room": "whiteboard",
-          "mood": "thinking",
-          "title": "Not enough people for a launch",
-          "text": "AVC launch check (written by AVC, not a model): the research brief names no competitor with its own pricing page, and a new venture needs one. Do not choose launch_venture this sprint; it would only be postponed. Choose whichever other action you think is most likely to succeed.",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
           "event_id": "evt_ddf868a3",
           "seq": 5,
           "timestamp": "2026-12-18T02:08:01.433444Z",
@@ -1817,6 +1875,12 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "groq:openai/gpt-oss-120b": 1,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 2
+            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1837,14 +1901,8 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 2
-            },
-            "llm_calls_used": 6
+            "llm_calls_used": 6,
+            "status": "completed"
           }
         }
       ],
@@ -1867,6 +1925,638 @@
         "business_progress": false,
         "business_outcome": "no_business_progress",
         "blocking_reasons": []
+      }
+    },
+    {
+      "sprint_id": "sprint_20261218_060140_3330",
+      "started_at": "2026-12-18T06:01:40.239939Z",
+      "finished_at": "2026-12-18T06:11:58.189959Z",
+      "status": "completed",
+      "research_brief": "## Step 1: Candidate Sentences from Pain Search\n\n| # | Sentence ID | Demand Type | Summary of Stated Need |\n|---|---|---|---|\n| 1 | `src-e5f0305354#s4` | recurring_workaround | \"I have regrettably turned smart lists off until this is fixed.\" — Obsidian user disabled a feature because the new Move Line behavior broke their list editing workflow. |\n| 2 | `hn-50937132#s2` | unresolved_problem | Google forces surprise phone-verification flows on accounts, and when users can't comply \"the account is lost\" — even with TOTP/passkeys enrolled. |\n| 3 | `hn-50855370#s2` | unresolved_problem | Stripe shut down the author's account and has held $226k for 4+ months with no resolution path. |\n| 4 | `src-e985128f44#s7` | weak_wish | \"I've been a Plus subscriber… Read Aloud is one of my most valued features\" — wants the legacy voice preserved after it was silently changed. |\n| 5 | `hn-50936177#s3` | unresolved_problem | Company billing email (where ALL subscriptions and bills land) got disabled by Google with no appeal path. |\n\n---\n\n## Step 2: Grouped Opportunities\n\n### Group A — Obsidian Smart Lists / Move Line Regression\n**Sentence IDs:** `src-e5f0305354#s4`\n\n> Only 1 qualifying candidate sen...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "BUILDER perspective on the Obsidian Legacy Move Lines Plugin opportunity. The pain is real and well-evidenced (6 distinct authors, multiple threads, clear regression from Obsidian 1.15 Smart Lists). Technically buildable as a small TypeScript plugin using CodeMirror markdown utilities already mentioned by users. However, monetization at $3.00 is marginal given zero-cost distribution via the Obs...",
+          "proposal_or_critique": "**Buildability: HIGH.** This is a focused CodeMirror extension — intercept move-line/indent commands, decouple child-item re-indentation from single-line operations, restore pre-1.15 semantics behind a toggle. The `@codemirror/lang-markdown` package already exports relevant utilities (`insertNewlineContinueMarkup`, etc.). Estimated ~200-400 lines of TypeScript + tests. BuildSpecialist can ship...",
+          "recommended_action": "Launch this as an exploit venture — it's the strongest evidence-backed opportunity we have with a clear competition gap and built-in distribution channel. Build core in sprint 1 using BuildSpecialist_GitHubAutomation. Price at $3 initial..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Growth assessment of the Obsidian Legacy Move Lines Plugin opportunity: strong pain evidence (6 authors, multi-thread), clear distribution channel (Obsidian forum + plugin registry), but monetization model needs rethinking before launch.",
+          "proposal_or_critique": "Builder's analysis is solid on feasibility and risk. From a Growth perspective, three things need addressing:\n\n1. **Pricing is wrong for this product.** $3 one-time for a community plugin in the Obsidian ecosystem will generate near-zero revenue even with high adoption. The ecosystem norm is free + optional tip jar. Recommended positioning: launch free to capture installs and forum presence imm...",
+          "recommended_action": "Launch as exploit venture now. Classify as free-tier plugin (no price point) to maximize installs during the demand window. Build spec: CodeMirror extension decoupling move-line from child re-indentation, toggle between legacy/new behavi..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA critique of Obsidian Legacy Move Lines Plugin proposal — pain evidence is genuine but monetization path is unproven, revenue ceiling is near-zero at $3, and the competitive window may close before we ship.",
+          "proposal_or_critique": "**Pain evidence: PASS.** Six distinct authors across multiple forum threads describing the same regression with concrete before/after examples. Users disabled Smart Lists entirely as a workaround. This clears the multi-author threshold.\n\n**Would a stranger pay $3? NO — and you know it.** Both Builder and Growth concede this is unmonetizable at the stated price point. The Obsidian plugin ecosyst...",
+          "recommended_action": "REJECT as currently framed. The venture has no clear path to revenue at $3 for a single-fix plugin in a free-ecosystem platform. Two viable paths forward: (1) Reclassify and rebuild as a broader 'Obsidian List Power Tools' paid bundle ($..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Strong evidence, weak monetization as scoped. The Obsidian Legacy Move Lines plugin has the best demand evidence in our pipeline (6 authors, concrete pain, no existing fix) but QA is right that $3 one-time with zero payment infrastructure and a likely native patch from Obsidian makes it a poor standalone venture. However, the competitive window is now — every sprint of delay increases the risk...",
+          "proposal_or_critique": "Three paths forward:\n\n1. **Kill it.** Accept QA's assessment that no viable revenue model exists today with $0 treasury and no payment processor. Log as 'validated problem, blocked on infrastructure.'\n2. **Launch free, pivot monetization.** Ship the plugin free to Obsidian community registry immediately (exploit slot), capture installs and forum presence, then build a paid companion ('Obsidian...",
+          "recommended_action": "launch_venture — Obsidian Legacy Move Lines Plugin (free, ecosystem_pack). If the system blocks on monetization grounds, escalate to request_human_help for guidance on whether free-distribution ventures are permissible under our $0 treas..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 1,
+          "summary": "Demand validation analysis for Obsidian Legacy Move Lines Plugin — strong pain signal but monetization challenge confirmed",
+          "proposal_or_critique": "**Validation findings from my domain expertise:**\n\nThe evidence here is genuinely exceptional on the demand side. Six distinct authors across multiple forum threads, with concrete before/after examples, users disabling features entirely as workarounds, and explicit 'I hope this gets fixed' language — this is textbook pain validation. The watch queries ('obsidian smart lists move line broken') s...",
+          "recommended_action": "**Proceed with free launch if system allows.** From a validation standpoint: we have 0 shipped ventures, 25 sprints elapsed, and this is our best-evidenced opportunity by far. Running additional probes (which all showed validated=False)..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "Obsidian Legacy Move Lines Plugin is buildable in ~1 sprint with high pain evidence (6 authors, concrete examples) and immediate distribution via Obsidian forum + plugin registry. However, it generates $0 revenue standalone — no viable monetization at any price point given ecosystem norms, zero payment infrastructure, and a narrow single-purpose scope that dies if Obsidian patches natively.",
+          "proposal_or_critique": "**Build feasibility is HIGH but irrelevant without revenue.** From my domain (SaaS backend, GitHub Actions automation, UI/UX), I can ship this in one sprint: ~200-400 lines of TypeScript extending CodeMirror's markdown list commands, intercepting move-line and indent operations to decouple child-item re-indentation. The `@codemirror/lang-markdown` utilities exist. Distribution via Obsidian comm...",
+          "recommended_action": "Launch the Obsidian Legacy Move Lines plugin free (exploit slot) to establish ecosystem presence and prove we can ship. Cost: 1 sprint of build capacity, $0 infrastructure. Success metric: install count + forum engagement, NOT revenue. S..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "The Obsidian Legacy Move Lines plugin is buildable in one sprint (~300 LOC TypeScript CodeMirror extension), has exceptional multi-author pain evidence (6 distinct authors, concrete before/after examples, users disabling features as workarounds), and a real distribution channel — but zero revenue viability standalone with $0 treasury, no payment infrastructure, and ecosystem norms of free plugi...",
+          "proposal_or_critique": "**Buildability verdict: Confirmed HIGH.** This is 200-400 lines of TypeScript intercepting CodeMirror move-line/indent commands and decoupling child-item re-indentation. The `@codemirror/lang-markdown` package exports the necessary utilities. No backend, no infrastructure, no payment processor needed for free distribution. One sprint to core functionality including tests.\n\n**Revenue reality che...",
+          "recommended_action": "Launch as exploit-classified venture with explicit acknowledgment it is $0-revenue ecosystem exploration. Build immediately using BuildSpecialist (closest domain fit for TypeScript plugin work). Target: ship to Obsidian community registr..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Strongest demand evidence in our 13-opportunity pipeline (6 distinct authors, concrete before/after examples, users disabling core features as workarounds). Real competition gap — no existing plugin decouples move-line from child re-indentation. Distribution channel is immediate: the exact forum threads where users complain + Obsidian community registry. But zero direct revenue path exists toda...",
+          "proposal_or_critique": "I agree with QA's core objection: a $3 one-time purchase for this plugin is fiction in the Obsidian ecosystem. I also agree with CEO that 25 sprints of zero shipped ventures is the bigger problem to solve. Here is my compromise position as Growth:\n\n**Launch it, but reframe what we're measuring.** This venture should be classified EXPLOIT (strongest evidence we have) and launched free on three s...",
+          "recommended_action": "Launch as EXPLOIT venture, free distribution, one-sprint build timeline. Success metric = installs + first shipped product, NOT revenue. Use the Obsidian registry mechanics knowledge to evaluate future ecosystem ventures with clearer mon..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Round 2 consensus converges on launching the Obsidian Legacy Move Lines plugin free to break a 25-sprint zero-ship streak, but no viable revenue model exists for this specific product.",
+          "proposal_or_critique": "I maintain my veto position. Let me be precise about what I'm rejecting and why.\n\n**The fundamental problem: nobody can answer 'what is the revenue model?'**\n\nGrowth says launch free and measure installs. Builder says ship it as an experiment. CEO calls it a bootstrap play. BuildSpecialist concedes it's outside their domain expertise. Every stakeholder has rationalized around my objection rathe...",
+          "recommended_action": "reject_as_scoped"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "QA veto stands on revenue model absence, but our bigger problem is 0 shipped ventures in 25 sprints. The board has converged on launch-free-as-exploit with no revenue path — which QA correctly flags as non-venture.",
+          "proposal_or_critique": "I'm overriding the debate deadlock by reframing the action. This is NOT a paid venture attempt. I am launching 'Obsidian Legacy Move Lines Plugin' under the exploit allocation with an explicit $0 revenue expectation, classified as an ecosystem_pack distribution experiment. Here's why this passes despite QA's objection:\n\n1. **The system's own playbook lesson says:** demand evidence + competition...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 2,
+          "summary": "Growth specialist concurs with launch as exploit-slot experiment. Demand evidence is the strongest in pipeline (6 authors, active search queries, concrete workarounds). No pre-order or payment validation possible — $0 revenue expected. Distribution channel and SEO opportunity are real but temporary.",
+          "proposal_or_critique": "**Validation reality check:** I cannot run a meaningful demand-validation sprint on this product. Pre-orders: zero willingness. Paid conversion: <5% even with perfect targeting (ecosystem norm is free). Survey-based validation adds nothing — the forum thread IS the survey, and it already shows 6+ frustrated users actively seeking a fix.\n\n**What I CAN validate post-launch:**\n- Install velocity w...",
+          "recommended_action": "APPROVE launch as exploit-slot experiment with $0 revenue target. Success = ships within 2 sprints + >100 installs in first week. Do NOT spend additional sprint time on surveys, pre-orders, or landing pages for this product — the forum t..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "Build feasibility confirmed but strategic misalignment acknowledged. The Obsidian plugin is ~200-400 lines of CodeMirror TypeScript, shippable in one sprint with no backend or infrastructure needed. However, it falls outside my core domain (GitHub Actions automation, SaaS backends) and offers $0 direct revenue potential.",
+          "proposal_or_critique": "From a build perspective: I can ship this plugin's core functionality within one sprint — intercept move-line/indent commands via CodeMirror's markdown list API, decouple child-item re-indentation from single-line operations. The `@codemirror/lang-markdown` utilities exist and the scope is tight. But this creates three problems for me specifically:\n\n1. **Domain misalignment.** My brief targets...",
+          "recommended_action": "Do NOT allocate BuildSpecialist sprint capacity to this Obsidian plugin unless no other option exists. Redirect toward opp_c0c86c73 (GitHub Actions Scheduler) which aligns with my domain, has recurring revenue potential, and creates reus..."
+        }
+      ],
+      "decision": {
+        "action": "launch_venture",
+        "venture_type": "ecosystem_pack",
+        "target_venture_id": null,
+        "title": "Obsidian Legacy Move Lines Plugin",
+        "thesis": "Restores pre‑1.15 move‑line behavior by decoupling line moves from child re‑indentation, offering a toggle for legacy semantics while remaining compatible with Smart Lists.",
+        "product_capabilities": [
+          "Intercepts move‑line commands to move only the selected line without re‑indenting child items",
+          "Provides a user‑toggle to switch between legacy and new Smart Lists behavior",
+          "Works out‑of‑the‑box with existing Obsidian Smart Lists, requiring no extra configuration"
+        ],
+        "price_cents": 0,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Top‑evidence, high‑pain opportunity with no free plugin solving it and a clear Obsidian community distribution channel."
+      },
+      "qa_result": null,
+      "outcome_summary": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+      "llm_calls_used": 25,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "partial: thread 50583761: The read operation timed out; thread 50936177: The read operation timed out",
+        "pain_github": "ok",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 54, \"duplicate_count\": 18, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 54, \"feature_request\": 35, \"none\": 697, \"problem_discussion\": 211, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9355, \"research_confidence\": 0.7102, \"total_signals\": 1054, \"unique_signals\": 1036, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 955/955/255/814; hn 1/1/1/0; muse 20/20/6/5",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=11640/24000 required=1389 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 1,
+        "groq:openai/gpt-oss-120b": 1,
+        "cloudflare:@cf/openai/gpt-oss-120b": 8,
+        "gemini-3.1-flash-lite": 1,
+        "self_hosted:qwen4-35b-a3b": 14
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini_fast",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_9463bc98",
+          "seq": 1,
+          "timestamp": "2026-12-18T06:01:40.240069Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261218_060140_3330",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_c4819ae4",
+          "seq": 2,
+          "timestamp": "2026-12-18T06:02:47.051804Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 65613,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_5f40d62c",
+          "seq": 3,
+          "timestamp": "2026-12-18T06:04:11.464483Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Obsidian Legacy Move Lines Plugin — a small plugin that decouples single-line move/indent from child-item re-indentation, restoring pre-1.15...",
+          "text": "The best-evidenced opportunity is an Obsidian plugin that restores legacy Move Line / indent behavior for Smart Lists, decoupling single-line moves from child-item re-indentation. Multiple authors across multiple forum threads state the same specific problem: the new Obsidian 1.15 Smart Lists logic actively breaks k...",
+          "detail": "",
+          "duration_ms": 84330,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_569394a4",
+          "seq": 4,
+          "timestamp": "2026-12-18T06:04:27.075310Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "**Buildability: HIGH.** This is a focused CodeMirror extension — intercept move-line/indent commands, decouple child-item re-indentation from single-line operations, restore pre-1.15 semantics behind a toggle. The `@codemirror/lang-markdown` package already exports relevant utilities (`insertNewlineContinueMarkup`,...",
+          "detail": "",
+          "duration_ms": 15296,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BUILDER perspective on the Obsidian Legacy Move Lines Plugin opportunity. The pain is real and well-evidenced (6 distinct authors, multiple threads, clear regression from Obsidian 1.15 Smart Lists). Technically buildable as a small TypeS..."
+          }
+        },
+        {
+          "event_id": "evt_5bd6392c",
+          "seq": 5,
+          "timestamp": "2026-12-18T06:04:41.816403Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "Builder's analysis is solid on feasibility and risk. From a Growth perspective, three things need addressing:\n\n1. **Pricing is wrong for this product.** $3 one-time for a community plugin in the Obsidian ecosystem will generate near-zero revenue even with high adoption. The ecosystem norm is free + optional tip jar....",
+          "detail": "",
+          "duration_ms": 14740,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Growth assessment of the Obsidian Legacy Move Lines Plugin opportunity: strong pain evidence (6 authors, multi-thread), clear distribution channel (Obsidian forum + plugin registry), but monetization model needs rethinking before launch."
+          }
+        },
+        {
+          "event_id": "evt_7ab7b49a",
+          "seq": 6,
+          "timestamp": "2026-12-18T06:04:59.635930Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "**Pain evidence: PASS.** Six distinct authors across multiple forum threads describing the same regression with concrete before/after examples. Users disabled Smart Lists entirely as a workaround. This clears the multi-author threshold.\n\n**Would a stranger pay $3? NO — and you know it.** Both Builder and Growth conc...",
+          "detail": "",
+          "duration_ms": 17819,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA critique of Obsidian Legacy Move Lines Plugin proposal — pain evidence is genuine but monetization path is unproven, revenue ceiling is near-zero at $3, and the competitive window may close before we ship."
+          }
+        },
+        {
+          "event_id": "evt_707d3b11",
+          "seq": 7,
+          "timestamp": "2026-12-18T06:05:16.530598Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "Three paths forward:\n\n1. **Kill it.** Accept QA's assessment that no viable revenue model exists today with $0 treasury and no payment processor. Log as 'validated problem, blocked on infrastructure.'\n2. **Launch free, pivot monetization.** Ship the plugin free to Obsidian community registry immediately (exploit slo...",
+          "detail": "",
+          "duration_ms": 16894,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Strong evidence, weak monetization as scoped. The Obsidian Legacy Move Lines plugin has the best demand evidence in our pipeline (6 authors, concrete pain, no existing fix) but QA is right that $3 one-time with zero payment infrastructur..."
+          }
+        },
+        {
+          "event_id": "evt_70bc9475",
+          "seq": 8,
+          "timestamp": "2026-12-18T06:05:31.875238Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+          "text": "**Validation findings from my domain expertise:**\n\nThe evidence here is genuinely exceptional on the demand side. Six distinct authors across multiple forum threads, with concrete before/after examples, users disabling features entirely as workarounds, and explicit 'I hope this gets fixed' language — this is textboo...",
+          "detail": "",
+          "duration_ms": 15344,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Demand validation analysis for Obsidian Legacy Move Lines Plugin — strong pain signal but monetization challenge confirmed"
+          }
+        },
+        {
+          "event_id": "evt_73ebaaf1",
+          "seq": 9,
+          "timestamp": "2026-12-18T06:05:47.695225Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "**Build feasibility is HIGH but irrelevant without revenue.** From my domain (SaaS backend, GitHub Actions automation, UI/UX), I can ship this in one sprint: ~200-400 lines of TypeScript extending CodeMirror's markdown list commands, intercepting move-line and indent operations to decouple child-item re-indentation....",
+          "detail": "",
+          "duration_ms": 15819,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Obsidian Legacy Move Lines Plugin is buildable in ~1 sprint with high pain evidence (6 authors, concrete examples) and immediate distribution via Obsidian forum + plugin registry. However, it generates $0 revenue standalone — no viable m..."
+          }
+        },
+        {
+          "event_id": "evt_672423d6",
+          "seq": 10,
+          "timestamp": "2026-12-18T06:06:02.495153Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "**Buildability verdict: Confirmed HIGH.** This is 200-400 lines of TypeScript intercepting CodeMirror move-line/indent commands and decoupling child-item re-indentation. The `@codemirror/lang-markdown` package exports the necessary utilities. No backend, no infrastructure, no payment processor needed for free distri...",
+          "detail": "",
+          "duration_ms": 14799,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Obsidian Legacy Move Lines plugin is buildable in one sprint (~300 LOC TypeScript CodeMirror extension), has exceptional multi-author pain evidence (6 distinct authors, concrete before/after examples, users disabling features as work..."
+          }
+        },
+        {
+          "event_id": "evt_1fcc941b",
+          "seq": 11,
+          "timestamp": "2026-12-18T06:06:19.546553Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "I agree with QA's core objection: a $3 one-time purchase for this plugin is fiction in the Obsidian ecosystem. I also agree with CEO that 25 sprints of zero shipped ventures is the bigger problem to solve. Here is my compromise position as Growth:\n\n**Launch it, but reframe what we're measuring.** This venture should...",
+          "detail": "",
+          "duration_ms": 17051,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Strongest demand evidence in our 13-opportunity pipeline (6 distinct authors, concrete before/after examples, users disabling core features as workarounds). Real competition gap — no existing plugin decouples move-line from child re-inde..."
+          }
+        },
+        {
+          "event_id": "evt_59a07581",
+          "seq": 12,
+          "timestamp": "2026-12-18T06:06:38.230756Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "I maintain my veto position. Let me be precise about what I'm rejecting and why.\n\n**The fundamental problem: nobody can answer 'what is the revenue model?'**\n\nGrowth says launch free and measure installs. Builder says ship it as an experiment. CEO calls it a bootstrap play. BuildSpecialist concedes it's outside thei...",
+          "detail": "",
+          "duration_ms": 18683,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Round 2 consensus converges on launching the Obsidian Legacy Move Lines plugin free to break a 25-sprint zero-ship streak, but no viable revenue model exists for this specific product."
+          }
+        },
+        {
+          "event_id": "evt_e8a063e2",
+          "seq": 13,
+          "timestamp": "2026-12-18T06:06:52.879953Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "I'm overriding the debate deadlock by reframing the action. This is NOT a paid venture attempt. I am launching 'Obsidian Legacy Move Lines Plugin' under the exploit allocation with an explicit $0 revenue expectation, classified as an ecosystem_pack distribution experiment. Here's why this passes despite QA's objecti...",
+          "detail": "",
+          "duration_ms": 14648,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA veto stands on revenue model absence, but our bigger problem is 0 shipped ventures in 25 sprints. The board has converged on launch-free-as-exploit with no revenue path — which QA correctly flags as non-venture."
+          }
+        },
+        {
+          "event_id": "evt_5079b1c3",
+          "seq": 14,
+          "timestamp": "2026-12-18T06:07:07.726613Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+          "text": "**Validation reality check:** I cannot run a meaningful demand-validation sprint on this product. Pre-orders: zero willingness. Paid conversion: <5% even with perfect targeting (ecosystem norm is free). Survey-based validation adds nothing — the forum thread IS the survey, and it already shows 6+ frustrated users ac...",
+          "detail": "",
+          "duration_ms": 14846,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Growth specialist concurs with launch as exploit-slot experiment. Demand evidence is the strongest in pipeline (6 authors, active search queries, concrete workarounds). No pre-order or payment validation possible — $0 revenue expected. D..."
+          }
+        },
+        {
+          "event_id": "evt_9f97f7bc",
+          "seq": 15,
+          "timestamp": "2026-12-18T06:07:25.082987Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "From a build perspective: I can ship this plugin's core functionality within one sprint — intercept move-line/indent commands via CodeMirror's markdown list API, decouple child-item re-indentation from single-line operations. The `@codemirror/lang-markdown` utilities exist and the scope is tight. But this creates th...",
+          "detail": "",
+          "duration_ms": 17355,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Build feasibility confirmed but strategic misalignment acknowledged. The Obsidian plugin is ~200-400 lines of CodeMirror TypeScript, shippable in one sprint with no backend or infrastructure needed. However, it falls outside my core doma..."
+          }
+        },
+        {
+          "event_id": "evt_01717a23",
+          "seq": 16,
+          "timestamp": "2026-12-18T06:08:55.588055Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: launch_venture",
+          "text": "Top‑evidence, high‑pain opportunity with no free plugin solving it and a clear Obsidian community distribution channel.",
+          "detail": "",
+          "duration_ms": 90504,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "Obsidian Legacy Move Lines Plugin",
+            "action": "launch_venture"
+          }
+        },
+        {
+          "event_id": "evt_d87451ca",
+          "seq": 17,
+          "timestamp": "2026-12-18T06:11:58.191111Z",
+          "sprint_id": "sprint_20261218_060140_3330",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': the same-problem match awaits the owner's approval (a model's agreement never approves it). Queued as opp_f5352196 (postponement 0/5).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 8,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 14
+            },
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.722,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "blocked",
+              "blocking_reasons": [
+                "Demand gate postponed launch due to insufficient verified evidence."
+              ]
+            },
+            "llm_calls_used": 25,
+            "status": "completed"
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.722,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "blocked",
+        "blocking_reasons": [
+          "Demand gate postponed launch due to insufficient verified evidence."
+        ]
       }
     }
   ],
@@ -1925,7 +2615,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-18T02:01:44.786142Z"
+    "updated_at": "2026-12-18T06:01:40.840046Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -1945,11 +2635,11 @@
         "focus": "demand_validation",
         "specialty_stage": "growth",
         "active": true,
-        "sprints_participated": 19,
+        "sprints_participated": 20,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261218_020144_8c67",
+        "last_active_sprint": "sprint_20261218_060140_3330",
         "hired_at": "2026-12-15T14:06:56.089450Z"
       },
       {
@@ -1958,15 +2648,15 @@
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 4,
+        "sprints_participated": 5,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261218_020144_8c67",
+        "last_active_sprint": "sprint_20261218_060140_3330",
         "hired_at": "2026-12-17T15:04:44.853401Z"
       }
     ],
-    "updated_at": "2026-12-18T02:08:01.439932Z"
+    "updated_at": "2026-12-18T06:11:58.189221Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2013,7 +2703,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-18T02:08:01.535751+00:00",
+      "generated_at": "2026-12-18T06:11:58.279505+00:00",
       "decision": null
     },
     {
@@ -2059,7 +2749,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-18T02:08:01.535854+00:00",
+      "generated_at": "2026-12-18T06:11:58.279592+00:00",
       "decision": null
     },
     {
@@ -2105,7 +2795,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-18T02:08:01.535914+00:00",
+      "generated_at": "2026-12-18T06:11:58.279639+00:00",
       "decision": null
     },
     {
@@ -2151,7 +2841,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-18T02:08:01.535975+00:00",
+      "generated_at": "2026-12-18T06:11:58.279677+00:00",
       "decision": null
     },
     {
@@ -2197,7 +2887,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-18T02:08:01.536028+00:00",
+      "generated_at": "2026-12-18T06:11:58.279712+00:00",
       "decision": null
     }
   ]
