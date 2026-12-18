@@ -1326,6 +1326,27 @@ class BoardroomOrchestrator:
         return {"status": req.status.value, "request_id": req.request_id,
                 "resolved_at": req.resolved_at.isoformat() if req.resolved_at else ""}
 
+    def _approved_match_note(self, research: Optional[LiveMarketDigest]) -> str:
+        """AVC's own line for the researcher: the sentence ids the owner already confirmed as one problem. Information
+        only: the gate still needs the owner's approval of exactly the cited sentences. Cloud sprint 2026-12-18 06:01
+        cited an approved pair plus a third sentence, so the owner was asked all over again."""
+        sources = research.evidence_sources() if research is not None else {}
+        for req in reversed(self.state_store.load_human_requests()):
+            rows = []
+            for s in req.metadata.get("sentences") or []:
+                record = sources.get(s.get("source_id"))
+                span = record.sentences().get(s.get("sentence_id")) if record is not None else None
+                if record is not None and span is not None:
+                    rows.append({**s, "url": record.url, "quote": span["text"]})
+            # keyed on this sprint's own records: a missing or edited sentence finds no approval
+            review = self._owner_match_review(match_key(rows)) if rows else None
+            if review is not None and review["status"] == "resolved":
+                ids = ", ".join(f"[{r['sentence_id']}]" for r in rows)
+                return (f"Owner-approved evidence (written by AVC, not a model): the owner confirmed that {ids} state "
+                        "one and the same problem. For an opportunity about that problem, cite exactly these sentence "
+                        "ids and no others; any other set needs a new owner approval first.")
+        return ""
+
     def _request_match_review(self, title: str, evidence: Dict[str, Any]) -> None:
         """Ask the owner whether these exact sentences state one specific need. Public post text and URLs only; the
         model's readings are labelled unverified."""
@@ -3280,6 +3301,7 @@ class BoardroomOrchestrator:
                     learning_context=learning_context,
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
+                    approved_match_note=self._approved_match_note(research),
                     max_evidence_chars=evidence_budget,
                     commercial_gap_context=gap_context,
                 )

@@ -645,6 +645,7 @@ class ResearcherAgent:
         evidence_max_items: int = 24,
         max_evidence_chars: int = 18_000,
         commercial_gap_context: str = "",
+        approved_match_note: str = "",
     ) -> tuple[str, ResearchBrief]:
         prompt_parts = [
             "Step 1, evidence candidates: list up to 6 sentence ids (e.g. [hn-123#s2]) from the [pain_search] "
@@ -681,6 +682,8 @@ class ResearcherAgent:
             )
         if postponed_opportunities:  # AVC's instruction with its own fenced list, outside the signals fence
             prompt_parts.append(postponed_opportunities)
+        if approved_match_note:  # AVC's own text: sentence ids only
+            prompt_parts.append(approved_match_note)
         if commercial_gap_context:  # AVC's deterministic gap assessment (ids/levels, no quote text)
             prompt_parts.append(commercial_gap_context)
         if playbook_text:
@@ -692,7 +695,7 @@ class ResearcherAgent:
                                     priority=100, required=True)]
         for _i, _part in enumerate(prompt_parts[1:], 1):
             _required = _part in (allocation_context, learning_context,
-                                  commercial_gap_context, postponed_opportunities)
+                                  commercial_gap_context, postponed_opportunities, approved_match_note)
             _sections.append(ContextSection(
                 f"part_{_i}", _part, priority=90 if _required else 40,
                 required=bool(_required and _part)))
@@ -730,7 +733,8 @@ class ResearcherAgent:
                 "buyer_segment. Leave fields empty rather than invent them; "
                 "every quote and URL is checked. Fill watch_queries for the problems only one person wrote "
                 "about, so AVC can search for a second person.\n\n"
-                f"{fence_untrusted('research notes written from web data', raw_notes)}"
+                + (f"{approved_match_note}\n\n" if approved_match_note else "")
+                + f"{fence_untrusted('research notes written from web data', raw_notes)}"
                 + (
                     "\n\nFetched pain records, by sentence id:\n"
                     + fence_untrusted(

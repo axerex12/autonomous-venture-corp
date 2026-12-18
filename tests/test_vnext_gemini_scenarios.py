@@ -151,7 +151,7 @@ def test_evidence_ingestion_no_side_effects_and_boundaries(tmp_path):
     digest.add_items(items)
     after = {p: hashlib.sha256(p.read_bytes()).hexdigest()
              for p in tmp_path.rglob("*") if p.is_file()}
-    changed = {str(p.relative_to(tmp_path)) for p in after
+    changed = {p.relative_to(tmp_path).as_posix() for p in after
                if before.get(p) != after[p]}
     assert changed <= {"state/external_evidence.json", "state/.external_evidence.lock"}
     assert store.load_ventures() == [] and store.load_human_requests() == []

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from avc.agents import ResearchBrief
+from avc.agents import ResearchBrief, ResearcherAgent
 from avc.boardroom import (
     SAME_PROBLEM_REQUEST, BoardroomOrchestrator, demand_approval_gap, demand_approval_record, match_key,
     verify_demand_evidence,
@@ -505,6 +505,32 @@ def test_after_the_owner_resolves_the_launch_passes_and_a_later_decline_stops_ev
         result = orch._execute_decision(BoardroomDecision(action=action, target_venture_id=venture.venture_id),
                                         SprintMeeting(sprint_id="spr_x", company_status="ok"))
         assert result.startswith("Refused to") and "not on record" in result, result
+
+
+def test_the_researcher_is_told_only_the_sentences_the_owner_approved(tmp_path: Path) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    [req] = _match_requests(store)
+    assert orch._approved_match_note(_digest()) == ""  # still open
+    req.status, req.resolved_at = HumanRequestStatus.RESOLVED, utc_now()
+    store.upsert_human_request(req)
+    note = orch._approved_match_note(_digest())
+    ids = [s["sentence_id"] for s in req.metadata["sentences"]]
+    assert all(f"[{i}]" in note for i in ids) and "cite exactly these sentence ids and no others" in note
+    assert not any(s["quote"] in note for s in req.metadata["sentences"])  # ids only: no post text outside a fence
+    prompts: list = []
+    llm = MockLLMClient()
+    grounded, structured = llm.generate_grounded_text, llm.generate_structured
+    llm.generate_grounded_text = lambda **kw: prompts.append(kw["prompt"]) or grounded(**kw)
+    llm.generate_structured = lambda **kw: prompts.append(kw["prompt"]) or structured(**kw)
+    ResearcherAgent(llm).gather_brief("[]", "{}", approved_match_note=note)
+    assert len(prompts) == 2 and all(note in p for p in prompts)  # the step that picks the quotes reads it too
+    gone = _digest()
+    gone.items = [i for i in gone.items if i.source_id != req.metadata["sentences"][0]["source_id"]]
+    assert orch._approved_match_note(gone) == "" and orch._approved_match_note(None) == ""
+    req.status = HumanRequestStatus.DECLINED
+    store.upsert_human_request(req)
+    assert orch._approved_match_note(_digest()) == ""
 
 
 def test_a_decline_wins_over_an_approval_for_the_same_sentences(tmp_path: Path) -> None:

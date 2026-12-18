@@ -93,10 +93,16 @@ def probe_page_url(slug: str, *, github_repo_slug: str = "", storefront_base_url
 def evidence_quotes(opp: OpportunityRecord, *, allow_synthetic: bool = False) -> List[Dict[str, str]]:
     """Verbatim pain quotes stored on the opportunity (verified + banked), deduped.
 
-    Only quotes the gate already stored are used, so page copy cannot invent demand.
+    Only quotes the gate already stored are used, so page copy cannot invent demand, and only from people whose
+    problem the product-fit check says this product solves: on 2026-12-17 a GitHub Actions page quoted Obsidian
+    users, and a list-editing page quoted a stranger's health disclosure from an unrelated thread.
     Synthetic (mock) quotes are excluded unless the caller is a mock run.
     """
     evidence = opp.evidence if isinstance(opp.evidence, dict) else {}
+    fit = evidence.get("product_fit")
+    verdicts = fit.get("verdicts") if isinstance(fit, dict) else None
+    on_topic = {str(v.get("source_id") or "").strip().strip("[]") for v in (verdicts if isinstance(verdicts, list) else [])
+                if isinstance(v, dict) and v.get("verdict") == "directly_solves"} - {""}
     pools: List[Any] = [evidence.get("banked_pain_quotes")]
     verified = evidence.get("verified")
     pools.append(verified.get("pain_quotes") if isinstance(verified, dict) else None)
@@ -112,6 +118,8 @@ def evidence_quotes(opp: OpportunityRecord, *, allow_synthetic: bool = False) ->
             if not text or text in seen:
                 continue
             if item.get("synthetic") is True and not allow_synthetic:
+                continue
+            if str(item.get("source_id") or "") not in on_topic:
                 continue
             seen.add(text)
             url = str(item.get("url") or "").strip()

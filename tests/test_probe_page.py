@@ -24,6 +24,7 @@ def _opp(status: str = "probing", **evidence) -> OpportunityRecord:
             "author": "user-1", "url": "https://news.ycombinator.com/item?id=1",
             "synthetic": False,
         }], "competitors": []},
+        "product_fit": {"verdicts": [{"source_id": "hn-1", "verdict": "directly_solves"}]},
         "probe": {"eligible": True, "waitlist_target": 5},
     }
     base.update(evidence)
@@ -127,9 +128,9 @@ def test_no_capture_endpoint_waits_instead_of_formless_page(tmp_path: Path) -> N
 def test_quotes_escaped_and_synthetic_excluded(tmp_path: Path) -> None:
     opp = _opp()
     opp.evidence["verified"]["pain_quotes"] = [
-        {"quote": "<script>alert(1)</script> this hurts every week", "author": "a<b>",
+        {"source_id": "hn-1", "quote": "<script>alert(1)</script> this hurts every week", "author": "a<b>",
          "url": "https://example.com/x", "synthetic": False},
-        {"quote": "synthetic mock pain that must not publish", "author": "mock",
+        {"source_id": "hn-1", "quote": "synthetic mock pain that must not publish", "author": "mock",
          "url": "https://example.com/y", "synthetic": True},
     ]
     _ensure([opp], tmp_path)
@@ -138,6 +139,20 @@ def test_quotes_escaped_and_synthetic_excluded(tmp_path: Path) -> None:
     assert "<script>alert(1)</script>" not in html_text
     assert "&lt;script&gt;" in html_text
     assert "synthetic mock pain" not in html_text
+
+
+def test_nobody_is_quoted_on_a_page_for_a_product_that_was_not_shown_to_solve_their_problem(tmp_path: Path) -> None:
+    # live on 2026-12-17: a banked quote from an unrelated thread, with its author's name, on a public product page
+    other = {"source_id": "hn-2", "quote": "I have been struggling with something private for years.", "author": "user-2",
+             "url": "https://news.ycombinator.com/item?id=2", "synthetic": False}
+    for n, fit in enumerate((None, {"verdicts": [{"source_id": "hn-1", "verdict": "directly_solves"},
+                                                 {"source_id": "hn-2", "verdict": "does_not_solve"}]})):
+        opp = _opp(banked_pain_quotes=[other], product_fit=fit)
+        _ensure([opp], tmp_path / str(n))
+        html_text = (tmp_path / str(n) / "docs" / "probes" / probe_slug(opp) / "index.html").read_text(encoding="utf-8")
+        assert "something private" not in html_text and "user-2" not in html_text
+        assert (QUOTE in html_text) == (fit is not None)  # never checked: no one is quoted
+        assert 'name="has_this_problem"' in html_text  # the waitlist itself still works
 
 
 def _orchestrator(tmp_path: Path, **settings_kw):
