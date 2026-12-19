@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-19T14:10:53.568963Z",
+  "generated_at": "2026-12-19T18:09:18.973631Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 34,
-    "last_sprint_id": "sprint_20261219_140139_1cca",
-    "last_sprint_at": "2026-12-19T14:10:53.438238Z",
-    "llm_calls_today": 4,
+    "sprint_count": 35,
+    "last_sprint_id": "sprint_20261219_180153_59ae",
+    "last_sprint_at": "2026-12-19T18:09:18.880434Z",
+    "llm_calls_today": 5,
     "llm_calls_date": "2026-12-19",
-    "smart_model_calls_today": 2,
+    "smart_model_calls_today": 3,
     "fast_model_calls_today": 2,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
@@ -97,107 +97,107 @@
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261219_140139_1cca",
-    "started_at": "2026-12-19T14:01:39.330065Z",
-    "finished_at": "2026-12-19T14:10:53.438238Z",
+    "sprint_id": "sprint_20261219_180153_59ae",
+    "started_at": "2026-12-19T18:01:53.888324Z",
+    "finished_at": "2026-12-19T18:09:18.880434Z",
     "status": "completed",
-    "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Quote / Problem Stated | Demand Type |\n|---|-------------|----------------------|-------------|\n| 1 | `[hn-50855370]` | *(Muse active_search — full text not shown in this batch but confirmed at that level by AVC)* | unresolved_problem |\n| 2 | `[hn-50510042]` | *(Muse problem-level evidence — specific author snirgbs states a current need)* | unresolved_problem |\n| 3 | `[src-60cd017dc8#s3]` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — Author jjspace describes their current workflow broken by Obsidian update | unresolved_problem |\n| 4 | `[hn-50936177#s2]` | \"I simply don't know where to ask for advice\" + full context: company billing email disabled, locked out of account with no recourse | question_or_survey |\n| 5 | `[hn-50186182#s4]` | \"look at a diff and present it to me in a way that makes it easier for me to understand what is going on\" — author explicitly wants an AI-assisted code review comprehension tool, not auto-review | unresolved_problem |\n| 6 | `[hn-50798413#s1]` | *(This thread is about learning value...",
+    "research_brief": "## Step 1 — Evidence Candidates\n\n| # | Sentence ID | Post Title | Demand Type | Verbatim Pain/Want |\n|---|---|---|---|---|\n| 1 | `hn-50936177#s4` | Google disabled billing mail | unresolved_problem | \"I can't login because of the broken SMS loop so I can't appeal.\" |\n| 2 | `src-60cd017dc8#s3` | Obsidian list-move complaint (postponed opp) | recurring_workaround | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" |\n| 3 | `hn-50280452#s1` | Tldraw alternative request | weak_wish | \"I've been looking for a tool that can translate rough sketches on my iPad to higher fidelity wireframes or illustrations in near real time.\" |\n| 4 | `src-25eb0e4503#s3` | Vivaldi screenshot extension | unresolved_problem | \"Surprisingly, Vivaldi does not seem to include a quick and frictionless way to accomplish this basic task without having to manually select the region to capture.\" |\n| 5 | `hn-50266077#s3` | Agent checkpointing pain (queued opp) | recurring_workaround | \"As the agent business logic explodes and serve to multi-tenants, this problem becomes more painful.\" |\n\n**Skipped:** Thread `hn-50805617` (mental health — not a producta...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login time introduces severe security, trust, and liability risks that make it nearly impossible to ship as an indie/micro-SaaS product with zero treasury. The core t...",
-        "proposal_or_critique": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**\n1. **Trust paradox:** Users won't install an extension that harvests TOTP seeds...",
-        "recommended_action": "Park this opportunity at 'problem' level. Do NOT launch as a venture yet. The trust and security requirements demand either (a) an established brand or (b) open-source distribution with zero data storage—neither fits our current $0-treas..."
+        "summary": "Builder perspective on Google account lockout prevention micro-SaaS opportunity",
+        "proposal_or_critique": "From a buildability standpoint this is problematic. The core value proposition — proactively monitoring credential health and auditing recovery paths across Google/Microsoft accounts — requires deep API access that providers actively restrict or don't expose at all. You cannot programmatically check whether someone's SMS recovery path is broken, audit their account security posture, or detect i...",
+        "recommended_action": "Park this opportunity. The problem is genuine but unbuildable as a SaaS without provider cooperation. If revisiting, scope down to a one-time paid 'account security audit checklist' (PDF/template) rather than recurring SaaS, or pivot to..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that make this venture unviable as proposed.\n\n**From a Growth perspective, I score it:**\n- **Demand evidence:** ✅ Strong — multiple distinct-author pain quotes, fresh H...",
-        "proposal_or_critique": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — these are *post-lockout* searches by desperate users who won't install an untruste...",
-        "recommended_action": "**Do not launch this venture as proposed.** The distribution channel failure is fatal per our ranking framework, the trust paradox kills conversion, and $0 treasury means we can't fund security audits that would be mandatory to earn user..."
+        "summary": "Account lockout prevention: real pain, multiple corroborated sources (HN thread with 3+ distinct authors), but Builder correctly flags a fundamental buildability wall — no API access to monitor credential health or recovery paths. The SaaS framing collapses without programmatic data.",
+        "proposal_or_critique": "I agree with the Builder's assessment from a growth/distribution angle too, and will add two problems they didn't cover:\n\n1. **Willingness-to-pay timing is backwards.** People pay for prevention only after near-misses or actual lockouts — at which point they want rescue, not monitoring. But we can't build the rescue side either (we can't bypass Google's recovery). So we're selling an insurance...",
+        "recommended_action": "Kill this opportunity in its current SaaS framing. It fails the three-factor test: pain is real but there's no buildable solution with a data pipeline, no clear distribution channel with commercial-intent keywords, and price/positioning..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws",
-        "proposal_or_critique": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly flagged that distribution fails our 3-factor test—watch queries surface desperate...",
+        "summary": "Real pain, unbuildable product as described, no evidence of willingness-to-pay for this specific solution.",
+        "proposal_or_critique": "Both Builder and Growth independently confirm the fatal flaws. The research brief's proposed solution — proactive credential-health monitoring across providers — is technically infeasible because Google/Microsoft don't expose recovery-path auditing APIs to third parties and scraping would violate ToS. Without that core capability, what remains is a checklist or guide product that cannot justify...",
         "recommended_action": "reject"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo.",
-        "proposal_or_critique": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an unknown $0-revenue vendor. Growth correctly applies our 3-factor playbook test...",
-        "recommended_action": "reject_venture"
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "round_number": 1,
-        "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the target audience doesn't self-identify as buyers until after they've already lost access—by then, trust in an unknown vendor is zero and willingness to pay is reacti...",
-        "proposal_or_critique": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a zero-reputation vendor during a crisis.\n\n2. **Conversion funnel is imaginary.** Ev...",
-        "recommended_action": "Concur with CEO: do not launch this venture. Redirect GrowthSpecialist effort to probe the existing 5 opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) with concrete landing-page tests. If all 5 probes..."
+        "summary": "All three specialists independently converge on fatal flaws: (1) Builder — no API access to audit recovery paths across providers; the core tech moat doesn't exist. (2) Growth — timing mismatch (users want rescue, not prevention), weak distribution channel, and $9/mo recurring doesn't fit problem-level evidence from a single HN thread. (3) QA_Critic — confirms infeasibility, zero probe validati...",
+        "proposal_or_critique": "KILL this venture. Three independent specialists confirm: platform-gated APIs make the core value prop impossible; pricing model misaligns with evidence strength; and all five probes show zero traction. This is a content/lead-gen idea at best, not a $9/mo SaaS. Do not launch. We need to redirect toward an opportunity from our probing pipeline that has actual validated demand signals — or genera...",
+        "recommended_action": "do_not_launch"
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 1,
-        "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP seeds, technical fragility of otpauth:// interception across arbitrary sites, catastrophic liability exposure at $0 treasury, and no pre-lockout distribution c...",
-        "proposal_or_critique": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR codes or server-side secret generation that never appear in the DOM. Maintaining...",
-        "recommended_action": "1. **Kill this opportunity** — do not launch any variant of the credential vault.\n2. **Audit all 5 active probes for signal strength** — specifically look for any probe with qualified signups >0, or pain quotes from 2+ distinct authors a..."
+        "summary": "From a pure engineering perspective, this account-lockout SaaS is unbuildable as scoped. The core feature — programmatic credential-health monitoring across Google/Microsoft accounts — requires API scopes these providers will not grant third parties for recovery-path auditing. There is no viable data pipeline to power even a minimal MVP. What remains (checklists, guides) does not justify recurr...",
+        "proposal_or_critique": "I concur with Builder R1's technical assessment and add specifics from my domain:\n\n1. **No API surface exists.** Google's Account Recovery API is internal-only; Microsoft's identity platform exposes no recovery-path health endpoints to third-party apps. OAuth scopes for 'check if someone's SMS backup is stale' simply do not exist in either provider's developer documentation.\n2. **Scraping/brows...",
+        "recommended_action": "Kill this venture (align with CEO R1). Redirect my capacity toward opportunities in our probing pipeline that involve a buildable product surface — ideally something in the CI/CD, developer-tools, or automation space where APIs are open..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "SelfImproveProbeScorer",
+        "round_number": 1,
+        "summary": "As probe scoring specialist, I confirm all five active probes show zero validation traction and cannot rescue this venture post-hoc. The account-lockout-prevention opportunity fails the three-factor playbook on demand evidence quality (single-thread venting, not purchase intent), competition gap (adjacent incumbents own the mechanic even if they don't solve prevention), and distribution channel...",
+        "proposal_or_critique": "**Probe Pipeline Assessment for Account Lockout Prevention Opportunity:**\n\nScoring against three-factor playbook:\n- **Demand Evidence: 1/3** — Three pain quotes from one HN thread (hn-50936177), all expressing frustration not purchase intent. No independent-source corroboration beyond that single thread. Commercial level: 'problem' at best.\n- **Competition Gap: 2/3** — LastPass/1Password Emerge...",
+        "recommended_action": "1. **KILL this venture** — score is well below launch threshold and CEO has confirmed kill decision.\n2. **Re-score remaining 4 probing opportunities** against the same three-factor rubric before allocating any more probe resources. My to..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, affiliate content) either inherits the trust paradox or lacks validated demand evidence.",
-        "proposal_or_critique": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vendor before any revenue exists. Growth correctly applies the 3-factor test: demand...",
-        "recommended_action": "Do not launch any variant of this concept. Redirect immediately: review the 5 active probes for actual signal strength, and if none show qualified signups or progression past 'probing', we have a validation-pipeline problem that requires..."
+        "summary": "All six Round 1 reviewers — Builder, Growth, QA Critic, CEO, GitHub Automation specialist, and Probe Scorer — independently converge on killing this opportunity. The core value proposition (proactive credential-health monitoring) is technically impossible due to platform-gated APIs, the pricing model misaligns with problem-level evidence from a single HN thread, distribution channels lack comme...",
+        "proposal_or_critique": "From an engineering standpoint I concur fully with R1: there is no buildable backend surface for this product. Google and Microsoft expose zero third-party APIs for auditing account recovery paths or security posture. The only technically feasible MVP — a static checklist form generating a PDF report — is a content piece, not a SaaS, and cannot justify $9/mo recurring revenue with real infrastr...",
+        "recommended_action": "Kill this venture. Do not launch as SaaS. If leadership wants to explore the account-security niche, commission a new probe targeting a buildable subset (e.g., password-vault health audits for users who already use 1Password/Bitwarden an..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking for TOTP seeds), technical fragility (Manifest V3 restrictions, canvas-rendered QR codes), catastrophic liability ($0 treasury cannot insure a credential honeyp...",
-        "proposal_or_critique": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive credentials (TOTP seeds, private keys, recovery codes) to an unknown vendor is ca...",
-        "recommended_action": "Kill this opportunity definitively—do not park or re-queue any variant (local tool, MSP kit, affiliate site). Instead, spend this sprint auditing the 5 active probes for any signal stronger than 'probing validated=False' and select one f..."
+        "summary": "This is Round 2 of the account lockout prevention opportunity review. Every specialist across R1 and R2 independently confirms three fatal flaws: (1) no third-party API surface exists for credential-health monitoring, making the core value prop technically impossible; (2) all pain evidence comes from a single HN thread expressing frustration, not purchase intent — commercial level is 'problem'...",
+        "proposal_or_critique": "**Growth assessment: This opportunity fails on every dimension we can control.**\n\nFrom a positioning standpoint, the proposed product has no credible SEO footprint — nobody searches 'prevent Google account lockout' in a transactional mindset. The keyword clusters that exist ('google account recovery', 'locked out of gmail') are zero-commercial-intent rescue queries answered by Google's own help...",
+        "recommended_action": "Kill this opportunity immediately. Redirect the team toward opportunities in the probing pipeline (opp_463ea303, opp_9d97ca0c, etc.) or generate new probes targeting niches where: (a) third-party APIs exist for the core workflow, (b) ≥2..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause.",
-        "proposal_or_critique": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsurable honeypot breach waiting to happen; (3) technical unviability — Chrome Mani...",
-        "recommended_action": "REJECT this venture permanently (no variant). Do not launch any pivot from this debate without independent probe evidence and qualified signups. Redirect sprint capacity to auditing the 5 existing probes for salvageable signal or killing..."
+        "summary": "Round 2 is unanimous: six specialists across buildability, growth, probe scoring, and QA independently confirm this opportunity is dead on arrival — no API surface exists for the core value prop, pricing misaligns with what's shippable, distribution channel has zero commercial intent, and all five probes returned validated=False with zero signups. CEO R1 already issued a KILL directive.",
+        "proposal_or_critique": "There is nothing left to critique in Round 2 — every specialist repeated their R1 findings with additional detail but no dissenting voice appeared. The opportunity fails the three-factor playbook (demand evidence + competition gap + distribution channel) at a composite score of 1.2/3, well below launch threshold. As QA_CRITIC I would reject any product built from this brief on sight: the propos...",
+        "recommended_action": "KILL. Confirm CEO's directive, close out this opportunity permanently (not just postpone), and redirect the next sprint toward launching a venture from the 5-opportunity probing pipeline or generating fresh probes targeting niches where..."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output.",
-        "proposal_or_critique": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emergency is execution throughput, not concept selection. Two actions needed:\n\n1. **...",
-        "recommended_action": "fire_specialist_name=GrowthSpecialist_Validation; hire_specialist_stage=self_improve; hire_specialist_name=SelfImprove_Validator; hire_specialist_instruction=Write tools in src/avc/ that analyze probe visit patterns, signup quality signa..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "round_number": 2,
-        "summary": "",
-        "proposal_or_critique": "",
-        "recommended_action": ""
+        "summary": "Unanimous kill across all specialists in both rounds. Account lockout prevention fails buildability (no third-party API), distribution (no commercial-intent keyword cluster), and pricing model (recurring SaaS for a one-time deliverable). Composite score 1.2/3 is below launch threshold. We have 0 active ventures, 0 revenue, $0 treasury, and five failed probes. The owner said 'start building some...",
+        "proposal_or_critique": "R2 added no new information — every specialist restated R1 findings with more detail but zero dissent. This debate is exhausted. My action: kill this opportunity definitively and pivot immediately to launching from our existing probing pipeline or generating new opportunities that pass buildability gates (API-accessible core workflow, commercial-intent distribution channel, ≥2 independent pain...",
+        "recommended_action": "kill_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 2,
-        "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration.",
-        "proposal_or_critique": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 commitments, suggesting either (a) the probe methodology itself is flawed, or (b) no...",
-        "recommended_action": "Do not launch this venture (unanimous agreement). Instead of swapping specialists, I will triage all 5 active probes in the next sprint: pull each probe's landing page, check actual visit counts and conversion data if available, score ag..."
+        "summary": "Concur with kill verdict. The account lockout prevention opportunity has no buildable backend surface — Google/Microsoft expose zero third-party APIs for recovery-path auditing, and browser-automation fallback violates ToS. My specialization (GitHub Actions automation, API-driven SaaS) is entirely misaligned with this concept. There is nothing I can architect, deploy, or maintain here.",
+        "proposal_or_critique": "From a buildability standpoint, three concrete checks fail: (1) No programmatic core workflow — there is no OAuth scope, admin SDK endpoint, or public API that lets us detect stale recovery paths or simulate lockout prevention. Without an API-accessible core loop, this cannot be a SaaS product with recurring value delivery. (2) Growth's suggested pivot to SMB employee offboarding via Google Wor...",
+        "recommended_action": "Kill this opportunity now. Prioritize one of two paths: (a) Launch from the existing 5-opportunity probing pipeline if any meet buildability gates, or (b) Generate a fresh probe targeting SMB account offboarding (Google Workspace Admin S..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "SelfImproveProbeScorer",
+        "round_number": 2,
+        "summary": "Probe pipeline confirms account-lockout opportunity scores 1.2/3 on the three-factor playbook — well below launch threshold. All five active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned validated=False with zero qualified signups. No dissent in R2; debate is exhausted.",
+        "proposal_or_critique": "From the probe-scoring perspective:\n\n**Confirmed failure on all three gates:**\n1. **Demand evidence (1/3):** Three pain quotes from a single HN thread, none expressing purchase intent. Commercial level stalled at 'problem.' No independent corroboration.\n2. **Competition gap (2/3):** Gap exists only because APIs make the product impossible — not an exploitable market void.\n3. **Distribution chan...",
+        "recommended_action": "1. **Kill account-lockout opportunity immediately** — my scorer confirms it fails all gates.\n2. **Audit the five existing probes:** Run a deployment-verification check on opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, and opp_c0..."
       }
     ],
     "decision": {
@@ -216,12 +216,12 @@
       "help_why": "",
       "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "SelfImproveProbeScorer",
+      "hire_specialist_name": "ResearchSpecialist_Offboarding",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "probe_scoring_and_pipeline_automation",
-      "hire_specialist_stage": "self_improve",
+      "hire_specialist_focus": "SMB employee off‑boarding automation",
+      "hire_specialist_stage": "research",
       "retire_specialist_name": "",
-      "fire_specialist_name": "GrowthSpecialist_Validation",
+      "fire_specialist_name": "",
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
@@ -230,46 +230,46 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring."
+      "rationale": "The current lockout opportunity fails demand, competition, and API feasibility gates. Killing it frees a slot. To maintain pipeline, we need a new research brief targeting a buildable API‑centric problem with commercial intent."
     },
     "qa_result": null,
-    "outcome_summary": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
-    "llm_calls_used": 19,
+    "outcome_summary": "Updated company config: Hired specialist ResearchSpecialist_Offboarding [research]",
+    "llm_calls_used": 16,
     "market_signals": [
       {
-        "title": "Ask HN: Alternative to Tldraw Draw Fast?",
-        "url": "https://news.ycombinator.com/item?id=50280452",
+        "title": "Ask HN: Safest file encryption tool for Linux CLI",
+        "url": "https://news.ycombinator.com/item?id=50849389",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: What AI tools help me understand a MR?",
-        "url": "https://news.ycombinator.com/item?id=50186182",
+        "title": "Ask HN: Any tool to remove AI Watermark from image?",
+        "url": "https://news.ycombinator.com/item?id=50348613",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: What's a tool or visualization that you wish existed?",
-        "url": "https://news.ycombinator.com/item?id=50632259",
+        "title": "Is there a \"Firebase\" for agentic backends",
+        "url": "https://news.ycombinator.com/item?id=50671359",
         "source": "pain_search"
       },
       {
-        "title": "Request for design partners – Ahead – all tasks in new tab (auto triaged)",
-        "url": "https://news.ycombinator.com/item?id=50909023",
+        "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+        "url": "https://news.ycombinator.com/item?id=50314217",
         "source": "pain_search"
       },
       {
-        "title": "Tell HN: Ten years ago I asked HN for help",
-        "url": "https://news.ycombinator.com/item?id=50805617",
+        "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+        "url": "https://news.ycombinator.com/item?id=50266077",
         "source": "pain_search"
       },
       {
-        "title": "Tell HN: Hanzo AI Is Spamming From GitHub Contributions",
-        "url": "https://news.ycombinator.com/item?id=50406105",
+        "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+        "url": "https://news.ycombinator.com/item?id=50538449",
         "source": "pain_search"
       }
     ],
     "research_sources": {
-      "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'would pay for': The read operation timed out",
-      "pain_github": "ok",
+      "pain_search": "ok",
+      "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
       "pain_reddit": "ok",
@@ -277,52 +277,47 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
-      "pain_hn_pileon": "partial: hn pile-on time budget reached",
+      "pain_discourse": "ok",
+      "pain_hn_pileon": "partial: hn pile-on thread fetch time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 790, \"problem_discussion\": 240, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9426, \"research_confidence\": 0.7104, \"total_signals\": 1185, \"unique_signals\": 1164, \"willingness_to_pay_count\": 26}",
-      "funnel_metrics": "corpus 1069/1069/280/917; hn 16/16/1/16; muse 20/20/6/6; stackexchange 2/2/2/0",
+      "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 792, \"problem_discussion\": 239, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9427, \"research_confidence\": 0.7103, \"total_signals\": 1186, \"unique_signals\": 1165, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 1087/1087/283/933; hn 1/1/0/1; muse 20/20/6/6",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "second_person_search": "partial: lobsters 'google account locked no recovery': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=google+account+locked+no+recovery&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'company billing email disabled google': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=company+billing+email+disabled+google&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'locked out of google account years': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=locked+out+of+google+account+years&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'ai agent state persistence': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ai+agent+state+persistence&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
-      "context_budget": "context[ceo] est_tokens=11646/24000 required=1585 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=11525/24000 required=1514 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
+      "gemini-3.6-flash": 1,
       "groq:openai/gpt-oss-120b": 1,
-      "cloudflare:@cf/openai/gpt-oss-120b": 2,
-      "self_hosted:qwen4-35b-a3b": 16
+      "self_hosted:qwen4-35b-a3b": 14
     },
     "provider_failures": [
       {
+        "provider": "gemini",
+        "error_type": "InternalServerError"
+      },
+      {
         "provider": "nvidia",
-        "error_type": "ReadTimeout"
-      },
-      {
-        "provider": "groq",
-        "error_type": "HTTPStatusError"
-      },
-      {
-        "provider": "openrouter",
         "error_type": "ReadTimeout"
       }
     ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_569440a9",
+        "event_id": "evt_a68f6b70",
         "seq": 1,
-        "timestamp": "2026-12-19T14:01:39.330236Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "timestamp": "2026-12-19T18:01:53.888412Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261219_140139_1cca",
+        "title": "Sprint Started: sprint_20261219_180153_59ae",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -331,10 +326,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_03d7e7e0",
+        "event_id": "evt_665bfd2d",
         "seq": 2,
-        "timestamp": "2026-12-19T14:03:02.565501Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "timestamp": "2026-12-19T18:02:52.132252Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -344,7 +339,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 81799,
+        "duration_ms": 57006,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -352,48 +347,29 @@
         }
       },
       {
-        "event_id": "evt_dfaa36e7",
+        "event_id": "evt_848f28fc",
         "seq": 3,
-        "timestamp": "2026-12-19T14:04:45.488844Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
-        "actor_role": "RESEARCHER",
-        "specialist_name": null,
-        "kind": "research_signals",
-        "bubble_type": "thought",
-        "room": "research_desk",
-        "mood": "thinking",
-        "title": "Searched for a second person",
-        "text": "77 new posts for: google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing...",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_63a8870b",
-        "seq": 4,
-        "timestamp": "2026-12-19T14:05:23.066177Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "timestamp": "2026-12-19T18:04:35.002988Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Pre-Lockout Credential & Recovery Vault — a tool (browser extension + micro_saas) that proactively captures TOTP seeds, recovery codes, backu...",
-        "text": "Multiple users describe being permanently locked out of critical online accounts—Google, GCP, OpenAI/ChatGPT—because their MFA/recovery path broke (lost phone number, lost authenticator TOTP secret) and they had no pre-stored backup credentials or recovery codes. Existing password managers (1Password, Bitwarden) sto...",
+        "title": "Research Brief: Google (and other) account lockout prevention and emergency-access orchestration — a tool that proactively monitors account security posture,...",
+        "text": "Multiple users are locked out of critical Google accounts with no viable recovery path — broken SMS loops, outdated phone numbers, and Google's refusal to offer human-assisted account recovery. The problem compounds when the locked account holds billing emails or business-critical access. No existing product monitor...",
         "detail": "",
-        "duration_ms": 140286,
+        "duration_ms": 102773,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_6f6c2451",
-        "seq": 5,
-        "timestamp": "2026-12-19T14:05:39.383295Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_9435704d",
+        "seq": 4,
+        "timestamp": "2026-12-19T18:04:47.612669Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -401,20 +377,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**...",
+        "text": "From a buildability standpoint this is problematic. The core value proposition — proactively monitoring credential health and auditing recovery paths across Google/Microsoft accounts — requires deep API access that providers actively restrict or don't expose at all. You cannot programmatically check whether someone'...",
         "detail": "",
-        "duration_ms": 15719,
+        "duration_ms": 12217,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login..."
+          "summary": "Builder perspective on Google account lockout prevention micro-SaaS opportunity"
         }
       },
       {
-        "event_id": "evt_558d6b72",
-        "seq": 6,
-        "timestamp": "2026-12-19T14:06:02.545098Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_313badc4",
+        "seq": 5,
+        "timestamp": "2026-12-19T18:05:00.304426Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -422,20 +398,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — th...",
+        "text": "I agree with the Builder's assessment from a growth/distribution angle too, and will add two problems they didn't cover:\n\n1. **Willingness-to-pay timing is backwards.** People pay for prevention only after near-misses or actual lockouts — at which point they want rescue, not monitoring. But we can't build the rescue...",
         "detail": "",
-        "duration_ms": 23161,
+        "duration_ms": 12691,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that mak..."
+          "summary": "Account lockout prevention: real pain, multiple corroborated sources (HN thread with 3+ distinct authors), but Builder correctly flags a fundamental buildability wall — no API access to monitor credential health or recovery paths. The Sa..."
         }
       },
       {
-        "event_id": "evt_72ae0818",
-        "seq": 7,
-        "timestamp": "2026-12-19T14:06:12.180913Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_a3921666",
+        "seq": 6,
+        "timestamp": "2026-12-19T18:05:10.179521Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -443,20 +419,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly fl...",
+        "text": "Both Builder and Growth independently confirm the fatal flaws. The research brief's proposed solution — proactive credential-health monitoring across providers — is technically infeasible because Google/Microsoft don't expose recovery-path auditing APIs to third parties and scraping would violate ToS. Without that c...",
         "detail": "",
-        "duration_ms": 9635,
+        "duration_ms": 9874,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws"
+          "summary": "Real pain, unbuildable product as described, no evidence of willingness-to-pay for this specific solution."
         }
       },
       {
-        "event_id": "evt_6fe58e6d",
-        "seq": 8,
-        "timestamp": "2026-12-19T14:06:25.507315Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_c3fe0c61",
+        "seq": 7,
+        "timestamp": "2026-12-19T18:05:20.341294Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -464,41 +440,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an...",
+        "text": "KILL this venture. Three independent specialists confirm: platform-gated APIs make the core value prop impossible; pricing model misaligns with evidence strength; and all five probes show zero traction. This is a content/lead-gen idea at best, not a $9/mo SaaS. Do not launch. We need to redirect toward an opportunit...",
         "detail": "",
-        "duration_ms": 13325,
+        "duration_ms": 10161,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo."
+          "summary": "All three specialists independently converge on fatal flaws: (1) Builder — no API access to audit recovery paths across providers; the core tech moat doesn't exist. (2) Growth — timing mismatch (users want rescue, not prevention), weak d..."
         }
       },
       {
-        "event_id": "evt_2c6cb677",
-        "seq": 9,
-        "timestamp": "2026-12-19T14:06:40.650620Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "kind": "debate_turn",
-        "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "talking",
-        "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-        "text": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a ze...",
-        "detail": "",
-        "duration_ms": 15142,
-        "model": "",
-        "venture_id": null,
-        "metadata": {
-          "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the targ..."
-        }
-      },
-      {
-        "event_id": "evt_381f017f",
-        "seq": 10,
-        "timestamp": "2026-12-19T14:06:57.100623Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_6a8d9632",
+        "seq": 8,
+        "timestamp": "2026-12-19T18:05:32.978344Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -506,20 +461,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-        "text": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR...",
+        "text": "I concur with Builder R1's technical assessment and add specifics from my domain:\n\n1. **No API surface exists.** Google's Account Recovery API is internal-only; Microsoft's identity platform exposes no recovery-path health endpoints to third-party apps. OAuth scopes for 'check if someone's SMS backup is stale' simpl...",
         "detail": "",
-        "duration_ms": 16449,
+        "duration_ms": 12636,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP..."
+          "summary": "From a pure engineering perspective, this account-lockout SaaS is unbuildable as scoped. The core feature — programmatic credential-health monitoring across Google/Microsoft accounts — requires API scopes these providers will not grant t..."
         }
       },
       {
-        "event_id": "evt_9d069e31",
-        "seq": 11,
-        "timestamp": "2026-12-19T14:07:08.607442Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_5b445730",
+        "seq": 9,
+        "timestamp": "2026-12-19T18:05:50.363586Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: SelfImproveProbeScorer",
+        "text": "**Probe Pipeline Assessment for Account Lockout Prevention Opportunity:**\n\nScoring against three-factor playbook:\n- **Demand Evidence: 1/3** — Three pain quotes from one HN thread (hn-50936177), all expressing frustration not purchase intent. No independent-source corroboration beyond that single thread. Commercial...",
+        "detail": "",
+        "duration_ms": 17384,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "As probe scoring specialist, I confirm all five active probes show zero validation traction and cannot rescue this venture post-hoc. The account-lockout-prevention opportunity fails the three-factor playbook on demand evidence quality (s..."
+        }
+      },
+      {
+        "event_id": "evt_358415c6",
+        "seq": 10,
+        "timestamp": "2026-12-19T18:06:02.990798Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -527,20 +503,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vend...",
+        "text": "From an engineering standpoint I concur fully with R1: there is no buildable backend surface for this product. Google and Microsoft expose zero third-party APIs for auditing account recovery paths or security posture. The only technically feasible MVP — a static checklist form generating a PDF report — is a content...",
         "detail": "",
-        "duration_ms": 11506,
+        "duration_ms": 12626,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, a..."
+          "summary": "All six Round 1 reviewers — Builder, Growth, QA Critic, CEO, GitHub Automation specialist, and Probe Scorer — independently converge on killing this opportunity. The core value proposition (proactive credential-health monitoring) is tech..."
         }
       },
       {
-        "event_id": "evt_c352dde9",
-        "seq": 12,
-        "timestamp": "2026-12-19T14:07:23.261157Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_13019d2d",
+        "seq": 11,
+        "timestamp": "2026-12-19T18:06:18.634678Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -548,20 +524,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive c...",
+        "text": "**Growth assessment: This opportunity fails on every dimension we can control.**\n\nFrom a positioning standpoint, the proposed product has no credible SEO footprint — nobody searches 'prevent Google account lockout' in a transactional mindset. The keyword clusters that exist ('google account recovery', 'locked out of...",
         "detail": "",
-        "duration_ms": 14652,
+        "duration_ms": 15643,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking..."
+          "summary": "This is Round 2 of the account lockout prevention opportunity review. Every specialist across R1 and R2 independently confirms three fatal flaws: (1) no third-party API surface exists for credential-health monitoring, making the core val..."
         }
       },
       {
-        "event_id": "evt_046c3a81",
-        "seq": 13,
-        "timestamp": "2026-12-19T14:07:36.628979Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_10e704cb",
+        "seq": 12,
+        "timestamp": "2026-12-19T18:06:30.939333Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -569,20 +545,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsu...",
+        "text": "There is nothing left to critique in Round 2 — every specialist repeated their R1 findings with additional detail but no dissenting voice appeared. The opportunity fails the three-factor playbook (demand evidence + competition gap + distribution channel) at a composite score of 1.2/3, well below launch threshold. As...",
         "detail": "",
-        "duration_ms": 13367,
+        "duration_ms": 12304,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause."
+          "summary": "Round 2 is unanimous: six specialists across buildability, growth, probe scoring, and QA independently confirm this opportunity is dead on arrival — no API surface exists for the core value prop, pricing misaligns with what's shippable,..."
         }
       },
       {
-        "event_id": "evt_66ad1fd7",
-        "seq": 14,
-        "timestamp": "2026-12-19T14:07:49.487980Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_1cc4c4e5",
+        "seq": 13,
+        "timestamp": "2026-12-19T18:06:42.187441Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -590,41 +566,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emer...",
+        "text": "R2 added no new information — every specialist restated R1 findings with more detail but zero dissent. This debate is exhausted. My action: kill this opportunity definitively and pivot immediately to launching from our existing probing pipeline or generating new opportunities that pass buildability gates (API-access...",
         "detail": "",
-        "duration_ms": 12858,
+        "duration_ms": 11247,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output."
+          "summary": "Unanimous kill across all specialists in both rounds. Account lockout prevention fails buildability (no third-party API), distribution (no commercial-intent keyword cluster), and pricing model (recurring SaaS for a one-time deliverable)...."
         }
       },
       {
-        "event_id": "evt_2675975f",
-        "seq": 15,
-        "timestamp": "2026-12-19T14:08:06.340356Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "kind": "debate_turn",
-        "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "talking",
-        "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-        "text": "",
-        "detail": "",
-        "duration_ms": 16852,
-        "model": "",
-        "venture_id": null,
-        "metadata": {
-          "summary": ""
-        }
-      },
-      {
-        "event_id": "evt_83d2ecdb",
-        "seq": 16,
-        "timestamp": "2026-12-19T14:08:20.858719Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_7fff49de",
+        "seq": 14,
+        "timestamp": "2026-12-19T18:06:54.820571Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -632,20 +587,41 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-        "text": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 comm...",
+        "text": "From a buildability standpoint, three concrete checks fail: (1) No programmatic core workflow — there is no OAuth scope, admin SDK endpoint, or public API that lets us detect stale recovery paths or simulate lockout prevention. Without an API-accessible core loop, this cannot be a SaaS product with recurring value d...",
         "detail": "",
-        "duration_ms": 14517,
+        "duration_ms": 12632,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration."
+          "summary": "Concur with kill verdict. The account lockout prevention opportunity has no buildable backend surface — Google/Microsoft expose zero third-party APIs for recovery-path auditing, and browser-automation fallback violates ToS. My specializa..."
         }
       },
       {
-        "event_id": "evt_e886f146",
-        "seq": 17,
-        "timestamp": "2026-12-19T14:10:53.425370Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_489fe7b4",
+        "seq": 15,
+        "timestamp": "2026-12-19T18:07:12.629761Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: SelfImproveProbeScorer",
+        "text": "From the probe-scoring perspective:\n\n**Confirmed failure on all three gates:**\n1. **Demand evidence (1/3):** Three pain quotes from a single HN thread, none expressing purchase intent. Commercial level stalled at 'problem.' No independent corroboration.\n2. **Competition gap (2/3):** Gap exists only because APIs make...",
+        "detail": "",
+        "duration_ms": 17808,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Probe pipeline confirms account-lockout opportunity scores 1.2/3 on the three-factor playbook — well below launch threshold. All five active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned validated..."
+        }
+      },
+      {
+        "event_id": "evt_bd780d73",
+        "seq": 16,
+        "timestamp": "2026-12-19T18:09:18.871664Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
@@ -653,48 +629,29 @@
         "room": "boardroom",
         "mood": "excited",
         "title": "CEO Decision: update_company_config",
-        "text": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring.",
+        "text": "The current lockout opportunity fails demand, competition, and API feasibility gates. Killing it frees a slot. To maintain pipeline, we need a new research brief targeting a buildable API‑centric problem with commercial intent.",
         "detail": "",
-        "duration_ms": 152566,
+        "duration_ms": 126241,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "action": "update_company_config",
-          "title": ""
+          "title": "",
+          "action": "update_company_config"
         }
       },
       {
-        "event_id": "evt_1e283bd1",
-        "seq": 18,
-        "timestamp": "2026-12-19T14:10:53.426633Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_c0fdd93c",
+        "seq": 17,
+        "timestamp": "2026-12-19T18:09:18.872417Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "SPECIALIST",
-        "specialist_name": "GrowthSpecialist_Validation",
-        "kind": "roster_fire",
-        "bubble_type": "speech",
-        "room": "entrance",
-        "mood": "leaving",
-        "title": "Offboarded: GrowthSpecialist_Validation",
-        "text": "Packing up my desk. Fired specialist GrowthSpecialist_Validation",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_b02787d5",
-        "seq": 19,
-        "timestamp": "2026-12-19T14:10:53.426654Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
-        "actor_role": "SPECIALIST",
-        "specialist_name": "SelfImproveProbeScorer",
+        "specialist_name": "ResearchSpecialist_Offboarding",
         "kind": "roster_hire",
         "bubble_type": "speech",
         "room": "entrance",
         "mood": "excited",
-        "title": "Joined Team: SelfImproveProbeScorer",
-        "text": "Reporting for duty! Hired specialist SelfImproveProbeScorer [self_improve]",
+        "title": "Joined Team: ResearchSpecialist_Offboarding",
+        "text": "Reporting for duty! Hired specialist ResearchSpecialist_Offboarding [research]",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -702,10 +659,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_5e4bb07a",
-        "seq": 20,
-        "timestamp": "2026-12-19T14:10:53.439690Z",
-        "sprint_id": "sprint_20261219_140139_1cca",
+        "event_id": "evt_2698a6a3",
+        "seq": 18,
+        "timestamp": "2026-12-19T18:09:18.881609Z",
+        "sprint_id": "sprint_20261219_180153_59ae",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -713,17 +670,19 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
+        "text": "Updated company config: Hired specialist ResearchSpecialist_Offboarding [research]",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
+          "llm_calls_used": 16,
+          "status": "completed",
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.711,
+            "research_quality_score": 0.75,
             "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -739,12 +698,10 @@
             "business_outcome": "no_business_progress",
             "blocking_reasons": []
           },
-          "status": "completed",
-          "llm_calls_used": 19,
           "model_usage": {
+            "gemini-3.6-flash": 1,
             "groq:openai/gpt-oss-120b": 1,
-            "cloudflare:@cf/openai/gpt-oss-120b": 2,
-            "self_hosted:qwen4-35b-a3b": 16
+            "self_hosted:qwen4-35b-a3b": 14
           }
         }
       }
@@ -753,7 +710,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.711,
+      "research_quality_score": 0.75,
       "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -771,262 +728,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261218_180146_6a22",
-      "started_at": "2026-12-18T18:01:46.218772Z",
-      "finished_at": "2026-12-18T18:14:06.375773Z",
-      "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates (Max 6, One Per Record)\n\n| # | Sentence ID | Demand Type | First-person problem/tool want |\n|---|-------------|-------------|-------------------------------|\n| 1 | `src-60cd017dc8#s3` | unresolved_problem | *\"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\"* — Obsidian user who needs old list-move beh...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "ecosystem_pack",
-        "target_venture_id": null,
-        "title": "Obsidian Legacy Move Lines Plugin",
-        "thesis": "A lightweight Obsidian community plugin that separates single-line move/indent actions from group moves, restoring pre-Smart-Lists keyboard behavior via a configurable toggle.",
-        "product_capabilities": [
-          "Moves a single list item up or down without moving its child items",
-          "Indents or outdents a single list item without affecting its children",
-          "Provides a settings toggle to switch between legacy single-line behavior and Smart Lists group-move behavior",
-          "Preserves Smart Lists auto-formatting when the legacy mode is disabled"
-        ],
-        "price_cents": 300,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Strong demand evidence, no direct competition, clear distribution via Obsidian forum, subreddit and Discord; owner approval given; fits exploit allocation and active venture slots."
-      },
-      "qa_result": null,
-      "outcome_summary": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_f5352196 (postponement 0/5).",
-      "llm_calls_used": 25,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "ok",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "ok",
-        "pain_hn_pileon": "partial: hn pile-on time budget reached; hn pile-on thread fetch time budget reached",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 55, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 55, \"feature_request\": 35, \"none\": 761, \"problem_discussion\": 233, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9407, \"research_confidence\": 0.7105, \"total_signals\": 1146, \"unique_signals\": 1125, \"willingness_to_pay_count\": 26}",
-        "funnel_metrics": "corpus 1044/1044/272/897; hn 4/4/1/1; muse 20/20/6/5",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11354/24000 required=1413 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 2,
-        "groq:openai/gpt-oss-120b": 1,
-        "cloudflare:@cf/openai/gpt-oss-120b": 6,
-        "gemini-3.1-flash-lite": 1,
-        "self_hosted:qwen4-35b-a3b": 15
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini_backup",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "cloudflare",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "APITimeoutError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_acaa92d8",
-          "seq": 1,
-          "timestamp": "2026-12-18T18:01:46.218963Z",
-          "sprint_id": "sprint_20261218_180146_6a22",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261218_180146_6a22",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_ce9c19d0",
-          "seq": 16,
-          "timestamp": "2026-12-18T18:07:47.794331Z",
-          "sprint_id": "sprint_20261218_180146_6a22",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Strong demand evidence, no direct competition, clear distribution via Obsidian forum, subreddit and Discord; owner approval given; fits exploit allocation and active venture slots.",
-          "detail": "",
-          "duration_ms": 2283,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "action": "launch_venture",
-            "title": "Obsidian Legacy Move Lines Plugin"
-          }
-        },
-        {
-          "event_id": "evt_6588d5ea",
-          "seq": 17,
-          "timestamp": "2026-12-18T18:14:06.377193Z",
-          "sprint_id": "sprint_20261218_180146_6a22",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Postponed launch of 'Obsidian Legacy Move Lines Plugin': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_f5352196 (postponement 0/5).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.778,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Demand gate postponed launch due to insufficient verified evidence."
-              ]
-            },
-            "status": "completed",
-            "llm_calls_used": 25,
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 6,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 15
-            }
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.778,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Demand gate postponed launch due to insufficient verified evidence."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261218_220141_94fa",
       "started_at": "2026-12-18T22:01:41.266762Z",
@@ -1183,8 +884,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "action": "launch_venture",
-            "title": "Obsidian Legacy Move Lines Plugin"
+            "title": "Obsidian Legacy Move Lines Plugin",
+            "action": "launch_venture"
           }
         },
         {
@@ -1205,6 +906,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "llm_calls_used": 20,
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1227,8 +930,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
-            "llm_calls_used": 20,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 4,
@@ -1411,8 +1112,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "action": "request_human_help",
-            "title": ""
+            "title": "",
+            "action": "request_human_help"
           }
         },
         {
@@ -1433,6 +1134,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "llm_calls_used": 16,
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1453,8 +1156,6 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "status": "completed",
-            "llm_calls_used": 16,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "groq:openai/gpt-oss-120b": 1,
@@ -1649,8 +1350,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "action": "launch_venture",
-            "title": "Obsidian Legacy Move Lines Plugin"
+            "title": "Obsidian Legacy Move Lines Plugin",
+            "action": "launch_venture"
           }
         },
         {
@@ -1671,6 +1372,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "llm_calls_used": 21,
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1693,8 +1396,6 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "status": "completed",
-            "llm_calls_used": 21,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 4,
@@ -1911,8 +1612,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "action": "request_human_help",
-            "title": ""
+            "title": "",
+            "action": "request_human_help"
           }
         },
         {
@@ -1933,6 +1634,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "llm_calls_used": 16,
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1953,8 +1656,6 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "status": "completed",
-            "llm_calls_used": 16,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
@@ -1991,105 +1692,8 @@
       "started_at": "2026-12-19T14:01:39.330065Z",
       "finished_at": "2026-12-19T14:10:53.438238Z",
       "status": "completed",
-      "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Quote / Problem Stated | Demand Type |\n|---|-------------|----------------------|-------------|\n| 1 | `[hn-50855370]` | *(Muse active_search — full text not shown in this batch but confirmed at that level by AVC)* | unresolved_problem |\n| 2 | `[hn-50510042]` | *(Muse problem-level evidence — specific author snirgbs states a current need)* | unresolved_problem |\n| 3 | `[src-60cd017dc8#s3]` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — Author jjspace describes their current workflow broken by Obsidian update | unresolved_problem |\n| 4 | `[hn-50936177#s2]` | \"I simply don't know where to ask for advice\" + full context: company billing email disabled, locked out of account with no recourse | question_or_survey |\n| 5 | `[hn-50186182#s4]` | \"look at a diff and present it to me in a way that makes it easier for me to understand what is going on\" — author explicitly wants an AI-assisted code review comprehension tool, not auto-review | unresolved_problem |\n| 6 | `[hn-50798413#s1]` | *(This thread is about learning value...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login time introduces severe security, trust, and liability risks that make it nearly impossible to ship as an indie/micro-SaaS product with zero treasury. The core t...",
-          "proposal_or_critique": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**\n1. **Trust paradox:** Users won't install an extension that harvests TOTP seeds...",
-          "recommended_action": "Park this opportunity at 'problem' level. Do NOT launch as a venture yet. The trust and security requirements demand either (a) an established brand or (b) open-source distribution with zero data storage—neither fits our current $0-treas..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that make this venture unviable as proposed.\n\n**From a Growth perspective, I score it:**\n- **Demand evidence:** ✅ Strong — multiple distinct-author pain quotes, fresh H...",
-          "proposal_or_critique": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — these are *post-lockout* searches by desperate users who won't install an untruste...",
-          "recommended_action": "**Do not launch this venture as proposed.** The distribution channel failure is fatal per our ranking framework, the trust paradox kills conversion, and $0 treasury means we can't fund security audits that would be mandatory to earn user..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws",
-          "proposal_or_critique": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly flagged that distribution fails our 3-factor test—watch queries surface desperate...",
-          "recommended_action": "reject"
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo.",
-          "proposal_or_critique": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an unknown $0-revenue vendor. Growth correctly applies our 3-factor playbook test...",
-          "recommended_action": "reject_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 1,
-          "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the target audience doesn't self-identify as buyers until after they've already lost access—by then, trust in an unknown vendor is zero and willingness to pay is reacti...",
-          "proposal_or_critique": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a zero-reputation vendor during a crisis.\n\n2. **Conversion funnel is imaginary.** Ev...",
-          "recommended_action": "Concur with CEO: do not launch this venture. Redirect GrowthSpecialist effort to probe the existing 5 opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) with concrete landing-page tests. If all 5 probes..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 1,
-          "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP seeds, technical fragility of otpauth:// interception across arbitrary sites, catastrophic liability exposure at $0 treasury, and no pre-lockout distribution c...",
-          "proposal_or_critique": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR codes or server-side secret generation that never appear in the DOM. Maintaining...",
-          "recommended_action": "1. **Kill this opportunity** — do not launch any variant of the credential vault.\n2. **Audit all 5 active probes for signal strength** — specifically look for any probe with qualified signups >0, or pain quotes from 2+ distinct authors a..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, affiliate content) either inherits the trust paradox or lacks validated demand evidence.",
-          "proposal_or_critique": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vendor before any revenue exists. Growth correctly applies the 3-factor test: demand...",
-          "recommended_action": "Do not launch any variant of this concept. Redirect immediately: review the 5 active probes for actual signal strength, and if none show qualified signups or progression past 'probing', we have a validation-pipeline problem that requires..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking for TOTP seeds), technical fragility (Manifest V3 restrictions, canvas-rendered QR codes), catastrophic liability ($0 treasury cannot insure a credential honeyp...",
-          "proposal_or_critique": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive credentials (TOTP seeds, private keys, recovery codes) to an unknown vendor is ca...",
-          "recommended_action": "Kill this opportunity definitively—do not park or re-queue any variant (local tool, MSP kit, affiliate site). Instead, spend this sprint auditing the 5 active probes for any signal stronger than 'probing validated=False' and select one f..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause.",
-          "proposal_or_critique": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsurable honeypot breach waiting to happen; (3) technical unviability — Chrome Mani...",
-          "recommended_action": "REJECT this venture permanently (no variant). Do not launch any pivot from this debate without independent probe evidence and qualified signups. Redirect sprint capacity to auditing the 5 existing probes for salvageable signal or killing..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output.",
-          "proposal_or_critique": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emergency is execution throughput, not concept selection. Two actions needed:\n\n1. **...",
-          "recommended_action": "fire_specialist_name=GrowthSpecialist_Validation; hire_specialist_stage=self_improve; hire_specialist_name=SelfImprove_Validator; hire_specialist_instruction=Write tools in src/avc/ that analyze probe visit patterns, signup quality signa..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 2,
-          "summary": "",
-          "proposal_or_critique": "",
-          "recommended_action": ""
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 2,
-          "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration.",
-          "proposal_or_critique": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 commitments, suggesting either (a) the probe methodology itself is flawed, or (b) no...",
-          "recommended_action": "Do not launch this venture (unanimous agreement). Instead of swapping specialists, I will triage all 5 active probes in the next sprint: pull each probe's landing page, check actual visit counts and conversion data if available, score ag..."
-        }
-      ],
+      "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Quote / Problem Stated | Demand Type |\n|---|-------------|----------------------|-------------|\n| 1 | `[hn-50855370]` | *(Muse active_search — full text not shown in this batch but confirmed at that level by AVC)* | unresolved_problem |\n| 2 | `[hn-50510042]` | *(Muse problem-level evidence — specifi...",
+      "messages": [],
       "decision": {
         "action": "update_company_config",
         "venture_type": null,
@@ -2221,317 +1825,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_03d7e7e0",
-          "seq": 2,
-          "timestamp": "2026-12-19T14:03:02.565501Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 81799,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_dfaa36e7",
-          "seq": 3,
-          "timestamp": "2026-12-19T14:04:45.488844Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Searched for a second person",
-          "text": "77 new posts for: google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_63a8870b",
-          "seq": 4,
-          "timestamp": "2026-12-19T14:05:23.066177Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Pre-Lockout Credential & Recovery Vault — a tool (browser extension + micro_saas) that proactively captures TOTP seeds, recovery codes, backu...",
-          "text": "Multiple users describe being permanently locked out of critical online accounts—Google, GCP, OpenAI/ChatGPT—because their MFA/recovery path broke (lost phone number, lost authenticator TOTP secret) and they had no pre-stored backup credentials or recovery codes. Existing password managers (1Password, Bitwarden) sto...",
-          "detail": "",
-          "duration_ms": 140286,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_6f6c2451",
-          "seq": 5,
-          "timestamp": "2026-12-19T14:05:39.383295Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**...",
-          "detail": "",
-          "duration_ms": 15719,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login..."
-          }
-        },
-        {
-          "event_id": "evt_558d6b72",
-          "seq": 6,
-          "timestamp": "2026-12-19T14:06:02.545098Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — th...",
-          "detail": "",
-          "duration_ms": 23161,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that mak..."
-          }
-        },
-        {
-          "event_id": "evt_72ae0818",
-          "seq": 7,
-          "timestamp": "2026-12-19T14:06:12.180913Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly fl...",
-          "detail": "",
-          "duration_ms": 9635,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws"
-          }
-        },
-        {
-          "event_id": "evt_6fe58e6d",
-          "seq": 8,
-          "timestamp": "2026-12-19T14:06:25.507315Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an...",
-          "detail": "",
-          "duration_ms": 13325,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo."
-          }
-        },
-        {
-          "event_id": "evt_2c6cb677",
-          "seq": 9,
-          "timestamp": "2026-12-19T14:06:40.650620Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-          "text": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a ze...",
-          "detail": "",
-          "duration_ms": 15142,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the targ..."
-          }
-        },
-        {
-          "event_id": "evt_381f017f",
-          "seq": 10,
-          "timestamp": "2026-12-19T14:06:57.100623Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-          "text": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR...",
-          "detail": "",
-          "duration_ms": 16449,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP..."
-          }
-        },
-        {
-          "event_id": "evt_9d069e31",
-          "seq": 11,
-          "timestamp": "2026-12-19T14:07:08.607442Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vend...",
-          "detail": "",
-          "duration_ms": 11506,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, a..."
-          }
-        },
-        {
-          "event_id": "evt_c352dde9",
-          "seq": 12,
-          "timestamp": "2026-12-19T14:07:23.261157Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive c...",
-          "detail": "",
-          "duration_ms": 14652,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking..."
-          }
-        },
-        {
-          "event_id": "evt_046c3a81",
-          "seq": 13,
-          "timestamp": "2026-12-19T14:07:36.628979Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsu...",
-          "detail": "",
-          "duration_ms": 13367,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause."
-          }
-        },
-        {
-          "event_id": "evt_66ad1fd7",
-          "seq": 14,
-          "timestamp": "2026-12-19T14:07:49.487980Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emer...",
-          "detail": "",
-          "duration_ms": 12858,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output."
-          }
-        },
-        {
-          "event_id": "evt_2675975f",
-          "seq": 15,
-          "timestamp": "2026-12-19T14:08:06.340356Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-          "text": "",
-          "detail": "",
-          "duration_ms": 16852,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": ""
-          }
-        },
-        {
-          "event_id": "evt_83d2ecdb",
-          "seq": 16,
-          "timestamp": "2026-12-19T14:08:20.858719Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-          "text": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 comm...",
-          "detail": "",
-          "duration_ms": 14517,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration."
-          }
-        },
-        {
           "event_id": "evt_e886f146",
           "seq": 17,
           "timestamp": "2026-12-19T14:10:53.425370Z",
@@ -2549,47 +1842,9 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "action": "update_company_config",
-            "title": ""
+            "title": "",
+            "action": "update_company_config"
           }
-        },
-        {
-          "event_id": "evt_1e283bd1",
-          "seq": 18,
-          "timestamp": "2026-12-19T14:10:53.426633Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "roster_fire",
-          "bubble_type": "speech",
-          "room": "entrance",
-          "mood": "leaving",
-          "title": "Offboarded: GrowthSpecialist_Validation",
-          "text": "Packing up my desk. Fired specialist GrowthSpecialist_Validation",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_b02787d5",
-          "seq": 19,
-          "timestamp": "2026-12-19T14:10:53.426654Z",
-          "sprint_id": "sprint_20261219_140139_1cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "SelfImproveProbeScorer",
-          "kind": "roster_hire",
-          "bubble_type": "speech",
-          "room": "entrance",
-          "mood": "excited",
-          "title": "Joined Team: SelfImproveProbeScorer",
-          "text": "Reporting for duty! Hired specialist SelfImproveProbeScorer [self_improve]",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
         },
         {
           "event_id": "evt_5e4bb07a",
@@ -2609,6 +1864,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "llm_calls_used": 19,
+            "status": "completed",
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2629,8 +1886,6 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "status": "completed",
-            "llm_calls_used": 19,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 2,
@@ -2644,6 +1899,637 @@
         "dry_run": false,
         "research_status": "partial",
         "research_quality_score": 0.711,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "no_business_progress",
+        "blocking_reasons": []
+      }
+    },
+    {
+      "sprint_id": "sprint_20261219_180153_59ae",
+      "started_at": "2026-12-19T18:01:53.888324Z",
+      "finished_at": "2026-12-19T18:09:18.880434Z",
+      "status": "completed",
+      "research_brief": "## Step 1 — Evidence Candidates\n\n| # | Sentence ID | Post Title | Demand Type | Verbatim Pain/Want |\n|---|---|---|---|---|\n| 1 | `hn-50936177#s4` | Google disabled billing mail | unresolved_problem | \"I can't login because of the broken SMS loop so I can't appeal.\" |\n| 2 | `src-60cd017dc8#s3` | Obsidian list-move complaint (postponed opp) | recurring_workaround | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" |\n| 3 | `hn-50280452#s1` | Tldraw alternative request | weak_wish | \"I've been looking for a tool that can translate rough sketches on my iPad to higher fidelity wireframes or illustrations in near real time.\" |\n| 4 | `src-25eb0e4503#s3` | Vivaldi screenshot extension | unresolved_problem | \"Surprisingly, Vivaldi does not seem to include a quick and frictionless way to accomplish this basic task without having to manually select the region to capture.\" |\n| 5 | `hn-50266077#s3` | Agent checkpointing pain (queued opp) | recurring_workaround | \"As the agent business logic explodes and serve to multi-tenants, this problem becomes more painful.\" |\n\n**Skipped:** Thread `hn-50805617` (mental health — not a producta...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Builder perspective on Google account lockout prevention micro-SaaS opportunity",
+          "proposal_or_critique": "From a buildability standpoint this is problematic. The core value proposition — proactively monitoring credential health and auditing recovery paths across Google/Microsoft accounts — requires deep API access that providers actively restrict or don't expose at all. You cannot programmatically check whether someone's SMS recovery path is broken, audit their account security posture, or detect i...",
+          "recommended_action": "Park this opportunity. The problem is genuine but unbuildable as a SaaS without provider cooperation. If revisiting, scope down to a one-time paid 'account security audit checklist' (PDF/template) rather than recurring SaaS, or pivot to..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Account lockout prevention: real pain, multiple corroborated sources (HN thread with 3+ distinct authors), but Builder correctly flags a fundamental buildability wall — no API access to monitor credential health or recovery paths. The SaaS framing collapses without programmatic data.",
+          "proposal_or_critique": "I agree with the Builder's assessment from a growth/distribution angle too, and will add two problems they didn't cover:\n\n1. **Willingness-to-pay timing is backwards.** People pay for prevention only after near-misses or actual lockouts — at which point they want rescue, not monitoring. But we can't build the rescue side either (we can't bypass Google's recovery). So we're selling an insurance...",
+          "recommended_action": "Kill this opportunity in its current SaaS framing. It fails the three-factor test: pain is real but there's no buildable solution with a data pipeline, no clear distribution channel with commercial-intent keywords, and price/positioning..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Real pain, unbuildable product as described, no evidence of willingness-to-pay for this specific solution.",
+          "proposal_or_critique": "Both Builder and Growth independently confirm the fatal flaws. The research brief's proposed solution — proactive credential-health monitoring across providers — is technically infeasible because Google/Microsoft don't expose recovery-path auditing APIs to third parties and scraping would violate ToS. Without that core capability, what remains is a checklist or guide product that cannot justify...",
+          "recommended_action": "reject"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "All three specialists independently converge on fatal flaws: (1) Builder — no API access to audit recovery paths across providers; the core tech moat doesn't exist. (2) Growth — timing mismatch (users want rescue, not prevention), weak distribution channel, and $9/mo recurring doesn't fit problem-level evidence from a single HN thread. (3) QA_Critic — confirms infeasibility, zero probe validati...",
+          "proposal_or_critique": "KILL this venture. Three independent specialists confirm: platform-gated APIs make the core value prop impossible; pricing model misaligns with evidence strength; and all five probes show zero traction. This is a content/lead-gen idea at best, not a $9/mo SaaS. Do not launch. We need to redirect toward an opportunity from our probing pipeline that has actual validated demand signals — or genera...",
+          "recommended_action": "do_not_launch"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "From a pure engineering perspective, this account-lockout SaaS is unbuildable as scoped. The core feature — programmatic credential-health monitoring across Google/Microsoft accounts — requires API scopes these providers will not grant third parties for recovery-path auditing. There is no viable data pipeline to power even a minimal MVP. What remains (checklists, guides) does not justify recurr...",
+          "proposal_or_critique": "I concur with Builder R1's technical assessment and add specifics from my domain:\n\n1. **No API surface exists.** Google's Account Recovery API is internal-only; Microsoft's identity platform exposes no recovery-path health endpoints to third-party apps. OAuth scopes for 'check if someone's SMS backup is stale' simply do not exist in either provider's developer documentation.\n2. **Scraping/brows...",
+          "recommended_action": "Kill this venture (align with CEO R1). Redirect my capacity toward opportunities in our probing pipeline that involve a buildable product surface — ideally something in the CI/CD, developer-tools, or automation space where APIs are open..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 1,
+          "summary": "As probe scoring specialist, I confirm all five active probes show zero validation traction and cannot rescue this venture post-hoc. The account-lockout-prevention opportunity fails the three-factor playbook on demand evidence quality (single-thread venting, not purchase intent), competition gap (adjacent incumbents own the mechanic even if they don't solve prevention), and distribution channel...",
+          "proposal_or_critique": "**Probe Pipeline Assessment for Account Lockout Prevention Opportunity:**\n\nScoring against three-factor playbook:\n- **Demand Evidence: 1/3** — Three pain quotes from one HN thread (hn-50936177), all expressing frustration not purchase intent. No independent-source corroboration beyond that single thread. Commercial level: 'problem' at best.\n- **Competition Gap: 2/3** — LastPass/1Password Emerge...",
+          "recommended_action": "1. **KILL this venture** — score is well below launch threshold and CEO has confirmed kill decision.\n2. **Re-score remaining 4 probing opportunities** against the same three-factor rubric before allocating any more probe resources. My to..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "All six Round 1 reviewers — Builder, Growth, QA Critic, CEO, GitHub Automation specialist, and Probe Scorer — independently converge on killing this opportunity. The core value proposition (proactive credential-health monitoring) is technically impossible due to platform-gated APIs, the pricing model misaligns with problem-level evidence from a single HN thread, distribution channels lack comme...",
+          "proposal_or_critique": "From an engineering standpoint I concur fully with R1: there is no buildable backend surface for this product. Google and Microsoft expose zero third-party APIs for auditing account recovery paths or security posture. The only technically feasible MVP — a static checklist form generating a PDF report — is a content piece, not a SaaS, and cannot justify $9/mo recurring revenue with real infrastr...",
+          "recommended_action": "Kill this venture. Do not launch as SaaS. If leadership wants to explore the account-security niche, commission a new probe targeting a buildable subset (e.g., password-vault health audits for users who already use 1Password/Bitwarden an..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "This is Round 2 of the account lockout prevention opportunity review. Every specialist across R1 and R2 independently confirms three fatal flaws: (1) no third-party API surface exists for credential-health monitoring, making the core value prop technically impossible; (2) all pain evidence comes from a single HN thread expressing frustration, not purchase intent — commercial level is 'problem'...",
+          "proposal_or_critique": "**Growth assessment: This opportunity fails on every dimension we can control.**\n\nFrom a positioning standpoint, the proposed product has no credible SEO footprint — nobody searches 'prevent Google account lockout' in a transactional mindset. The keyword clusters that exist ('google account recovery', 'locked out of gmail') are zero-commercial-intent rescue queries answered by Google's own help...",
+          "recommended_action": "Kill this opportunity immediately. Redirect the team toward opportunities in the probing pipeline (opp_463ea303, opp_9d97ca0c, etc.) or generate new probes targeting niches where: (a) third-party APIs exist for the core workflow, (b) ≥2..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Round 2 is unanimous: six specialists across buildability, growth, probe scoring, and QA independently confirm this opportunity is dead on arrival — no API surface exists for the core value prop, pricing misaligns with what's shippable, distribution channel has zero commercial intent, and all five probes returned validated=False with zero signups. CEO R1 already issued a KILL directive.",
+          "proposal_or_critique": "There is nothing left to critique in Round 2 — every specialist repeated their R1 findings with additional detail but no dissenting voice appeared. The opportunity fails the three-factor playbook (demand evidence + competition gap + distribution channel) at a composite score of 1.2/3, well below launch threshold. As QA_CRITIC I would reject any product built from this brief on sight: the propos...",
+          "recommended_action": "KILL. Confirm CEO's directive, close out this opportunity permanently (not just postpone), and redirect the next sprint toward launching a venture from the 5-opportunity probing pipeline or generating fresh probes targeting niches where..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous kill across all specialists in both rounds. Account lockout prevention fails buildability (no third-party API), distribution (no commercial-intent keyword cluster), and pricing model (recurring SaaS for a one-time deliverable). Composite score 1.2/3 is below launch threshold. We have 0 active ventures, 0 revenue, $0 treasury, and five failed probes. The owner said 'start building some...",
+          "proposal_or_critique": "R2 added no new information — every specialist restated R1 findings with more detail but zero dissent. This debate is exhausted. My action: kill this opportunity definitively and pivot immediately to launching from our existing probing pipeline or generating new opportunities that pass buildability gates (API-accessible core workflow, commercial-intent distribution channel, ≥2 independent pain...",
+          "recommended_action": "kill_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "Concur with kill verdict. The account lockout prevention opportunity has no buildable backend surface — Google/Microsoft expose zero third-party APIs for recovery-path auditing, and browser-automation fallback violates ToS. My specialization (GitHub Actions automation, API-driven SaaS) is entirely misaligned with this concept. There is nothing I can architect, deploy, or maintain here.",
+          "proposal_or_critique": "From a buildability standpoint, three concrete checks fail: (1) No programmatic core workflow — there is no OAuth scope, admin SDK endpoint, or public API that lets us detect stale recovery paths or simulate lockout prevention. Without an API-accessible core loop, this cannot be a SaaS product with recurring value delivery. (2) Growth's suggested pivot to SMB employee offboarding via Google Wor...",
+          "recommended_action": "Kill this opportunity now. Prioritize one of two paths: (a) Launch from the existing 5-opportunity probing pipeline if any meet buildability gates, or (b) Generate a fresh probe targeting SMB account offboarding (Google Workspace Admin S..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 2,
+          "summary": "Probe pipeline confirms account-lockout opportunity scores 1.2/3 on the three-factor playbook — well below launch threshold. All five active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned validated=False with zero qualified signups. No dissent in R2; debate is exhausted.",
+          "proposal_or_critique": "From the probe-scoring perspective:\n\n**Confirmed failure on all three gates:**\n1. **Demand evidence (1/3):** Three pain quotes from a single HN thread, none expressing purchase intent. Commercial level stalled at 'problem.' No independent corroboration.\n2. **Competition gap (2/3):** Gap exists only because APIs make the product impossible — not an exploitable market void.\n3. **Distribution chan...",
+          "recommended_action": "1. **Kill account-lockout opportunity immediately** — my scorer confirms it fails all gates.\n2. **Audit the five existing probes:** Run a deployment-verification check on opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, and opp_c0..."
+        }
+      ],
+      "decision": {
+        "action": "update_company_config",
+        "venture_type": null,
+        "target_venture_id": null,
+        "title": "",
+        "thesis": "",
+        "product_capabilities": [],
+        "price_cents": 900,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "ResearchSpecialist_Offboarding",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "SMB employee off‑boarding automation",
+        "hire_specialist_stage": "research",
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "The current lockout opportunity fails demand, competition, and API feasibility gates. Killing it frees a slot. To maintain pipeline, we need a new research brief targeting a buildable API‑centric problem with commercial intent."
+      },
+      "qa_result": null,
+      "outcome_summary": "Updated company config: Hired specialist ResearchSpecialist_Offboarding [research]",
+      "llm_calls_used": 16,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "ok",
+        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "ok",
+        "pain_hn_pileon": "partial: hn pile-on thread fetch time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 792, \"problem_discussion\": 239, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9427, \"research_confidence\": 0.7103, \"total_signals\": 1186, \"unique_signals\": 1165, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 1087/1087/283/933; hn 1/1/0/1; muse 20/20/6/6",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=11525/24000 required=1514 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 1,
+        "groq:openai/gpt-oss-120b": 1,
+        "self_hosted:qwen4-35b-a3b": 14
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini",
+          "error_type": "InternalServerError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_a68f6b70",
+          "seq": 1,
+          "timestamp": "2026-12-19T18:01:53.888412Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261219_180153_59ae",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_665bfd2d",
+          "seq": 2,
+          "timestamp": "2026-12-19T18:02:52.132252Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 57006,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_848f28fc",
+          "seq": 3,
+          "timestamp": "2026-12-19T18:04:35.002988Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Google (and other) account lockout prevention and emergency-access orchestration — a tool that proactively monitors account security posture,...",
+          "text": "Multiple users are locked out of critical Google accounts with no viable recovery path — broken SMS loops, outdated phone numbers, and Google's refusal to offer human-assisted account recovery. The problem compounds when the locked account holds billing emails or business-critical access. No existing product monitor...",
+          "detail": "",
+          "duration_ms": 102773,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_9435704d",
+          "seq": 4,
+          "timestamp": "2026-12-19T18:04:47.612669Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "From a buildability standpoint this is problematic. The core value proposition — proactively monitoring credential health and auditing recovery paths across Google/Microsoft accounts — requires deep API access that providers actively restrict or don't expose at all. You cannot programmatically check whether someone'...",
+          "detail": "",
+          "duration_ms": 12217,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Builder perspective on Google account lockout prevention micro-SaaS opportunity"
+          }
+        },
+        {
+          "event_id": "evt_313badc4",
+          "seq": 5,
+          "timestamp": "2026-12-19T18:05:00.304426Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "I agree with the Builder's assessment from a growth/distribution angle too, and will add two problems they didn't cover:\n\n1. **Willingness-to-pay timing is backwards.** People pay for prevention only after near-misses or actual lockouts — at which point they want rescue, not monitoring. But we can't build the rescue...",
+          "detail": "",
+          "duration_ms": 12691,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Account lockout prevention: real pain, multiple corroborated sources (HN thread with 3+ distinct authors), but Builder correctly flags a fundamental buildability wall — no API access to monitor credential health or recovery paths. The Sa..."
+          }
+        },
+        {
+          "event_id": "evt_a3921666",
+          "seq": 6,
+          "timestamp": "2026-12-19T18:05:10.179521Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "Both Builder and Growth independently confirm the fatal flaws. The research brief's proposed solution — proactive credential-health monitoring across providers — is technically infeasible because Google/Microsoft don't expose recovery-path auditing APIs to third parties and scraping would violate ToS. Without that c...",
+          "detail": "",
+          "duration_ms": 9874,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Real pain, unbuildable product as described, no evidence of willingness-to-pay for this specific solution."
+          }
+        },
+        {
+          "event_id": "evt_c3fe0c61",
+          "seq": 7,
+          "timestamp": "2026-12-19T18:05:20.341294Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "KILL this venture. Three independent specialists confirm: platform-gated APIs make the core value prop impossible; pricing model misaligns with evidence strength; and all five probes show zero traction. This is a content/lead-gen idea at best, not a $9/mo SaaS. Do not launch. We need to redirect toward an opportunit...",
+          "detail": "",
+          "duration_ms": 10161,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "All three specialists independently converge on fatal flaws: (1) Builder — no API access to audit recovery paths across providers; the core tech moat doesn't exist. (2) Growth — timing mismatch (users want rescue, not prevention), weak d..."
+          }
+        },
+        {
+          "event_id": "evt_6a8d9632",
+          "seq": 8,
+          "timestamp": "2026-12-19T18:05:32.978344Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "I concur with Builder R1's technical assessment and add specifics from my domain:\n\n1. **No API surface exists.** Google's Account Recovery API is internal-only; Microsoft's identity platform exposes no recovery-path health endpoints to third-party apps. OAuth scopes for 'check if someone's SMS backup is stale' simpl...",
+          "detail": "",
+          "duration_ms": 12636,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "From a pure engineering perspective, this account-lockout SaaS is unbuildable as scoped. The core feature — programmatic credential-health monitoring across Google/Microsoft accounts — requires API scopes these providers will not grant t..."
+          }
+        },
+        {
+          "event_id": "evt_5b445730",
+          "seq": 9,
+          "timestamp": "2026-12-19T18:05:50.363586Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: SelfImproveProbeScorer",
+          "text": "**Probe Pipeline Assessment for Account Lockout Prevention Opportunity:**\n\nScoring against three-factor playbook:\n- **Demand Evidence: 1/3** — Three pain quotes from one HN thread (hn-50936177), all expressing frustration not purchase intent. No independent-source corroboration beyond that single thread. Commercial...",
+          "detail": "",
+          "duration_ms": 17384,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "As probe scoring specialist, I confirm all five active probes show zero validation traction and cannot rescue this venture post-hoc. The account-lockout-prevention opportunity fails the three-factor playbook on demand evidence quality (s..."
+          }
+        },
+        {
+          "event_id": "evt_358415c6",
+          "seq": 10,
+          "timestamp": "2026-12-19T18:06:02.990798Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "From an engineering standpoint I concur fully with R1: there is no buildable backend surface for this product. Google and Microsoft expose zero third-party APIs for auditing account recovery paths or security posture. The only technically feasible MVP — a static checklist form generating a PDF report — is a content...",
+          "detail": "",
+          "duration_ms": 12626,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "All six Round 1 reviewers — Builder, Growth, QA Critic, CEO, GitHub Automation specialist, and Probe Scorer — independently converge on killing this opportunity. The core value proposition (proactive credential-health monitoring) is tech..."
+          }
+        },
+        {
+          "event_id": "evt_13019d2d",
+          "seq": 11,
+          "timestamp": "2026-12-19T18:06:18.634678Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "**Growth assessment: This opportunity fails on every dimension we can control.**\n\nFrom a positioning standpoint, the proposed product has no credible SEO footprint — nobody searches 'prevent Google account lockout' in a transactional mindset. The keyword clusters that exist ('google account recovery', 'locked out of...",
+          "detail": "",
+          "duration_ms": 15643,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "This is Round 2 of the account lockout prevention opportunity review. Every specialist across R1 and R2 independently confirms three fatal flaws: (1) no third-party API surface exists for credential-health monitoring, making the core val..."
+          }
+        },
+        {
+          "event_id": "evt_10e704cb",
+          "seq": 12,
+          "timestamp": "2026-12-19T18:06:30.939333Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "There is nothing left to critique in Round 2 — every specialist repeated their R1 findings with additional detail but no dissenting voice appeared. The opportunity fails the three-factor playbook (demand evidence + competition gap + distribution channel) at a composite score of 1.2/3, well below launch threshold. As...",
+          "detail": "",
+          "duration_ms": 12304,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Round 2 is unanimous: six specialists across buildability, growth, probe scoring, and QA independently confirm this opportunity is dead on arrival — no API surface exists for the core value prop, pricing misaligns with what's shippable,..."
+          }
+        },
+        {
+          "event_id": "evt_1cc4c4e5",
+          "seq": 13,
+          "timestamp": "2026-12-19T18:06:42.187441Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "R2 added no new information — every specialist restated R1 findings with more detail but zero dissent. This debate is exhausted. My action: kill this opportunity definitively and pivot immediately to launching from our existing probing pipeline or generating new opportunities that pass buildability gates (API-access...",
+          "detail": "",
+          "duration_ms": 11247,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous kill across all specialists in both rounds. Account lockout prevention fails buildability (no third-party API), distribution (no commercial-intent keyword cluster), and pricing model (recurring SaaS for a one-time deliverable)...."
+          }
+        },
+        {
+          "event_id": "evt_7fff49de",
+          "seq": 14,
+          "timestamp": "2026-12-19T18:06:54.820571Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "From a buildability standpoint, three concrete checks fail: (1) No programmatic core workflow — there is no OAuth scope, admin SDK endpoint, or public API that lets us detect stale recovery paths or simulate lockout prevention. Without an API-accessible core loop, this cannot be a SaaS product with recurring value d...",
+          "detail": "",
+          "duration_ms": 12632,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Concur with kill verdict. The account lockout prevention opportunity has no buildable backend surface — Google/Microsoft expose zero third-party APIs for recovery-path auditing, and browser-automation fallback violates ToS. My specializa..."
+          }
+        },
+        {
+          "event_id": "evt_489fe7b4",
+          "seq": 15,
+          "timestamp": "2026-12-19T18:07:12.629761Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: SelfImproveProbeScorer",
+          "text": "From the probe-scoring perspective:\n\n**Confirmed failure on all three gates:**\n1. **Demand evidence (1/3):** Three pain quotes from a single HN thread, none expressing purchase intent. Commercial level stalled at 'problem.' No independent corroboration.\n2. **Competition gap (2/3):** Gap exists only because APIs make...",
+          "detail": "",
+          "duration_ms": 17808,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Probe pipeline confirms account-lockout opportunity scores 1.2/3 on the three-factor playbook — well below launch threshold. All five active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned validated..."
+          }
+        },
+        {
+          "event_id": "evt_bd780d73",
+          "seq": 16,
+          "timestamp": "2026-12-19T18:09:18.871664Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: update_company_config",
+          "text": "The current lockout opportunity fails demand, competition, and API feasibility gates. Killing it frees a slot. To maintain pipeline, we need a new research brief targeting a buildable API‑centric problem with commercial intent.",
+          "detail": "",
+          "duration_ms": 126241,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "",
+            "action": "update_company_config"
+          }
+        },
+        {
+          "event_id": "evt_c0fdd93c",
+          "seq": 17,
+          "timestamp": "2026-12-19T18:09:18.872417Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "roster_hire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "excited",
+          "title": "Joined Team: ResearchSpecialist_Offboarding",
+          "text": "Reporting for duty! Hired specialist ResearchSpecialist_Offboarding [research]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_2698a6a3",
+          "seq": 18,
+          "timestamp": "2026-12-19T18:09:18.881609Z",
+          "sprint_id": "sprint_20261219_180153_59ae",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Updated company config: Hired specialist ResearchSpecialist_Offboarding [research]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "llm_calls_used": 16,
+            "status": "completed",
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.75,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "no_business_progress",
+              "blocking_reasons": []
+            },
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 14
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.75,
         "opportunities_discovered": 10,
         "opportunities_qualified": 0,
         "ventures_created": 0,
@@ -2716,7 +2602,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-19T14:01:40.355592Z"
+    "updated_at": "2026-12-19T18:01:54.568181Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2736,11 +2622,11 @@
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 12,
+        "sprints_participated": 13,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_140139_1cca",
+        "last_active_sprint": "sprint_20261219_180153_59ae",
         "hired_at": "2026-12-17T15:04:44.853401Z"
       },
       {
@@ -2749,15 +2635,28 @@
         "focus": "probe_scoring_and_pipeline_automation",
         "specialty_stage": "self_improve",
         "active": true,
+        "sprints_participated": 2,
+        "ventures_shipped": 0,
+        "ventures_qa_rejected": 0,
+        "revenue_cents": 0,
+        "last_active_sprint": "sprint_20261219_180153_59ae",
+        "hired_at": "2026-12-19T14:10:53.425695Z"
+      },
+      {
+        "name": "ResearchSpecialist_Offboarding",
+        "system_instruction": "",
+        "focus": "SMB employee off‑boarding automation",
+        "specialty_stage": "research",
+        "active": true,
         "sprints_participated": 1,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_140139_1cca",
-        "hired_at": "2026-12-19T14:10:53.425695Z"
+        "last_active_sprint": "sprint_20261219_180153_59ae",
+        "hired_at": "2026-12-19T18:09:18.871941Z"
       }
     ],
-    "updated_at": "2026-12-19T14:10:53.437489Z"
+    "updated_at": "2026-12-19T18:09:18.879911Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2804,7 +2703,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T14:10:53.568596+00:00",
+      "generated_at": "2026-12-19T18:09:18.973394+00:00",
       "decision": null
     },
     {
@@ -2850,7 +2749,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T14:10:53.568725+00:00",
+      "generated_at": "2026-12-19T18:09:18.973478+00:00",
       "decision": null
     },
     {
@@ -2896,7 +2795,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T14:10:53.568786+00:00",
+      "generated_at": "2026-12-19T18:09:18.973522+00:00",
       "decision": null
     },
     {
@@ -2942,7 +2841,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T14:10:53.568845+00:00",
+      "generated_at": "2026-12-19T18:09:18.973558+00:00",
       "decision": null
     },
     {
@@ -2988,7 +2887,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T14:10:53.568901+00:00",
+      "generated_at": "2026-12-19T18:09:18.973592+00:00",
       "decision": null
     }
   ]
