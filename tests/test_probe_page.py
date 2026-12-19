@@ -7,8 +7,8 @@ from pathlib import Path
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.llm import MockLLMClient
-from avc.models import OpportunityRecord, VentureType
-from avc.probe_page import ensure_probe_pages, probe_slug, valid_capture_endpoint
+from avc.models import HumanRequestStatus, OpportunityRecord, VentureType
+from avc.probe_page import PROBE_PAGE_REQUEST, ensure_probe_pages, probe_slug, valid_capture_endpoint
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -172,8 +172,52 @@ def _orchestrator(tmp_path: Path, **settings_kw):
     return settings, store, orch
 
 
+def _answer(store, status: HumanRequestStatus):
+    [req] = [r for r in store.load_human_requests()
+             if r.dedupe_key.startswith(PROBE_PAGE_REQUEST) and r.status == HumanRequestStatus.OPEN]
+    req.status = status
+    store.upsert_human_request(req)
+    return req
+
+
+def test_a_live_page_waits_for_the_owner_and_is_asked_about_once(tmp_path: Path) -> None:
+    _, store, orch = _orchestrator(tmp_path, AVC_DRY_RUN=False)
+    sent: list = []
+    orch.telegram.send_message = lambda text, **kw: sent.append(text) or True
+    assert "waits for the owner's OK" in orch._run_probe_page_stage()[0]
+    assert orch._run_probe_page_stage() == []
+    assert not (tmp_path / "docs" / "probes").exists()
+    assert store.load_opportunities()[0].evidence["probe_page"]["status"] == "waiting_for_owner"
+    assert len(sent) == 1 and QUOTE in sent[0] and "/resolve" in sent[0]  # the owner reads the exact quotes
+
+
+def test_the_owners_ok_covers_only_the_quotes_they_read(tmp_path: Path) -> None:
+    _, store, orch = _orchestrator(tmp_path, AVC_DRY_RUN=False)
+    orch._run_probe_page_stage()
+    first = _answer(store, HumanRequestStatus.RESOLVED)
+    opp = store.load_opportunities()[0]
+    opp.evidence["verified"]["pain_quotes"][0]["quote"] = "Something private the owner never saw."
+    store.upsert_opportunity(opp)
+    orch._run_probe_page_stage()
+    assert not (tmp_path / "docs" / "probes").exists()
+    second = _answer(store, HumanRequestStatus.RESOLVED)
+    assert second.request_id != first.request_id
+    assert "probe waitlist page published" in orch._run_probe_page_stage()[0]
+
+
+def test_declining_a_page_publishes_nothing_and_frees_the_probe_slot(tmp_path: Path) -> None:
+    _, store, orch = _orchestrator(tmp_path, AVC_DRY_RUN=False)
+    orch._run_probe_page_stage()
+    _answer(store, HumanRequestStatus.DECLINED)
+    orch._run_probe_page_stage()
+    assert store.load_opportunities()[0].status == "expired"
+    assert orch._run_probe_page_stage() == [] and not (tmp_path / "docs" / "probes").exists()
+
+
 def test_boardroom_stage_live_writes_page_and_state(tmp_path: Path) -> None:
     _, store, orch = _orchestrator(tmp_path, AVC_DRY_RUN=False)
+    orch._run_probe_page_stage()
+    _answer(store, HumanRequestStatus.RESOLVED)
     notes = orch._run_probe_page_stage()
     assert len(notes) == 1 and "probe waitlist page published" in notes[0]
     stored = store.load_opportunities()[0]
@@ -198,7 +242,7 @@ def test_boardroom_stage_dry_run_sandboxed_writes_only_in_sandbox(tmp_path: Path
         AVC_STATE_DIR=sandbox / "state", AVC_DOCS_DIR=sandbox / "docs")
     assert settings.dry_run_sandbox == sandbox
     notes = orch._run_probe_page_stage()
-    assert len(notes) == 1
+    assert len(notes) == 1 and store.load_human_requests() == []  # nothing goes public, so nobody is asked
     assert list((sandbox / "docs" / "probes").rglob("index.html"))
     assert not (tmp_path / "docs" / "probes").exists()
 

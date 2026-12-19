@@ -543,3 +543,45 @@ def test_a_decline_wins_over_an_approval_for_the_same_sentences(tmp_path: Path) 
     store.upsert_human_request(again)  # a later approval of the same sentences does not undo the decline
     assert orch._owner_match_review(req.metadata["match_key"])["status"] == "declined"
     assert _launch(orch).startswith("Postponed launch of 'Second-factor lockout recovery': the owner declined")
+
+
+# --- the owner's earlier approval of exactly these sentences stands in for the model's comparison (2026-12-19) ----
+
+DISAGREE = {0: RELATED, 1: {"same_task": "no"}}  # neither order passes: what rejected the approved match in the cloud
+
+
+def test_an_approved_set_passes_without_asking_the_model_again() -> None:
+    calls: list = []
+    record, gap = _gate(C11A, C11B, judge=_judge(READS, calls, DISAGREE), owner_approval_first=True)
+    assert gap == "" and calls == [] and record["problem_match"]["owner_review"]["status"] == "approved"
+    venture = VentureRecord(venture_id="ven_owner01", title="t", venture_type=VentureType.DIGITAL_PRODUCT)
+    venture.metadata["demand_evidence"] = record
+    _reapprove(venture, record)
+    assert demand_approval_gap(venture, owner_match_review=owner_approves) == ""
+    assert "not on record" in demand_approval_gap(venture)  # the owner's answer is still looked up again
+    record["problem_match"]["owner_review"]["status"] = "pending"
+    _reapprove(venture, record)
+    assert "fails the same-problem check" in demand_approval_gap(venture, owner_match_review=owner_approves)
+
+
+@pytest.mark.parametrize("answer", [None, {"status": "declined", "request_id": "req_no"}], ids=["open", "declined"])
+def test_without_an_approval_the_model_comparison_still_decides(answer) -> None:
+    record, gap = _gate(C11A, C11B, judge=_judge(READS, per_call=DISAGREE), owner_approval_first=True,
+                        owner_match_review=lambda key: answer)
+    assert gap.endswith("has 0") and "owner_review" not in record["problem_match"]
+
+
+def test_the_owners_approval_never_skips_the_product_fit_check() -> None:
+    _, gap = _gate(C11A, C11B, judge=_judge(READS), owner_approval_first=True, judge_fit=lambda a, c: [])
+    assert gap != ""
+
+
+def test_an_approved_launch_survives_a_model_that_changes_its_mind(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    [req] = _match_requests(store)
+    req.status, req.resolved_at = HumanRequestStatus.RESOLVED, utc_now()
+    store.upsert_human_request(req)
+    monkeypatch.setattr("avc.boardroom.judge_shared_problem", lambda llm, quotes: pytest.fail("asked again"))
+    assert _launch(orch).startswith("Created spec for ")
+    assert orch._approval_gap(store.load_ventures()[0]) == ""

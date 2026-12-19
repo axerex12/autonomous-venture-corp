@@ -107,7 +107,7 @@ from avc.probe_lifecycle import (
     record_probe_decision,
     recommended_status_transition,
 )
-from avc.probe_page import ensure_probe_pages
+from avc.probe_page import PROBE_PAGE_REQUEST, ensure_probe_pages, evidence_quotes
 from avc.qa_acceptance import (
     ecosystem_environment_record,
     ecosystem_promotion_gap,
@@ -2726,6 +2726,39 @@ class BoardroomOrchestrator:
             return f"probe build-blocked human request created for {opp.title!r} ({req.request_id})"
         return ""
 
+    def _owner_allows_probe_page(self, opp: OpportunityRecord) -> bool:
+        """Whether the owner approved putting this exact title and these exact quotes on the public site; asks once
+        when they have not answered. A decline ends the idea's demand test, so it frees its probe slot."""
+        quotes = evidence_quotes(opp)
+        content = hashlib.sha256(json.dumps([opp.title, quotes], ensure_ascii=False).encode("utf-8")).hexdigest()
+        key = f"{PROBE_PAGE_REQUEST}:{opp.opportunity_id}"
+        asked = [r for r in self.state_store.load_human_requests()
+                 if r.dedupe_key == key and r.category == HumanRequestCategory.APPROVAL]
+        declined = next((r for r in asked if r.status == HumanRequestStatus.DECLINED), None)
+        if declined is not None:
+            opp.evidence, _ = record_probe_decision(
+                opp.evidence or {}, "kill", by="owner", at=declined.resolved_at or utc_now(),
+                request_id=declined.request_id, source="probe_page_declined",
+                window_days=self._probe_thresholds()["window_days"])
+            return False
+        if any(r.status == HumanRequestStatus.RESOLVED and r.metadata.get("content_sha256") == content for r in asked):
+            return True
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key=key,
+            category=HumanRequestCategory.APPROVAL,
+            title=f"Put a public waitlist page online? ({opp.title})",
+            why_needed=("The page asks whether people want this before anything is built. "
+                        + ("It quotes the people below, each under their username." if quotes
+                           else "It quotes nobody.")),
+            instructions=("Approve only if nothing quoted is private or off topic. "
+                          "Declining drops this idea."),
+            metadata={"content_sha256": content, "opportunity_id": opp.opportunity_id,
+                      "sentences": [{"quote": q["quote"], "url": q["url"]} for q in quotes]},
+        )
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return False
+
     def _run_probe_page_stage(self, sprint: Optional[SprintMeeting] = None) -> List[str]:
         """Probe stage: pages, read-back, HTTP verification, lifecycle, summary, verdict request.
 
@@ -2768,6 +2801,7 @@ class BoardroomOrchestrator:
             storefront_base_url=self.settings.storefront_base_url,
             allow_synthetic=isinstance(self.llm, MockLLMClient),
             goatcounter_code=getattr(self.settings, "goatcounter_code", ""),
+            may_publish=None if self.settings.dry_run else self._owner_allows_probe_page,
         )
         notes: List[str] = [note for _, note in changes]
         # Live HTTP (read-back/verification) only when not dry-running, or when
@@ -4974,6 +5008,7 @@ class BoardroomOrchestrator:
                     self.llm, title, decision.thesis or decision.rationale, capabilities, authors),
                 product_capabilities=decision.product_capabilities,
                 owner_match_review=self._owner_match_review,
+                owner_approval_first=True,
                 allow_synthetic=isinstance(self.llm, MockLLMClient),
                 competitor_required=getattr(self.settings, "gate_competitor_required", True),
                 banked_quotes=banked,

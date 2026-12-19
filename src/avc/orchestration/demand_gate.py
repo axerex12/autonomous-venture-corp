@@ -870,6 +870,7 @@ def verify_demand_evidence(
     judge_fit: Optional[Callable[[List[Dict[str, Any]], List[str]], List[ProductFitVerdict]]] = None,
     product_capabilities: Sequence[str] = (),
     owner_match_review: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
+    owner_approval_first: bool = False,
     allow_synthetic: bool = False,
     competitor_required: bool = True,
     banked_quotes: Sequence[Dict[str, Any]] = (),
@@ -897,6 +898,7 @@ def verify_demand_evidence(
         judge_fit=judge_fit,
         product_capabilities=product_capabilities,
         owner_match_review=owner_match_review,
+        owner_approval_first=owner_approval_first,
         allow_synthetic=allow_synthetic,
         competitor_required=competitor_required,
         banked_quotes=banked_quotes,
@@ -918,6 +920,7 @@ def _verify_demand_evidence_impl(
     judge_fit: Optional[Callable[[List[Dict[str, Any]], List[str]], List[ProductFitVerdict]]] = None,
     product_capabilities: Sequence[str] = (),
     owner_match_review: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
+    owner_approval_first: bool = False,
     allow_synthetic: bool = False,
     competitor_required: bool = True,
     banked_quotes: Sequence[Dict[str, Any]] = (),
@@ -1020,24 +1023,30 @@ def _verify_demand_evidence_impl(
     shown = {q["sentence_id"]: {"title": q["title"], "quote": q["quote"], "context": _fit_context(research, q)}
              for q in quotes}
     orders = [[q["sentence_id"] for q in quotes], [q["sentence_id"] for q in quotes[::-1]]]
-    try:
-        # one fresh call per author order (A then B, B then A), each on copies, so no reply can edit the evidence
-        judgements = [judge_problem([{**q, "context": shown[q["sentence_id"]]["context"]} for q in ordered])
-                      for ordered in (quotes, quotes[::-1])]
-    except LocalLLMInvalidOutput as exc:
-        # the local model answered off-schema: postpone this opportunity; its reply is never read as a verdict.
-        # Only field names and error types are kept (no model text); the full error is in provider_failures.
-        errors = exc.__cause__.errors() if isinstance(exc.__cause__, ValidationError) else []
-        where = sorted({f"{'.'.join(map(str, e['loc'])) or 'reply'}: {e['type']}" for e in errors})
-        return record, f"same-problem check returned invalid output ({'; '.join(where[:5]) or 'schema'})"
-    except (BudgetExceededError, SprintDeadlineExceeded, LocalLLMUnavailable):
-        raise
-    except Exception as exc:  # noqa: BLE001
-        return record, f"same-problem check unavailable ({type(exc).__name__})"
-    if not all(isinstance(j, ProblemMatchJudgement) for j in judgements):
-        return record, "same-problem check returned invalid output (not a judgement)"
-    if gap := _apply_problem_match(record, judgements, shown, orders):
-        return record, gap
+    found = owner_match_review(match_key(quotes)) if owner_approval_first and owner_match_review is not None else None
+    if isinstance(found, dict) and found.get("status") == "resolved":
+        # The owner already confirmed exactly these sentences (owner's choice, 2026-12-19): no model may overrule it.
+        # Three cloud sprints on 2026-12-18/19 rejected an approved match because the two author orders disagreed.
+        record["problem_match"] = {"records_shown": shown, "orders": orders, "judgements_unverified": []}
+    else:
+        try:
+            # one fresh call per author order (A then B, B then A), each on copies, so no reply can edit the evidence
+            judgements = [judge_problem([{**q, "context": shown[q["sentence_id"]]["context"]} for q in ordered])
+                          for ordered in (quotes, quotes[::-1])]
+        except LocalLLMInvalidOutput as exc:
+            # the local model answered off-schema: postpone this opportunity; its reply is never read as a verdict.
+            # Only field names and error types are kept (no model text); the full error is in provider_failures.
+            errors = exc.__cause__.errors() if isinstance(exc.__cause__, ValidationError) else []
+            where = sorted({f"{'.'.join(map(str, e['loc'])) or 'reply'}: {e['type']}" for e in errors})
+            return record, f"same-problem check returned invalid output ({'; '.join(where[:5]) or 'schema'})"
+        except (BudgetExceededError, SprintDeadlineExceeded, LocalLLMUnavailable):
+            raise
+        except Exception as exc:  # noqa: BLE001
+            return record, f"same-problem check unavailable ({type(exc).__name__})"
+        if not all(isinstance(j, ProblemMatchJudgement) for j in judgements):
+            return record, "same-problem check returned invalid output (not a judgement)"
+        if gap := _apply_problem_match(record, judgements, shown, orders):
+            return record, gap
     # Competitor evidence is confidence, not demand: with competitor_required=False it is recorded
     # when present (verified or not) but its absence never postpones. A verifier crash is infra either
     # way; advisory mode records it and moves on instead of burning the sprint.
@@ -1173,7 +1182,11 @@ def demand_approval_gap(
         judgements = [ProblemMatchJudgement.model_validate(j) for j in raw_judgements]
     except (ValidationError, AttributeError, TypeError):
         return "approval evidence has no valid same-problem check"
-    overall, reasons = _same_problem_reasons(judgements, quotes, match.get("records_shown"), match.get("orders"))
+    # no judgements: the owner's earlier approval of exactly these sentences stood in for them (looked up again below)
+    if judgements or _owner_review_gap(match.get("owner_review"), quotes, allow_synthetic=False):
+        overall, reasons = _same_problem_reasons(judgements, quotes, match.get("records_shown"), match.get("orders"))
+    else:
+        overall, reasons = "", {}
     if gap := overall or next((r for r in reasons.values() if r), ""):
         return f"approval evidence fails the same-problem check: {gap}"
     if competitor_required and (not isinstance(competitors, list) or not any(

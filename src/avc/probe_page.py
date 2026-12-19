@@ -34,7 +34,7 @@ import html
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from avc.funnel import goatcounter_script_tag, rebuild_seo_sitemap, slugify_title
@@ -50,6 +50,7 @@ from avc.probe_lifecycle import (
 )
 
 MAX_QUOTES_ON_PAGE = 5
+PROBE_PAGE_REQUEST = "probe_page_publish"  # human-request dedupe prefix; only the live page stage creates these
 
 
 def _utc_iso(now: Optional[datetime] = None) -> str:
@@ -283,8 +284,11 @@ def ensure_probe_pages(
     allow_synthetic: bool = False,
     goatcounter_code: str = "",
     now: Optional[datetime] = None,
+    may_publish: Optional[Callable[[OpportunityRecord], bool]] = None,
 ) -> List[Tuple[OpportunityRecord, str]]:
     """Generate missing probe pages; returns (opportunity, note) for each change.
+
+    may_publish is asked before a new page is written (live sprints: the owner's OK). False writes nothing.
 
     Mutates opp.evidence["probe_page"] for changed opportunities; the caller persists
     them. Idempotent: an opportunity whose page file already exists is left untouched
@@ -357,6 +361,11 @@ def ensure_probe_pages(
                 opp.evidence = {**(opp.evidence or {}), "probe_page": record}
                 changes.append((opp, f"probe page for {opp.title!r} waiting for "
                                      "AVC_EMAIL_CAPTURE_ENDPOINT (no waitlist capture configured)"))
+            continue
+        if may_publish is not None and not may_publish(opp):
+            if record.get("status") != "waiting_for_owner":
+                opp.evidence = {**(opp.evidence or {}), "probe_page": {**record, "status": "waiting_for_owner"}}
+                changes.append((opp, f"probe page for {opp.title!r} waits for the owner's OK"))
             continue
         page_path.parent.mkdir(parents=True, exist_ok=True)
         page_path.write_text(

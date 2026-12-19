@@ -75,6 +75,11 @@ def _orchestrator(tmp_path: Path, opp=None, transport=None, **settings_kw):
                                  llm=MockLLMClient(), treasury=treasury, telegram=telegram,
                                  probe_http_transport=transport)
     store.upsert_opportunity(opp or _opp())
+    for stored in store.load_opportunities():  # a page recorded as live is already on disk, so nobody is asked about it
+        if path := (stored.evidence.get("probe_page") or {}).get("path"):
+            page = settings.resolved_docs_dir.parent / path
+            page.parent.mkdir(parents=True, exist_ok=True)
+            page.write_text(PAGE_HTML, encoding="utf-8")
     return settings, store, orch
 
 
@@ -278,7 +283,7 @@ def test_probe_summary_and_dashboard_export(tmp_path):
 # --- 4. human-review request at verdict stage ------------------------------------------
 
 def test_verdict_human_request_exactly_once_and_owner_reply_decides(tmp_path):
-    opp = _opp()
+    opp = _opp(evidence=_evidence())  # its page is already online
     for i in range(5):
         opp.evidence = record_probe_event(opp.evidence, FunnelEvent(
             opportunity_id=opp.opportunity_id, stage=FunnelStage.SIGNUP_OR_LEAD,
@@ -339,7 +344,7 @@ def test_boardroom_readback_and_verify_with_mock_transport(tmp_path):
         return httpx.Response(200, text=PAGE_HTML)
 
     _, store, orch = _orchestrator(
-        tmp_path, transport=httpx.MockTransport(handler),
+        tmp_path, opp=_opp(evidence=_evidence()), transport=httpx.MockTransport(handler),
         AVC_PROBE_READBACK_ENABLED=True, AVC_PROBE_READBACK_PROVIDER="generic_json",
         AVC_PROBE_READBACK_ENDPOINT="https://agg.example/probe/{opportunity_id}",
         AVC_PROBE_VERIFY_ENABLED=True)
