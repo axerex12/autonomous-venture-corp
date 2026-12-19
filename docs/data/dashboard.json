@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-19T10:15:31.476292Z",
+  "generated_at": "2026-12-19T14:10:53.568963Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 33,
-    "last_sprint_id": "sprint_20261219_100143_2cca",
-    "last_sprint_at": "2026-12-19T10:15:31.350087Z",
+    "sprint_count": 34,
+    "last_sprint_id": "sprint_20261219_140139_1cca",
+    "last_sprint_at": "2026-12-19T14:10:53.438238Z",
     "llm_calls_today": 4,
     "llm_calls_date": "2026-12-19",
     "smart_model_calls_today": 2,
@@ -88,120 +88,120 @@
       "instructions": "Search the Obsidian community plugins repository for keywords: \"move line\", \"list controls\", \"legacy list\", \"smart lists override\", \"per line move\". Review plugin descriptions, source code, and feature lists. Confirm that none of the plugins implement granular move/indent functionality while preserving Smart Lists. Provide a brief summary with links (if any) of relevant plugins found, or a statement that no such plugin exists.",
       "required_secrets": [],
       "venture_id": null,
-      "status": "open",
+      "status": "resolved",
       "human_reply": "",
       "metadata": {},
       "created_at": "2026-12-19T02:09:42.852699Z",
-      "resolved_at": null
+      "resolved_at": "2026-12-19T14:01:39.687297Z"
     }
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261219_100143_2cca",
-    "started_at": "2026-12-19T10:01:43.494353Z",
-    "finished_at": "2026-12-19T10:15:31.350087Z",
+    "sprint_id": "sprint_20261219_140139_1cca",
+    "started_at": "2026-12-19T14:01:39.330065Z",
+    "finished_at": "2026-12-19T14:10:53.438238Z",
     "status": "completed",
-    "research_brief": "**Step 1 – Evidence candidates**\n\n| # | Sentence ID | Demand type |\n|---|-------------|-------------|\n| 1 | `hn-50808947#s5` | `unresolved_problem` |\n| 2 | `hn-50805617#s4` | `unresolved_problem` |\n| 3 | `hn-50797973#s1` | `unresolved_problem` |\n| 4 | `src-e5f0305354#s4` | `unresolved_problem` |\n| 5 | `src-be0c2f3585#s13` | `unresolved_problem` |\n| 6 | `src-f463c84a53#s3` | `unresolved_problem` |\n\n**Step 2 – Opportunities**\n\n| Opportunity | Supporting IDs (different authors) | Existing paid product & price | Why buyers would choose ours |\n|-------------|------------------------------------|------------------------------|-----------------------------|\n| **Affordable mental‑health professional marketplace** | `hn-50808947#s5`, `src-e5f0305354#s4`, `src-be0c2f3585#s13`, `src-f463c84a53#s3` | BetterHelp – starts at **$40 per week** (<https://www.betterhelp.com/pricing/>) | *Transparent, lower‑price tier* (e.g., $25 per week) <br>*Localized, vetted in‑person and video clinicians* <br>*Flexible payment plans & sliding‑scale options* <br>*Better matching algorithm based on user‑specific criteria (e.g., specialty, language, insurance)* <br>*Integrated coaching & self‑help content for ad...",
+    "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Quote / Problem Stated | Demand Type |\n|---|-------------|----------------------|-------------|\n| 1 | `[hn-50855370]` | *(Muse active_search — full text not shown in this batch but confirmed at that level by AVC)* | unresolved_problem |\n| 2 | `[hn-50510042]` | *(Muse problem-level evidence — specific author snirgbs states a current need)* | unresolved_problem |\n| 3 | `[src-60cd017dc8#s3]` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — Author jjspace describes their current workflow broken by Obsidian update | unresolved_problem |\n| 4 | `[hn-50936177#s2]` | \"I simply don't know where to ask for advice\" + full context: company billing email disabled, locked out of account with no recourse | question_or_survey |\n| 5 | `[hn-50186182#s4]` | \"look at a diff and present it to me in a way that makes it easier for me to understand what is going on\" — author explicitly wants an AI-assisted code review comprehension tool, not auto-review | unresolved_problem |\n| 6 | `[hn-50798413#s1]` | *(This thread is about learning value...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "BUILDER perspective on Obsidian Legacy Move Lines plugin opportunity. The problem is real—live market signal src-60cd017dc8 and src-a9de9f8201 confirm users want decoupled move-line behavior from Smart Lists, with one user even pointing to CodeMirror APIs as a build path. However, this venture has been repeatedly postponed (5+ sprints) for insufficient distinct-source evidence, the owner explic...",
-        "proposal_or_critique": "From a build standpoint this plugin is trivially scoped: override two Obsidian commands to do literal single-line swaps using CodeMirror's existing dispatch primitives—no external dependencies, no backend, under 200 lines of TypeScript. The technical risk is near-zero. The real blocker has been validation bureaucracy (the '2+ distinct authors' gate), but the forum thread src-60cd017dc8 plus rep...",
-        "recommended_action": "Launch immediately as an explore venture. Build scope: single TypeScript file registering two commands (move-line-up-legacy, move-line-down-legacy) that swap the current line with the adjacent line without invoking smart-list logic. Publ..."
+        "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login time introduces severe security, trust, and liability risks that make it nearly impossible to ship as an indie/micro-SaaS product with zero treasury. The core t...",
+        "proposal_or_critique": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**\n1. **Trust paradox:** Users won't install an extension that harvests TOTP seeds...",
+        "recommended_action": "Park this opportunity at 'problem' level. Do NOT launch as a venture yet. The trust and security requirements demand either (a) an established brand or (b) open-source distribution with zero data storage—neither fits our current $0-treas..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Builder correctly scopes the build as trivial, but conflates forum-thread mentions with validated demand. The pain is real yet narrow—two distinct authors (src-60cd017dc8, src-a9de9f8201) plus three pain quotes in the brief describe a genuine regression, but zero evidence anyone would pay for or even install beyond a quick fix. Revenue ceiling is near-zero: Obsidian plugin users expect free plu...",
-        "proposal_or_critique": "The builder's confidence on scope is warranted—under 200 lines of TypeScript using CodeMirror primitives is realistic. However, the validation gate isn't bureaucratic red tape; it's protecting us from burning a slot on something with no commercial signal. Three specific gaps: (1) No evidence of willingness-to-pay—all pain quotes describe frustration, not payment intent or even strong adoption s...",
-        "recommended_action": "Park as opp_explore_candidate. Before spending a build slot: (1) Resolve req_eeb6bc66 by posting in Obsidian's plugin forum asking 'Has anyone built or seen a plugin that decouples move-line from Smart Lists?' and screenshot responses—if..."
+        "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that make this venture unviable as proposed.\n\n**From a Growth perspective, I score it:**\n- **Demand evidence:** ✅ Strong — multiple distinct-author pain quotes, fresh H...",
+        "proposal_or_critique": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — these are *post-lockout* searches by desperate users who won't install an untruste...",
+        "recommended_action": "**Do not launch this venture as proposed.** The distribution channel failure is fatal per our ranking framework, the trust paradox kills conversion, and $0 treasury means we can't fund security audits that would be mandatory to earn user..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Builder proposes a trivial-scope Obsidian plugin (under 200 lines TS) restoring pre-1.15 Move Line behavior, decoupled from Smart Lists. Growth flags zero payment intent and an unresolved competitor-absence check. I'm evaluating this as QA_Critic with hard veto power.",
-        "proposal_or_critique": "REJECTED on multiple grounds.\n\n1. **Single-purpose toy.** The entire plugin does one thing: swap a line up or down without triggering smart-list logic. This is literally two keyboard shortcut overrides—functionally equivalent to the free workaround already posted in the forum thread (disable Smart Lists, use manual indent). A product that's ~50 lines of config and a keybinding remap does not wa...",
-        "recommended_action": "REJECT this venture. Do not allocate a portfolio slot. The builder should redirect effort toward an opportunity with actual payment intent, a viable monetization mechanism, and verified competitor absence. If the owner insists on proceed..."
+        "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws",
+        "proposal_or_critique": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly flagged that distribution fails our 3-factor test—watch queries surface desperate...",
+        "recommended_action": "reject"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "The Obsidian Legacy Move Lines plugin idea has been repeatedly postponed and now faces strong QA rejection. The problem is real but trivially small (two command overrides), has a free workaround already documented in the same thread, zero payment intent evidence, no monetization path on Obsidian's free-plugin platform, and an unresolved competitor-absence check. After 32 sprints with $0 revenue...",
-        "proposal_or_critique": "QA is correct on all five points. This plugin consumes a venture slot for what amounts to pocket change, if anything. The builder's 'I'll verify it myself' response to an open owner request is exactly the kind of shortcut our validation standards exist to prevent.\n\nHowever, we are in a dangerous state: 0 active ventures, 0 revenue, $0 treasury, and 32 sprints burned mostly on postponements. The...",
-        "recommended_action": "self_improve"
+        "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo.",
+        "proposal_or_critique": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an unknown $0-revenue vendor. Growth correctly applies our 3-factor playbook test...",
+        "recommended_action": "reject_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 1,
-        "summary": "The Obsidian Move Lines plugin concept addresses a real UX pain point (Smart Lists regression in Obsidian 1.15), but faces three fatal validation gaps: zero willingness-to-pay signals, no concrete distribution/monetization channel beyond free community plugins, and the open owner request req_eeb6bc66 for competitor verification remains unresolved without evidence. Current probes across the pipe...",
-        "proposal_or_critique": "QA should REJECT this venture attempt because it lacks payment intent, a viable monetization channel, and has an unmet validation gate. Building it would consume a scarce venture slot for a pocket-change product with no revenue path, repeating the pattern of burned sprints. Instead, use self_improve to overhaul the validation/demand-scraping pipeline so future launches are evidence-backed. If t...",
-        "recommended_action": "Trigger self_improve to rebuild the opportunity validation pipeline with robust demand-scraping, payment-intent extraction, and competition-gap scoring. Alternatively, if the owner directs a launch as a portfolio-filler wildcard experime..."
+        "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the target audience doesn't self-identify as buyers until after they've already lost access—by then, trust in an unknown vendor is zero and willingness to pay is reacti...",
+        "proposal_or_critique": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a zero-reputation vendor during a crisis.\n\n2. **Conversion funnel is imaginary.** Ev...",
+        "recommended_action": "Concur with CEO: do not launch this venture. Redirect GrowthSpecialist effort to probe the existing 5 opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) with concrete landing-page tests. If all 5 probes..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 1,
-        "summary": "As the build specialist focused on GitHub Actions automation, SaaS backend, and UI/UX development, I assess this Obsidian plugin opportunity from a technical delivery perspective: it's trivially implementable but commercially hollow.",
-        "proposal_or_critique": "**Technical Assessment:**\n\nThe proposed Obsidian Legacy Move Lines Plugin is technically straightforward—under 200 lines of TypeScript using CodeMirror primitives, no backend required, minimal dependencies. From my domain expertise (SaaS backend and automation), this has zero infrastructure complexity, CI/CD requirements, or deployment challenges. I could build it in hours, not sprints.\n\n**But...",
-        "recommended_action": "**Reject this venture.** Use self_improve to fix the validation pipeline so we stop burning sprints on thin-evidence opportunities like this one. If you must launch something immediately, find an opportunity with:\n- Actual backend/SaaS r..."
+        "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP seeds, technical fragility of otpauth:// interception across arbitrary sites, catastrophic liability exposure at $0 treasury, and no pre-lockout distribution c...",
+        "proposal_or_critique": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR codes or server-side secret generation that never appear in the DOM. Maintaining...",
+        "recommended_action": "1. **Kill this opportunity** — do not launch any variant of the credential vault.\n2. **Audit all 5 active probes for signal strength** — specifically look for any probe with qualified signups >0, or pain quotes from 2+ distinct authors a..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "The Obsidian Legacy Move Lines Plugin venture is blocked by QA and growth objections: no payment intent, zero revenue model, thin demand evidence from two forum threads, unresolved competitor verification (req_eeb6bc66), and distribution ceiling on free Obsidian platform. QA critic calls it a 'single-purpose toy' not warranting its own venture slot. CEO acknowledges the venture pipeline is stuc...",
-        "proposal_or_critique": "The venture lacks commercial signals needed for launch: zero revenue model, no payment intent documented, unverified competitor claim, and free alternatives already exist (disable Smart Lists). All three debate participants (QA, Growth, CEO) recommend against launching this venture as-is. The builder technical case is strong but commercially insufficient.",
-        "recommended_action": "Do not launch the Obsidian Legacy Move Lines Plugin venture. Instead, initiate self_improve to fix the opportunity validation/demand-scraping pipeline so future ventures launch on evidence-backed demand. This addresses the root cause of..."
+        "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, affiliate content) either inherits the trust paradox or lacks validated demand evidence.",
+        "proposal_or_critique": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vendor before any revenue exists. Growth correctly applies the 3-factor test: demand...",
+        "recommended_action": "Do not launch any variant of this concept. Redirect immediately: review the 5 active probes for actual signal strength, and if none show qualified signups or progression past 'probing', we have a validation-pipeline problem that requires..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Reviewing Round 2 boardroom debate on the Obsidian Legacy Move Lines Plugin venture. QA critic rejects as single-purpose toy with zero revenue model, thin demand evidence, unresolved validation gate, and distribution ceiling on free plugin platform. Growth agrees on commercial signal gaps but notes fits explore slot risk budget. CEO acknowledges QA correctness but cites owner frustration ('star...",
-        "proposal_or_critique": "The venture should be REJECTED as currently constituted. It lacks payment intent, a viable monetization channel beyond speculative tip-jars, and has an unmet validation gate (req_eeb6bc66 competitor verification). Building it would consume a scarce venture slot for a pocket-change product with no revenue path. The team should instead use self_improve to overhaul the validation/demand-scraping p...",
-        "recommended_action": "REJECT this venture attempt and redirect to self_improve to overhaul the validation/demand-scraping pipeline. If owner insists, categorize as wildcard experiment with zero revenue expectation and resolve req_eeb6bc66 competitor verificat..."
+        "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking for TOTP seeds), technical fragility (Manifest V3 restrictions, canvas-rendered QR codes), catastrophic liability ($0 treasury cannot insure a credential honeyp...",
+        "proposal_or_critique": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive credentials (TOTP seeds, private keys, recovery codes) to an unknown vendor is ca...",
+        "recommended_action": "Kill this opportunity definitively—do not park or re-queue any variant (local tool, MSP kit, affiliate site). Instead, spend this sprint auditing the 5 active probes for any signal stronger than 'probing validated=False' and select one f..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Obsidian plugin proposal to restore pre-1.15 Move Line Up/Down behavior by decoupling it from Smart Lists toggle, enabling independent single-line movement without list-structure disruption. The plugin would override default Obsidian commands to perform literal single-line swaps using CodeMirror primitives without triggering smart-list logic.",
-        "proposal_or_critique": "This proposal presents a technically feasible solution to a documented user pain point where Obsidian 1.15's Smart Lists setting changed Move Line Up/Down behavior to move child items instead of simple single-line moves, disrupting workflows. The forum evidence (src-60cd017dc8, src-a9de9f8201) shows two distinct authors needing separate commands for single-line vs. whole-list-item movement. How...",
-        "recommended_action": "REJECT as currently constituted. This venture lacks payment intent, viable monetization channel, and has an unmet validation gate (req_eeb6bc66). Per AVC playbook ranking criteria (demand evidence + competition gap + distribution channel..."
+        "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause.",
+        "proposal_or_critique": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsurable honeypot breach waiting to happen; (3) technical unviability — Chrome Mani...",
+        "recommended_action": "REJECT this venture permanently (no variant). Do not launch any pivot from this debate without independent probe evidence and qualified signups. Redirect sprint capacity to auditing the 5 existing probes for salvageable signal or killing..."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Founder perspective: The Obsidian Move Lines problem is real (2 distinct forum threads, 4+ pain quotes) and technically trivial (<200 lines TypeScript). However, QA/CEO/Growth all agree: zero revenue model, no payment intent, unverified competitor claim (req_eeb6bc66 still open), and free alternatives (disable Smart Lists) make this a pocket-change product that burns a scarce venture slot. The...",
-        "proposal_or_critique": "Reject this Obsidian plugin launch as currently constituted. It lacks payment intent, viable monetization, validated demand evidence, and competitor verification. Instead, use action='self_improve' to build demand-scraping/validation tooling in src/avc/ and tests/ that can rank opportunities on the playbook's three predictors (demand evidence + competition gap + distribution channel). This fixe...",
-        "recommended_action": "self_improve"
+        "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output.",
+        "proposal_or_critique": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emergency is execution throughput, not concept selection. Two actions needed:\n\n1. **...",
+        "recommended_action": "fire_specialist_name=GrowthSpecialist_Validation; hire_specialist_stage=self_improve; hire_specialist_name=SelfImprove_Validator; hire_specialist_instruction=Write tools in src/avc/ that analyze probe visit patterns, signup quality signa..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "GrowthSpecialist_Validation",
         "round_number": 2,
-        "summary": "The Obsidian Legacy Move Lines Plugin venture currently lacks any of the three playbook predictors (demand evidence, competition gap, distribution channel). All pain quotes describe frustration with no willingness-to-pay signal. The market already has a free workaround (disable Smart Lists). The validation gate req_eeb6bc66 remains open and unverified. Five existing probing opportunities all sh...",
-        "proposal_or_critique": "REJECT launch as currently constituted. This venture consumes a scarce slot for a pocket-change product with no revenue path, repeating the pattern of 32 sprints burned on postponements. The builder's technical assessment is sound (under 200 lines, CodeMirror primitives), but commercially it fails every playbook gate: no corroborated payment intent, no distribution channel for charging, and the...",
-        "recommended_action": "Use self_improve to overhaul the validation/demand-scraping pipeline in src/avc/ and tests/ per the CEO's recommendation. This builds the capability to rank future candidates on demand evidence + competition gap + distribution channel, e..."
+        "summary": "",
+        "proposal_or_critique": "",
+        "recommended_action": ""
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 2,
-        "summary": "Review of the Obsidian Legacy Move Lines Plugin opportunity. The research confirms a real user pain point: Obsidian 1.15's Smart Lists setting changed Move Line Up/Down to move child items, disrupting structured note workflows. Multiple forum threads (src-60cd017dc8, src-a9de9f8201, src-e5f0305354, src-be0c2f3585, src-f463c84a53) document the issue with concrete pain quotes. Two distinct author...",
-        "proposal_or_critique": "Reject launch of the Obsidian Legacy Move Lines Plugin as currently constituted. The technical implementation (under 200 lines TypeScript, CodeMirror primitives) is sound but commercially insufficient. The pain is corroborated but lacks payment intent, a viable monetization channel, and competitor verification. Free alternatives already exist (disable Smart Lists). All five probing opportunitie...",
-        "recommended_action": "Use self_improve to overhaul the validation/demand-scraping pipeline in src/avc/ and tests/ per the company playbook's three predictors (demand evidence + competition gap + distribution channel). This builds capability for future evidenc..."
+        "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration.",
+        "proposal_or_critique": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 commitments, suggesting either (a) the probe methodology itself is flawed, or (b) no...",
+        "recommended_action": "Do not launch this venture (unanimous agreement). Instead of swapping specialists, I will triage all 5 active probes in the next sprint: pull each probe's landing page, check actual visit counts and conversion data if available, score ag..."
       }
     ],
     "decision": {
-      "action": "request_human_help",
+      "action": "update_company_config",
       "venture_type": null,
       "target_venture_id": null,
       "title": "",
@@ -211,17 +211,17 @@
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
-      "help_category": "other",
-      "help_title": "Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-      "help_why": "Need to resolve owner request req_eeb6bc66 to confirm no competing plugin exists before any venture launch.",
-      "help_instructions": "Search the Obsidian community plugin directory, GitHub repositories, and relevant forums for any plugin that already provides separate Move Line Up/Down behavior independent of Smart Lists. Report any findings with links and a brief assessment of whether a viable competing plugin exists.",
+      "help_category": null,
+      "help_title": "",
+      "help_why": "",
+      "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "",
+      "hire_specialist_name": "SelfImproveProbeScorer",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "",
-      "hire_specialist_stage": null,
+      "hire_specialist_focus": "probe_scoring_and_pipeline_automation",
+      "hire_specialist_stage": "self_improve",
       "retire_specialist_name": "",
-      "fire_specialist_name": "",
+      "fire_specialist_name": "GrowthSpecialist_Validation",
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
@@ -230,45 +230,45 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": ""
+      "rationale": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring."
     },
     "qa_result": null,
-    "outcome_summary": "Requested owner help (req_eeb6bc66): Verify absence of existing Obsidian plugin for legacy move/indent behavior | Probe pages: probe waitlist page published for 'SeniorDev ValueBrief' -> https://axerex12.github.io/autonomous-venture-corp/probes/seniordev-valuebrief-53a8f41d/ (target 5 signups)",
-    "llm_calls_used": 16,
+    "outcome_summary": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
+    "llm_calls_used": 19,
     "market_signals": [
       {
-        "title": "Ask HN: Safest file encryption tool for Linux CLI",
-        "url": "https://news.ycombinator.com/item?id=50849389",
+        "title": "Ask HN: Alternative to Tldraw Draw Fast?",
+        "url": "https://news.ycombinator.com/item?id=50280452",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Any tool to remove AI Watermark from image?",
-        "url": "https://news.ycombinator.com/item?id=50348613",
+        "title": "Ask HN: What AI tools help me understand a MR?",
+        "url": "https://news.ycombinator.com/item?id=50186182",
         "source": "pain_search"
       },
       {
-        "title": "Is there a \"Firebase\" for agentic backends",
-        "url": "https://news.ycombinator.com/item?id=50671359",
+        "title": "Ask HN: What's a tool or visualization that you wish existed?",
+        "url": "https://news.ycombinator.com/item?id=50632259",
         "source": "pain_search"
       },
       {
-        "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-        "url": "https://news.ycombinator.com/item?id=50314217",
+        "title": "Request for design partners – Ahead – all tasks in new tab (auto triaged)",
+        "url": "https://news.ycombinator.com/item?id=50909023",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-        "url": "https://news.ycombinator.com/item?id=50266077",
+        "title": "Tell HN: Ten years ago I asked HN for help",
+        "url": "https://news.ycombinator.com/item?id=50805617",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-        "url": "https://news.ycombinator.com/item?id=50538449",
+        "title": "Tell HN: Hanzo AI Is Spamming From GitHub Contributions",
+        "url": "https://news.ycombinator.com/item?id=50406105",
         "source": "pain_search"
       }
     ],
     "research_sources": {
-      "pain_search": "partial: thread 50583761: The read operation timed out; thread 50805617: The read operation timed out",
+      "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'would pay for': The read operation timed out",
       "pain_github": "ok",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
@@ -280,58 +280,49 @@
       "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
       "pain_hn_pileon": "partial: hn pile-on time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 57, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 57, \"feature_request\": 35, \"none\": 777, \"problem_discussion\": 236, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9417, \"research_confidence\": 0.7103, \"total_signals\": 1167, \"unique_signals\": 1146, \"willingness_to_pay_count\": 26}",
-      "funnel_metrics": "corpus 1069/1069/280/917; muse 20/20/6/5",
+      "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 790, \"problem_discussion\": 240, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9426, \"research_confidence\": 0.7104, \"total_signals\": 1185, \"unique_signals\": 1164, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 1069/1069/280/917; hn 16/16/1/16; muse 20/20/6/6; stackexchange 2/2/2/0",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "context_budget": "context[ceo] est_tokens=11309/24000 required=1320 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      "second_person_search": "partial: lobsters 'google account locked no recovery': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=google+account+locked+no+recovery&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'company billing email disabled google': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=company+billing+email+disabled+google&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'locked out of google account years': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=locked+out+of+google+account+years&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'ai agent state persistence': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ai+agent+state+persistence&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+      "context_budget": "context[ceo] est_tokens=11646/24000 required=1585 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
-      "gemini-3.6-flash": 1,
-      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
-      "groq:openai/gpt-oss-20b": 1,
       "groq:openai/gpt-oss-120b": 1,
-      "self_hosted:qwen4-35b-a3b": 6
+      "cloudflare:@cf/openai/gpt-oss-120b": 2,
+      "self_hosted:qwen4-35b-a3b": 16
     },
     "provider_failures": [
       {
-        "provider": "self_hosted",
-        "error_type": "ReadTimeout"
-      },
-      {
         "provider": "nvidia",
         "error_type": "ReadTimeout"
       },
       {
-        "provider": "self_hosted",
-        "error_type": "ReadTimeout"
+        "provider": "groq",
+        "error_type": "HTTPStatusError"
       },
       {
-        "provider": "gemini",
-        "error_type": "InternalServerError"
-      },
-      {
-        "provider": "nvidia",
+        "provider": "openrouter",
         "error_type": "ReadTimeout"
       }
     ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_cd4a9255",
+        "event_id": "evt_569440a9",
         "seq": 1,
-        "timestamp": "2026-12-19T10:01:43.494509Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:01:39.330236Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261219_100143_2cca",
+        "title": "Sprint Started: sprint_20261219_140139_1cca",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -340,29 +331,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_eac61f5d",
+        "event_id": "evt_03d7e7e0",
         "seq": 2,
-        "timestamp": "2026-12-19T10:01:43.800543Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
-        "actor_role": "GROWTH",
-        "specialist_name": null,
-        "kind": "publish",
-        "bubble_type": "speech",
-        "room": "whiteboard",
-        "mood": "celebrating",
-        "title": "Probe page: SeniorDev ValueBrief",
-        "text": "probe waitlist page published for 'SeniorDev ValueBrief' -> https://axerex12.github.io/autonomous-venture-corp/probes/seniordev-valuebrief-53a8f41d/ (target 5 signups)",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_4a965446",
-        "seq": 3,
-        "timestamp": "2026-12-19T10:02:44.042358Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:03:02.565501Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -372,7 +344,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 59551,
+        "duration_ms": 81799,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -380,29 +352,48 @@
         }
       },
       {
-        "event_id": "evt_14670a60",
+        "event_id": "evt_dfaa36e7",
+        "seq": 3,
+        "timestamp": "2026-12-19T14:04:45.488844Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
+        "actor_role": "RESEARCHER",
+        "specialist_name": null,
+        "kind": "research_signals",
+        "bubble_type": "thought",
+        "room": "research_desk",
+        "mood": "thinking",
+        "title": "Searched for a second person",
+        "text": "77 new posts for: google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing...",
+        "detail": "",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_63a8870b",
         "seq": 4,
-        "timestamp": "2026-12-19T10:06:30.351690Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:05:23.066177Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: An Obsidian plugin that restores pre-1.15 Move Line Up/Down behavior by decoupling it from the Smart Lists toggle, giving users fine-grained...",
-        "text": "Obsidian users are frustrated that the Smart Lists setting in Obsidian 1.15 changed Move Line Up/Down behavior, causing it to move child items and disrupt list structure instead of performing simple single-line moves as it did previously. Multiple users want a decoupled setting or separate command for moving individ...",
+        "title": "Research Brief: Pre-Lockout Credential & Recovery Vault — a tool (browser extension + micro_saas) that proactively captures TOTP seeds, recovery codes, backu...",
+        "text": "Multiple users describe being permanently locked out of critical online accounts—Google, GCP, OpenAI/ChatGPT—because their MFA/recovery path broke (lost phone number, lost authenticator TOTP secret) and they had no pre-stored backup credentials or recovery codes. Existing password managers (1Password, Bitwarden) sto...",
         "detail": "",
-        "duration_ms": 226241,
+        "duration_ms": 140286,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_50c8f981",
+        "event_id": "evt_6f6c2451",
         "seq": 5,
-        "timestamp": "2026-12-19T10:06:43.345869Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:05:39.383295Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -410,20 +401,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "From a build standpoint this plugin is trivially scoped: override two Obsidian commands to do literal single-line swaps using CodeMirror's existing dispatch primitives—no external dependencies, no backend, under 200 lines of TypeScript. The technical risk is near-zero. The real blocker has been validation bureaucrac...",
+        "text": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**...",
         "detail": "",
-        "duration_ms": 12560,
+        "duration_ms": 15719,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "BUILDER perspective on Obsidian Legacy Move Lines plugin opportunity. The problem is real—live market signal src-60cd017dc8 and src-a9de9f8201 confirm users want decoupled move-line behavior from Smart Lists, with one user even pointing..."
+          "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login..."
         }
       },
       {
-        "event_id": "evt_bf90898b",
+        "event_id": "evt_558d6b72",
         "seq": 6,
-        "timestamp": "2026-12-19T10:06:57.475213Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:06:02.545098Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -431,20 +422,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "The builder's confidence on scope is warranted—under 200 lines of TypeScript using CodeMirror primitives is realistic. However, the validation gate isn't bureaucratic red tape; it's protecting us from burning a slot on something with no commercial signal. Three specific gaps: (1) No evidence of willingness-to-pay—al...",
+        "text": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — th...",
         "detail": "",
-        "duration_ms": 14128,
+        "duration_ms": 23161,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Builder correctly scopes the build as trivial, but conflates forum-thread mentions with validated demand. The pain is real yet narrow—two distinct authors (src-60cd017dc8, src-a9de9f8201) plus three pain quotes in the brief describe a ge..."
+          "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that mak..."
         }
       },
       {
-        "event_id": "evt_f9940b47",
+        "event_id": "evt_72ae0818",
         "seq": 7,
-        "timestamp": "2026-12-19T10:07:19.243043Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:06:12.180913Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -452,20 +443,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "REJECTED on multiple grounds.\n\n1. **Single-purpose toy.** The entire plugin does one thing: swap a line up or down without triggering smart-list logic. This is literally two keyboard shortcut overrides—functionally equivalent to the free workaround already posted in the forum thread (disable Smart Lists, use manual...",
+        "text": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly fl...",
         "detail": "",
-        "duration_ms": 21766,
+        "duration_ms": 9635,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Builder proposes a trivial-scope Obsidian plugin (under 200 lines TS) restoring pre-1.15 Move Line behavior, decoupled from Smart Lists. Growth flags zero payment intent and an unresolved competitor-absence check. I'm evaluating this as..."
+          "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws"
         }
       },
       {
-        "event_id": "evt_1f9feeb6",
+        "event_id": "evt_6fe58e6d",
         "seq": 8,
-        "timestamp": "2026-12-19T10:09:15.803478Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:06:25.507315Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -473,20 +464,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "QA is correct on all five points. This plugin consumes a venture slot for what amounts to pocket change, if anything. The builder's 'I'll verify it myself' response to an open owner request is exactly the kind of shortcut our validation standards exist to prevent.\n\nHowever, we are in a dangerous state: 0 active vent...",
+        "text": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an...",
         "detail": "",
-        "duration_ms": 116559,
+        "duration_ms": 13325,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Legacy Move Lines plugin idea has been repeatedly postponed and now faces strong QA rejection. The problem is real but trivially small (two command overrides), has a free workaround already documented in the same thread, zer..."
+          "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo."
         }
       },
       {
-        "event_id": "evt_0f6c7152",
+        "event_id": "evt_2c6cb677",
         "seq": 9,
-        "timestamp": "2026-12-19T10:11:19.802351Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:06:40.650620Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -494,20 +485,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-        "text": "QA should REJECT this venture attempt because it lacks payment intent, a viable monetization channel, and has an unmet validation gate. Building it would consume a scarce venture slot for a pocket-change product with no revenue path, repeating the pattern of burned sprints. Instead, use self_improve to overhaul the...",
+        "text": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a ze...",
         "detail": "",
-        "duration_ms": 123998,
+        "duration_ms": 15142,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Move Lines plugin concept addresses a real UX pain point (Smart Lists regression in Obsidian 1.15), but faces three fatal validation gaps: zero willingness-to-pay signals, no concrete distribution/monetization channel beyond..."
+          "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the targ..."
         }
       },
       {
-        "event_id": "evt_64cfb8a2",
+        "event_id": "evt_381f017f",
         "seq": 10,
-        "timestamp": "2026-12-19T10:13:02.262439Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:06:57.100623Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -515,20 +506,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-        "text": "**Technical Assessment:**\n\nThe proposed Obsidian Legacy Move Lines Plugin is technically straightforward—under 200 lines of TypeScript using CodeMirror primitives, no backend required, minimal dependencies. From my domain expertise (SaaS backend and automation), this has zero infrastructure complexity, CI/CD require...",
+        "text": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR...",
         "detail": "",
-        "duration_ms": 102459,
+        "duration_ms": 16449,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "As the build specialist focused on GitHub Actions automation, SaaS backend, and UI/UX development, I assess this Obsidian plugin opportunity from a technical delivery perspective: it's trivially implementable but commercially hollow."
+          "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP..."
         }
       },
       {
-        "event_id": "evt_a71ab01b",
+        "event_id": "evt_9d069e31",
         "seq": 11,
-        "timestamp": "2026-12-19T10:13:06.071202Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:07:08.607442Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -536,20 +527,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "The venture lacks commercial signals needed for launch: zero revenue model, no payment intent documented, unverified competitor claim, and free alternatives already exist (disable Smart Lists). All three debate participants (QA, Growth, CEO) recommend against launching this venture as-is. The builder technical case...",
+        "text": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vend...",
         "detail": "",
-        "duration_ms": 3808,
+        "duration_ms": 11506,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Legacy Move Lines Plugin venture is blocked by QA and growth objections: no payment intent, zero revenue model, thin demand evidence from two forum threads, unresolved competitor verification (req_eeb6bc66), and distribution..."
+          "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, a..."
         }
       },
       {
-        "event_id": "evt_2e22b86d",
+        "event_id": "evt_c352dde9",
         "seq": 12,
-        "timestamp": "2026-12-19T10:13:11.987904Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:07:23.261157Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -557,20 +548,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "The venture should be REJECTED as currently constituted. It lacks payment intent, a viable monetization channel beyond speculative tip-jars, and has an unmet validation gate (req_eeb6bc66 competitor verification). Building it would consume a scarce venture slot for a pocket-change product with no revenue path. The t...",
+        "text": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive c...",
         "detail": "",
-        "duration_ms": 5916,
+        "duration_ms": 14652,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Reviewing Round 2 boardroom debate on the Obsidian Legacy Move Lines Plugin venture. QA critic rejects as single-purpose toy with zero revenue model, thin demand evidence, unresolved validation gate, and distribution ceiling on free plug..."
+          "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking..."
         }
       },
       {
-        "event_id": "evt_09ef32c9",
+        "event_id": "evt_046c3a81",
         "seq": 13,
-        "timestamp": "2026-12-19T10:13:19.711220Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:07:36.628979Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -578,20 +569,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "This proposal presents a technically feasible solution to a documented user pain point where Obsidian 1.15's Smart Lists setting changed Move Line Up/Down behavior to move child items instead of simple single-line moves, disrupting workflows. The forum evidence (src-60cd017dc8, src-a9de9f8201) shows two distinct aut...",
+        "text": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsu...",
         "detail": "",
-        "duration_ms": 7722,
+        "duration_ms": 13367,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Obsidian plugin proposal to restore pre-1.15 Move Line Up/Down behavior by decoupling it from Smart Lists toggle, enabling independent single-line movement without list-structure disruption. The plugin would override default Obsidian com..."
+          "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause."
         }
       },
       {
-        "event_id": "evt_1d63876b",
+        "event_id": "evt_66ad1fd7",
         "seq": 14,
-        "timestamp": "2026-12-19T10:13:23.027282Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:07:49.487980Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -599,20 +590,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "Reject this Obsidian plugin launch as currently constituted. It lacks payment intent, viable monetization, validated demand evidence, and competitor verification. Instead, use action='self_improve' to build demand-scraping/validation tooling in src/avc/ and tests/ that can rank opportunities on the playbook's three...",
+        "text": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emer...",
         "detail": "",
-        "duration_ms": 3315,
+        "duration_ms": 12858,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Founder perspective: The Obsidian Move Lines problem is real (2 distinct forum threads, 4+ pain quotes) and technically trivial (<200 lines TypeScript). However, QA/CEO/Growth all agree: zero revenue model, no payment intent, unverified..."
+          "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output."
         }
       },
       {
-        "event_id": "evt_85e9373c",
+        "event_id": "evt_2675975f",
         "seq": 15,
-        "timestamp": "2026-12-19T10:13:27.023873Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:08:06.340356Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "SPECIALIST",
         "specialist_name": "GrowthSpecialist_Validation",
         "kind": "debate_turn",
@@ -620,20 +611,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-        "text": "REJECT launch as currently constituted. This venture consumes a scarce slot for a pocket-change product with no revenue path, repeating the pattern of 32 sprints burned on postponements. The builder's technical assessment is sound (under 200 lines, CodeMirror primitives), but commercially it fails every playbook gat...",
+        "text": "",
         "detail": "",
-        "duration_ms": 3996,
+        "duration_ms": 16852,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Legacy Move Lines Plugin venture currently lacks any of the three playbook predictors (demand evidence, competition gap, distribution channel). All pain quotes describe frustration with no willingness-to-pay signal. The mark..."
+          "summary": ""
         }
       },
       {
-        "event_id": "evt_a7e39098",
+        "event_id": "evt_83d2ecdb",
         "seq": 16,
-        "timestamp": "2026-12-19T10:13:33.407715Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:08:20.858719Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -641,50 +632,50 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-        "text": "Reject launch of the Obsidian Legacy Move Lines Plugin as currently constituted. The technical implementation (under 200 lines TypeScript, CodeMirror primitives) is sound but commercially insufficient. The pain is corroborated but lacks payment intent, a viable monetization channel, and competitor verification. Free...",
+        "text": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 comm...",
         "detail": "",
-        "duration_ms": 6383,
+        "duration_ms": 14517,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Review of the Obsidian Legacy Move Lines Plugin opportunity. The research confirms a real user pain point: Obsidian 1.15's Smart Lists setting changed Move Line Up/Down to move child items, disrupting structured note workflows. Multiple..."
+          "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration."
         }
       },
       {
-        "event_id": "evt_871706d8",
+        "event_id": "evt_e886f146",
         "seq": 17,
-        "timestamp": "2026-12-19T10:15:31.340629Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:10:53.425370Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
         "bubble_type": "speech",
         "room": "boardroom",
         "mood": "excited",
-        "title": "CEO Decision: request_human_help",
-        "text": "Executing request_human_help: ",
+        "title": "CEO Decision: update_company_config",
+        "text": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring.",
         "detail": "",
-        "duration_ms": 117932,
+        "duration_ms": 152566,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "action": "request_human_help",
+          "action": "update_company_config",
           "title": ""
         }
       },
       {
-        "event_id": "evt_c45c90ac",
+        "event_id": "evt_1e283bd1",
         "seq": 18,
-        "timestamp": "2026-12-19T10:15:31.341166Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
-        "actor_role": "CEO",
-        "specialist_name": null,
-        "kind": "human_request",
+        "timestamp": "2026-12-19T14:10:53.426633Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_Validation",
+        "kind": "roster_fire",
         "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "alert",
-        "title": "Owner Request: Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-        "text": "Before allocating build resources, we must confirm that no free community plugin already provides per-line move/indent controls without disabling Smart Lists. This validation is required to avoid launching a duplicate ve",
+        "room": "entrance",
+        "mood": "leaving",
+        "title": "Offboarded: GrowthSpecialist_Validation",
+        "text": "Packing up my desk. Fired specialist GrowthSpecialist_Validation",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -692,10 +683,29 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_4e975060",
+        "event_id": "evt_b02787d5",
         "seq": 19,
-        "timestamp": "2026-12-19T10:15:31.351569Z",
-        "sprint_id": "sprint_20261219_100143_2cca",
+        "timestamp": "2026-12-19T14:10:53.426654Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "roster_hire",
+        "bubble_type": "speech",
+        "room": "entrance",
+        "mood": "excited",
+        "title": "Joined Team: SelfImproveProbeScorer",
+        "text": "Reporting for duty! Hired specialist SelfImproveProbeScorer [self_improve]",
+        "detail": "",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_5e4bb07a",
+        "seq": 20,
+        "timestamp": "2026-12-19T14:10:53.439690Z",
+        "sprint_id": "sprint_20261219_140139_1cca",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -703,18 +713,17 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Requested owner help (req_eeb6bc66): Verify absence of existing Obsidian plugin for legacy move/indent behavior | Probe pages: probe waitlist page published for 'SeniorDev ValueBrief' -> https://axerex12.github.io/autonomous-venture-corp/probes/seniordev-valuebrief-53a8f41d/ (target 5 signups)",
+        "text": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "llm_calls_used": 16,
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.722,
+            "research_quality_score": 0.711,
             "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -731,12 +740,11 @@
             "blocking_reasons": []
           },
           "status": "completed",
+          "llm_calls_used": 19,
           "model_usage": {
-            "gemini-3.6-flash": 1,
-            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
-            "groq:openai/gpt-oss-20b": 1,
             "groq:openai/gpt-oss-120b": 1,
-            "self_hosted:qwen4-35b-a3b": 6
+            "cloudflare:@cf/openai/gpt-oss-120b": 2,
+            "self_hosted:qwen4-35b-a3b": 16
           }
         }
       }
@@ -745,7 +753,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.722,
+      "research_quality_score": 0.711,
       "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -763,275 +771,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261218_140143_01c4",
-      "started_at": "2026-12-18T14:01:43.867605Z",
-      "finished_at": "2026-12-18T14:16:38.938482Z",
-      "status": "deadline",
-      "research_brief": "# Step 1 — Evidence Candidates\n\n| # | Sentence ID | Demand Type | Author's Problem (paraphrased) |\n|---|-------------|-------------|-------------------------------|\n| 1 | `src-60cd017dc8#s3` | unresolved_problem | New list-movement logic in Obsidian \"actively hinders\" keyboard-only note edits. |\n| 2 | `src-e5f0305354#s4` | recurring_workaround | Regrettably turned Smart Lists off because the ne...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "ecosystem_pack",
-        "target_venture_id": null,
-        "title": "Obsidian Smart Lists Selective Move Plugin",
-        "thesis": "Decouple line move/indent actions from child-item dragging in Obsidian's Smart Lists, restoring keyboard‑only editing productivity while keeping Smart Lists auto‑formatting enabled.",
-        "product_capabilities": [
-          "Overrides the editor's move-line-up command to move only the current list item, leaving child items untouched.",
-          "Overrides the editor's move-line-down command to move only the current list item without dragging its children.",
-          "Overrides the indent command to indent only the selected list line, preventing child-item cascade.",
-          "Overrides the outdent command to outdent only the selected list line, preserving child hierarchy.",
-          "Detects if the cursor is within a list item and applies selective behavior only in that context, otherwise falls back to default Obsidian commands."
-        ],
-        "price_cents": 0,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Strong, multi‑author demand evidence, no existing solution, clear distribution via Obsidian Community Plugins, and low development effort fit the exploit allocation. Treasury balance is zero but no spend is required for a free plugin launch."
-      },
-      "qa_result": null,
-      "outcome_summary": "Sprint stopped at its time limit; unfinished work retries next sprint (sprint time limit reached (5s left)).",
-      "llm_calls_used": 21,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "ok",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "ok",
-        "pain_hn_pileon": "partial: hn pile-on thread fetch time budget reached",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 54, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 54, \"feature_request\": 35, \"none\": 760, \"problem_discussion\": 231, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9405, \"research_confidence\": 0.7102, \"total_signals\": 1142, \"unique_signals\": 1121, \"willingness_to_pay_count\": 26}",
-        "funnel_metrics": "corpus 960/960/258/816; hn 83/83/14/81; lobsters 1/1/0/0; muse 20/20/6/5",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11547/24000 required=1333 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 2,
-        "groq:openai/gpt-oss-120b": 1,
-        "cloudflare:@cf/openai/gpt-oss-120b": 2,
-        "gemini-3.1-flash-lite": 1,
-        "self_hosted:qwen4-35b-a3b": 15
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "APITimeoutError"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "cloudflare",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "gemini",
-          "error_type": "APITimeoutError"
-        },
-        {
-          "provider": "openrouter",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "cloudflare",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_7b0657ef",
-          "seq": 1,
-          "timestamp": "2026-12-18T14:01:43.867774Z",
-          "sprint_id": "sprint_20261218_140143_01c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261218_140143_01c4",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_2f2ba917",
-          "seq": 16,
-          "timestamp": "2026-12-18T14:09:34.041192Z",
-          "sprint_id": "sprint_20261218_140143_01c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Strong, multi‑author demand evidence, no existing solution, clear distribution via Obsidian Community Plugins, and low development effort fit the exploit allocation. Treasury balance is zero but no spend is required for a free plugin launch.",
-          "detail": "",
-          "duration_ms": 125862,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "action": "launch_venture",
-            "title": "Obsidian Smart Lists Selective Move Plugin"
-          }
-        },
-        {
-          "event_id": "evt_30ea89d3",
-          "seq": 17,
-          "timestamp": "2026-12-18T14:16:38.940871Z",
-          "sprint_id": "sprint_20261218_140143_01c4",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "alert",
-          "title": "Sprint Finished (deadline)",
-          "text": "Sprint stopped at its time limit; unfinished work retries next sprint (sprint time limit reached (5s left)).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "llm_calls_used": 21,
-            "metrics": {
-              "execution_status": "deadline",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.778,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Sprint execution ended with status 'deadline'."
-              ]
-            },
-            "status": "deadline",
-            "model_usage": {
-              "gemini-3.6-flash": 2,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 2,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 15
-            }
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "deadline",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.778,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Sprint execution ended with status 'deadline'."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261218_180146_6a22",
       "started_at": "2026-12-18T18:01:46.218772Z",
@@ -1231,7 +970,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "llm_calls_used": 25,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1255,6 +993,7 @@
               ]
             },
             "status": "completed",
+            "llm_calls_used": 25,
             "model_usage": {
               "gemini-3.6-flash": 2,
               "groq:openai/gpt-oss-120b": 1,
@@ -1466,7 +1205,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "llm_calls_used": 20,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1490,6 +1228,7 @@
               ]
             },
             "status": "completed",
+            "llm_calls_used": 20,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 4,
@@ -1694,7 +1433,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "llm_calls_used": 16,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1716,6 +1454,7 @@
               "blocking_reasons": []
             },
             "status": "completed",
+            "llm_calls_used": 16,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "groq:openai/gpt-oss-120b": 1,
@@ -1932,7 +1671,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "llm_calls_used": 21,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1956,6 +1694,7 @@
               ]
             },
             "status": "completed",
+            "llm_calls_used": 21,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 4,
@@ -1994,105 +1733,8 @@
       "started_at": "2026-12-19T10:01:43.494353Z",
       "finished_at": "2026-12-19T10:15:31.350087Z",
       "status": "completed",
-      "research_brief": "**Step 1 – Evidence candidates**\n\n| # | Sentence ID | Demand type |\n|---|-------------|-------------|\n| 1 | `hn-50808947#s5` | `unresolved_problem` |\n| 2 | `hn-50805617#s4` | `unresolved_problem` |\n| 3 | `hn-50797973#s1` | `unresolved_problem` |\n| 4 | `src-e5f0305354#s4` | `unresolved_problem` |\n| 5 | `src-be0c2f3585#s13` | `unresolved_problem` |\n| 6 | `src-f463c84a53#s3` | `unresolved_problem` |\n\n**Step 2 – Opportunities**\n\n| Opportunity | Supporting IDs (different authors) | Existing paid product & price | Why buyers would choose ours |\n|-------------|------------------------------------|------------------------------|-----------------------------|\n| **Affordable mental‑health professional marketplace** | `hn-50808947#s5`, `src-e5f0305354#s4`, `src-be0c2f3585#s13`, `src-f463c84a53#s3` | BetterHelp – starts at **$40 per week** (<https://www.betterhelp.com/pricing/>) | *Transparent, lower‑price tier* (e.g., $25 per week) <br>*Localized, vetted in‑person and video clinicians* <br>*Flexible payment plans & sliding‑scale options* <br>*Better matching algorithm based on user‑specific criteria (e.g., specialty, language, insurance)* <br>*Integrated coaching & self‑help content for ad...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "BUILDER perspective on Obsidian Legacy Move Lines plugin opportunity. The problem is real—live market signal src-60cd017dc8 and src-a9de9f8201 confirm users want decoupled move-line behavior from Smart Lists, with one user even pointing to CodeMirror APIs as a build path. However, this venture has been repeatedly postponed (5+ sprints) for insufficient distinct-source evidence, the owner explic...",
-          "proposal_or_critique": "From a build standpoint this plugin is trivially scoped: override two Obsidian commands to do literal single-line swaps using CodeMirror's existing dispatch primitives—no external dependencies, no backend, under 200 lines of TypeScript. The technical risk is near-zero. The real blocker has been validation bureaucracy (the '2+ distinct authors' gate), but the forum thread src-60cd017dc8 plus rep...",
-          "recommended_action": "Launch immediately as an explore venture. Build scope: single TypeScript file registering two commands (move-line-up-legacy, move-line-down-legacy) that swap the current line with the adjacent line without invoking smart-list logic. Publ..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Builder correctly scopes the build as trivial, but conflates forum-thread mentions with validated demand. The pain is real yet narrow—two distinct authors (src-60cd017dc8, src-a9de9f8201) plus three pain quotes in the brief describe a genuine regression, but zero evidence anyone would pay for or even install beyond a quick fix. Revenue ceiling is near-zero: Obsidian plugin users expect free plu...",
-          "proposal_or_critique": "The builder's confidence on scope is warranted—under 200 lines of TypeScript using CodeMirror primitives is realistic. However, the validation gate isn't bureaucratic red tape; it's protecting us from burning a slot on something with no commercial signal. Three specific gaps: (1) No evidence of willingness-to-pay—all pain quotes describe frustration, not payment intent or even strong adoption s...",
-          "recommended_action": "Park as opp_explore_candidate. Before spending a build slot: (1) Resolve req_eeb6bc66 by posting in Obsidian's plugin forum asking 'Has anyone built or seen a plugin that decouples move-line from Smart Lists?' and screenshot responses—if..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Builder proposes a trivial-scope Obsidian plugin (under 200 lines TS) restoring pre-1.15 Move Line behavior, decoupled from Smart Lists. Growth flags zero payment intent and an unresolved competitor-absence check. I'm evaluating this as QA_Critic with hard veto power.",
-          "proposal_or_critique": "REJECTED on multiple grounds.\n\n1. **Single-purpose toy.** The entire plugin does one thing: swap a line up or down without triggering smart-list logic. This is literally two keyboard shortcut overrides—functionally equivalent to the free workaround already posted in the forum thread (disable Smart Lists, use manual indent). A product that's ~50 lines of config and a keybinding remap does not wa...",
-          "recommended_action": "REJECT this venture. Do not allocate a portfolio slot. The builder should redirect effort toward an opportunity with actual payment intent, a viable monetization mechanism, and verified competitor absence. If the owner insists on proceed..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "The Obsidian Legacy Move Lines plugin idea has been repeatedly postponed and now faces strong QA rejection. The problem is real but trivially small (two command overrides), has a free workaround already documented in the same thread, zero payment intent evidence, no monetization path on Obsidian's free-plugin platform, and an unresolved competitor-absence check. After 32 sprints with $0 revenue...",
-          "proposal_or_critique": "QA is correct on all five points. This plugin consumes a venture slot for what amounts to pocket change, if anything. The builder's 'I'll verify it myself' response to an open owner request is exactly the kind of shortcut our validation standards exist to prevent.\n\nHowever, we are in a dangerous state: 0 active ventures, 0 revenue, $0 treasury, and 32 sprints burned mostly on postponements. The...",
-          "recommended_action": "self_improve"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 1,
-          "summary": "The Obsidian Move Lines plugin concept addresses a real UX pain point (Smart Lists regression in Obsidian 1.15), but faces three fatal validation gaps: zero willingness-to-pay signals, no concrete distribution/monetization channel beyond free community plugins, and the open owner request req_eeb6bc66 for competitor verification remains unresolved without evidence. Current probes across the pipe...",
-          "proposal_or_critique": "QA should REJECT this venture attempt because it lacks payment intent, a viable monetization channel, and has an unmet validation gate. Building it would consume a scarce venture slot for a pocket-change product with no revenue path, repeating the pattern of burned sprints. Instead, use self_improve to overhaul the validation/demand-scraping pipeline so future launches are evidence-backed. If t...",
-          "recommended_action": "Trigger self_improve to rebuild the opportunity validation pipeline with robust demand-scraping, payment-intent extraction, and competition-gap scoring. Alternatively, if the owner directs a launch as a portfolio-filler wildcard experime..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 1,
-          "summary": "As the build specialist focused on GitHub Actions automation, SaaS backend, and UI/UX development, I assess this Obsidian plugin opportunity from a technical delivery perspective: it's trivially implementable but commercially hollow.",
-          "proposal_or_critique": "**Technical Assessment:**\n\nThe proposed Obsidian Legacy Move Lines Plugin is technically straightforward—under 200 lines of TypeScript using CodeMirror primitives, no backend required, minimal dependencies. From my domain expertise (SaaS backend and automation), this has zero infrastructure complexity, CI/CD requirements, or deployment challenges. I could build it in hours, not sprints.\n\n**But...",
-          "recommended_action": "**Reject this venture.** Use self_improve to fix the validation pipeline so we stop burning sprints on thin-evidence opportunities like this one. If you must launch something immediately, find an opportunity with:\n- Actual backend/SaaS r..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "The Obsidian Legacy Move Lines Plugin venture is blocked by QA and growth objections: no payment intent, zero revenue model, thin demand evidence from two forum threads, unresolved competitor verification (req_eeb6bc66), and distribution ceiling on free Obsidian platform. QA critic calls it a 'single-purpose toy' not warranting its own venture slot. CEO acknowledges the venture pipeline is stuc...",
-          "proposal_or_critique": "The venture lacks commercial signals needed for launch: zero revenue model, no payment intent documented, unverified competitor claim, and free alternatives already exist (disable Smart Lists). All three debate participants (QA, Growth, CEO) recommend against launching this venture as-is. The builder technical case is strong but commercially insufficient.",
-          "recommended_action": "Do not launch the Obsidian Legacy Move Lines Plugin venture. Instead, initiate self_improve to fix the opportunity validation/demand-scraping pipeline so future ventures launch on evidence-backed demand. This addresses the root cause of..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Reviewing Round 2 boardroom debate on the Obsidian Legacy Move Lines Plugin venture. QA critic rejects as single-purpose toy with zero revenue model, thin demand evidence, unresolved validation gate, and distribution ceiling on free plugin platform. Growth agrees on commercial signal gaps but notes fits explore slot risk budget. CEO acknowledges QA correctness but cites owner frustration ('star...",
-          "proposal_or_critique": "The venture should be REJECTED as currently constituted. It lacks payment intent, a viable monetization channel beyond speculative tip-jars, and has an unmet validation gate (req_eeb6bc66 competitor verification). Building it would consume a scarce venture slot for a pocket-change product with no revenue path. The team should instead use self_improve to overhaul the validation/demand-scraping p...",
-          "recommended_action": "REJECT this venture attempt and redirect to self_improve to overhaul the validation/demand-scraping pipeline. If owner insists, categorize as wildcard experiment with zero revenue expectation and resolve req_eeb6bc66 competitor verificat..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Obsidian plugin proposal to restore pre-1.15 Move Line Up/Down behavior by decoupling it from Smart Lists toggle, enabling independent single-line movement without list-structure disruption. The plugin would override default Obsidian commands to perform literal single-line swaps using CodeMirror primitives without triggering smart-list logic.",
-          "proposal_or_critique": "This proposal presents a technically feasible solution to a documented user pain point where Obsidian 1.15's Smart Lists setting changed Move Line Up/Down behavior to move child items instead of simple single-line moves, disrupting workflows. The forum evidence (src-60cd017dc8, src-a9de9f8201) shows two distinct authors needing separate commands for single-line vs. whole-list-item movement. How...",
-          "recommended_action": "REJECT as currently constituted. This venture lacks payment intent, viable monetization channel, and has an unmet validation gate (req_eeb6bc66). Per AVC playbook ranking criteria (demand evidence + competition gap + distribution channel..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Founder perspective: The Obsidian Move Lines problem is real (2 distinct forum threads, 4+ pain quotes) and technically trivial (<200 lines TypeScript). However, QA/CEO/Growth all agree: zero revenue model, no payment intent, unverified competitor claim (req_eeb6bc66 still open), and free alternatives (disable Smart Lists) make this a pocket-change product that burns a scarce venture slot. The...",
-          "proposal_or_critique": "Reject this Obsidian plugin launch as currently constituted. It lacks payment intent, viable monetization, validated demand evidence, and competitor verification. Instead, use action='self_improve' to build demand-scraping/validation tooling in src/avc/ and tests/ that can rank opportunities on the playbook's three predictors (demand evidence + competition gap + distribution channel). This fixe...",
-          "recommended_action": "self_improve"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "round_number": 2,
-          "summary": "The Obsidian Legacy Move Lines Plugin venture currently lacks any of the three playbook predictors (demand evidence, competition gap, distribution channel). All pain quotes describe frustration with no willingness-to-pay signal. The market already has a free workaround (disable Smart Lists). The validation gate req_eeb6bc66 remains open and unverified. Five existing probing opportunities all sh...",
-          "proposal_or_critique": "REJECT launch as currently constituted. This venture consumes a scarce slot for a pocket-change product with no revenue path, repeating the pattern of 32 sprints burned on postponements. The builder's technical assessment is sound (under 200 lines, CodeMirror primitives), but commercially it fails every playbook gate: no corroborated payment intent, no distribution channel for charging, and the...",
-          "recommended_action": "Use self_improve to overhaul the validation/demand-scraping pipeline in src/avc/ and tests/ per the CEO's recommendation. This builds the capability to rank future candidates on demand evidence + competition gap + distribution channel, e..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 2,
-          "summary": "Review of the Obsidian Legacy Move Lines Plugin opportunity. The research confirms a real user pain point: Obsidian 1.15's Smart Lists setting changed Move Line Up/Down to move child items, disrupting structured note workflows. Multiple forum threads (src-60cd017dc8, src-a9de9f8201, src-e5f0305354, src-be0c2f3585, src-f463c84a53) document the issue with concrete pain quotes. Two distinct author...",
-          "proposal_or_critique": "Reject launch of the Obsidian Legacy Move Lines Plugin as currently constituted. The technical implementation (under 200 lines TypeScript, CodeMirror primitives) is sound but commercially insufficient. The pain is corroborated but lacks payment intent, a viable monetization channel, and competitor verification. Free alternatives already exist (disable Smart Lists). All five probing opportunitie...",
-          "recommended_action": "Use self_improve to overhaul the validation/demand-scraping pipeline in src/avc/ and tests/ per the company playbook's three predictors (demand evidence + competition gap + distribution channel). This builds capability for future evidenc..."
-        }
-      ],
+      "research_brief": "**Step 1 – Evidence candidates**\n\n| # | Sentence ID | Demand type |\n|---|-------------|-------------|\n| 1 | `hn-50808947#s5` | `unresolved_problem` |\n| 2 | `hn-50805617#s4` | `unresolved_problem` |\n| 3 | `hn-50797973#s1` | `unresolved_problem` |\n| 4 | `src-e5f0305354#s4` | `unresolved_problem` |\n| 5 | `src-be0c2f3585#s13` | `unresolved_problem` |\n| 6 | `src-f463c84a53#s3` | `unresolved_problem`...",
+      "messages": [],
       "decision": {
         "action": "request_human_help",
         "venture_type": null,
@@ -2252,298 +1894,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_4a965446",
-          "seq": 3,
-          "timestamp": "2026-12-19T10:02:44.042358Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 59551,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_14670a60",
-          "seq": 4,
-          "timestamp": "2026-12-19T10:06:30.351690Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: An Obsidian plugin that restores pre-1.15 Move Line Up/Down behavior by decoupling it from the Smart Lists toggle, giving users fine-grained...",
-          "text": "Obsidian users are frustrated that the Smart Lists setting in Obsidian 1.15 changed Move Line Up/Down behavior, causing it to move child items and disrupt list structure instead of performing simple single-line moves as it did previously. Multiple users want a decoupled setting or separate command for moving individ...",
-          "detail": "",
-          "duration_ms": 226241,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_50c8f981",
-          "seq": 5,
-          "timestamp": "2026-12-19T10:06:43.345869Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "From a build standpoint this plugin is trivially scoped: override two Obsidian commands to do literal single-line swaps using CodeMirror's existing dispatch primitives—no external dependencies, no backend, under 200 lines of TypeScript. The technical risk is near-zero. The real blocker has been validation bureaucrac...",
-          "detail": "",
-          "duration_ms": 12560,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "BUILDER perspective on Obsidian Legacy Move Lines plugin opportunity. The problem is real—live market signal src-60cd017dc8 and src-a9de9f8201 confirm users want decoupled move-line behavior from Smart Lists, with one user even pointing..."
-          }
-        },
-        {
-          "event_id": "evt_bf90898b",
-          "seq": 6,
-          "timestamp": "2026-12-19T10:06:57.475213Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "The builder's confidence on scope is warranted—under 200 lines of TypeScript using CodeMirror primitives is realistic. However, the validation gate isn't bureaucratic red tape; it's protecting us from burning a slot on something with no commercial signal. Three specific gaps: (1) No evidence of willingness-to-pay—al...",
-          "detail": "",
-          "duration_ms": 14128,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Builder correctly scopes the build as trivial, but conflates forum-thread mentions with validated demand. The pain is real yet narrow—two distinct authors (src-60cd017dc8, src-a9de9f8201) plus three pain quotes in the brief describe a ge..."
-          }
-        },
-        {
-          "event_id": "evt_f9940b47",
-          "seq": 7,
-          "timestamp": "2026-12-19T10:07:19.243043Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "REJECTED on multiple grounds.\n\n1. **Single-purpose toy.** The entire plugin does one thing: swap a line up or down without triggering smart-list logic. This is literally two keyboard shortcut overrides—functionally equivalent to the free workaround already posted in the forum thread (disable Smart Lists, use manual...",
-          "detail": "",
-          "duration_ms": 21766,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Builder proposes a trivial-scope Obsidian plugin (under 200 lines TS) restoring pre-1.15 Move Line behavior, decoupled from Smart Lists. Growth flags zero payment intent and an unresolved competitor-absence check. I'm evaluating this as..."
-          }
-        },
-        {
-          "event_id": "evt_1f9feeb6",
-          "seq": 8,
-          "timestamp": "2026-12-19T10:09:15.803478Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "QA is correct on all five points. This plugin consumes a venture slot for what amounts to pocket change, if anything. The builder's 'I'll verify it myself' response to an open owner request is exactly the kind of shortcut our validation standards exist to prevent.\n\nHowever, we are in a dangerous state: 0 active vent...",
-          "detail": "",
-          "duration_ms": 116559,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Legacy Move Lines plugin idea has been repeatedly postponed and now faces strong QA rejection. The problem is real but trivially small (two command overrides), has a free workaround already documented in the same thread, zer..."
-          }
-        },
-        {
-          "event_id": "evt_0f6c7152",
-          "seq": 9,
-          "timestamp": "2026-12-19T10:11:19.802351Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
-          "text": "QA should REJECT this venture attempt because it lacks payment intent, a viable monetization channel, and has an unmet validation gate. Building it would consume a scarce venture slot for a pocket-change product with no revenue path, repeating the pattern of burned sprints. Instead, use self_improve to overhaul the...",
-          "detail": "",
-          "duration_ms": 123998,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Move Lines plugin concept addresses a real UX pain point (Smart Lists regression in Obsidian 1.15), but faces three fatal validation gaps: zero willingness-to-pay signals, no concrete distribution/monetization channel beyond..."
-          }
-        },
-        {
-          "event_id": "evt_64cfb8a2",
-          "seq": 10,
-          "timestamp": "2026-12-19T10:13:02.262439Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-          "text": "**Technical Assessment:**\n\nThe proposed Obsidian Legacy Move Lines Plugin is technically straightforward—under 200 lines of TypeScript using CodeMirror primitives, no backend required, minimal dependencies. From my domain expertise (SaaS backend and automation), this has zero infrastructure complexity, CI/CD require...",
-          "detail": "",
-          "duration_ms": 102459,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "As the build specialist focused on GitHub Actions automation, SaaS backend, and UI/UX development, I assess this Obsidian plugin opportunity from a technical delivery perspective: it's trivially implementable but commercially hollow."
-          }
-        },
-        {
-          "event_id": "evt_a71ab01b",
-          "seq": 11,
-          "timestamp": "2026-12-19T10:13:06.071202Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "The venture lacks commercial signals needed for launch: zero revenue model, no payment intent documented, unverified competitor claim, and free alternatives already exist (disable Smart Lists). All three debate participants (QA, Growth, CEO) recommend against launching this venture as-is. The builder technical case...",
-          "detail": "",
-          "duration_ms": 3808,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Legacy Move Lines Plugin venture is blocked by QA and growth objections: no payment intent, zero revenue model, thin demand evidence from two forum threads, unresolved competitor verification (req_eeb6bc66), and distribution..."
-          }
-        },
-        {
-          "event_id": "evt_2e22b86d",
-          "seq": 12,
-          "timestamp": "2026-12-19T10:13:11.987904Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "The venture should be REJECTED as currently constituted. It lacks payment intent, a viable monetization channel beyond speculative tip-jars, and has an unmet validation gate (req_eeb6bc66 competitor verification). Building it would consume a scarce venture slot for a pocket-change product with no revenue path. The t...",
-          "detail": "",
-          "duration_ms": 5916,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Reviewing Round 2 boardroom debate on the Obsidian Legacy Move Lines Plugin venture. QA critic rejects as single-purpose toy with zero revenue model, thin demand evidence, unresolved validation gate, and distribution ceiling on free plug..."
-          }
-        },
-        {
-          "event_id": "evt_09ef32c9",
-          "seq": 13,
-          "timestamp": "2026-12-19T10:13:19.711220Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "This proposal presents a technically feasible solution to a documented user pain point where Obsidian 1.15's Smart Lists setting changed Move Line Up/Down behavior to move child items instead of simple single-line moves, disrupting workflows. The forum evidence (src-60cd017dc8, src-a9de9f8201) shows two distinct aut...",
-          "detail": "",
-          "duration_ms": 7722,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Obsidian plugin proposal to restore pre-1.15 Move Line Up/Down behavior by decoupling it from Smart Lists toggle, enabling independent single-line movement without list-structure disruption. The plugin would override default Obsidian com..."
-          }
-        },
-        {
-          "event_id": "evt_1d63876b",
-          "seq": 14,
-          "timestamp": "2026-12-19T10:13:23.027282Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "Reject this Obsidian plugin launch as currently constituted. It lacks payment intent, viable monetization, validated demand evidence, and competitor verification. Instead, use action='self_improve' to build demand-scraping/validation tooling in src/avc/ and tests/ that can rank opportunities on the playbook's three...",
-          "detail": "",
-          "duration_ms": 3315,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Founder perspective: The Obsidian Move Lines problem is real (2 distinct forum threads, 4+ pain quotes) and technically trivial (<200 lines TypeScript). However, QA/CEO/Growth all agree: zero revenue model, no payment intent, unverified..."
-          }
-        },
-        {
-          "event_id": "evt_85e9373c",
-          "seq": 15,
-          "timestamp": "2026-12-19T10:13:27.023873Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "GrowthSpecialist_Validation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
-          "text": "REJECT launch as currently constituted. This venture consumes a scarce slot for a pocket-change product with no revenue path, repeating the pattern of 32 sprints burned on postponements. The builder's technical assessment is sound (under 200 lines, CodeMirror primitives), but commercially it fails every playbook gat...",
-          "detail": "",
-          "duration_ms": 3996,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Legacy Move Lines Plugin venture currently lacks any of the three playbook predictors (demand evidence, competition gap, distribution channel). All pain quotes describe frustration with no willingness-to-pay signal. The mark..."
-          }
-        },
-        {
-          "event_id": "evt_a7e39098",
-          "seq": 16,
-          "timestamp": "2026-12-19T10:13:33.407715Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-          "text": "Reject launch of the Obsidian Legacy Move Lines Plugin as currently constituted. The technical implementation (under 200 lines TypeScript, CodeMirror primitives) is sound but commercially insufficient. The pain is corroborated but lacks payment intent, a viable monetization channel, and competitor verification. Free...",
-          "detail": "",
-          "duration_ms": 6383,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Review of the Obsidian Legacy Move Lines Plugin opportunity. The research confirms a real user pain point: Obsidian 1.15's Smart Lists setting changed Move Line Up/Down to move child items, disrupting structured note workflows. Multiple..."
-          }
-        },
-        {
           "event_id": "evt_871706d8",
           "seq": 17,
           "timestamp": "2026-12-19T10:15:31.340629Z",
@@ -2566,25 +1916,6 @@
           }
         },
         {
-          "event_id": "evt_c45c90ac",
-          "seq": 18,
-          "timestamp": "2026-12-19T10:15:31.341166Z",
-          "sprint_id": "sprint_20261219_100143_2cca",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "human_request",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "alert",
-          "title": "Owner Request: Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-          "text": "Before allocating build resources, we must confirm that no free community plugin already provides per-line move/indent controls without disabling Smart Lists. This validation is required to avoid launching a duplicate ve",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
           "event_id": "evt_4e975060",
           "seq": 19,
           "timestamp": "2026-12-19T10:15:31.351569Z",
@@ -2602,7 +1933,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "llm_calls_used": 16,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2624,6 +1954,7 @@
               "blocking_reasons": []
             },
             "status": "completed",
+            "llm_calls_used": 16,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
@@ -2639,6 +1970,680 @@
         "dry_run": false,
         "research_status": "partial",
         "research_quality_score": 0.722,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "no_business_progress",
+        "blocking_reasons": []
+      }
+    },
+    {
+      "sprint_id": "sprint_20261219_140139_1cca",
+      "started_at": "2026-12-19T14:01:39.330065Z",
+      "finished_at": "2026-12-19T14:10:53.438238Z",
+      "status": "completed",
+      "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Quote / Problem Stated | Demand Type |\n|---|-------------|----------------------|-------------|\n| 1 | `[hn-50855370]` | *(Muse active_search — full text not shown in this batch but confirmed at that level by AVC)* | unresolved_problem |\n| 2 | `[hn-50510042]` | *(Muse problem-level evidence — specific author snirgbs states a current need)* | unresolved_problem |\n| 3 | `[src-60cd017dc8#s3]` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — Author jjspace describes their current workflow broken by Obsidian update | unresolved_problem |\n| 4 | `[hn-50936177#s2]` | \"I simply don't know where to ask for advice\" + full context: company billing email disabled, locked out of account with no recourse | question_or_survey |\n| 5 | `[hn-50186182#s4]` | \"look at a diff and present it to me in a way that makes it easier for me to understand what is going on\" — author explicitly wants an AI-assisted code review comprehension tool, not auto-review | unresolved_problem |\n| 6 | `[hn-50798413#s1]` | *(This thread is about learning value...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login time introduces severe security, trust, and liability risks that make it nearly impossible to ship as an indie/micro-SaaS product with zero treasury. The core t...",
+          "proposal_or_critique": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**\n1. **Trust paradox:** Users won't install an extension that harvests TOTP seeds...",
+          "recommended_action": "Park this opportunity at 'problem' level. Do NOT launch as a venture yet. The trust and security requirements demand either (a) an established brand or (b) open-source distribution with zero data storage—neither fits our current $0-treas..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that make this venture unviable as proposed.\n\n**From a Growth perspective, I score it:**\n- **Demand evidence:** ✅ Strong — multiple distinct-author pain quotes, fresh H...",
+          "proposal_or_critique": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — these are *post-lockout* searches by desperate users who won't install an untruste...",
+          "recommended_action": "**Do not launch this venture as proposed.** The distribution channel failure is fatal per our ranking framework, the trust paradox kills conversion, and $0 treasury means we can't fund security audits that would be mandatory to earn user..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws",
+          "proposal_or_critique": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly flagged that distribution fails our 3-factor test—watch queries surface desperate...",
+          "recommended_action": "reject"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo.",
+          "proposal_or_critique": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an unknown $0-revenue vendor. Growth correctly applies our 3-factor playbook test...",
+          "recommended_action": "reject_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 1,
+          "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the target audience doesn't self-identify as buyers until after they've already lost access—by then, trust in an unknown vendor is zero and willingness to pay is reacti...",
+          "proposal_or_critique": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a zero-reputation vendor during a crisis.\n\n2. **Conversion funnel is imaginary.** Ev...",
+          "recommended_action": "Concur with CEO: do not launch this venture. Redirect GrowthSpecialist effort to probe the existing 5 opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) with concrete landing-page tests. If all 5 probes..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP seeds, technical fragility of otpauth:// interception across arbitrary sites, catastrophic liability exposure at $0 treasury, and no pre-lockout distribution c...",
+          "proposal_or_critique": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR codes or server-side secret generation that never appear in the DOM. Maintaining...",
+          "recommended_action": "1. **Kill this opportunity** — do not launch any variant of the credential vault.\n2. **Audit all 5 active probes for signal strength** — specifically look for any probe with qualified signups >0, or pain quotes from 2+ distinct authors a..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, affiliate content) either inherits the trust paradox or lacks validated demand evidence.",
+          "proposal_or_critique": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vendor before any revenue exists. Growth correctly applies the 3-factor test: demand...",
+          "recommended_action": "Do not launch any variant of this concept. Redirect immediately: review the 5 active probes for actual signal strength, and if none show qualified signups or progression past 'probing', we have a validation-pipeline problem that requires..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking for TOTP seeds), technical fragility (Manifest V3 restrictions, canvas-rendered QR codes), catastrophic liability ($0 treasury cannot insure a credential honeyp...",
+          "proposal_or_critique": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive credentials (TOTP seeds, private keys, recovery codes) to an unknown vendor is ca...",
+          "recommended_action": "Kill this opportunity definitively—do not park or re-queue any variant (local tool, MSP kit, affiliate site). Instead, spend this sprint auditing the 5 active probes for any signal stronger than 'probing validated=False' and select one f..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause.",
+          "proposal_or_critique": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsurable honeypot breach waiting to happen; (3) technical unviability — Chrome Mani...",
+          "recommended_action": "REJECT this venture permanently (no variant). Do not launch any pivot from this debate without independent probe evidence and qualified signups. Redirect sprint capacity to auditing the 5 existing probes for salvageable signal or killing..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output.",
+          "proposal_or_critique": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emergency is execution throughput, not concept selection. Two actions needed:\n\n1. **...",
+          "recommended_action": "fire_specialist_name=GrowthSpecialist_Validation; hire_specialist_stage=self_improve; hire_specialist_name=SelfImprove_Validator; hire_specialist_instruction=Write tools in src/avc/ that analyze probe visit patterns, signup quality signa..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "round_number": 2,
+          "summary": "",
+          "proposal_or_critique": "",
+          "recommended_action": ""
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration.",
+          "proposal_or_critique": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 commitments, suggesting either (a) the probe methodology itself is flawed, or (b) no...",
+          "recommended_action": "Do not launch this venture (unanimous agreement). Instead of swapping specialists, I will triage all 5 active probes in the next sprint: pull each probe's landing page, check actual visit counts and conversion data if available, score ag..."
+        }
+      ],
+      "decision": {
+        "action": "update_company_config",
+        "venture_type": null,
+        "target_venture_id": null,
+        "title": "",
+        "thesis": "",
+        "product_capabilities": [],
+        "price_cents": 900,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "SelfImproveProbeScorer",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "probe_scoring_and_pipeline_automation",
+        "hire_specialist_stage": "self_improve",
+        "retire_specialist_name": "",
+        "fire_specialist_name": "GrowthSpecialist_Validation",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring."
+      },
+      "qa_result": null,
+      "outcome_summary": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
+      "llm_calls_used": 19,
+      "market_signals": [
+        {
+          "title": "Ask HN: Alternative to Tldraw Draw Fast?",
+          "url": "https://news.ycombinator.com/item?id=50280452",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: What AI tools help me understand a MR?",
+          "url": "https://news.ycombinator.com/item?id=50186182",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: What's a tool or visualization that you wish existed?",
+          "url": "https://news.ycombinator.com/item?id=50632259",
+          "source": "pain_search"
+        },
+        {
+          "title": "Request for design partners – Ahead – all tasks in new tab (auto triaged)",
+          "url": "https://news.ycombinator.com/item?id=50909023",
+          "source": "pain_search"
+        },
+        {
+          "title": "Tell HN: Ten years ago I asked HN for help",
+          "url": "https://news.ycombinator.com/item?id=50805617",
+          "source": "pain_search"
+        },
+        {
+          "title": "Tell HN: Hanzo AI Is Spamming From GitHub Contributions",
+          "url": "https://news.ycombinator.com/item?id=50406105",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'would pay for': The read operation timed out",
+        "pain_github": "ok",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 790, \"problem_discussion\": 240, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9426, \"research_confidence\": 0.7104, \"total_signals\": 1185, \"unique_signals\": 1164, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 1069/1069/280/917; hn 16/16/1/16; muse 20/20/6/6; stackexchange 2/2/2/0",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "second_person_search": "partial: lobsters 'google account locked no recovery': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=google+account+locked+no+recovery&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'company billing email disabled google': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=company+billing+email+disabled+google&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'locked out of google account years': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=locked+out+of+google+account+years&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'ai agent state persistence': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ai+agent+state+persistence&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+        "context_budget": "context[ceo] est_tokens=11646/24000 required=1585 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "groq:openai/gpt-oss-120b": 1,
+        "cloudflare:@cf/openai/gpt-oss-120b": 2,
+        "self_hosted:qwen4-35b-a3b": 16
+      },
+      "provider_failures": [
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_569440a9",
+          "seq": 1,
+          "timestamp": "2026-12-19T14:01:39.330236Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261219_140139_1cca",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_03d7e7e0",
+          "seq": 2,
+          "timestamp": "2026-12-19T14:03:02.565501Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 81799,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_dfaa36e7",
+          "seq": 3,
+          "timestamp": "2026-12-19T14:04:45.488844Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Searched for a second person",
+          "text": "77 new posts for: google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persistence, framework agnostic checkpointer, auto recovery agent state, appointment payment stripe blocked, 1 then large payment fraud flag, home service contractor billing...",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_63a8870b",
+          "seq": 4,
+          "timestamp": "2026-12-19T14:05:23.066177Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Pre-Lockout Credential & Recovery Vault — a tool (browser extension + micro_saas) that proactively captures TOTP seeds, recovery codes, backu...",
+          "text": "Multiple users describe being permanently locked out of critical online accounts—Google, GCP, OpenAI/ChatGPT—because their MFA/recovery path broke (lost phone number, lost authenticator TOTP secret) and they had no pre-stored backup credentials or recovery codes. Existing password managers (1Password, Bitwarden) sto...",
+          "detail": "",
+          "duration_ms": 140286,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_6f6c2451",
+          "seq": 5,
+          "timestamp": "2026-12-19T14:05:39.383295Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "**What works:** The pain is genuine—live market signals show fresh HN threads about Google account lockouts with broken SMS recovery. Competitors (1Password, Bitwarden) store TOTP but don't proactively alert on recovery-path changes or generate structured emergency-export packets.\n\n**Critical blockers for BUILDER:**...",
+          "detail": "",
+          "duration_ms": 15719,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BUILDER perspective on the Pre-Lockout Credential & Recovery Vault proposal. The pain is real and well-evidenced (multiple HN threads confirm Google/MFA lockouts), but building a tool that intercepts or auto-captures TOTP seeds at login..."
+          }
+        },
+        {
+          "event_id": "evt_558d6b72",
+          "seq": 6,
+          "timestamp": "2026-12-19T14:06:02.545098Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "**Critique of the research brief from Growth:**\n\n1. **Distribution gap is disqualifying as stated.** Our playbook lesson says: rank on \"demand evidence + competition gap + distribution channel.\" This opportunity has 2/3 but fails on #3. The brief lists watch queries (\"lost authenticator no backup code lockout\") — th...",
+          "detail": "",
+          "duration_ms": 23161,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The research brief identifies real, high-severity pain around MFA lockouts with corroborated sources and no free incumbent solving the specific recovery-packet problem. However, the Builder correctly flags four critical blockers that mak..."
+          }
+        },
+        {
+          "event_id": "evt_72ae0818",
+          "seq": 7,
+          "timestamp": "2026-12-19T14:06:12.180913Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "REJECT this venture in its current form. The Builder correctly identified the trust paradox (nobody gives a $0-treasury unknown vendor their TOTP seeds), technical fragility of intercepting otpauth:// URIs across arbitrary sites, and catastrophic liability of creating another credential honeypot. Growth correctly fl...",
+          "detail": "",
+          "duration_ms": 9635,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Credential recovery vault concept has real pain but disqualifying structural flaws"
+          }
+        },
+        {
+          "event_id": "evt_6fe58e6d",
+          "seq": 8,
+          "timestamp": "2026-12-19T14:06:25.507315Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "I agree with QA's rejection. The Builder's technical blockers are insurmountable for a zero-treasury solo operator: storing TOTP seeds is a liability nightmare, intercepting otpauth:// URIs across arbitrary sites requires constant fragile maintenance, and no rational user hands their most sensitive credentials to an...",
+          "detail": "",
+          "duration_ms": 13325,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Credential Recovery Vault REJECTED — all three specialists aligned on fatal flaws: trust paradox (TOTP seed honeypot from $0 vendor), distribution gap (post-lockout users only), and price indefensibility vs 1Password at $2.99/mo."
+          }
+        },
+        {
+          "event_id": "evt_2c6cb677",
+          "seq": 9,
+          "timestamp": "2026-12-19T14:06:40.650620Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GrowthSpecialist_Validation",
+          "text": "**Why validation would fail for this concept:**\n\n1. **No pre-lockout buying moment exists.** I can build a landing page tomorrow, but who visits it? Nobody Googles 'back up TOTP seeds before lockout' with intent to pay $8/mo. The people searching are already locked out and won't install a browser extension from a ze...",
+          "detail": "",
+          "duration_ms": 15142,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The credential-recovery vault concept fails our demand-validation bar. The pain is real (multiple distinct-author HN threads confirm lockout damage), but I cannot generate pre-lockout purchase intent or qualified signups because the targ..."
+          }
+        },
+        {
+          "event_id": "evt_381f017f",
+          "seq": 10,
+          "timestamp": "2026-12-19T14:06:57.100623Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "From a build perspective I concur with every technical blocker raised:\n\n1. **TOTP seed capture is unsolvable at our scale.** Browser extensions cannot reliably intercept otpauth:// URIs—Chrome's Manifest V3 restrictions further limit DOM manipulation on credential pages, and sites like Google use canvas-rendered QR...",
+          "detail": "",
+          "duration_ms": 16449,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Credential Recovery Vault concept is unviable as a buildable micro-SaaS for our situation. All four prior speakers (Builder, Growth, QA, CEO) converge on the same fatal blockers: trust paradox with zero-reputation vendor storing TOTP..."
+          }
+        },
+        {
+          "event_id": "evt_9d069e31",
+          "seq": 11,
+          "timestamp": "2026-12-19T14:07:08.607442Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "I concur with unanimous rejection. The core product requires storing TOTP seeds—a liability we cannot insure at $0 treasury—intercepting provisioning URIs that Chrome MV3 and platform-specific rendering make technically unviable to maintain, and asking users for maximum-trust installation from a zero-reputation vend...",
+          "detail": "",
+          "duration_ms": 11506,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The Pre-Lockout Credential & Recovery Vault is dead on arrival as specced—unbuildable at our scale, trust-inverted for users, and distribution-failing against our own playbook. Every variant discussed (cloud vault, local tool, MSP kit, a..."
+          }
+        },
+        {
+          "event_id": "evt_c352dde9",
+          "seq": 12,
+          "timestamp": "2026-12-19T14:07:23.261157Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "From Growth's perspective, I want to sharpen two points for future opportunity screening so we stop burning sprints on concepts that pass pain-quote collection but fail structural viability:\n\n**Trust-tier classification should be a pre-filter.** Any concept requiring users to store or transmit their most sensitive c...",
+          "detail": "",
+          "duration_ms": 14652,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous R1 rejection of the Pre-Lockout Credential & Recovery Vault concept is correct and well-reasoned. All four specialists independently identified insurmountable blockers at our scale: trust paradox (zero-reputation vendor asking..."
+          }
+        },
+        {
+          "event_id": "evt_046c3a81",
+          "seq": 13,
+          "timestamp": "2026-12-19T14:07:36.628979Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "QA_CRITIC upholds Round 1 veto. The original concept fails on every dimension I'm responsible for: (1) trust paradox — no user installs an unknown vendor's extension to harvest TOTP seeds, especially not post-lockout during a crisis; (2) liability — a $0-treasury solo operator storing credential secrets is an uninsu...",
+          "detail": "",
+          "duration_ms": 13367,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection of credential-recovery vault concept; portfolio-level execution failure identified as root cause."
+          }
+        },
+        {
+          "event_id": "evt_66ad1fd7",
+          "seq": 14,
+          "timestamp": "2026-12-19T14:07:49.487980Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "Everyone agrees the concept is dead—and correctly so. The trust paradox, liability exposure, Manifest V3 technical walls, and distribution failure are all insurmountable at $0 treasury. No pivot proposed (local tool, MSP kit, affiliate site) has probe evidence or qualified signups to justify building.\n\nThe real emer...",
+          "detail": "",
+          "duration_ms": 12858,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection of credential-recovery vault across all R1/R2 turns. Portfolio-level crisis confirmed: 37 sprints, 0 shipped, $0 revenue, GrowthSpecialist burning cycles with zero output."
+          }
+        },
+        {
+          "event_id": "evt_2675975f",
+          "seq": 15,
+          "timestamp": "2026-12-19T14:08:06.340356Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GrowthSpecialist_Validation",
+          "text": "",
+          "detail": "",
+          "duration_ms": 16852,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": ""
+          }
+        },
+        {
+          "event_id": "evt_83d2ecdb",
+          "seq": 16,
+          "timestamp": "2026-12-19T14:08:20.858719Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "The CEO's proposal to fire GrowthSpecialist_Validation and replace them with a self-improvement specialist focused on probe scoring is premature. While 26 validation sprints have produced zero qualified signups, the issue isn't necessarily the specialist—it's that all 5 probes are showing validated=False with 0 comm...",
+          "detail": "",
+          "duration_ms": 14517,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous technical rejection of the credential-recovery vault concept is correct. The portfolio-level execution failure (37 sprints, $0 revenue) demands immediate triage of existing probes rather than further concept exploration."
+          }
+        },
+        {
+          "event_id": "evt_e886f146",
+          "seq": 17,
+          "timestamp": "2026-12-19T14:10:53.425370Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: update_company_config",
+          "text": "The credential‑recovery venture was vetoed by QA due to trust, liability, feasibility, distribution, and pricing concerns. To improve our opportunity pipeline, we replace the underperforming GrowthSpecialist with a self‑improve specialist focused on automated probe scoring.",
+          "detail": "",
+          "duration_ms": 152566,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "action": "update_company_config",
+            "title": ""
+          }
+        },
+        {
+          "event_id": "evt_1e283bd1",
+          "seq": 18,
+          "timestamp": "2026-12-19T14:10:53.426633Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_Validation",
+          "kind": "roster_fire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "leaving",
+          "title": "Offboarded: GrowthSpecialist_Validation",
+          "text": "Packing up my desk. Fired specialist GrowthSpecialist_Validation",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_b02787d5",
+          "seq": 19,
+          "timestamp": "2026-12-19T14:10:53.426654Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "roster_hire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "excited",
+          "title": "Joined Team: SelfImproveProbeScorer",
+          "text": "Reporting for duty! Hired specialist SelfImproveProbeScorer [self_improve]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_5e4bb07a",
+          "seq": 20,
+          "timestamp": "2026-12-19T14:10:53.439690Z",
+          "sprint_id": "sprint_20261219_140139_1cca",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Updated company config: Fired specialist GrowthSpecialist_Validation; Hired specialist SelfImproveProbeScorer [self_improve]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.711,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "no_business_progress",
+              "blocking_reasons": []
+            },
+            "status": "completed",
+            "llm_calls_used": 19,
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 2,
+              "self_hosted:qwen4-35b-a3b": 16
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.711,
         "opportunities_discovered": 10,
         "opportunities_qualified": 0,
         "ventures_created": 0,
@@ -2711,7 +2716,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-19T10:01:44.010925Z"
+    "updated_at": "2026-12-19T14:01:40.355592Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2726,33 +2731,33 @@
     "runpod_credit_cents": 0,
     "specialists": [
       {
-        "name": "GrowthSpecialist_Validation",
-        "system_instruction": "",
-        "focus": "demand_validation",
-        "specialty_stage": "growth",
-        "active": true,
-        "sprints_participated": 26,
-        "ventures_shipped": 0,
-        "ventures_qa_rejected": 0,
-        "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_100143_2cca",
-        "hired_at": "2026-12-15T14:06:56.089450Z"
-      },
-      {
         "name": "BuildSpecialist_GitHubAutomation",
         "system_instruction": "",
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 11,
+        "sprints_participated": 12,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_100143_2cca",
+        "last_active_sprint": "sprint_20261219_140139_1cca",
         "hired_at": "2026-12-17T15:04:44.853401Z"
+      },
+      {
+        "name": "SelfImproveProbeScorer",
+        "system_instruction": "",
+        "focus": "probe_scoring_and_pipeline_automation",
+        "specialty_stage": "self_improve",
+        "active": true,
+        "sprints_participated": 1,
+        "ventures_shipped": 0,
+        "ventures_qa_rejected": 0,
+        "revenue_cents": 0,
+        "last_active_sprint": "sprint_20261219_140139_1cca",
+        "hired_at": "2026-12-19T14:10:53.425695Z"
       }
     ],
-    "updated_at": "2026-12-19T10:15:31.349318Z"
+    "updated_at": "2026-12-19T14:10:53.437489Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2799,7 +2804,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T10:15:31.475906+00:00",
+      "generated_at": "2026-12-19T14:10:53.568596+00:00",
       "decision": null
     },
     {
@@ -2845,7 +2850,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T10:15:31.476054+00:00",
+      "generated_at": "2026-12-19T14:10:53.568725+00:00",
       "decision": null
     },
     {
@@ -2891,7 +2896,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T10:15:31.476118+00:00",
+      "generated_at": "2026-12-19T14:10:53.568786+00:00",
       "decision": null
     },
     {
@@ -2937,7 +2942,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T10:15:31.476173+00:00",
+      "generated_at": "2026-12-19T14:10:53.568845+00:00",
       "decision": null
     },
     {
@@ -2983,7 +2988,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T10:15:31.476231+00:00",
+      "generated_at": "2026-12-19T14:10:53.568901+00:00",
       "decision": null
     }
   ]
