@@ -525,6 +525,11 @@ def test_the_researcher_is_told_only_the_sentences_the_owner_approved(tmp_path: 
     llm.generate_structured = lambda **kw: prompts.append(kw["prompt"]) or structured(**kw)
     ResearcherAgent(llm).gather_brief("[]", "{}", approved_match_note=note)
     assert len(prompts) == 2 and all(note in p for p in prompts)  # the step that picks the quotes reads it too
+    req.human_reply = "Free plugins exist, kill this idea"  # same problem, but the owner does not want the product
+    store.upsert_human_request(req)
+    assert orch._approved_match_note(_digest()) == ""
+    req.human_reply = ""
+    store.upsert_human_request(req)
     gone = _digest()
     gone.items = [i for i in gone.items if i.source_id != req.metadata["sentences"][0]["source_id"]]
     assert orch._approved_match_note(gone) == "" and orch._approved_match_note(None) == ""

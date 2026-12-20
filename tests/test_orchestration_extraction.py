@@ -115,3 +115,13 @@ def test_run_buyer_radar_skips_dry_run_ventures(tmp_path: Path) -> None:
     created = orch._run_buyer_radar([signal], [dry_venture])
     assert created == 0
     assert store.load_human_requests() == []
+
+
+def test_ceo_is_told_when_self_improve_cannot_run_its_tests(monkeypatch) -> None:
+    from avc.config import Settings
+    from avc.orchestration import sprint_context
+
+    live = Settings(AVC_DRY_RUN=False, AVC_LLM_BACKEND="cloud")
+    assert "self_improve" not in sprint_context.action_status_note(live, {}, 0, 0)  # pytest is installed here
+    monkeypatch.setattr(sprint_context.importlib.util, "find_spec", lambda name: None)
+    assert "self_improve cannot succeed here" in sprint_context.action_status_note(live, {}, 0, 0)

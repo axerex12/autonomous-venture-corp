@@ -58,7 +58,7 @@ from avc.intelligence.experiments import (
     experiment_checkout_gaps,
     stop_experiment,
 )
-from avc.contracts import commercial_evidence_gaps, commercial_gap_context
+from avc.contracts import commercial_evidence_gaps, commercial_gap_context, has_unnegated_match
 from avc.intelligence.predictions import (
     ActualOutcomeStore,
     PredictionStore,
@@ -128,6 +128,7 @@ from avc.models import (
     SourceQualification,
     GPUJob,
     GPUJobStatus,
+    HumanRequest,
     HumanRequestCategory,
     HumanRequestStatus,
     QAReviewResult,
@@ -403,14 +404,37 @@ _FORM_WORDS = frozenset("""
 """.split())
 
 
+def _topic_stems(text: str) -> set[str]:
+    return {w[:4] for w in re.findall(r"[a-z0-9]{4,}", text.casefold()) if w not in _FORM_WORDS}
+
+
+_OWNER_REJECTS = re.compile(r"\b(?:kill|park|reject)\b", re.IGNORECASE)
+
+
+def owner_rejections(requests: List[HumanRequest]) -> List[HumanRequest]:
+    """Answered requests where the owner's note says kill, park or reject. Answering one again replaces its note,
+    so that is also how the owner takes a rejection back."""
+    return [r for r in requests if r.status != HumanRequestStatus.OPEN
+            and has_unnegated_match(_OWNER_REJECTS, r.human_reply)]
+
+
+def owner_rejection(title: str, requests: List[HumanRequest]) -> Optional[HumanRequest]:
+    """The owner's rejection that covers this idea, also under a new title, or None.
+    shortcut: 2+ shared 4-letter word stems and over half of the title's; use opportunity ids if it ever misses."""
+    topic = _topic_stems(title)
+    for req in reversed(owner_rejections(requests)):
+        shared = topic & _topic_stems(f"{req.title} {req.human_reply}")
+        if len(shared) >= 2 and len(shared) * 2 > len(topic):
+            return req
+    return None
+
+
 def off_brief_gap(title: str, brief: Optional[ResearchBrief]) -> str:
     """Why a launch title is not the opportunity this sprint researched, or ''. The gate judges the brief's quotes,
     so a launch of another idea would be judged (and banked, and probed) on evidence about a different problem.
     shortcut: shared 4-letter word stems; a renamed idea with no word in common is refused (fails safe)."""
     researched = (brief.top_opportunity if brief is not None else "").strip()
-    stems = lambda text: {w[:4] for w in re.findall(r"[a-z0-9]{4,}", text.casefold())  # noqa: E731
-                          if w not in _FORM_WORDS}
-    if not stems(researched) or stems(title) & stems(researched):
+    if not _topic_stems(researched) or _topic_stems(title) & _topic_stems(researched):
         return ""  # no researched topic to compare (no brief, or no topic word in it): the gate decides alone
     return f"it is not the researched opportunity ('{researched[:80]}'), so this sprint has no evidence for it"
 
@@ -1331,7 +1355,10 @@ class BoardroomOrchestrator:
         only: the gate still needs the owner's approval of exactly the cited sentences. Cloud sprint 2026-12-18 06:01
         cited an approved pair plus a third sentence, so the owner was asked all over again."""
         sources = research.evidence_sources() if research is not None else {}
-        for req in reversed(self.state_store.load_human_requests()):
+        requests = self.state_store.load_human_requests()
+        for req in reversed(requests):
+            if owner_rejection(str(req.metadata.get("opportunity") or ""), requests):
+                continue  # approved as one problem, then rejected as an idea
             rows = []
             for s in req.metadata.get("sentences") or []:
                 record = sources.get(s.get("source_id"))
@@ -2884,8 +2911,27 @@ class BoardroomOrchestrator:
                 opp.outcome, opp.updated_at = label, utc_now()
                 self.state_store.upsert_opportunity(opp)
 
+    def _expire_owner_rejected(self) -> None:
+        """Queued ideas the owner rejected stop being re-researched and free their probe slot; records are kept."""
+        requests = self.state_store.load_human_requests()
+        for opp in self.state_store.load_opportunities():
+            if opp.status in ("postponed", "probing") and (req := owner_rejection(opp.title, requests)):
+                logger.info("Opportunity %s expired: the owner rejected it (%s)", opp.opportunity_id, req.request_id)
+                opp.status, opp.updated_at = "expired", utc_now()
+                self.state_store.upsert_opportunity(opp)
+
+    def _owner_rejected_text(self) -> str:
+        replies = [r.human_reply[:500] for r in owner_rejections(self.state_store.load_human_requests())[-5:]]
+        return (
+            "Ideas the company owner rejected, in the owner's words. Never make one of them, or another product for "
+            "the same problem, your top opportunity, however many people the signals quote:\n"
+            + "\n".join(f"- {reply}" for reply in replies)
+        ) if replies else ""
+
     def _queued_opportunities_text(self) -> str:
-        all_opps = self.state_store.load_opportunities()
+        requests = self.state_store.load_human_requests()
+        # a rejected idea is only in the owner's own list: new quotes must not bring it back
+        all_opps = [o for o in self.state_store.load_opportunities() if owner_rejection(o.title, requests) is None]
         expired = [o.title for o in all_opps if o.status == "expired"][-5:]
         # the instruction is AVC's; titles are model-written data
         expired_text = (
@@ -3081,6 +3127,8 @@ class BoardroomOrchestrator:
             self.state_store.save_sprint(sprint)
             self._export_dashboard()
             return sprint
+
+        self._expire_owner_rejected()  # before the probe stage, so a rejected idea gets no new page
 
         # 1b. Probe pages for opportunities already probing (cheap, deterministic, no LLM)
         try:
@@ -3335,6 +3383,7 @@ class BoardroomOrchestrator:
                     learning_context=learning_context,
                     evidence=research,
                     postponed_opportunities=self._queued_opportunities_text(),
+                    owner_rejected=self._owner_rejected_text(),
                     approved_match_note=self._approved_match_note(research),
                     max_evidence_chars=evidence_budget,
                     commercial_gap_context=gap_context,
@@ -3351,6 +3400,7 @@ class BoardroomOrchestrator:
                             allocation_context=allocation_context,
                     learning_context=learning_context,
                             evidence=research,
+                            owner_rejected=self._owner_rejected_text(),
                             max_evidence_chars=evidence_budget,
                             commercial_gap_context=gap_context,
                         ),
@@ -4970,6 +5020,8 @@ class BoardroomOrchestrator:
             duplicate = find_duplicate_venture(title, self.state_store.load_ventures())
             if duplicate:
                 return f"Skipped launch of '{title}': duplicate of {duplicate.venture_id} ('{duplicate.title}')."
+            if rejection := owner_rejection(title, self.state_store.load_human_requests()):
+                return f"Skipped launch of '{title}': the owner rejected this idea ({rejection.request_id})."
             # a queued idea is exempt: its own banked quotes can carry a re-attempt in a sprint researching another
             if (off_brief := off_brief_gap(title, brief)) \
                     and find_opportunity(title, self.state_store.load_opportunities()) is None:

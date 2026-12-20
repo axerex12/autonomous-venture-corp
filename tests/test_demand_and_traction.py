@@ -9,11 +9,12 @@ import avc.boardroom as boardroom_module
 
 from avc.agents import ResearchBrief, judge_shared_problem
 from avc.boardroom import (BoardroomOrchestrator, classify_traction, find_duplicate_venture, find_opportunity,
-                           verify_demand_evidence)
+                           owner_rejection, verify_demand_evidence)
 from avc.config import Settings
 from avc.funnel import fetch_goatcounter_visits, inject_analytics
 from avc.llm import MockLLMClient
-from avc.models import CompetitorClaim, OpportunityRecord, VentureRecord, VentureStatus, VentureType, utc_now
+from avc.models import (CompetitorClaim, HumanRequest, HumanRequestStatus, OpportunityRecord, VentureRecord, VentureStatus,
+                        VentureType, utc_now)
 from avc.research import (
     CompetitorEvidence,
     CompetitorVerifier,
@@ -238,6 +239,48 @@ def test_postponed_opportunity_is_queued_retried_deduped_and_expires(tmp_path: P
     [opp] = store.load_opportunities()
     assert len(opp.postponements) == 6 and opp.status == "expired"
     assert "Idea is expired" in sixth.outcome_summary
+
+
+def _answered(title: str, reply: str, status=HumanRequestStatus.RESOLVED) -> HumanRequest:
+    return HumanRequest(request_id="req_1", title=title, why_needed="w", instructions="i", status=status,
+                        human_reply=reply)
+
+
+def test_owner_rejection_covers_renames_but_not_other_ideas() -> None:
+    # cloud sprints 2026-12-19 22:01 and 12-20 06:01 researched this idea again after the owner's reply
+    rejected = [_answered("Verify absence of existing Obsidian plugin for legacy move/indent behavior",
+                          "Already exists free. Smart List Tweaks already does single-line move. Kill/park this.")]
+    for title in ("Obsidian Legacy Move Lines Plugin", "Obsidian List Edit Pro", "Obsidian Smart Lists Toggle"):
+        assert owner_rejection(title, rejected), title
+    for title in ("Obsidian Kanban Sync", "Recurring Automation Scheduler for GitHub Actions", ""):
+        assert owner_rejection(title, rejected) is None, title
+
+    title = "Obsidian List Edit Pro"
+    assert owner_rejection(title, [_answered(title, "Looks good, build it")]) is None
+    assert owner_rejection(title, [_answered(title, "Please don't kill this one")]) is None
+    assert owner_rejection(title, [_answered(title, "kill it", HumanRequestStatus.OPEN)]) is None
+
+
+def test_owner_rejected_idea_is_dropped_and_not_launched(tmp_path: Path) -> None:
+    llm = _NoEvidenceLLM(preferred_venture_type="digital_product")
+    store, orch = _orch(tmp_path, llm)
+    orch.run_sprint()
+    [opp] = store.load_opportunities()
+    store.save_human_requests([_answered(f"Check {opp.title}", "Free tools exist. Kill this.")])
+    prompts = []
+    grounded, structured = llm.generate_grounded_text, llm.generate_structured
+    llm.generate_grounded_text = lambda **kw: prompts.append(kw["prompt"]) or grounded(**kw)
+    llm.generate_structured = lambda **kw: prompts.append(kw["prompt"]) or structured(**kw)
+
+    sprint = orch.run_sprint()
+    [after] = store.load_opportunities()
+    assert after.status == "expired" and len(after.postponements) == 1
+    assert f"Skipped launch of '{opp.title}': the owner rejected this idea (req_1)" in sprint.outcome_summary
+    assert store.load_ventures() == []
+    for step in ("Step 1, evidence candidates", "Distill these market notes"):  # both steps pick an idea
+        seen = [p for p in prompts if step in p]
+        assert seen and all("- Free tools exist. Kill this." in p for p in seen), step
+    assert opp.title not in orch._queued_opportunities_text()
 
 
 def test_find_opportunity_prefers_active_over_expired() -> None:

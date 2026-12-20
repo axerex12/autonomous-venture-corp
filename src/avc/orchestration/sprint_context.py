@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 from typing import Dict, List, Optional, Tuple
 
@@ -61,6 +62,9 @@ def action_status_note(settings: Settings, treasury: Dict[str, int], open_reques
     if settings.dry_run:
         parts.append("this is a practice run: ventures are researched, specified and built in a sandbox, but "
                      "publishing and spending (reinvest_treasury) are skipped")
+    elif importlib.util.find_spec("pytest") is None:  # cloud sprint 2026-12-20 14:01 spent itself on this
+        parts.append("self_improve cannot succeed here: its tests need pytest, which is not installed, so it changes "
+                     "no code")
     if settings.dry_run_sandbox is not None:
         parts.append("request_deep_think is skipped too: no Colab worker reads this practice run's queue")
     if treasury.get("available_balance_cents", 0) <= 0:
