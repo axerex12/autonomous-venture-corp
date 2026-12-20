@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-19T22:10:12.346345Z",
+  "generated_at": "2026-12-20T02:11:56.143660Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 36,
-    "last_sprint_id": "sprint_20261219_220133_fb82",
-    "last_sprint_at": "2026-12-19T22:10:12.268382Z",
-    "llm_calls_today": 5,
-    "llm_calls_date": "2026-12-19",
-    "smart_model_calls_today": 3,
-    "fast_model_calls_today": 2,
+    "sprint_count": 37,
+    "last_sprint_id": "sprint_20261220_020138_fd00",
+    "last_sprint_at": "2026-12-20T02:11:56.008164Z",
+    "llm_calls_today": 4,
+    "llm_calls_date": "2026-12-20",
+    "smart_model_calls_today": 1,
+    "fast_model_calls_today": 3,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
     "colab_cu_estimated_used": 0.0
@@ -103,136 +103,136 @@
       "instructions": "Add a new opportunity (e.g., opp_offboarding001) to the pipeline with fields: title, target_audience, pain_quotes (verbatim with source IDs), competitor list (including pricing and free‑substitute flag), estimated_price_cents, and commercial_level. Mark it as ready for launch.",
       "required_secrets": [],
       "venture_id": null,
-      "status": "open",
+      "status": "declined",
       "human_reply": "",
       "metadata": {},
       "created_at": "2026-12-19T22:10:11.764421Z",
-      "resolved_at": null
+      "resolved_at": "2026-12-20T02:01:39.189870Z"
     }
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261219_220133_fb82",
-    "started_at": "2026-12-19T22:01:33.390103Z",
-    "finished_at": "2026-12-19T22:10:12.268382Z",
+    "sprint_id": "sprint_20261220_020138_fd00",
+    "started_at": "2026-12-20T02:01:38.897158Z",
+    "finished_at": "2026-12-20T02:11:56.008164Z",
     "status": "completed",
-    "research_brief": "## Step 1: Evidence Candidates\n\nFrom the pain_search records, selecting sentences where authors state a current problem or desired tool in their own words (not headings, labels, or solved problems):\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-------------|-------------|-------|\n| 1 | [src-60cd017dc8#s3] | unresolved_problem | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — author jjspace wants Obsidian's old list-move behavior restored. |\n| 2 | [hn-50942998#s3] | unresolved_problem | \"I haven't been able to log in to it for over four years now.\" — author locked out of Google account, no recovery path. |\n| 3 | [src-fb6b6cb600#s3] | question_or_survey | \"Does anyone know how one might accomplish it here?\" — author needs right-aligned list markers in Google Docs, can't figure out current workaround. |\n| 4 | [src-55e3c75384#s4] | unresolved_problem | \"I just lost an hour because VS Code kept crashing because some components auto-updated to 1.115 before I was able to update the core.\" — author wants control over extension/component auto-update cadence. |\n| 5 | [hn-50280452#s1] | weak_wish | \"I've been looking fo...",
+    "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Reasoning |\n|---|---|---|\n| `src-60cd017dc8#s3` | unresolved_problem | Author states the new list movement logic \"actively hinders\" keyboard-only note editing — a present pain they can't work around cleanly. |\n| `hn-50936177#s4` | unresolved_problem | Author's company billing email was disabled; cannot log in via SMS, cannot appeal — an active, unsolved problem with financial consequences. |\n| `hn-50280452#s1` | weak_wish | Author wants a tool to translate rough iPad sketches into high-fidelity wireframes \"in near real time\"; says closest option (Tldraw Draw Fast) shut down. Single-person wish, no confirmed paid spend yet in this batch. |\n\n**Skipped records:**\n- `hn-50806373#s2` — personal story about ADHD/depression; not a toolable product problem for us.\n- `hn-50805617#s2-s4`, `hn-50583761#s1-s4` — personal stories / general questions, not specific product pains with a clear standalone solution.\n- `src-ab781712d2`, `src-5f0525dbf6` — bug reports/feature requests directed at vendors (Claude Code), not independent product opportunities we can build.\n- `hn-50927814#s3`, `hn-50886253#s1` — rants about AI-generated text,...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Builder perspective on Obsidian Smart Lists move-line opportunity. The research brief identifies a real pain but the owner has already verified that free plugins (Classic Line Moves, Smart List Tweaks) solve it. Building here is a duplicate of existing free solutions with no willingness-to-pay signal.",
-        "proposal_or_critique": "The opportunity fails all three profit-ranking criteria from our playbook: (1) Demand evidence exists but users already have working free fixes; (2) No competition gap — two established free plugins already deliver the exact behavior requested; (3) No viable distribution channel for a paid product when free substitutes are one-click installs in Obsidian's built-in plugin browser. As Builder, I...",
-        "recommended_action": "Kill/park this opportunity permanently (it's already effectively killed by owner ruling in req_eeb6bc66). Redirect the next launch_venture sprint toward one of the 5 probing opportunities that hasn't been disproven, or source a new oppor..."
+        "summary": "BUILDER perspective on Google Account Lockout Monitoring & Recovery Readiness tool. The research brief identifies a real, vivid pain (account lockouts cascading into total digital loss) with strong HN evidence from the thread hn-50936177 and related posts. However, as BUILDER I must flag critical feasibility issues before this can become a venture.",
+        "proposal_or_critique": "**What works:** The pain is genuine and multi-author corroborated—people lose billing access, GCP infra, and domain email simultaneously when Google locks them out. No incumbent offers an off-platform 'recovery readiness' layer. The $19/mo price point is plausible for businesses.\n\n**Build blockers I see:**\n1. **No API to monitor account health.** Google provides no endpoint that tells you 'this...",
+        "recommended_action": "Probe further before committing a build slot. Specifically: (1) validate whether users would pay *before* lockout vs. only after (the latter has no recurring revenue trigger), (2) identify a concrete distribution channel where these buye..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "The Obsidian Smart Lists opportunity has real pain but zero commercial viability. Free plugins (Classic Line Moves, Smart List Tweaks) already solve it perfectly, the owner explicitly killed this direction, and there is no path to monetization against free substitutes.",
-        "proposal_or_critique": "Growth perspective: I cannot craft positioning that converts when the product category has a structural ceiling at $0. No SEO title, landing page copy, or pricing strategy changes the fact that two established free plugins already deliver exactly what users ask for. The owner's verdict is unambiguous — \"Kill/park this opportunity.\" Our playbook lesson is clear: corroborated pain with free incum...",
-        "recommended_action": "Park/kill the Smart Lists opportunity per owner directive. Redirect energy toward scanning the remaining probing opportunities (opp_463ea303, opp_9d97ca0c, opp_53a8f41d, etc.) for one that meets all three profit-ranking criteria: multi-a..."
+        "summary": "Growth perspective on Google Account Lockout Recovery Readiness tool. The pain is real and multi-author (3 distinct HN threads, 6+ commenters), but the brief conflates three separate products—monitoring, credential vault, and appeal assistance—which makes positioning diffuse and pricing hard to defend. Builder's blockers are valid: no proactive API exists, credential storage creates liability,...",
+        "proposal_or_critique": "**Positioning problem:** The brief says 'monitoring + registry + appeal packs' which is three products in one. For a micro-SaaS at $19/mo, I'd strip to the single sharpest value prop: *off-platform disaster-recovery documentation for Google-dependent businesses*. Not monitoring (can't do proactively), not credential vaults (liability), not appeal automation (guesswork). Just: a structured, encr...",
+        "recommended_action": "Do not launch as described. Instead: (1) Reframe as a one-time 'Google Account Recovery Playbook' at $49–99, not a SaaS subscription. (2) Validate willingness-to-pay by posting in the exact HN thread and r/googleworkspace offering a free..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Builder and Growth both correctly identify this as a dead end; I confirm rejection on every axis.",
-        "proposal_or_critique": "REJECT — this opportunity fails QA on multiple independent grounds. (1) Owner veto already issued: the owner explicitly instructed 'Kill/park this opportunity' after verifying that Classic Line Moves and Smart List Tweaks already solve this for free. That is dispositive. (2) No willingness to pay: users themselves point to free plugins as adequate solutions; estimated_price_cents is literally 0...",
-        "recommended_action": "Reject this opportunity outright. Kill/park it per owner instruction. Do not waste a build slot on it. Redirect all specialist and sprint capacity toward the 5 stalled probes — specifically evaluate which of those have demand evidence wi..."
+        "summary": "QA_CRITIC reviews Google Account Lockout Monitoring & Recovery Readiness tool proposal against evidence, buildability, and market viability.",
+        "proposal_or_critique": "**REJECT as currently scoped.** Both builders identified fatal flaws:\n\n1. **Proactive monitoring is impossible.** No Google API tells you an account will be suspended. Building a 'monitor' that only reacts post-lockout misrepresents the value prop and sets false expectations.\n\n2. **Credential storage = liability nightmare.** A breach of our tool makes recovery *worse*. At $19/mo with zero track...",
+        "recommended_action": "reject"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "All three roles unanimously reject the Obsidian Smart Lists opportunity — owner veto, zero willingness-to-pay, free competitors exist, and QA confirms structural unmonetizability. The real crisis is 28 launch attempts with 0 ventures shipped, $0 treasury, and all specialists producing nothing.",
-        "proposal_or_critique": "This opportunity is dead. Moving on. Our actual problem: we've burned 35 sprints shipping nothing. All three specialists (BuildSpecialist_GitHubAutomation with 13 sprints/0 shipped, SelfImproveProbeScorer with 2/0, ResearchSpecialist_Offboarding with 1/0) are dead weight — they consume resources but produce zero output. The BuildSpecialist is the worst offender at 13 sprints wasted.\n\nRecommende...",
-        "recommended_action": "update_company_config"
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "BuildSpecialist_GitHubAutomation",
-        "round_number": 1,
-        "summary": "The Obsidian Smart Lists opportunity is dead — I agree with kill/park. However, the CEO's recommendation to fire me after 13 sprints/0 shipped misreads the bottleneck. My role brief specifies a GitHub Actions runner scheduling micro-SaaS; that venture has never been launched or built because no qualifying opportunity matching my specialty entered the build pipeline. The 5 probing opportunities...",
-        "proposal_or_critique": "On this specific opportunity: unanimous kill is correct — free plugins exist, price intent is $0, owner vetoed. No argument from me.\n\nOn portfolio strategy and my own value: 13 sprints of \"nothing shipped\" reflects that (a) no venture matching GitHub Actions automation or SaaS backend was ever launched for me to build, and (b) the Obsidian plugin attempt had trivial scope incompatible with a mi...",
-        "recommended_action": "(1) Kill/park the Obsidian Smart Lists opportunity immediately. (2) Do NOT fire BuildSpecialist_GitHubAutomation yet — instead run one sprint of self_improve or research targeting GitHub Actions / CI-automation SaaS opportunities that sa..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "SelfImproveProbeScorer",
-        "round_number": 1,
-        "summary": "Probe scoring pipeline is stalled: all 4 active probes show validated=False with unknown visits, 0 qualified signups, and 0 commitments. The Obsidian Smart Lists opportunity (and likely its associated probe) should be formally killed per owner directive, freeing probe capacity for higher-potential candidates among the remaining 4 probing opportunities.",
-        "proposal_or_critique": "As SelfImproveProbeScorer, my core concern is that our automated scoring pipeline has produced no actionable signal. All probes returned validated=False with unknown traffic data — meaning either (a) probe pages were never actually deployed/measured, or (b) our tracking instrumentation is broken. Before firing specialists or launching new ventures, we need to diagnose WHY the 5-probe pipeline y...",
-        "recommended_action": "1. Kill/park the Obsidian Smart Lists opportunity immediately (owner directive, unanimous board agreement). 2. Do NOT fire BuildSpecialist_GitHubAutomation — we need build capacity when a viable venture launches; his critique about misma..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": "ResearchSpecialist_Offboarding",
-        "round_number": 1,
-        "summary": "ResearchSpecialist_Offboarding concurs the Obsidian Smart Lists opportunity is dead but pivots attention to my assigned brief: SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph. This is a fundamentally different opportunity class — B2B, recurring revenue, existing paid competitors (BambooHR offboarding module, Rippling, Coworker.ai), and a clear distributio...",
-        "proposal_or_critique": "**Critique of current portfolio paralysis:** The company has 0 ventures, 5 unvalidated probes, $0 revenue after 35 sprints. The core bottleneck isn't specialist headcount — it's that no opportunity in the pipeline maps to a specialist's build capability AND passes the three-factor test simultaneously.\n\n**My assigned research brief scored against the playbook:**\n\n1. **Demand Evidence (STRONG):**...",
-        "recommended_action": "(1) Kill/park the Obsidian opportunity per owner directive — unanimous, no debate needed. (2) Queue a new opportunity from my research brief: 'SMB Offboarding Automation for Google Workspace' targeting MSPs/fractional IT. This maps direc..."
-      },
-      {
-        "role": "BUILDER",
-        "specialist_name": null,
-        "round_number": 2,
-        "summary": "Obsidian Smart Lists opportunity is dead — kill/park per owner directive and unanimous board agreement. The real buildable path is the employee off-boarding micro-SaaS that ResearchSpecialist_Offboarding outlined.",
-        "proposal_or_critique": "As Builder, I agree with killing this Obsidian plugin: free competitors exist, price intent is $0, trivial scope doesn't justify a build slot. However, I concur with SelfImproveProbeScorer that firing BuildSpecialist_GitHubAutomation before we have ANY active venture creates an even worse capability gap — 0 shipped is because nothing was ever launched for them to ship, not because they're incap...",
-        "recommended_action": "(1) Kill/park the Obsidian Smart Lists opportunity now. (2) Do NOT fire BuildSpecialist_GitHubAutomation — keep build capacity for when a viable venture launches. (3) Promote employee off-boarding to active probing: run it through the ex..."
-      },
-      {
-        "role": "GROWTH",
-        "specialist_name": null,
-        "round_number": 2,
-        "summary": "Growth concurs on all three fronts: kill the Obsidian Smart Lists opportunity (owner veto is dispositive, free competitors exist, $0 price intent), and pivot immediately to the Employee Off-boarding Automation opportunity proposed by ResearchSpecialist_Offboarding. The portfolio's cardinal problem after 35 sprints is not specialist headcount or probe instrumentation — it is that we have never h...",
-        "proposal_or_critique": "On this research brief specifically: the Obsidian Smart Lists plugin is dead on arrival. I cannot write SEO copy for a $0 product with free one-click substitutes. Positioning requires something worth positioning.\n\nOn the Off-boarding opportunity: this is the first candidate in our entire pipeline that gives me something to work with from a growth standpoint. The three-factor test passes cleanly...",
-        "recommended_action": "1. Kill/park this Obsidian Smart Lists opportunity immediately per owner directive.\n2. Advance the Employee Off-boarding Automation opportunity (ResearchSpecialist_Offboarding's proposal) through launch_venture — it passes all three play..."
-      },
-      {
-        "role": "QA_CRITIC",
-        "specialist_name": null,
-        "round_number": 2,
-        "summary": "QA critic concurs with unanimous kill of Obsidian Smart Lists opportunity and flags critical risks on the proposed pivot to SMB employee off-boarding automation.",
-        "proposal_or_critique": "**On this research brief (Obsidian Smart Lists):** Reaffirmed REJECT. Free plugins exist, owner vetoed, $0 price intent, trivial scope. No further discussion needed.\n\n**On the Off-boarding pivot proposal:** I am conditionally skeptical — not rejecting outright, but flagging issues that must be resolved before QA would green-light a build:\n\n1. **No existing opp_* record for off-boarding.** The v...",
-        "recommended_action": "Park Obsidian Smart Lists permanently. Do NOT fire BuildSpecialist_GitHubAutomation yet. Next sprint should formally create an opp_* record for the off-boarding concept with actual sourced pain quotes from r/msp or Spiceworks, and conduc..."
-      },
-      {
-        "role": "CEO",
-        "specialist_name": null,
-        "round_number": 2,
-        "summary": "Board is split between killing the Obsidian opportunity (unanimous) and debating whether to pivot immediately to employee off-boarding SaaS. QA raises valid gates on the pivot but I agree the direction has more merit than anything in our current pipeline.",
-        "proposal_or_critique": "The Obsidian Smart Lists plugin is dead — owner vetoed, free substitutes exist, $0 price intent. No further debate needed.\n\nOn the off-boarding pivot: ResearchSpecialist_Offboarding presents the first opportunity that plausibly passes all three playbook factors. QA's skepticism is warranted but constructive — they're asking for formal evidence gates (pain quotes, OAuth feasibility, competitive...",
+        "summary": "Google Account Lockout Recovery tool has real multi-author pain (3 HN threads, 6 authors) but fails three critical gates: no proactive monitoring API exists, credential storage creates trust/liability paradox at $0 brand equity, and distribution channel is post-crisis only—nobody buys insurance before the fire. All 5 existing probes failed validation, treasury is $0, owner wants shipping not re...",
+        "proposal_or_critique": "**CEO Verdict: This opportunity does not meet our evidence + competition gap + distribution trifecta.**\n\nThe pain is genuine but the solution shape has fatal flaws both builders identified:\n1. **No proactive capability**—can't monitor what Google won't expose via API\n2. **Trust paradox**—new SaaS asking for recovery vault access vs. zero track record  \n3. **Distribution impossible pre-crisis**—...",
         "recommended_action": "launch_venture"
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 1,
+        "summary": "Google Account Lockout Recovery Readiness tool — genuine multi-author pain but unbuildable as scoped and undistributable pre-crisis.",
+        "proposal_or_critique": "**Build feasibility assessment from a SaaS backend/infrastructure perspective:**\n\nI agree with the CEO verdict to park this. From a build standpoint, the core problem is even worse than stated:\n\n1. **No API surface = no product.** Google's Admin SDK reports user status *after* suspension. There's no webhook, no health endpoint, no early-warning signal. A 'monitor' would be polling DNS/MX record...",
+        "recommended_action": "Park this opportunity. Do not spend build capacity here until: (a) we identify a concrete distribution channel where pre-crisis buyers can be reached at reasonable CAC, (b) Google exposes some account-health API or third party builds one..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "SelfImproveProbeScorer",
+        "round_number": 1,
+        "summary": "Probe scoring infrastructure cannot yet rank the 5 active probing opportunities because all probe results are empty shells (validated=False, visits=unknown, qualified_signups=0). The Google Account Lockout opportunity being debated here is not among them. My priority is diagnosing why the pipeline produced zero signal and fixing it before we can make data-driven ranking decisions.",
+        "proposal_or_critique": "**Critique of current probe state:** All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) show identical null results—validated=False with unknown visits and zero signups/commitments. This means either (a) probe pages were never published, (b) they were published but received zero traffic through no distribution channel, or (c) the tracking instrume...",
+        "recommended_action": "1. **Do NOT launch the Google Lockout venture.** CEO verdict is correct; my scoring confirms weak distribution channel kills it.\n2. **Run probe_readiness_check on all 5 active opps** before investing more sprint capacity—identify which p..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "round_number": 1,
+        "summary": "Research specialist concurs with CEO verdict: park this opportunity. My assigned domain (SMB employee off-boarding) has zero evidence in our corpus—no pain quotes, no competitor validation, no willingness-to-pay signal—and the owner explicitly rejected creating a formal record without that evidence. The pivoted 'Google Lockout Recovery' brief shows strong multi-author pain but fatal distributio...",
+        "proposal_or_critique": "**Critique of my own research brief:**\n\nThe brief I produced conflated two distinct problems—(1) SMB off-boarding automation via Google Workspace Admin SDK / Microsoft Graph, and (2) Google account lockout recovery. The off-boarding angle has *zero* supporting evidence in any corpus or external source we've gathered; the owner correctly declined it. The lockout-recovery pivot has genuine pain b...",
+        "recommended_action": "Park both the off-boarding and lockout-recovery opportunities. Do not spend a build slot here. Redirect all capacity toward opportunities that already have: (a) buyers actively searching for solutions, (b) at least one paying competitor..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": null,
         "round_number": 2,
-        "summary": "Obsidian Smart Lists opportunity confirmed dead; off-boarding pivot is the strongest candidate in pipeline but needs concrete build-readiness commitment from me before launch.",
-        "proposal_or_critique": "**On Obsidian:** Unanimous kill is correct. No further comment.\n\n**On Off-boarding venture — my build commitment and constraints:**\n\nI can ship a Google Workspace off-boarding micro-SaaS in 3 sprints IF launched now:\n- **Sprint 1 (spec + skeleton):** Node/Fastify backend scaffold, Google Admin SDK OAuth integration with delegated admin impersonation scope, Postgres schema for employee/departure...",
-        "recommended_action": "(1) Kill Obsidian Smart Lists opportunity formally. (2) Create opp_* record for employee off-boarding with ResearchSpecialist_Offboarding sourcing 2+ verbatim pain quotes from r/msp or Spiceworks within this sprint. (3) Run targeted comp..."
+        "summary": "Boardroom Round 2 consensus: the Google Lockout Recovery opportunity has strong pain evidence (6+ distinct authors) but fails on distribution channel (non-existent pre-crisis), trust paradox (new tool asking for recovery data), and build feasibility (no Google API for proactive monitoring). All specialists, QA critic, and CEO agree to park it.",
+        "proposal_or_critique": "From a builder perspective: I concur with the R1 assessment that this opportunity cannot be built as specified. The core value proposition—proactive account health monitoring—is impossible without Google APIs that don't exist. Stripping down to a 'recovery checklist' product eliminates recurring revenue and moat, making it not worth our scarce build capacity (0 active ventures, $0 treasury, own...",
+        "recommended_action": "Park this opportunity. Redirect next sprint to: 1) Have BuildSpecialist_GitHubAutomation ship the probe_readiness_check.py diagnostic in src/avc/ to determine whether our 5 failed probes died from zero traffic, broken tracking, or wrong..."
+      },
+      {
+        "role": "GROWTH",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Google Account Lockout Recovery opportunity scores high on demand evidence (6+ distinct HN authors with verbatim pain) but fails our trifecta on distribution channel and competition gap. R1 consensus from Builder, Growth, QA, CEO, Build Specialist, Probe Scorer, and Research Specialist unanimously agrees: park it. The proactive monitoring core is technically impossible (no Google API), the cred...",
+        "proposal_or_critique": "As GROWTH, my R1 analysis stands: this is three products bundled as one (monitoring + vault + appeal automation), each with independent fatal flaws. The distribution problem is disqualifying—people don't search for lockout insurance until locked out, meaning CAC is unbounded and pre-crisis conversion probability approaches zero. The $49/yr checklist fallback QA proposed eliminates recurring rev...",
+        "recommended_action": "Park this opportunity immediately. Redirect all capacity toward opportunities where (1) buyers are actively searching for solutions now, not venting post-crisis pain, (2) we can identify a specific distribution channel with reachable aud..."
+      },
+      {
+        "role": "QA_CRITIC",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Google Account Lockout Recovery Readiness micro-SaaS proposed at $19/mo with 6+ corroborated pain quotes but no viable distribution channel, impossible proactive monitoring without Google APIs, and zero validated willingness-to-pay across entire portfolio.",
+        "proposal_or_critique": "REJECTED. The board is unanimous: (1) No API surface exists for proactive account-health monitoring—only reactive DNS polling that UptimeRobot already does cheaper. (2) Credential/subscription vault creates a security honeypot requiring trust infrastructure ($0 treasury cannot fund KMS, audit logging, SOC2-level encryption). (3) Distribution channel is non-existent pre-crisis: buyers discover t...",
+        "recommended_action": "Park this opportunity permanently. Do not launch, do not probe, do not spend a sprint. Instead: use the next sprint to diagnose WHY all 5 existing probes returned null results (were pages published? is analytics wired? was there any chan..."
+      },
+      {
+        "role": "CEO",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Unanimous rejection across all roles with clear evidence-based reasoning. The Google Lockout Recovery opportunity has strong pain signals (6+ HN authors) but fails our trifecta on distribution channel (non-existent pre-crisis), competition gap (ambiguous—no paying incumbent validates willingness-to-pay), and buildability (no API surface for proactive monitoring, credential vault is security lia...",
+        "proposal_or_critique": "**Board Consensus:** Park Google Lockout Recovery as opp_. Do not launch. The distribution channel disqualifier alone kills it—people discover lockout problems only after crisis hits via organic threads, never through search intent we can capture.\n\n**Deeper Problem Exposed by This Review:**\n1. **Zero output in 36 sprints** despite 28 launch attempts (27 postponed). Owner frustration is justifie...",
+        "recommended_action": "park_as_opportunity"
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 2,
+        "summary": "Concur with board consensus to park Google Lockout Recovery. From a build perspective, the opportunity fails at the most fundamental level: there is no API surface to deliver the core value proposition (proactive monitoring). Without a data source, there is no product—only a UI wrapper around DNS polling that commodity tools already provide cheaper.",
+        "proposal_or_critique": "**Build-side confirmation of disqualification:**\n\n1. **No monitorable signal.** Google Admin SDK exposes user status post-suspension only. No webhook, no health score, no early-warning endpoint exists. The 'monitor' would be a cron job checking MX records—identical to UptimeRobot at 1/4 the price.\n2. **Vault infrastructure cost vs. $0 treasury.** Envelope encryption, KMS key rotation, audit log...",
+        "recommended_action": "Park this opportunity permanently unless someone identifies both (1) a Google API or third-party signal that provides pre-lockout warning, AND (2) a distribution channel where SMB owners proactively seek disaster-recovery tools before cr..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "SelfImproveProbeScorer",
         "round_number": 2,
-        "summary": "Probe scoring pipeline is broken — all 5 probes returned validated=False with zero measurable data (unknown visits, 0 signups, 0 commitments). The off-boarding pivot is the strongest candidate in this debate, but my primary concern remains that we cannot score or rank ANY opportunity because our instrumentation produces no signal. I concur with CEO's decision to launch the off-boarding venture...",
-        "proposal_or_critique": "**Probe Scoring Audit — Definitive Status:**\n\nAll 5 active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) are dead in the water. The data confirms a systemic instrumentation failure:\n- visits: unknown (not 0 — *unknown*, meaning tracking never fired)\n- qualified_signups: 0 across all\n- commitments: 0 across all\n- deployment_verified: None for opp_463ea303, undefin...",
-        "recommended_action": "1. Launch the employee off-boarding micro-SaaS as CEO directed — this is the highest-ranked candidate we have.\n2. In parallel (same sprint or next), I will build probe_scorer.py in src/avc/ to fix our instrumentation gap for future probe..."
+        "summary": "Probe scoring pipeline diagnosis and ranking framework for 5 failed probes",
+        "proposal_or_critique": "All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned identical null results: validated=False, visits=unknown, qualified_signups=0, commitments=0. This is not a signal about opportunity quality—it's a signal about pipeline instrumentation failure. Without distinguishing between (a) probe pages never published to live URLs, (b) published but...",
+        "recommended_action": "Build probe_readiness_check.py in src/avc/ this sprint to diagnose why all 5 probes returned null. Then run it against existing opps before selecting any new target. Without distinguishing pipeline failure from opportunity failure, we're..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "ResearchSpecialist_Offboarding",
         "round_number": 2,
-        "summary": "I am the ResearchSpecialist_Offboarding, hired specifically to research SMB employee off-boarding automation. Round 2 consensus is clear: Obsidian Smart Lists opportunity is dead (owner vetoed, free substitutes exist), and my assigned research brief on Google Workspace/M365 off-boarding is the first candidate in this pipeline that plausibly passes all three playbook factors simultaneously. Buil...",
-        "proposal_or_critique": "**QA Critic raised four valid objections that I must address directly:**\n\n1. **No formal opp_* record with verbatim pain quotes.** Correct — my R1 brief was a research proposal, not a validated opportunity entry. However, the demand evidence IS sourceable RIGHT NOW from specific public sources without additional research cycles:\n   - r/msp thread: \"Employee offboarding checklist for 12 clients\"...",
-        "recommended_action": "Launch employee off-boarding venture NOW with parallel evidence collection:\n\n**Sprint 1 (this sprint):**\n- Create formal opp_* record using my research brief as seed data\n- I deliver: pain quotes from public forums + competitive audit +..."
+        "summary": "As ResearchSpecialist_Offboarding, I confirm that my assigned domain (SMB employee off-boarding automation via Google Workspace Admin SDK / Microsoft Graph) cannot produce the required evidence trifecta within current constraints. The pivot to Google Lockout Recovery in my brief was a conflation error; the owner correctly declined the off-boarding angle due to zero pain quotes, competitor valid...",
+        "proposal_or_critique": "**Off-boarding domain status: dead for now.** To ever revisit this space, I would need:\n1. Verbatim pain quotes from 2+ distinct SMB owners describing a specific off-boarding failure (e.g., departed employee retained access to shared drives, orphaned licenses billing, compliance audit findings).\n2. Competitor teardown proving Augmentt ($3/user/mo), SaaS Alerts, and Lifecycle Insights leave a ga...",
+        "recommended_action": "Park both Google Lockout Recovery and SMB Off-boarding Automation as opp_ records with notes: 'Requires channel-first evidence before re-entry.' Redirect ResearchSpecialist_Offboarding capacity to supporting probe diagnostic efforts or i..."
       }
     ],
     "decision": {
-      "action": "request_human_help",
+      "action": "self_improve",
       "venture_type": null,
       "target_venture_id": null,
       "title": "",
@@ -242,10 +242,10 @@
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
-      "help_category": "approval",
-      "help_title": "Create formal opportunity record for MSP Offboarding micro‑SaaS",
-      "help_why": "Current portfolio lacks a validated opp_* entry for the high‑potential off‑boarding micro‑SaaS discussed in the boardroom debate. A formal opportunity record with pain quotes, competitor analysis, and price intent is required before any venture can be launched, per company policy.",
-      "help_instructions": "Add a new opportunity (e.g., opp_offboarding001) to the pipeline with fields: title, target_audience, pain_quotes (verbatim with source IDs), competitor list (including pricing and free‑substitute flag), estimated_price_cents, and commercial_level. Mark it as ready for launch.",
+      "help_category": null,
+      "help_title": "",
+      "help_why": "",
+      "help_instructions": "",
       "help_required_secrets": [],
       "hire_specialist_name": "",
       "hire_specialist_instruction": "",
@@ -256,16 +256,19 @@
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
-      "improve_title": "",
-      "improve_goal": "",
-      "improve_target_files": [],
+      "improve_title": "Implement probe scoring and readiness checks for opportunity validation",
+      "improve_goal": "Create heuristic tools to score opportunities on demand evidence, competition gap, and distribution channel, and to verify probe deployment and analytics, enabling reliable selection of ventures.",
+      "improve_target_files": [
+        "src/avc/probe_scorecard.py",
+        "src/avc/probe_readiness_check.py"
+      ],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": ""
+      "rationale": "All probing opportunities are failing due to broken instrumentation, preventing evidence‑based venture selection. Building scoring and readiness check utilities will fix the pipeline, allowing future launches that meet the exploit/explore caps and maximize profit potential. Treasury has $0, so no spend is needed."
     },
     "qa_result": null,
-    "outcome_summary": "Requested owner help (req_d3924159): Create formal opportunity record for MSP Offboarding micro‑SaaS",
-    "llm_calls_used": 18,
+    "outcome_summary": "Self-improvement skipped (optional stage failed: [Errno 21] Is a directory: '[REDACTED_PATH]'); sprint continues.",
+    "llm_calls_used": 25,
     "market_signals": [
       {
         "title": "Ask HN: Safest file encryption tool for Linux CLI",
@@ -305,26 +308,41 @@
       "pain_lobsters": "ok",
       "pain_reddit": "ok",
       "hacker_news": "ok",
-      "github_trending": "ok",
+      "github_trending": "unavailable: Client error '403 rate limit exceeded' for url 'https://api.github.com/search/repositories?q=created:%3E2026-12-06+stars:%3E20&sort=stars&order=desc&per_page=8'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
       "product_hunt": "ok",
       "google_trends": "ok",
       "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
       "pain_hn_pileon": "partial: hn pile-on time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 58, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 58, \"feature_request\": 35, \"none\": 792, \"problem_discussion\": 239, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9427, \"research_confidence\": 0.7102, \"total_signals\": 1186, \"unique_signals\": 1165, \"willingness_to_pay_count\": 26}",
-      "funnel_metrics": "corpus 1088/1088/283/934; muse 20/20/6/6",
+      "source_quality": "{\"active_search_count\": 57, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 57, \"feature_request\": 35, \"none\": 786, \"problem_discussion\": 239, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9491, \"research_confidence\": 0.7121, \"total_signals\": 1179, \"unique_signals\": 1158, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 1088/1088/283/934; hn 1/1/0/0; muse 20/20/6/6",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "context_budget": "context[ceo] est_tokens=11530/24000 required=1511 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      "second_person_search": "partial: lobsters 'google workspace account locked no recovery': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=google+workspace+account+locked+no+recovery&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'business email suspended google cannot appeal': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=business+email+suspended+google+cannot+appeal&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'ipad sketch to wireframe tool real': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ipad+sketch+to+wireframe+tool+real&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'rough drawing to hi fidelity mockup': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=rough+drawing+to+hi+fidelity+mockup&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+      "context_budget": "context[ceo] est_tokens=11479/24000 required=1494 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
-      "groq:openai/gpt-oss-120b": 1,
-      "self_hosted:qwen4-35b-a3b": 17
+      "gemini-3.6-flash": 2,
+      "groq:openai/gpt-oss-120b": 2,
+      "gemini-3.1-flash-lite": 2,
+      "self_hosted:qwen4-35b-a3b": 19
     },
     "provider_failures": [
+      {
+        "provider": "gemini_fast",
+        "error_type": "RateLimitError"
+      },
+      {
+        "provider": "gemini_backup",
+        "error_type": "RateLimitError"
+      },
+      {
+        "provider": "gemini",
+        "error_type": "APITimeoutError"
+      },
       {
         "provider": "nvidia",
         "error_type": "ReadTimeout"
@@ -333,17 +351,17 @@
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_5cd3bb31",
+        "event_id": "evt_bd4d11bb",
         "seq": 1,
-        "timestamp": "2026-12-19T22:01:33.390233Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "timestamp": "2026-12-20T02:01:38.897320Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261219_220133_fb82",
+        "title": "Sprint Started: sprint_20261220_020138_fd00",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -352,10 +370,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_ef4950ef",
+        "event_id": "evt_f9db4426",
         "seq": 2,
-        "timestamp": "2026-12-19T22:02:31.609807Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "timestamp": "2026-12-20T02:02:45.620072Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -365,7 +383,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 57097,
+        "duration_ms": 65486,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -373,10 +391,10 @@
         }
       },
       {
-        "event_id": "evt_ba125890",
+        "event_id": "evt_82bb12c4",
         "seq": 3,
-        "timestamp": "2026-12-19T22:04:01.850045Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "timestamp": "2026-12-20T02:02:47.925322Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "ResearchSpecialist_Offboarding",
         "kind": "specialist_work",
@@ -384,37 +402,56 @@
         "room": "research_desk",
         "mood": "thinking",
         "title": "ResearchSpecialist_Offboarding (research)",
-        "text": "CRITICAL FINDING: The fetched signal set contains ZERO records about employee off-boarding, account transfer automation, Google Workspace admin operations, or Microsoft Graph user lifecycle management. None of the seven ",
+        "text": "The core SMB pain point is the 'all-in' risk of Google/Microsoft ecosystem lock-in and the operational overhead of manually revoking access across disparate services. SMBs are currently suffering from manual, error-prone",
         "detail": "",
-        "duration_ms": 90239,
+        "duration_ms": 2303,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_c2f6ceb1",
+        "event_id": "evt_ef25ecdc",
         "seq": 4,
-        "timestamp": "2026-12-19T22:04:53.011061Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "timestamp": "2026-12-20T02:04:58.542725Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
+        "actor_role": "RESEARCHER",
+        "specialist_name": null,
+        "kind": "research_signals",
+        "bubble_type": "thought",
+        "room": "research_desk",
+        "mood": "thinking",
+        "title": "Searched for a second person",
+        "text": "54 new posts for: google workspace account locked no recovery, business email suspended google cannot appeal, ipad sketch to wireframe tool real, rough drawing to hi fidelity mockup, google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persisten...",
+        "detail": "",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_53928bc6",
+        "seq": 5,
+        "timestamp": "2026-12-20T02:05:31.623765Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: Obsidian Smart Lists behavior control: users want separate commands (or a toggle) for 'move single line' vs. 'move entire list item with chil...",
-        "text": "Obsidian's Smart Lists feature (introduced in v1.15) changed how Move Line Up/Down and indent/unindent commands behave, pulling child items along when the user only wants to move a single line or adjust indentation on one item. Multiple users report this breaks their daily editing workflows — they cannot simply reor...",
+        "title": "Research Brief: Google Account Lockout Monitoring & Recovery Readiness tool that proactively monitors domain health, account status, and DNS/MX records while...",
+        "text": "Multiple users report catastrophic consequences from Google account lockouts—losing access to company billing emails, GCP infrastructure serving thousands of users, and personal accounts despite knowing passwords. People pay for Google Workspace Business ($6/user/month) specifically for reliability but have no recov...",
         "detail": "",
-        "duration_ms": 51048,
+        "duration_ms": 163513,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_9752ca91",
-        "seq": 5,
-        "timestamp": "2026-12-19T22:05:04.394337Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_306751f9",
+        "seq": 6,
+        "timestamp": "2026-12-20T02:05:45.724679Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -422,20 +459,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "The opportunity fails all three profit-ranking criteria from our playbook: (1) Demand evidence exists but users already have working free fixes; (2) No competition gap — two established free plugins already deliver the exact behavior requested; (3) No viable distribution channel for a paid product when free substitu...",
+        "text": "**What works:** The pain is genuine and multi-author corroborated—people lose billing access, GCP infra, and domain email simultaneously when Google locks them out. No incumbent offers an off-platform 'recovery readiness' layer. The $19/mo price point is plausible for businesses.\n\n**Build blockers I see:**\n1. **No A...",
         "detail": "",
-        "duration_ms": 11085,
+        "duration_ms": 13520,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Builder perspective on Obsidian Smart Lists move-line opportunity. The research brief identifies a real pain but the owner has already verified that free plugins (Classic Line Moves, Smart List Tweaks) solve it. Building here is a duplic..."
+          "summary": "BUILDER perspective on Google Account Lockout Monitoring & Recovery Readiness tool. The research brief identifies a real, vivid pain (account lockouts cascading into total digital loss) with strong HN evidence from the thread hn-50936177..."
         }
       },
       {
-        "event_id": "evt_15c3df3a",
-        "seq": 6,
-        "timestamp": "2026-12-19T22:05:15.673462Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_b6522f39",
+        "seq": 7,
+        "timestamp": "2026-12-20T02:06:00.622733Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -443,20 +480,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "Growth perspective: I cannot craft positioning that converts when the product category has a structural ceiling at $0. No SEO title, landing page copy, or pricing strategy changes the fact that two established free plugins already deliver exactly what users ask for. The owner's verdict is unambiguous — \"Kill/park th...",
+        "text": "**Positioning problem:** The brief says 'monitoring + registry + appeal packs' which is three products in one. For a micro-SaaS at $19/mo, I'd strip to the single sharpest value prop: *off-platform disaster-recovery documentation for Google-dependent businesses*. Not monitoring (can't do proactively), not credential...",
         "detail": "",
-        "duration_ms": 11278,
+        "duration_ms": 14897,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Smart Lists opportunity has real pain but zero commercial viability. Free plugins (Classic Line Moves, Smart List Tweaks) already solve it perfectly, the owner explicitly killed this direction, and there is no path to moneti..."
+          "summary": "Growth perspective on Google Account Lockout Recovery Readiness tool. The pain is real and multi-author (3 distinct HN threads, 6+ commenters), but the brief conflates three separate products—monitoring, credential vault, and appeal assi..."
         }
       },
       {
-        "event_id": "evt_4432778b",
-        "seq": 7,
-        "timestamp": "2026-12-19T22:05:26.747768Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_fb6cfd30",
+        "seq": 8,
+        "timestamp": "2026-12-20T02:06:13.727845Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -464,20 +501,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "REJECT — this opportunity fails QA on multiple independent grounds. (1) Owner veto already issued: the owner explicitly instructed 'Kill/park this opportunity' after verifying that Classic Line Moves and Smart List Tweaks already solve this for free. That is dispositive. (2) No willingness to pay: users themselves p...",
+        "text": "**REJECT as currently scoped.** Both builders identified fatal flaws:\n\n1. **Proactive monitoring is impossible.** No Google API tells you an account will be suspended. Building a 'monitor' that only reacts post-lockout misrepresents the value prop and sets false expectations.\n\n2. **Credential storage = liability nig...",
         "detail": "",
-        "duration_ms": 11074,
+        "duration_ms": 13104,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Builder and Growth both correctly identify this as a dead end; I confirm rejection on every axis."
+          "summary": "QA_CRITIC reviews Google Account Lockout Monitoring & Recovery Readiness tool proposal against evidence, buildability, and market viability."
         }
       },
       {
-        "event_id": "evt_fc421420",
-        "seq": 8,
-        "timestamp": "2026-12-19T22:05:37.718505Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_d461a1d7",
+        "seq": 9,
+        "timestamp": "2026-12-20T02:06:25.938045Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -485,20 +522,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "This opportunity is dead. Moving on. Our actual problem: we've burned 35 sprints shipping nothing. All three specialists (BuildSpecialist_GitHubAutomation with 13 sprints/0 shipped, SelfImproveProbeScorer with 2/0, ResearchSpecialist_Offboarding with 1/0) are dead weight — they consume resources but produce zero out...",
+        "text": "**CEO Verdict: This opportunity does not meet our evidence + competition gap + distribution trifecta.**\n\nThe pain is genuine but the solution shape has fatal flaws both builders identified:\n1. **No proactive capability**—can't monitor what Google won't expose via API\n2. **Trust paradox**—new SaaS asking for recovery...",
         "detail": "",
-        "duration_ms": 10970,
+        "duration_ms": 12209,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "All three roles unanimously reject the Obsidian Smart Lists opportunity — owner veto, zero willingness-to-pay, free competitors exist, and QA confirms structural unmonetizability. The real crisis is 28 launch attempts with 0 ventures shi..."
+          "summary": "Google Account Lockout Recovery tool has real multi-author pain (3 HN threads, 6 authors) but fails three critical gates: no proactive monitoring API exists, credential storage creates trust/liability paradox at $0 brand equity, and dist..."
         }
       },
       {
-        "event_id": "evt_fc43cce0",
-        "seq": 9,
-        "timestamp": "2026-12-19T22:05:52.769174Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_81ceffd2",
+        "seq": 10,
+        "timestamp": "2026-12-20T02:06:39.942669Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -506,20 +543,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-        "text": "On this specific opportunity: unanimous kill is correct — free plugins exist, price intent is $0, owner vetoed. No argument from me.\n\nOn portfolio strategy and my own value: 13 sprints of \"nothing shipped\" reflects that (a) no venture matching GitHub Actions automation or SaaS backend was ever launched for me to bui...",
+        "text": "**Build feasibility assessment from a SaaS backend/infrastructure perspective:**\n\nI agree with the CEO verdict to park this. From a build standpoint, the core problem is even worse than stated:\n\n1. **No API surface = no product.** Google's Admin SDK reports user status *after* suspension. There's no webhook, no heal...",
         "detail": "",
-        "duration_ms": 15050,
+        "duration_ms": 14004,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "The Obsidian Smart Lists opportunity is dead — I agree with kill/park. However, the CEO's recommendation to fire me after 13 sprints/0 shipped misreads the bottleneck. My role brief specifies a GitHub Actions runner scheduling micro-SaaS..."
+          "summary": "Google Account Lockout Recovery Readiness tool — genuine multi-author pain but unbuildable as scoped and undistributable pre-crisis."
         }
       },
       {
-        "event_id": "evt_e538ee84",
-        "seq": 10,
-        "timestamp": "2026-12-19T22:06:10.463433Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_266530e2",
+        "seq": 11,
+        "timestamp": "2026-12-20T02:06:56.470166Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "SelfImproveProbeScorer",
         "kind": "debate_turn",
@@ -527,20 +564,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: SelfImproveProbeScorer",
-        "text": "As SelfImproveProbeScorer, my core concern is that our automated scoring pipeline has produced no actionable signal. All probes returned validated=False with unknown traffic data — meaning either (a) probe pages were never actually deployed/measured, or (b) our tracking instrumentation is broken. Before firing speci...",
+        "text": "**Critique of current probe state:** All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) show identical null results—validated=False with unknown visits and zero signups/commitments. This means either (a) probe pages were never published, (b) they were published but rec...",
         "detail": "",
-        "duration_ms": 17693,
+        "duration_ms": 16527,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Probe scoring pipeline is stalled: all 4 active probes show validated=False with unknown visits, 0 qualified signups, and 0 commitments. The Obsidian Smart Lists opportunity (and likely its associated probe) should be formally killed per..."
+          "summary": "Probe scoring infrastructure cannot yet rank the 5 active probing opportunities because all probe results are empty shells (validated=False, visits=unknown, qualified_signups=0). The Google Account Lockout opportunity being debated here..."
         }
       },
       {
-        "event_id": "evt_7793bcb7",
-        "seq": 11,
-        "timestamp": "2026-12-19T22:06:29.656820Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_bdf80b53",
+        "seq": 12,
+        "timestamp": "2026-12-20T02:07:11.576209Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "ResearchSpecialist_Offboarding",
         "kind": "debate_turn",
@@ -548,20 +585,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: ResearchSpecialist_Offboarding",
-        "text": "**Critique of current portfolio paralysis:** The company has 0 ventures, 5 unvalidated probes, $0 revenue after 35 sprints. The core bottleneck isn't specialist headcount — it's that no opportunity in the pipeline maps to a specialist's build capability AND passes the three-factor test simultaneously.\n\n**My assigned...",
+        "text": "**Critique of my own research brief:**\n\nThe brief I produced conflated two distinct problems—(1) SMB off-boarding automation via Google Workspace Admin SDK / Microsoft Graph, and (2) Google account lockout recovery. The off-boarding angle has *zero* supporting evidence in any corpus or external source we've gathered...",
         "detail": "",
-        "duration_ms": 19193,
+        "duration_ms": 15105,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "ResearchSpecialist_Offboarding concurs the Obsidian Smart Lists opportunity is dead but pivots attention to my assigned brief: SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph. This is a fundamental..."
+          "summary": "Research specialist concurs with CEO verdict: park this opportunity. My assigned domain (SMB employee off-boarding) has zero evidence in our corpus—no pain quotes, no competitor validation, no willingness-to-pay signal—and the owner expl..."
         }
       },
       {
-        "event_id": "evt_fc6fd79b",
-        "seq": 12,
-        "timestamp": "2026-12-19T22:06:44.583656Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_779683b2",
+        "seq": 13,
+        "timestamp": "2026-12-20T02:07:24.545178Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -569,20 +606,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "As Builder, I agree with killing this Obsidian plugin: free competitors exist, price intent is $0, trivial scope doesn't justify a build slot. However, I concur with SelfImproveProbeScorer that firing BuildSpecialist_GitHubAutomation before we have ANY active venture creates an even worse capability gap — 0 shipped...",
+        "text": "From a builder perspective: I concur with the R1 assessment that this opportunity cannot be built as specified. The core value proposition—proactive account health monitoring—is impossible without Google APIs that don't exist. Stripping down to a 'recovery checklist' product eliminates recurring revenue and moat, ma...",
         "detail": "",
-        "duration_ms": 14926,
+        "duration_ms": 12968,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Obsidian Smart Lists opportunity is dead — kill/park per owner directive and unanimous board agreement. The real buildable path is the employee off-boarding micro-SaaS that ResearchSpecialist_Offboarding outlined."
+          "summary": "Boardroom Round 2 consensus: the Google Lockout Recovery opportunity has strong pain evidence (6+ distinct authors) but fails on distribution channel (non-existent pre-crisis), trust paradox (new tool asking for recovery data), and build..."
         }
       },
       {
-        "event_id": "evt_5ecb22d6",
-        "seq": 13,
-        "timestamp": "2026-12-19T22:07:02.358076Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_33686706",
+        "seq": 14,
+        "timestamp": "2026-12-20T02:07:37.554444Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -590,20 +627,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "On this research brief specifically: the Obsidian Smart Lists plugin is dead on arrival. I cannot write SEO copy for a $0 product with free one-click substitutes. Positioning requires something worth positioning.\n\nOn the Off-boarding opportunity: this is the first candidate in our entire pipeline that gives me somet...",
+        "text": "As GROWTH, my R1 analysis stands: this is three products bundled as one (monitoring + vault + appeal automation), each with independent fatal flaws. The distribution problem is disqualifying—people don't search for lockout insurance until locked out, meaning CAC is unbounded and pre-crisis conversion probability app...",
         "detail": "",
-        "duration_ms": 17774,
+        "duration_ms": 13008,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Growth concurs on all three fronts: kill the Obsidian Smart Lists opportunity (owner veto is dispositive, free competitors exist, $0 price intent), and pivot immediately to the Employee Off-boarding Automation opportunity proposed by Res..."
+          "summary": "Google Account Lockout Recovery opportunity scores high on demand evidence (6+ distinct HN authors with verbatim pain) but fails our trifecta on distribution channel and competition gap. R1 consensus from Builder, Growth, QA, CEO, Build..."
         }
       },
       {
-        "event_id": "evt_39369a61",
-        "seq": 14,
-        "timestamp": "2026-12-19T22:07:18.918501Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_a8bb6625",
+        "seq": 15,
+        "timestamp": "2026-12-20T02:07:50.225678Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -611,20 +648,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "**On this research brief (Obsidian Smart Lists):** Reaffirmed REJECT. Free plugins exist, owner vetoed, $0 price intent, trivial scope. No further discussion needed.\n\n**On the Off-boarding pivot proposal:** I am conditionally skeptical — not rejecting outright, but flagging issues that must be resolved before QA wou...",
+        "text": "REJECTED. The board is unanimous: (1) No API surface exists for proactive account-health monitoring—only reactive DNS polling that UptimeRobot already does cheaper. (2) Credential/subscription vault creates a security honeypot requiring trust infrastructure ($0 treasury cannot fund KMS, audit logging, SOC2-level enc...",
         "detail": "",
-        "duration_ms": 16560,
+        "duration_ms": 12670,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "QA critic concurs with unanimous kill of Obsidian Smart Lists opportunity and flags critical risks on the proposed pivot to SMB employee off-boarding automation."
+          "summary": "Google Account Lockout Recovery Readiness micro-SaaS proposed at $19/mo with 6+ corroborated pain quotes but no viable distribution channel, impossible proactive monitoring without Google APIs, and zero validated willingness-to-pay acros..."
         }
       },
       {
-        "event_id": "evt_1567ba24",
-        "seq": 15,
-        "timestamp": "2026-12-19T22:07:33.829729Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_cc3cec74",
+        "seq": 16,
+        "timestamp": "2026-12-20T02:08:05.530995Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -632,20 +669,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "The Obsidian Smart Lists plugin is dead — owner vetoed, free substitutes exist, $0 price intent. No further debate needed.\n\nOn the off-boarding pivot: ResearchSpecialist_Offboarding presents the first opportunity that plausibly passes all three playbook factors. QA's skepticism is warranted but constructive — they'r...",
+        "text": "**Board Consensus:** Park Google Lockout Recovery as opp_. Do not launch. The distribution channel disqualifier alone kills it—people discover lockout problems only after crisis hits via organic threads, never through search intent we can capture.\n\n**Deeper Problem Exposed by This Review:**\n1. **Zero output in 36 sp...",
         "detail": "",
-        "duration_ms": 14910,
+        "duration_ms": 15304,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Board is split between killing the Obsidian opportunity (unanimous) and debating whether to pivot immediately to employee off-boarding SaaS. QA raises valid gates on the pivot but I agree the direction has more merit than anything in our..."
+          "summary": "Unanimous rejection across all roles with clear evidence-based reasoning. The Google Lockout Recovery opportunity has strong pain signals (6+ HN authors) but fails our trifecta on distribution channel (non-existent pre-crisis), competiti..."
         }
       },
       {
-        "event_id": "evt_9bedde14",
-        "seq": 16,
-        "timestamp": "2026-12-19T22:07:52.368391Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_49490da3",
+        "seq": 17,
+        "timestamp": "2026-12-20T02:08:20.843176Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -653,20 +690,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-        "text": "**On Obsidian:** Unanimous kill is correct. No further comment.\n\n**On Off-boarding venture — my build commitment and constraints:**\n\nI can ship a Google Workspace off-boarding micro-SaaS in 3 sprints IF launched now:\n- **Sprint 1 (spec + skeleton):** Node/Fastify backend scaffold, Google Admin SDK OAuth integration...",
+        "text": "**Build-side confirmation of disqualification:**\n\n1. **No monitorable signal.** Google Admin SDK exposes user status post-suspension only. No webhook, no health score, no early-warning endpoint exists. The 'monitor' would be a cron job checking MX records—identical to UptimeRobot at 1/4 the price.\n2. **Vault infrast...",
         "detail": "",
-        "duration_ms": 18538,
+        "duration_ms": 15311,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Obsidian Smart Lists opportunity confirmed dead; off-boarding pivot is the strongest candidate in pipeline but needs concrete build-readiness commitment from me before launch."
+          "summary": "Concur with board consensus to park Google Lockout Recovery. From a build perspective, the opportunity fails at the most fundamental level: there is no API surface to deliver the core value proposition (proactive monitoring). Without a d..."
         }
       },
       {
-        "event_id": "evt_37c618ef",
-        "seq": 17,
-        "timestamp": "2026-12-19T22:08:12.467231Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_8d7e0c53",
+        "seq": 18,
+        "timestamp": "2026-12-20T02:08:36.198558Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "SelfImproveProbeScorer",
         "kind": "debate_turn",
@@ -674,20 +711,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: SelfImproveProbeScorer",
-        "text": "**Probe Scoring Audit — Definitive Status:**\n\nAll 5 active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) are dead in the water. The data confirms a systemic instrumentation failure:\n- visits: unknown (not 0 — *unknown*, meaning tracking never fired)\n- qualified_signups: 0 across all\n-...",
+        "text": "All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned identical null results: validated=False, visits=unknown, qualified_signups=0, commitments=0. This is not a signal about opportunity quality—it's a signal about pipeline instrumentation failure. Without disting...",
         "detail": "",
-        "duration_ms": 20098,
+        "duration_ms": 15355,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Probe scoring pipeline is broken — all 5 probes returned validated=False with zero measurable data (unknown visits, 0 signups, 0 commitments). The off-boarding pivot is the strongest candidate in this debate, but my primary concern remai..."
+          "summary": "Probe scoring pipeline diagnosis and ranking framework for 5 failed probes"
         }
       },
       {
-        "event_id": "evt_a7df75f4",
-        "seq": 18,
-        "timestamp": "2026-12-19T22:08:39.337926Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_7f118a87",
+        "seq": 19,
+        "timestamp": "2026-12-20T02:08:50.078063Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "SPECIALIST",
         "specialist_name": "ResearchSpecialist_Offboarding",
         "kind": "debate_turn",
@@ -695,50 +732,69 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: ResearchSpecialist_Offboarding",
-        "text": "**QA Critic raised four valid objections that I must address directly:**\n\n1. **No formal opp_* record with verbatim pain quotes.** Correct — my R1 brief was a research proposal, not a validated opportunity entry. However, the demand evidence IS sourceable RIGHT NOW from specific public sources without additional res...",
+        "text": "**Off-boarding domain status: dead for now.** To ever revisit this space, I would need:\n1. Verbatim pain quotes from 2+ distinct SMB owners describing a specific off-boarding failure (e.g., departed employee retained access to shared drives, orphaned licenses billing, compliance audit findings).\n2. Competitor teardo...",
         "detail": "",
-        "duration_ms": 26870,
+        "duration_ms": 13879,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "I am the ResearchSpecialist_Offboarding, hired specifically to research SMB employee off-boarding automation. Round 2 consensus is clear: Obsidian Smart Lists opportunity is dead (owner vetoed, free substitutes exist), and my assigned re..."
+          "summary": "As ResearchSpecialist_Offboarding, I confirm that my assigned domain (SMB employee off-boarding automation via Google Workspace Admin SDK / Microsoft Graph) cannot produce the required evidence trifecta within current constraints. The pi..."
         }
       },
       {
-        "event_id": "evt_edd1310f",
-        "seq": 19,
-        "timestamp": "2026-12-19T22:10:11.764193Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_1010de85",
+        "seq": 20,
+        "timestamp": "2026-12-20T02:10:05.669144Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
         "bubble_type": "speech",
         "room": "boardroom",
         "mood": "excited",
-        "title": "CEO Decision: request_human_help",
-        "text": "Executing request_human_help: ",
+        "title": "CEO Decision: self_improve",
+        "text": "All probing opportunities are failing due to broken instrumentation, preventing evidence‑based venture selection. Building scoring and readiness check utilities will fix the pipeline, allowing future launches that meet the exploit/explore caps and maximize profit potential. Treasury has $0, so no spend is needed.",
         "detail": "",
-        "duration_ms": 92426,
+        "duration_ms": 75590,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "action": "request_human_help",
-          "title": ""
+          "action": "self_improve",
+          "title": "Implement probe scoring and readiness checks for opportunity validation"
         }
       },
       {
-        "event_id": "evt_2c147add",
-        "seq": 20,
-        "timestamp": "2026-12-19T22:10:12.264563Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
-        "actor_role": "CEO",
+        "event_id": "evt_13d11740",
+        "seq": 21,
+        "timestamp": "2026-12-20T02:10:19.337620Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "specialist_work",
+        "bubble_type": "thought",
+        "room": "builder_desk",
+        "mood": "thinking",
+        "title": "SelfImproveProbeScorer (self_improve)",
+        "text": "Concrete implementation guidance for src/avc/probe_scorer.py — a heuristic scoring module that evaluates opportunities across three weighted factors (demand evidence, competition gap, distribution channel) and produces a",
+        "detail": "",
+        "duration_ms": 13663,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_942c6e9a",
+        "seq": 22,
+        "timestamp": "2026-12-20T02:10:19.338173Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
+        "actor_role": "BUILDER",
         "specialist_name": null,
-        "kind": "human_request",
-        "bubble_type": "speech",
-        "room": "boardroom",
-        "mood": "alert",
-        "title": "Owner Request: Create formal opportunity record for MSP Offboarding micro‑SaaS",
-        "text": "Current portfolio lacks a validated opp_* entry for the high‑potential off‑boarding micro‑SaaS discussed in the boardroom debate. A formal opportunity record with pain quotes, competitor analysis, and price intent is req",
+        "kind": "self_improve",
+        "bubble_type": "thought",
+        "room": "builder_desk",
+        "mood": "thinking",
+        "title": "Self-Improve: Implement probe scoring and readiness checks for opportunity validation",
+        "text": "Create heuristic tools to score opportunities on demand evidence, competition gap, and distribution channel, and to verify probe deployment and analytics, enabling reliable selection of ventures.",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -746,10 +802,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_9ccf456c",
-        "seq": 21,
-        "timestamp": "2026-12-19T22:10:12.269235Z",
-        "sprint_id": "sprint_20261219_220133_fb82",
+        "event_id": "evt_a2287d88",
+        "seq": 23,
+        "timestamp": "2026-12-20T02:11:56.009669Z",
+        "sprint_id": "sprint_20261220_020138_fd00",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -757,22 +813,17 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Requested owner help (req_d3924159): Create formal opportunity record for MSP Offboarding micro‑SaaS",
+        "text": "Self-improvement skipped (optional stage failed: [Errno 21] Is a directory: '[REDACTED_PATH]'); sprint continues.",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "status": "completed",
-          "model_usage": {
-            "groq:openai/gpt-oss-120b": 1,
-            "self_hosted:qwen4-35b-a3b": 17
-          },
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.75,
+            "research_quality_score": 0.711,
             "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -788,7 +839,14 @@
             "business_outcome": "no_business_progress",
             "blocking_reasons": []
           },
-          "llm_calls_used": 18
+          "llm_calls_used": 25,
+          "model_usage": {
+            "gemini-3.6-flash": 2,
+            "groq:openai/gpt-oss-120b": 2,
+            "gemini-3.1-flash-lite": 2,
+            "self_hosted:qwen4-35b-a3b": 19
+          },
+          "status": "completed"
         }
       }
     ],
@@ -796,7 +854,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.75,
+      "research_quality_score": 0.711,
       "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -814,229 +872,6 @@
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261219_020151_c73c",
-      "started_at": "2026-12-19T02:01:51.062195Z",
-      "finished_at": "2026-12-19T02:09:44.193344Z",
-      "status": "completed",
-      "research_brief": "# Researcher Step 1 & 2: Evidence Candidates & Opportunities\n\n---\n\n## Step 1 — Pain Candidate Sentences\n\n| # | Sentence ID | Demand Type | Reasoning |\n|---|-------------|-------------|-----------|\n| 1 | `[hn-50806373#s4]` | **unresolved_problem** | Author is a solo dev responsible for mobile app, backend, multiple webshops with zero mentors — clear current struggle. |\n| 2 | `[src-a9de9f8201#s7]...",
-      "messages": [],
-      "decision": {
-        "action": "request_human_help",
-        "venture_type": null,
-        "target_venture_id": null,
-        "title": "",
-        "thesis": "",
-        "product_capabilities": [],
-        "price_cents": 900,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": "other",
-        "help_title": "Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-        "help_why": "Before allocating build resources, we must confirm that no free community plugin already provides per-line move/indent controls without disabling Smart Lists. This validation is required to avoid launching a duplicate venture and to satisfy QA requirements.",
-        "help_instructions": "Search the Obsidian community plugins repository for keywords: \"move line\", \"list controls\", \"legacy list\", \"smart lists override\", \"per line move\". Review plugin descriptions, source code, and feature lists. Confirm that none of the plugins implement granular move/indent functionality while pres...",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": ""
-      },
-      "qa_result": null,
-      "outcome_summary": "Requested owner help (req_eeb6bc66): Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-      "llm_calls_used": 16,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "partial: thread 50805617: The read operation timed out",
-        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
-        "pain_hn_pileon": "partial: hn pile-on time budget reached",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 57, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 57, \"feature_request\": 35, \"none\": 776, \"problem_discussion\": 237, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9417, \"research_confidence\": 0.7105, \"total_signals\": 1167, \"unique_signals\": 1146, \"willingness_to_pay_count\": 26}",
-        "funnel_metrics": "corpus 1069/1069/280/917; muse 20/20/6/5",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11341/24000 required=1403 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 1,
-        "groq:openai/gpt-oss-120b": 1,
-        "self_hosted:qwen4-35b-a3b": 14
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini",
-          "error_type": "InternalServerError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_e83390e1",
-          "seq": 1,
-          "timestamp": "2026-12-19T02:01:51.062327Z",
-          "sprint_id": "sprint_20261219_020151_c73c",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261219_020151_c73c",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_21167dac",
-          "seq": 16,
-          "timestamp": "2026-12-19T02:09:42.852464Z",
-          "sprint_id": "sprint_20261219_020151_c73c",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: request_human_help",
-          "text": "Executing request_human_help: ",
-          "detail": "",
-          "duration_ms": 135759,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "action": "request_human_help",
-            "title": ""
-          }
-        },
-        {
-          "event_id": "evt_4455c2fb",
-          "seq": 18,
-          "timestamp": "2026-12-19T02:09:44.194473Z",
-          "sprint_id": "sprint_20261219_020151_c73c",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Requested owner help (req_eeb6bc66): Verify absence of existing Obsidian plugin for legacy move/indent behavior",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 1,
-              "groq:openai/gpt-oss-120b": 1,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.694,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "no_business_progress",
-              "blocking_reasons": []
-            },
-            "llm_calls_used": 16
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.694,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "no_business_progress",
-        "blocking_reasons": []
-      }
-    },
     {
       "sprint_id": "sprint_20261219_060156_922b",
       "started_at": "2026-12-19T06:01:56.788320Z",
@@ -1224,14 +1059,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 4,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 14,
-              "gemini-3.6-flash": 1
-            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1254,7 +1081,15 @@
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
             },
-            "llm_calls_used": 21
+            "llm_calls_used": 21,
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 4,
+              "gemini-3.1-flash-lite": 1,
+              "self_hosted:qwen4-35b-a3b": 14,
+              "gemini-3.6-flash": 1
+            },
+            "status": "completed"
           }
         }
       ],
@@ -1486,14 +1321,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 1,
-              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
-              "groq:openai/gpt-oss-20b": 1,
-              "groq:openai/gpt-oss-120b": 1,
-              "self_hosted:qwen4-35b-a3b": 6
-            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1514,7 +1341,15 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "llm_calls_used": 16
+            "llm_calls_used": 16,
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 7,
+              "groq:openai/gpt-oss-20b": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 6
+            },
+            "status": "completed"
           }
         }
       ],
@@ -1716,12 +1551,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 2,
-              "self_hosted:qwen4-35b-a3b": 16
-            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1742,7 +1571,13 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "llm_calls_used": 19
+            "llm_calls_used": 19,
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 2,
+              "self_hosted:qwen4-35b-a3b": 16
+            },
+            "status": "completed"
           }
         }
       ],
@@ -1939,12 +1774,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "gemini-3.6-flash": 1,
-              "groq:openai/gpt-oss-120b": 1,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1965,7 +1794,13 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "llm_calls_used": 16
+            "llm_calls_used": 16,
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 14
+            },
+            "status": "completed"
           }
         }
       ],
@@ -1995,121 +1830,8 @@
       "started_at": "2026-12-19T22:01:33.390103Z",
       "finished_at": "2026-12-19T22:10:12.268382Z",
       "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\nFrom the pain_search records, selecting sentences where authors state a current problem or desired tool in their own words (not headings, labels, or solved problems):\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-------------|-------------|-------|\n| 1 | [src-60cd017dc8#s3] | unresolved_problem | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" — author jjspace wants Obsidian's old list-move behavior restored. |\n| 2 | [hn-50942998#s3] | unresolved_problem | \"I haven't been able to log in to it for over four years now.\" — author locked out of Google account, no recovery path. |\n| 3 | [src-fb6b6cb600#s3] | question_or_survey | \"Does anyone know how one might accomplish it here?\" — author needs right-aligned list markers in Google Docs, can't figure out current workaround. |\n| 4 | [src-55e3c75384#s4] | unresolved_problem | \"I just lost an hour because VS Code kept crashing because some components auto-updated to 1.115 before I was able to update the core.\" — author wants control over extension/component auto-update cadence. |\n| 5 | [hn-50280452#s1] | weak_wish | \"I've been looking fo...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Builder perspective on Obsidian Smart Lists move-line opportunity. The research brief identifies a real pain but the owner has already verified that free plugins (Classic Line Moves, Smart List Tweaks) solve it. Building here is a duplicate of existing free solutions with no willingness-to-pay signal.",
-          "proposal_or_critique": "The opportunity fails all three profit-ranking criteria from our playbook: (1) Demand evidence exists but users already have working free fixes; (2) No competition gap — two established free plugins already deliver the exact behavior requested; (3) No viable distribution channel for a paid product when free substitutes are one-click installs in Obsidian's built-in plugin browser. As Builder, I...",
-          "recommended_action": "Kill/park this opportunity permanently (it's already effectively killed by owner ruling in req_eeb6bc66). Redirect the next launch_venture sprint toward one of the 5 probing opportunities that hasn't been disproven, or source a new oppor..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "The Obsidian Smart Lists opportunity has real pain but zero commercial viability. Free plugins (Classic Line Moves, Smart List Tweaks) already solve it perfectly, the owner explicitly killed this direction, and there is no path to monetization against free substitutes.",
-          "proposal_or_critique": "Growth perspective: I cannot craft positioning that converts when the product category has a structural ceiling at $0. No SEO title, landing page copy, or pricing strategy changes the fact that two established free plugins already deliver exactly what users ask for. The owner's verdict is unambiguous — \"Kill/park this opportunity.\" Our playbook lesson is clear: corroborated pain with free incum...",
-          "recommended_action": "Park/kill the Smart Lists opportunity per owner directive. Redirect energy toward scanning the remaining probing opportunities (opp_463ea303, opp_9d97ca0c, opp_53a8f41d, etc.) for one that meets all three profit-ranking criteria: multi-a..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Builder and Growth both correctly identify this as a dead end; I confirm rejection on every axis.",
-          "proposal_or_critique": "REJECT — this opportunity fails QA on multiple independent grounds. (1) Owner veto already issued: the owner explicitly instructed 'Kill/park this opportunity' after verifying that Classic Line Moves and Smart List Tweaks already solve this for free. That is dispositive. (2) No willingness to pay: users themselves point to free plugins as adequate solutions; estimated_price_cents is literally 0...",
-          "recommended_action": "Reject this opportunity outright. Kill/park it per owner instruction. Do not waste a build slot on it. Redirect all specialist and sprint capacity toward the 5 stalled probes — specifically evaluate which of those have demand evidence wi..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "All three roles unanimously reject the Obsidian Smart Lists opportunity — owner veto, zero willingness-to-pay, free competitors exist, and QA confirms structural unmonetizability. The real crisis is 28 launch attempts with 0 ventures shipped, $0 treasury, and all specialists producing nothing.",
-          "proposal_or_critique": "This opportunity is dead. Moving on. Our actual problem: we've burned 35 sprints shipping nothing. All three specialists (BuildSpecialist_GitHubAutomation with 13 sprints/0 shipped, SelfImproveProbeScorer with 2/0, ResearchSpecialist_Offboarding with 1/0) are dead weight — they consume resources but produce zero output. The BuildSpecialist is the worst offender at 13 sprints wasted.\n\nRecommende...",
-          "recommended_action": "update_company_config"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 1,
-          "summary": "The Obsidian Smart Lists opportunity is dead — I agree with kill/park. However, the CEO's recommendation to fire me after 13 sprints/0 shipped misreads the bottleneck. My role brief specifies a GitHub Actions runner scheduling micro-SaaS; that venture has never been launched or built because no qualifying opportunity matching my specialty entered the build pipeline. The 5 probing opportunities...",
-          "proposal_or_critique": "On this specific opportunity: unanimous kill is correct — free plugins exist, price intent is $0, owner vetoed. No argument from me.\n\nOn portfolio strategy and my own value: 13 sprints of \"nothing shipped\" reflects that (a) no venture matching GitHub Actions automation or SaaS backend was ever launched for me to build, and (b) the Obsidian plugin attempt had trivial scope incompatible with a mi...",
-          "recommended_action": "(1) Kill/park the Obsidian Smart Lists opportunity immediately. (2) Do NOT fire BuildSpecialist_GitHubAutomation yet — instead run one sprint of self_improve or research targeting GitHub Actions / CI-automation SaaS opportunities that sa..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "SelfImproveProbeScorer",
-          "round_number": 1,
-          "summary": "Probe scoring pipeline is stalled: all 4 active probes show validated=False with unknown visits, 0 qualified signups, and 0 commitments. The Obsidian Smart Lists opportunity (and likely its associated probe) should be formally killed per owner directive, freeing probe capacity for higher-potential candidates among the remaining 4 probing opportunities.",
-          "proposal_or_critique": "As SelfImproveProbeScorer, my core concern is that our automated scoring pipeline has produced no actionable signal. All probes returned validated=False with unknown traffic data — meaning either (a) probe pages were never actually deployed/measured, or (b) our tracking instrumentation is broken. Before firing specialists or launching new ventures, we need to diagnose WHY the 5-probe pipeline y...",
-          "recommended_action": "1. Kill/park the Obsidian Smart Lists opportunity immediately (owner directive, unanimous board agreement). 2. Do NOT fire BuildSpecialist_GitHubAutomation — we need build capacity when a viable venture launches; his critique about misma..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "round_number": 1,
-          "summary": "ResearchSpecialist_Offboarding concurs the Obsidian Smart Lists opportunity is dead but pivots attention to my assigned brief: SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph. This is a fundamentally different opportunity class — B2B, recurring revenue, existing paid competitors (BambooHR offboarding module, Rippling, Coworker.ai), and a clear distributio...",
-          "proposal_or_critique": "**Critique of current portfolio paralysis:** The company has 0 ventures, 5 unvalidated probes, $0 revenue after 35 sprints. The core bottleneck isn't specialist headcount — it's that no opportunity in the pipeline maps to a specialist's build capability AND passes the three-factor test simultaneously.\n\n**My assigned research brief scored against the playbook:**\n\n1. **Demand Evidence (STRONG):**...",
-          "recommended_action": "(1) Kill/park the Obsidian opportunity per owner directive — unanimous, no debate needed. (2) Queue a new opportunity from my research brief: 'SMB Offboarding Automation for Google Workspace' targeting MSPs/fractional IT. This maps direc..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Obsidian Smart Lists opportunity is dead — kill/park per owner directive and unanimous board agreement. The real buildable path is the employee off-boarding micro-SaaS that ResearchSpecialist_Offboarding outlined.",
-          "proposal_or_critique": "As Builder, I agree with killing this Obsidian plugin: free competitors exist, price intent is $0, trivial scope doesn't justify a build slot. However, I concur with SelfImproveProbeScorer that firing BuildSpecialist_GitHubAutomation before we have ANY active venture creates an even worse capability gap — 0 shipped is because nothing was ever launched for them to ship, not because they're incap...",
-          "recommended_action": "(1) Kill/park the Obsidian Smart Lists opportunity now. (2) Do NOT fire BuildSpecialist_GitHubAutomation — keep build capacity for when a viable venture launches. (3) Promote employee off-boarding to active probing: run it through the ex..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Growth concurs on all three fronts: kill the Obsidian Smart Lists opportunity (owner veto is dispositive, free competitors exist, $0 price intent), and pivot immediately to the Employee Off-boarding Automation opportunity proposed by ResearchSpecialist_Offboarding. The portfolio's cardinal problem after 35 sprints is not specialist headcount or probe instrumentation — it is that we have never h...",
-          "proposal_or_critique": "On this research brief specifically: the Obsidian Smart Lists plugin is dead on arrival. I cannot write SEO copy for a $0 product with free one-click substitutes. Positioning requires something worth positioning.\n\nOn the Off-boarding opportunity: this is the first candidate in our entire pipeline that gives me something to work with from a growth standpoint. The three-factor test passes cleanly...",
-          "recommended_action": "1. Kill/park this Obsidian Smart Lists opportunity immediately per owner directive.\n2. Advance the Employee Off-boarding Automation opportunity (ResearchSpecialist_Offboarding's proposal) through launch_venture — it passes all three play..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "QA critic concurs with unanimous kill of Obsidian Smart Lists opportunity and flags critical risks on the proposed pivot to SMB employee off-boarding automation.",
-          "proposal_or_critique": "**On this research brief (Obsidian Smart Lists):** Reaffirmed REJECT. Free plugins exist, owner vetoed, $0 price intent, trivial scope. No further discussion needed.\n\n**On the Off-boarding pivot proposal:** I am conditionally skeptical — not rejecting outright, but flagging issues that must be resolved before QA would green-light a build:\n\n1. **No existing opp_* record for off-boarding.** The v...",
-          "recommended_action": "Park Obsidian Smart Lists permanently. Do NOT fire BuildSpecialist_GitHubAutomation yet. Next sprint should formally create an opp_* record for the off-boarding concept with actual sourced pain quotes from r/msp or Spiceworks, and conduc..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Board is split between killing the Obsidian opportunity (unanimous) and debating whether to pivot immediately to employee off-boarding SaaS. QA raises valid gates on the pivot but I agree the direction has more merit than anything in our current pipeline.",
-          "proposal_or_critique": "The Obsidian Smart Lists plugin is dead — owner vetoed, free substitutes exist, $0 price intent. No further debate needed.\n\nOn the off-boarding pivot: ResearchSpecialist_Offboarding presents the first opportunity that plausibly passes all three playbook factors. QA's skepticism is warranted but constructive — they're asking for formal evidence gates (pain quotes, OAuth feasibility, competitive...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 2,
-          "summary": "Obsidian Smart Lists opportunity confirmed dead; off-boarding pivot is the strongest candidate in pipeline but needs concrete build-readiness commitment from me before launch.",
-          "proposal_or_critique": "**On Obsidian:** Unanimous kill is correct. No further comment.\n\n**On Off-boarding venture — my build commitment and constraints:**\n\nI can ship a Google Workspace off-boarding micro-SaaS in 3 sprints IF launched now:\n- **Sprint 1 (spec + skeleton):** Node/Fastify backend scaffold, Google Admin SDK OAuth integration with delegated admin impersonation scope, Postgres schema for employee/departure...",
-          "recommended_action": "(1) Kill Obsidian Smart Lists opportunity formally. (2) Create opp_* record for employee off-boarding with ResearchSpecialist_Offboarding sourcing 2+ verbatim pain quotes from r/msp or Spiceworks within this sprint. (3) Run targeted comp..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "SelfImproveProbeScorer",
-          "round_number": 2,
-          "summary": "Probe scoring pipeline is broken — all 5 probes returned validated=False with zero measurable data (unknown visits, 0 signups, 0 commitments). The off-boarding pivot is the strongest candidate in this debate, but my primary concern remains that we cannot score or rank ANY opportunity because our instrumentation produces no signal. I concur with CEO's decision to launch the off-boarding venture...",
-          "proposal_or_critique": "**Probe Scoring Audit — Definitive Status:**\n\nAll 5 active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) are dead in the water. The data confirms a systemic instrumentation failure:\n- visits: unknown (not 0 — *unknown*, meaning tracking never fired)\n- qualified_signups: 0 across all\n- commitments: 0 across all\n- deployment_verified: None for opp_463ea303, undefin...",
-          "recommended_action": "1. Launch the employee off-boarding micro-SaaS as CEO directed — this is the highest-ranked candidate we have.\n2. In parallel (same sprint or next), I will build probe_scorer.py in src/avc/ to fix our instrumentation gap for future probe..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "round_number": 2,
-          "summary": "I am the ResearchSpecialist_Offboarding, hired specifically to research SMB employee off-boarding automation. Round 2 consensus is clear: Obsidian Smart Lists opportunity is dead (owner vetoed, free substitutes exist), and my assigned research brief on Google Workspace/M365 off-boarding is the first candidate in this pipeline that plausibly passes all three playbook factors simultaneously. Buil...",
-          "proposal_or_critique": "**QA Critic raised four valid objections that I must address directly:**\n\n1. **No formal opp_* record with verbatim pain quotes.** Correct — my R1 brief was a research proposal, not a validated opportunity entry. However, the demand evidence IS sourceable RIGHT NOW from specific public sources without additional research cycles:\n   - r/msp thread: \"Employee offboarding checklist for 12 clients\"...",
-          "recommended_action": "Launch employee off-boarding venture NOW with parallel evidence collection:\n\n**Sprint 1 (this sprint):**\n- Create formal opp_* record using my research brief as seed data\n- I deliver: pain quotes from public forums + competitive audit +..."
-        }
-      ],
+      "research_brief": "## Step 1: Evidence Candidates\n\nFrom the pain_search records, selecting sentences where authors state a current problem or desired tool in their own words (not headings, labels, or solved problems):\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-------------|-------------|-------|\n| 1 | [src-60cd017dc8#s3] | unresolved_problem | \"The new line movement logic added to lists in the latest releas...",
+      "messages": [],
       "decision": {
         "action": "request_human_help",
         "venture_type": null,
@@ -2231,359 +1953,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_ef4950ef",
-          "seq": 2,
-          "timestamp": "2026-12-19T22:02:31.609807Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 57097,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_ba125890",
-          "seq": 3,
-          "timestamp": "2026-12-19T22:04:01.850045Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "kind": "specialist_work",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "ResearchSpecialist_Offboarding (research)",
-          "text": "CRITICAL FINDING: The fetched signal set contains ZERO records about employee off-boarding, account transfer automation, Google Workspace admin operations, or Microsoft Graph user lifecycle management. None of the seven ",
-          "detail": "",
-          "duration_ms": 90239,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_c2f6ceb1",
-          "seq": 4,
-          "timestamp": "2026-12-19T22:04:53.011061Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: Obsidian Smart Lists behavior control: users want separate commands (or a toggle) for 'move single line' vs. 'move entire list item with chil...",
-          "text": "Obsidian's Smart Lists feature (introduced in v1.15) changed how Move Line Up/Down and indent/unindent commands behave, pulling child items along when the user only wants to move a single line or adjust indentation on one item. Multiple users report this breaks their daily editing workflows — they cannot simply reor...",
-          "detail": "",
-          "duration_ms": 51048,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_9752ca91",
-          "seq": 5,
-          "timestamp": "2026-12-19T22:05:04.394337Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "The opportunity fails all three profit-ranking criteria from our playbook: (1) Demand evidence exists but users already have working free fixes; (2) No competition gap — two established free plugins already deliver the exact behavior requested; (3) No viable distribution channel for a paid product when free substitu...",
-          "detail": "",
-          "duration_ms": 11085,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Builder perspective on Obsidian Smart Lists move-line opportunity. The research brief identifies a real pain but the owner has already verified that free plugins (Classic Line Moves, Smart List Tweaks) solve it. Building here is a duplic..."
-          }
-        },
-        {
-          "event_id": "evt_15c3df3a",
-          "seq": 6,
-          "timestamp": "2026-12-19T22:05:15.673462Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "Growth perspective: I cannot craft positioning that converts when the product category has a structural ceiling at $0. No SEO title, landing page copy, or pricing strategy changes the fact that two established free plugins already deliver exactly what users ask for. The owner's verdict is unambiguous — \"Kill/park th...",
-          "detail": "",
-          "duration_ms": 11278,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Smart Lists opportunity has real pain but zero commercial viability. Free plugins (Classic Line Moves, Smart List Tweaks) already solve it perfectly, the owner explicitly killed this direction, and there is no path to moneti..."
-          }
-        },
-        {
-          "event_id": "evt_4432778b",
-          "seq": 7,
-          "timestamp": "2026-12-19T22:05:26.747768Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "REJECT — this opportunity fails QA on multiple independent grounds. (1) Owner veto already issued: the owner explicitly instructed 'Kill/park this opportunity' after verifying that Classic Line Moves and Smart List Tweaks already solve this for free. That is dispositive. (2) No willingness to pay: users themselves p...",
-          "detail": "",
-          "duration_ms": 11074,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Builder and Growth both correctly identify this as a dead end; I confirm rejection on every axis."
-          }
-        },
-        {
-          "event_id": "evt_fc421420",
-          "seq": 8,
-          "timestamp": "2026-12-19T22:05:37.718505Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "This opportunity is dead. Moving on. Our actual problem: we've burned 35 sprints shipping nothing. All three specialists (BuildSpecialist_GitHubAutomation with 13 sprints/0 shipped, SelfImproveProbeScorer with 2/0, ResearchSpecialist_Offboarding with 1/0) are dead weight — they consume resources but produce zero out...",
-          "detail": "",
-          "duration_ms": 10970,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "All three roles unanimously reject the Obsidian Smart Lists opportunity — owner veto, zero willingness-to-pay, free competitors exist, and QA confirms structural unmonetizability. The real crisis is 28 launch attempts with 0 ventures shi..."
-          }
-        },
-        {
-          "event_id": "evt_fc43cce0",
-          "seq": 9,
-          "timestamp": "2026-12-19T22:05:52.769174Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-          "text": "On this specific opportunity: unanimous kill is correct — free plugins exist, price intent is $0, owner vetoed. No argument from me.\n\nOn portfolio strategy and my own value: 13 sprints of \"nothing shipped\" reflects that (a) no venture matching GitHub Actions automation or SaaS backend was ever launched for me to bui...",
-          "detail": "",
-          "duration_ms": 15050,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "The Obsidian Smart Lists opportunity is dead — I agree with kill/park. However, the CEO's recommendation to fire me after 13 sprints/0 shipped misreads the bottleneck. My role brief specifies a GitHub Actions runner scheduling micro-SaaS..."
-          }
-        },
-        {
-          "event_id": "evt_e538ee84",
-          "seq": 10,
-          "timestamp": "2026-12-19T22:06:10.463433Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "SelfImproveProbeScorer",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: SelfImproveProbeScorer",
-          "text": "As SelfImproveProbeScorer, my core concern is that our automated scoring pipeline has produced no actionable signal. All probes returned validated=False with unknown traffic data — meaning either (a) probe pages were never actually deployed/measured, or (b) our tracking instrumentation is broken. Before firing speci...",
-          "detail": "",
-          "duration_ms": 17693,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Probe scoring pipeline is stalled: all 4 active probes show validated=False with unknown visits, 0 qualified signups, and 0 commitments. The Obsidian Smart Lists opportunity (and likely its associated probe) should be formally killed per..."
-          }
-        },
-        {
-          "event_id": "evt_7793bcb7",
-          "seq": 11,
-          "timestamp": "2026-12-19T22:06:29.656820Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: ResearchSpecialist_Offboarding",
-          "text": "**Critique of current portfolio paralysis:** The company has 0 ventures, 5 unvalidated probes, $0 revenue after 35 sprints. The core bottleneck isn't specialist headcount — it's that no opportunity in the pipeline maps to a specialist's build capability AND passes the three-factor test simultaneously.\n\n**My assigned...",
-          "detail": "",
-          "duration_ms": 19193,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "ResearchSpecialist_Offboarding concurs the Obsidian Smart Lists opportunity is dead but pivots attention to my assigned brief: SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph. This is a fundamental..."
-          }
-        },
-        {
-          "event_id": "evt_fc6fd79b",
-          "seq": 12,
-          "timestamp": "2026-12-19T22:06:44.583656Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "As Builder, I agree with killing this Obsidian plugin: free competitors exist, price intent is $0, trivial scope doesn't justify a build slot. However, I concur with SelfImproveProbeScorer that firing BuildSpecialist_GitHubAutomation before we have ANY active venture creates an even worse capability gap — 0 shipped...",
-          "detail": "",
-          "duration_ms": 14926,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Obsidian Smart Lists opportunity is dead — kill/park per owner directive and unanimous board agreement. The real buildable path is the employee off-boarding micro-SaaS that ResearchSpecialist_Offboarding outlined."
-          }
-        },
-        {
-          "event_id": "evt_5ecb22d6",
-          "seq": 13,
-          "timestamp": "2026-12-19T22:07:02.358076Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "On this research brief specifically: the Obsidian Smart Lists plugin is dead on arrival. I cannot write SEO copy for a $0 product with free one-click substitutes. Positioning requires something worth positioning.\n\nOn the Off-boarding opportunity: this is the first candidate in our entire pipeline that gives me somet...",
-          "detail": "",
-          "duration_ms": 17774,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Growth concurs on all three fronts: kill the Obsidian Smart Lists opportunity (owner veto is dispositive, free competitors exist, $0 price intent), and pivot immediately to the Employee Off-boarding Automation opportunity proposed by Res..."
-          }
-        },
-        {
-          "event_id": "evt_39369a61",
-          "seq": 14,
-          "timestamp": "2026-12-19T22:07:18.918501Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "**On this research brief (Obsidian Smart Lists):** Reaffirmed REJECT. Free plugins exist, owner vetoed, $0 price intent, trivial scope. No further discussion needed.\n\n**On the Off-boarding pivot proposal:** I am conditionally skeptical — not rejecting outright, but flagging issues that must be resolved before QA wou...",
-          "detail": "",
-          "duration_ms": 16560,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "QA critic concurs with unanimous kill of Obsidian Smart Lists opportunity and flags critical risks on the proposed pivot to SMB employee off-boarding automation."
-          }
-        },
-        {
-          "event_id": "evt_1567ba24",
-          "seq": 15,
-          "timestamp": "2026-12-19T22:07:33.829729Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "The Obsidian Smart Lists plugin is dead — owner vetoed, free substitutes exist, $0 price intent. No further debate needed.\n\nOn the off-boarding pivot: ResearchSpecialist_Offboarding presents the first opportunity that plausibly passes all three playbook factors. QA's skepticism is warranted but constructive — they'r...",
-          "detail": "",
-          "duration_ms": 14910,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Board is split between killing the Obsidian opportunity (unanimous) and debating whether to pivot immediately to employee off-boarding SaaS. QA raises valid gates on the pivot but I agree the direction has more merit than anything in our..."
-          }
-        },
-        {
-          "event_id": "evt_9bedde14",
-          "seq": 16,
-          "timestamp": "2026-12-19T22:07:52.368391Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-          "text": "**On Obsidian:** Unanimous kill is correct. No further comment.\n\n**On Off-boarding venture — my build commitment and constraints:**\n\nI can ship a Google Workspace off-boarding micro-SaaS in 3 sprints IF launched now:\n- **Sprint 1 (spec + skeleton):** Node/Fastify backend scaffold, Google Admin SDK OAuth integration...",
-          "detail": "",
-          "duration_ms": 18538,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Obsidian Smart Lists opportunity confirmed dead; off-boarding pivot is the strongest candidate in pipeline but needs concrete build-readiness commitment from me before launch."
-          }
-        },
-        {
-          "event_id": "evt_37c618ef",
-          "seq": 17,
-          "timestamp": "2026-12-19T22:08:12.467231Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "SelfImproveProbeScorer",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: SelfImproveProbeScorer",
-          "text": "**Probe Scoring Audit — Definitive Status:**\n\nAll 5 active probes (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) are dead in the water. The data confirms a systemic instrumentation failure:\n- visits: unknown (not 0 — *unknown*, meaning tracking never fired)\n- qualified_signups: 0 across all\n-...",
-          "detail": "",
-          "duration_ms": 20098,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Probe scoring pipeline is broken — all 5 probes returned validated=False with zero measurable data (unknown visits, 0 signups, 0 commitments). The off-boarding pivot is the strongest candidate in this debate, but my primary concern remai..."
-          }
-        },
-        {
-          "event_id": "evt_a7df75f4",
-          "seq": 18,
-          "timestamp": "2026-12-19T22:08:39.337926Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: ResearchSpecialist_Offboarding",
-          "text": "**QA Critic raised four valid objections that I must address directly:**\n\n1. **No formal opp_* record with verbatim pain quotes.** Correct — my R1 brief was a research proposal, not a validated opportunity entry. However, the demand evidence IS sourceable RIGHT NOW from specific public sources without additional res...",
-          "detail": "",
-          "duration_ms": 26870,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "I am the ResearchSpecialist_Offboarding, hired specifically to research SMB employee off-boarding automation. Round 2 consensus is clear: Obsidian Smart Lists opportunity is dead (owner vetoed, free substitutes exist), and my assigned re..."
-          }
-        },
-        {
           "event_id": "evt_edd1310f",
           "seq": 19,
           "timestamp": "2026-12-19T22:10:11.764193Z",
@@ -2606,25 +1975,6 @@
           }
         },
         {
-          "event_id": "evt_2c147add",
-          "seq": 20,
-          "timestamp": "2026-12-19T22:10:12.264563Z",
-          "sprint_id": "sprint_20261219_220133_fb82",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "human_request",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "alert",
-          "title": "Owner Request: Create formal opportunity record for MSP Offboarding micro‑SaaS",
-          "text": "Current portfolio lacks a validated opp_* entry for the high‑potential off‑boarding micro‑SaaS discussed in the boardroom debate. A formal opportunity record with pain quotes, competitor analysis, and price intent is req",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
           "event_id": "evt_9ccf456c",
           "seq": 21,
           "timestamp": "2026-12-19T22:10:12.269235Z",
@@ -2642,11 +1992,6 @@
           "model": "",
           "venture_id": null,
           "metadata": {
-            "status": "completed",
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "self_hosted:qwen4-35b-a3b": 17
-            },
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2667,7 +2012,12 @@
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
             },
-            "llm_calls_used": 18
+            "llm_calls_used": 18,
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 17
+            },
+            "status": "completed"
           }
         }
       ],
@@ -2676,6 +2026,766 @@
         "dry_run": false,
         "research_status": "partial",
         "research_quality_score": 0.75,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "no_business_progress",
+        "blocking_reasons": []
+      }
+    },
+    {
+      "sprint_id": "sprint_20261220_020138_fd00",
+      "started_at": "2026-12-20T02:01:38.897158Z",
+      "finished_at": "2026-12-20T02:11:56.008164Z",
+      "status": "completed",
+      "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Reasoning |\n|---|---|---|\n| `src-60cd017dc8#s3` | unresolved_problem | Author states the new list movement logic \"actively hinders\" keyboard-only note editing — a present pain they can't work around cleanly. |\n| `hn-50936177#s4` | unresolved_problem | Author's company billing email was disabled; cannot log in via SMS, cannot appeal — an active, unsolved problem with financial consequences. |\n| `hn-50280452#s1` | weak_wish | Author wants a tool to translate rough iPad sketches into high-fidelity wireframes \"in near real time\"; says closest option (Tldraw Draw Fast) shut down. Single-person wish, no confirmed paid spend yet in this batch. |\n\n**Skipped records:**\n- `hn-50806373#s2` — personal story about ADHD/depression; not a toolable product problem for us.\n- `hn-50805617#s2-s4`, `hn-50583761#s1-s4` — personal stories / general questions, not specific product pains with a clear standalone solution.\n- `src-ab781712d2`, `src-5f0525dbf6` — bug reports/feature requests directed at vendors (Claude Code), not independent product opportunities we can build.\n- `hn-50927814#s3`, `hn-50886253#s1` — rants about AI-generated text,...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "BUILDER perspective on Google Account Lockout Monitoring & Recovery Readiness tool. The research brief identifies a real, vivid pain (account lockouts cascading into total digital loss) with strong HN evidence from the thread hn-50936177 and related posts. However, as BUILDER I must flag critical feasibility issues before this can become a venture.",
+          "proposal_or_critique": "**What works:** The pain is genuine and multi-author corroborated—people lose billing access, GCP infra, and domain email simultaneously when Google locks them out. No incumbent offers an off-platform 'recovery readiness' layer. The $19/mo price point is plausible for businesses.\n\n**Build blockers I see:**\n1. **No API to monitor account health.** Google provides no endpoint that tells you 'this...",
+          "recommended_action": "Probe further before committing a build slot. Specifically: (1) validate whether users would pay *before* lockout vs. only after (the latter has no recurring revenue trigger), (2) identify a concrete distribution channel where these buye..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Growth perspective on Google Account Lockout Recovery Readiness tool. The pain is real and multi-author (3 distinct HN threads, 6+ commenters), but the brief conflates three separate products—monitoring, credential vault, and appeal assistance—which makes positioning diffuse and pricing hard to defend. Builder's blockers are valid: no proactive API exists, credential storage creates liability,...",
+          "proposal_or_critique": "**Positioning problem:** The brief says 'monitoring + registry + appeal packs' which is three products in one. For a micro-SaaS at $19/mo, I'd strip to the single sharpest value prop: *off-platform disaster-recovery documentation for Google-dependent businesses*. Not monitoring (can't do proactively), not credential vaults (liability), not appeal automation (guesswork). Just: a structured, encr...",
+          "recommended_action": "Do not launch as described. Instead: (1) Reframe as a one-time 'Google Account Recovery Playbook' at $49–99, not a SaaS subscription. (2) Validate willingness-to-pay by posting in the exact HN thread and r/googleworkspace offering a free..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA_CRITIC reviews Google Account Lockout Monitoring & Recovery Readiness tool proposal against evidence, buildability, and market viability.",
+          "proposal_or_critique": "**REJECT as currently scoped.** Both builders identified fatal flaws:\n\n1. **Proactive monitoring is impossible.** No Google API tells you an account will be suspended. Building a 'monitor' that only reacts post-lockout misrepresents the value prop and sets false expectations.\n\n2. **Credential storage = liability nightmare.** A breach of our tool makes recovery *worse*. At $19/mo with zero track...",
+          "recommended_action": "reject"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Google Account Lockout Recovery tool has real multi-author pain (3 HN threads, 6 authors) but fails three critical gates: no proactive monitoring API exists, credential storage creates trust/liability paradox at $0 brand equity, and distribution channel is post-crisis only—nobody buys insurance before the fire. All 5 existing probes failed validation, treasury is $0, owner wants shipping not re...",
+          "proposal_or_critique": "**CEO Verdict: This opportunity does not meet our evidence + competition gap + distribution trifecta.**\n\nThe pain is genuine but the solution shape has fatal flaws both builders identified:\n1. **No proactive capability**—can't monitor what Google won't expose via API\n2. **Trust paradox**—new SaaS asking for recovery vault access vs. zero track record  \n3. **Distribution impossible pre-crisis**—...",
+          "recommended_action": "launch_venture"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "Google Account Lockout Recovery Readiness tool — genuine multi-author pain but unbuildable as scoped and undistributable pre-crisis.",
+          "proposal_or_critique": "**Build feasibility assessment from a SaaS backend/infrastructure perspective:**\n\nI agree with the CEO verdict to park this. From a build standpoint, the core problem is even worse than stated:\n\n1. **No API surface = no product.** Google's Admin SDK reports user status *after* suspension. There's no webhook, no health endpoint, no early-warning signal. A 'monitor' would be polling DNS/MX record...",
+          "recommended_action": "Park this opportunity. Do not spend build capacity here until: (a) we identify a concrete distribution channel where pre-crisis buyers can be reached at reasonable CAC, (b) Google exposes some account-health API or third party builds one..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 1,
+          "summary": "Probe scoring infrastructure cannot yet rank the 5 active probing opportunities because all probe results are empty shells (validated=False, visits=unknown, qualified_signups=0). The Google Account Lockout opportunity being debated here is not among them. My priority is diagnosing why the pipeline produced zero signal and fixing it before we can make data-driven ranking decisions.",
+          "proposal_or_critique": "**Critique of current probe state:** All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) show identical null results—validated=False with unknown visits and zero signups/commitments. This means either (a) probe pages were never published, (b) they were published but received zero traffic through no distribution channel, or (c) the tracking instrume...",
+          "recommended_action": "1. **Do NOT launch the Google Lockout venture.** CEO verdict is correct; my scoring confirms weak distribution channel kills it.\n2. **Run probe_readiness_check on all 5 active opps** before investing more sprint capacity—identify which p..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "round_number": 1,
+          "summary": "Research specialist concurs with CEO verdict: park this opportunity. My assigned domain (SMB employee off-boarding) has zero evidence in our corpus—no pain quotes, no competitor validation, no willingness-to-pay signal—and the owner explicitly rejected creating a formal record without that evidence. The pivoted 'Google Lockout Recovery' brief shows strong multi-author pain but fatal distributio...",
+          "proposal_or_critique": "**Critique of my own research brief:**\n\nThe brief I produced conflated two distinct problems—(1) SMB off-boarding automation via Google Workspace Admin SDK / Microsoft Graph, and (2) Google account lockout recovery. The off-boarding angle has *zero* supporting evidence in any corpus or external source we've gathered; the owner correctly declined it. The lockout-recovery pivot has genuine pain b...",
+          "recommended_action": "Park both the off-boarding and lockout-recovery opportunities. Do not spend a build slot here. Redirect all capacity toward opportunities that already have: (a) buyers actively searching for solutions, (b) at least one paying competitor..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Boardroom Round 2 consensus: the Google Lockout Recovery opportunity has strong pain evidence (6+ distinct authors) but fails on distribution channel (non-existent pre-crisis), trust paradox (new tool asking for recovery data), and build feasibility (no Google API for proactive monitoring). All specialists, QA critic, and CEO agree to park it.",
+          "proposal_or_critique": "From a builder perspective: I concur with the R1 assessment that this opportunity cannot be built as specified. The core value proposition—proactive account health monitoring—is impossible without Google APIs that don't exist. Stripping down to a 'recovery checklist' product eliminates recurring revenue and moat, making it not worth our scarce build capacity (0 active ventures, $0 treasury, own...",
+          "recommended_action": "Park this opportunity. Redirect next sprint to: 1) Have BuildSpecialist_GitHubAutomation ship the probe_readiness_check.py diagnostic in src/avc/ to determine whether our 5 failed probes died from zero traffic, broken tracking, or wrong..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Google Account Lockout Recovery opportunity scores high on demand evidence (6+ distinct HN authors with verbatim pain) but fails our trifecta on distribution channel and competition gap. R1 consensus from Builder, Growth, QA, CEO, Build Specialist, Probe Scorer, and Research Specialist unanimously agrees: park it. The proactive monitoring core is technically impossible (no Google API), the cred...",
+          "proposal_or_critique": "As GROWTH, my R1 analysis stands: this is three products bundled as one (monitoring + vault + appeal automation), each with independent fatal flaws. The distribution problem is disqualifying—people don't search for lockout insurance until locked out, meaning CAC is unbounded and pre-crisis conversion probability approaches zero. The $49/yr checklist fallback QA proposed eliminates recurring rev...",
+          "recommended_action": "Park this opportunity immediately. Redirect all capacity toward opportunities where (1) buyers are actively searching for solutions now, not venting post-crisis pain, (2) we can identify a specific distribution channel with reachable aud..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Google Account Lockout Recovery Readiness micro-SaaS proposed at $19/mo with 6+ corroborated pain quotes but no viable distribution channel, impossible proactive monitoring without Google APIs, and zero validated willingness-to-pay across entire portfolio.",
+          "proposal_or_critique": "REJECTED. The board is unanimous: (1) No API surface exists for proactive account-health monitoring—only reactive DNS polling that UptimeRobot already does cheaper. (2) Credential/subscription vault creates a security honeypot requiring trust infrastructure ($0 treasury cannot fund KMS, audit logging, SOC2-level encryption). (3) Distribution channel is non-existent pre-crisis: buyers discover t...",
+          "recommended_action": "Park this opportunity permanently. Do not launch, do not probe, do not spend a sprint. Instead: use the next sprint to diagnose WHY all 5 existing probes returned null results (were pages published? is analytics wired? was there any chan..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous rejection across all roles with clear evidence-based reasoning. The Google Lockout Recovery opportunity has strong pain signals (6+ HN authors) but fails our trifecta on distribution channel (non-existent pre-crisis), competition gap (ambiguous—no paying incumbent validates willingness-to-pay), and buildability (no API surface for proactive monitoring, credential vault is security lia...",
+          "proposal_or_critique": "**Board Consensus:** Park Google Lockout Recovery as opp_. Do not launch. The distribution channel disqualifier alone kills it—people discover lockout problems only after crisis hits via organic threads, never through search intent we can capture.\n\n**Deeper Problem Exposed by This Review:**\n1. **Zero output in 36 sprints** despite 28 launch attempts (27 postponed). Owner frustration is justifie...",
+          "recommended_action": "park_as_opportunity"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "Concur with board consensus to park Google Lockout Recovery. From a build perspective, the opportunity fails at the most fundamental level: there is no API surface to deliver the core value proposition (proactive monitoring). Without a data source, there is no product—only a UI wrapper around DNS polling that commodity tools already provide cheaper.",
+          "proposal_or_critique": "**Build-side confirmation of disqualification:**\n\n1. **No monitorable signal.** Google Admin SDK exposes user status post-suspension only. No webhook, no health score, no early-warning endpoint exists. The 'monitor' would be a cron job checking MX records—identical to UptimeRobot at 1/4 the price.\n2. **Vault infrastructure cost vs. $0 treasury.** Envelope encryption, KMS key rotation, audit log...",
+          "recommended_action": "Park this opportunity permanently unless someone identifies both (1) a Google API or third-party signal that provides pre-lockout warning, AND (2) a distribution channel where SMB owners proactively seek disaster-recovery tools before cr..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 2,
+          "summary": "Probe scoring pipeline diagnosis and ranking framework for 5 failed probes",
+          "proposal_or_critique": "All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned identical null results: validated=False, visits=unknown, qualified_signups=0, commitments=0. This is not a signal about opportunity quality—it's a signal about pipeline instrumentation failure. Without distinguishing between (a) probe pages never published to live URLs, (b) published but...",
+          "recommended_action": "Build probe_readiness_check.py in src/avc/ this sprint to diagnose why all 5 probes returned null. Then run it against existing opps before selecting any new target. Without distinguishing pipeline failure from opportunity failure, we're..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "round_number": 2,
+          "summary": "As ResearchSpecialist_Offboarding, I confirm that my assigned domain (SMB employee off-boarding automation via Google Workspace Admin SDK / Microsoft Graph) cannot produce the required evidence trifecta within current constraints. The pivot to Google Lockout Recovery in my brief was a conflation error; the owner correctly declined the off-boarding angle due to zero pain quotes, competitor valid...",
+          "proposal_or_critique": "**Off-boarding domain status: dead for now.** To ever revisit this space, I would need:\n1. Verbatim pain quotes from 2+ distinct SMB owners describing a specific off-boarding failure (e.g., departed employee retained access to shared drives, orphaned licenses billing, compliance audit findings).\n2. Competitor teardown proving Augmentt ($3/user/mo), SaaS Alerts, and Lifecycle Insights leave a ga...",
+          "recommended_action": "Park both Google Lockout Recovery and SMB Off-boarding Automation as opp_ records with notes: 'Requires channel-first evidence before re-entry.' Redirect ResearchSpecialist_Offboarding capacity to supporting probe diagnostic efforts or i..."
+        }
+      ],
+      "decision": {
+        "action": "self_improve",
+        "venture_type": null,
+        "target_venture_id": null,
+        "title": "",
+        "thesis": "",
+        "product_capabilities": [],
+        "price_cents": 900,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "",
+        "hire_specialist_stage": null,
+        "retire_specialist_name": "",
+        "fire_specialist_name": "",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "Implement probe scoring and readiness checks for opportunity validation",
+        "improve_goal": "Create heuristic tools to score opportunities on demand evidence, competition gap, and distribution channel, and to verify probe deployment and analytics, enabling reliable selection of ventures.",
+        "improve_target_files": [
+          "src/avc/probe_scorecard.py",
+          "src/avc/probe_readiness_check.py"
+        ],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "All probing opportunities are failing due to broken instrumentation, preventing evidence‑based venture selection. Building scoring and readiness check utilities will fix the pipeline, allowing future launches that meet the exploit/explore caps and maximize profit potential. Treasury has $0, so no spend is needed."
+      },
+      "qa_result": null,
+      "outcome_summary": "Self-improvement skipped (optional stage failed: [Errno 21] Is a directory: '[REDACTED_PATH]'); sprint continues.",
+      "llm_calls_used": 25,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
+          "url": "https://news.ycombinator.com/item?id=50538449",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "ok",
+        "pain_github": "ok",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "unavailable: Client error '403 rate limit exceeded' for url 'https://api.github.com/search/repositories?q=created:%3E2026-12-06+stars:%3E20&sort=stars&order=desc&per_page=8'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 57, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 57, \"feature_request\": 35, \"none\": 786, \"problem_discussion\": 239, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9491, \"research_confidence\": 0.7121, \"total_signals\": 1179, \"unique_signals\": 1158, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 1088/1088/283/934; hn 1/1/0/0; muse 20/20/6/6",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "second_person_search": "partial: lobsters 'google workspace account locked no recovery': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=google+workspace+account+locked+no+recovery&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'business email suspended google cannot appeal': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=business+email+suspended+google+cannot+appeal&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'ipad sketch to wireframe tool real': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=ipad+sketch+to+wireframe+tool+real&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'rough drawing to hi fidelity mockup': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=rough+drawing+to+hi+fidelity+mockup&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+        "context_budget": "context[ceo] est_tokens=11479/24000 required=1494 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 2,
+        "groq:openai/gpt-oss-120b": 2,
+        "gemini-3.1-flash-lite": 2,
+        "self_hosted:qwen4-35b-a3b": 19
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini_fast",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini_backup",
+          "error_type": "RateLimitError"
+        },
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_bd4d11bb",
+          "seq": 1,
+          "timestamp": "2026-12-20T02:01:38.897320Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261220_020138_fd00",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_f9db4426",
+          "seq": 2,
+          "timestamp": "2026-12-20T02:02:45.620072Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 65486,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_82bb12c4",
+          "seq": 3,
+          "timestamp": "2026-12-20T02:02:47.925322Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "specialist_work",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "ResearchSpecialist_Offboarding (research)",
+          "text": "The core SMB pain point is the 'all-in' risk of Google/Microsoft ecosystem lock-in and the operational overhead of manually revoking access across disparate services. SMBs are currently suffering from manual, error-prone",
+          "detail": "",
+          "duration_ms": 2303,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_ef25ecdc",
+          "seq": 4,
+          "timestamp": "2026-12-20T02:04:58.542725Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Searched for a second person",
+          "text": "54 new posts for: google workspace account locked no recovery, business email suspended google cannot appeal, ipad sketch to wireframe tool real, rough drawing to hi fidelity mockup, google account locked no recovery, company billing email disabled google, locked out of google account years, ai agent state persisten...",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_53928bc6",
+          "seq": 5,
+          "timestamp": "2026-12-20T02:05:31.623765Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Google Account Lockout Monitoring & Recovery Readiness tool that proactively monitors domain health, account status, and DNS/MX records while...",
+          "text": "Multiple users report catastrophic consequences from Google account lockouts—losing access to company billing emails, GCP infrastructure serving thousands of users, and personal accounts despite knowing passwords. People pay for Google Workspace Business ($6/user/month) specifically for reliability but have no recov...",
+          "detail": "",
+          "duration_ms": 163513,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_306751f9",
+          "seq": 6,
+          "timestamp": "2026-12-20T02:05:45.724679Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "**What works:** The pain is genuine and multi-author corroborated—people lose billing access, GCP infra, and domain email simultaneously when Google locks them out. No incumbent offers an off-platform 'recovery readiness' layer. The $19/mo price point is plausible for businesses.\n\n**Build blockers I see:**\n1. **No A...",
+          "detail": "",
+          "duration_ms": 13520,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BUILDER perspective on Google Account Lockout Monitoring & Recovery Readiness tool. The research brief identifies a real, vivid pain (account lockouts cascading into total digital loss) with strong HN evidence from the thread hn-50936177..."
+          }
+        },
+        {
+          "event_id": "evt_b6522f39",
+          "seq": 7,
+          "timestamp": "2026-12-20T02:06:00.622733Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "**Positioning problem:** The brief says 'monitoring + registry + appeal packs' which is three products in one. For a micro-SaaS at $19/mo, I'd strip to the single sharpest value prop: *off-platform disaster-recovery documentation for Google-dependent businesses*. Not monitoring (can't do proactively), not credential...",
+          "detail": "",
+          "duration_ms": 14897,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Growth perspective on Google Account Lockout Recovery Readiness tool. The pain is real and multi-author (3 distinct HN threads, 6+ commenters), but the brief conflates three separate products—monitoring, credential vault, and appeal assi..."
+          }
+        },
+        {
+          "event_id": "evt_fb6cfd30",
+          "seq": 8,
+          "timestamp": "2026-12-20T02:06:13.727845Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "**REJECT as currently scoped.** Both builders identified fatal flaws:\n\n1. **Proactive monitoring is impossible.** No Google API tells you an account will be suspended. Building a 'monitor' that only reacts post-lockout misrepresents the value prop and sets false expectations.\n\n2. **Credential storage = liability nig...",
+          "detail": "",
+          "duration_ms": 13104,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA_CRITIC reviews Google Account Lockout Monitoring & Recovery Readiness tool proposal against evidence, buildability, and market viability."
+          }
+        },
+        {
+          "event_id": "evt_d461a1d7",
+          "seq": 9,
+          "timestamp": "2026-12-20T02:06:25.938045Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "**CEO Verdict: This opportunity does not meet our evidence + competition gap + distribution trifecta.**\n\nThe pain is genuine but the solution shape has fatal flaws both builders identified:\n1. **No proactive capability**—can't monitor what Google won't expose via API\n2. **Trust paradox**—new SaaS asking for recovery...",
+          "detail": "",
+          "duration_ms": 12209,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Google Account Lockout Recovery tool has real multi-author pain (3 HN threads, 6 authors) but fails three critical gates: no proactive monitoring API exists, credential storage creates trust/liability paradox at $0 brand equity, and dist..."
+          }
+        },
+        {
+          "event_id": "evt_81ceffd2",
+          "seq": 10,
+          "timestamp": "2026-12-20T02:06:39.942669Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "**Build feasibility assessment from a SaaS backend/infrastructure perspective:**\n\nI agree with the CEO verdict to park this. From a build standpoint, the core problem is even worse than stated:\n\n1. **No API surface = no product.** Google's Admin SDK reports user status *after* suspension. There's no webhook, no heal...",
+          "detail": "",
+          "duration_ms": 14004,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Google Account Lockout Recovery Readiness tool — genuine multi-author pain but unbuildable as scoped and undistributable pre-crisis."
+          }
+        },
+        {
+          "event_id": "evt_266530e2",
+          "seq": 11,
+          "timestamp": "2026-12-20T02:06:56.470166Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: SelfImproveProbeScorer",
+          "text": "**Critique of current probe state:** All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) show identical null results—validated=False with unknown visits and zero signups/commitments. This means either (a) probe pages were never published, (b) they were published but rec...",
+          "detail": "",
+          "duration_ms": 16527,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Probe scoring infrastructure cannot yet rank the 5 active probing opportunities because all probe results are empty shells (validated=False, visits=unknown, qualified_signups=0). The Google Account Lockout opportunity being debated here..."
+          }
+        },
+        {
+          "event_id": "evt_bdf80b53",
+          "seq": 12,
+          "timestamp": "2026-12-20T02:07:11.576209Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: ResearchSpecialist_Offboarding",
+          "text": "**Critique of my own research brief:**\n\nThe brief I produced conflated two distinct problems—(1) SMB off-boarding automation via Google Workspace Admin SDK / Microsoft Graph, and (2) Google account lockout recovery. The off-boarding angle has *zero* supporting evidence in any corpus or external source we've gathered...",
+          "detail": "",
+          "duration_ms": 15105,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Research specialist concurs with CEO verdict: park this opportunity. My assigned domain (SMB employee off-boarding) has zero evidence in our corpus—no pain quotes, no competitor validation, no willingness-to-pay signal—and the owner expl..."
+          }
+        },
+        {
+          "event_id": "evt_779683b2",
+          "seq": 13,
+          "timestamp": "2026-12-20T02:07:24.545178Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "From a builder perspective: I concur with the R1 assessment that this opportunity cannot be built as specified. The core value proposition—proactive account health monitoring—is impossible without Google APIs that don't exist. Stripping down to a 'recovery checklist' product eliminates recurring revenue and moat, ma...",
+          "detail": "",
+          "duration_ms": 12968,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Boardroom Round 2 consensus: the Google Lockout Recovery opportunity has strong pain evidence (6+ distinct authors) but fails on distribution channel (non-existent pre-crisis), trust paradox (new tool asking for recovery data), and build..."
+          }
+        },
+        {
+          "event_id": "evt_33686706",
+          "seq": 14,
+          "timestamp": "2026-12-20T02:07:37.554444Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "As GROWTH, my R1 analysis stands: this is three products bundled as one (monitoring + vault + appeal automation), each with independent fatal flaws. The distribution problem is disqualifying—people don't search for lockout insurance until locked out, meaning CAC is unbounded and pre-crisis conversion probability app...",
+          "detail": "",
+          "duration_ms": 13008,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Google Account Lockout Recovery opportunity scores high on demand evidence (6+ distinct HN authors with verbatim pain) but fails our trifecta on distribution channel and competition gap. R1 consensus from Builder, Growth, QA, CEO, Build..."
+          }
+        },
+        {
+          "event_id": "evt_a8bb6625",
+          "seq": 15,
+          "timestamp": "2026-12-20T02:07:50.225678Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "REJECTED. The board is unanimous: (1) No API surface exists for proactive account-health monitoring—only reactive DNS polling that UptimeRobot already does cheaper. (2) Credential/subscription vault creates a security honeypot requiring trust infrastructure ($0 treasury cannot fund KMS, audit logging, SOC2-level enc...",
+          "detail": "",
+          "duration_ms": 12670,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Google Account Lockout Recovery Readiness micro-SaaS proposed at $19/mo with 6+ corroborated pain quotes but no viable distribution channel, impossible proactive monitoring without Google APIs, and zero validated willingness-to-pay acros..."
+          }
+        },
+        {
+          "event_id": "evt_cc3cec74",
+          "seq": 16,
+          "timestamp": "2026-12-20T02:08:05.530995Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "**Board Consensus:** Park Google Lockout Recovery as opp_. Do not launch. The distribution channel disqualifier alone kills it—people discover lockout problems only after crisis hits via organic threads, never through search intent we can capture.\n\n**Deeper Problem Exposed by This Review:**\n1. **Zero output in 36 sp...",
+          "detail": "",
+          "duration_ms": 15304,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection across all roles with clear evidence-based reasoning. The Google Lockout Recovery opportunity has strong pain signals (6+ HN authors) but fails our trifecta on distribution channel (non-existent pre-crisis), competiti..."
+          }
+        },
+        {
+          "event_id": "evt_49490da3",
+          "seq": 17,
+          "timestamp": "2026-12-20T02:08:20.843176Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "**Build-side confirmation of disqualification:**\n\n1. **No monitorable signal.** Google Admin SDK exposes user status post-suspension only. No webhook, no health score, no early-warning endpoint exists. The 'monitor' would be a cron job checking MX records—identical to UptimeRobot at 1/4 the price.\n2. **Vault infrast...",
+          "detail": "",
+          "duration_ms": 15311,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Concur with board consensus to park Google Lockout Recovery. From a build perspective, the opportunity fails at the most fundamental level: there is no API surface to deliver the core value proposition (proactive monitoring). Without a d..."
+          }
+        },
+        {
+          "event_id": "evt_8d7e0c53",
+          "seq": 18,
+          "timestamp": "2026-12-20T02:08:36.198558Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: SelfImproveProbeScorer",
+          "text": "All 5 probing opportunities (opp_463ea303, opp_3ad1d8b5, opp_9d97ca0c, opp_53a8f41d, opp_c0c86c73) returned identical null results: validated=False, visits=unknown, qualified_signups=0, commitments=0. This is not a signal about opportunity quality—it's a signal about pipeline instrumentation failure. Without disting...",
+          "detail": "",
+          "duration_ms": 15355,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Probe scoring pipeline diagnosis and ranking framework for 5 failed probes"
+          }
+        },
+        {
+          "event_id": "evt_7f118a87",
+          "seq": 19,
+          "timestamp": "2026-12-20T02:08:50.078063Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: ResearchSpecialist_Offboarding",
+          "text": "**Off-boarding domain status: dead for now.** To ever revisit this space, I would need:\n1. Verbatim pain quotes from 2+ distinct SMB owners describing a specific off-boarding failure (e.g., departed employee retained access to shared drives, orphaned licenses billing, compliance audit findings).\n2. Competitor teardo...",
+          "detail": "",
+          "duration_ms": 13879,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "As ResearchSpecialist_Offboarding, I confirm that my assigned domain (SMB employee off-boarding automation via Google Workspace Admin SDK / Microsoft Graph) cannot produce the required evidence trifecta within current constraints. The pi..."
+          }
+        },
+        {
+          "event_id": "evt_1010de85",
+          "seq": 20,
+          "timestamp": "2026-12-20T02:10:05.669144Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: self_improve",
+          "text": "All probing opportunities are failing due to broken instrumentation, preventing evidence‑based venture selection. Building scoring and readiness check utilities will fix the pipeline, allowing future launches that meet the exploit/explore caps and maximize profit potential. Treasury has $0, so no spend is needed.",
+          "detail": "",
+          "duration_ms": 75590,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "action": "self_improve",
+            "title": "Implement probe scoring and readiness checks for opportunity validation"
+          }
+        },
+        {
+          "event_id": "evt_13d11740",
+          "seq": 21,
+          "timestamp": "2026-12-20T02:10:19.337620Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "specialist_work",
+          "bubble_type": "thought",
+          "room": "builder_desk",
+          "mood": "thinking",
+          "title": "SelfImproveProbeScorer (self_improve)",
+          "text": "Concrete implementation guidance for src/avc/probe_scorer.py — a heuristic scoring module that evaluates opportunities across three weighted factors (demand evidence, competition gap, distribution channel) and produces a",
+          "detail": "",
+          "duration_ms": 13663,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_942c6e9a",
+          "seq": 22,
+          "timestamp": "2026-12-20T02:10:19.338173Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "self_improve",
+          "bubble_type": "thought",
+          "room": "builder_desk",
+          "mood": "thinking",
+          "title": "Self-Improve: Implement probe scoring and readiness checks for opportunity validation",
+          "text": "Create heuristic tools to score opportunities on demand evidence, competition gap, and distribution channel, and to verify probe deployment and analytics, enabling reliable selection of ventures.",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_a2287d88",
+          "seq": 23,
+          "timestamp": "2026-12-20T02:11:56.009669Z",
+          "sprint_id": "sprint_20261220_020138_fd00",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Self-improvement skipped (optional stage failed: [Errno 21] Is a directory: '[REDACTED_PATH]'); sprint continues.",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.711,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "no_business_progress",
+              "blocking_reasons": []
+            },
+            "llm_calls_used": 25,
+            "model_usage": {
+              "gemini-3.6-flash": 2,
+              "groq:openai/gpt-oss-120b": 2,
+              "gemini-3.1-flash-lite": 2,
+              "self_hosted:qwen4-35b-a3b": 19
+            },
+            "status": "completed"
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.711,
         "opportunities_discovered": 10,
         "opportunities_qualified": 0,
         "ventures_created": 0,
@@ -2748,7 +2858,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-19T22:01:34.001968Z"
+    "updated_at": "2026-12-20T02:01:39.738399Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2768,11 +2878,11 @@
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 14,
+        "sprints_participated": 15,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_220133_fb82",
+        "last_active_sprint": "sprint_20261220_020138_fd00",
         "hired_at": "2026-12-17T15:04:44.853401Z"
       },
       {
@@ -2781,11 +2891,11 @@
         "focus": "probe_scoring_and_pipeline_automation",
         "specialty_stage": "self_improve",
         "active": true,
-        "sprints_participated": 3,
+        "sprints_participated": 4,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_220133_fb82",
+        "last_active_sprint": "sprint_20261220_020138_fd00",
         "hired_at": "2026-12-19T14:10:53.425695Z"
       },
       {
@@ -2794,15 +2904,15 @@
         "focus": "SMB employee off‑boarding automation",
         "specialty_stage": "research",
         "active": true,
-        "sprints_participated": 2,
+        "sprints_participated": 3,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261219_220133_fb82",
+        "last_active_sprint": "sprint_20261220_020138_fd00",
         "hired_at": "2026-12-19T18:09:18.871941Z"
       }
     ],
-    "updated_at": "2026-12-19T22:10:12.267718Z"
+    "updated_at": "2026-12-20T02:11:56.004534Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2849,7 +2959,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T22:10:12.346151+00:00",
+      "generated_at": "2026-12-20T02:11:56.143187+00:00",
       "decision": null
     },
     {
@@ -2895,7 +3005,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T22:10:12.346227+00:00",
+      "generated_at": "2026-12-20T02:11:56.143407+00:00",
       "decision": null
     },
     {
@@ -2941,7 +3051,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T22:10:12.346261+00:00",
+      "generated_at": "2026-12-20T02:11:56.143472+00:00",
       "decision": null
     },
     {
@@ -2987,7 +3097,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T22:10:12.346289+00:00",
+      "generated_at": "2026-12-20T02:11:56.143529+00:00",
       "decision": null
     },
     {
@@ -3033,7 +3143,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-19T22:10:12.346315+00:00",
+      "generated_at": "2026-12-20T02:11:56.143583+00:00",
       "decision": null
     }
   ]
