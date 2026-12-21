@@ -588,7 +588,8 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
         title = html.escape(str(prod.get("title", vid)), quote=True)
         tagline = html.escape(str(prod.get("tagline", "")), quote=True)
         price_cents = int(prod.get("price_cents", 0) or 0)
-        price_str = f"${price_cents / 100:.2f}"
+        free = prod.get("delivery_model") == "free_tool"
+        price_str = "Free" if free else f"${price_cents / 100:.2f}"
         checkout = html.escape(str(prod.get("checkout_url", "#") or "#"), quote=True)
         raw_thumb = str(prod.get("preview_image") or "").strip().lstrip("./")
         thumb_html = (
@@ -602,6 +603,9 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
         badge_html = (f'<span class="vid">{_offer}</span>' if _offer
                       else '<span class="vid">Instant Download</span>' if hide_internal_nav
                       else f'<span class="vid">{vid}</span>')
+        buy_link = "" if free else (
+            f'\n          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" '
+            f'data-goatcounter-click="checkout-{vid}">Buy {_offer or "Full Kit"}</a>')
         cards_html.append(
             f"""      <article class="card">
 {thumb_html}        <div class="card-top">
@@ -611,8 +615,7 @@ def _rebuild_products_catalog(products_dir: Path, *, hide_internal_nav: bool = F
         <h2>{title}</h2>
         <p>{tagline}</p>
         <div class="actions">
-          <a class="btn btn-primary" href="./{page_key}/index.html">View Product &amp; Preview</a>
-          <a class="btn btn-secondary" href="{checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{vid}">Buy {_offer or "Full Kit"}</a>
+          <a class="btn btn-primary" href="./{page_key}/index.html">View Product &amp; Preview</a>{buy_link}
         </div>
       </article>"""
         )
@@ -831,6 +834,62 @@ def deploy_product_landing_page(
     rebuild_seo_sitemap(docs_dir, github_repo_slug, storefront_base_url=storefront_base_url)
     demo_url = _compute_demo_url(github_repo_slug, page_key, storefront_base_url=storefront_base_url)
     return landing_page_path, demo_url
+
+
+def deploy_free_tool_page(
+    *,
+    docs_dir: Path,
+    venture_id: str,
+    title: str,
+    tagline: str,
+    features: List[str],
+    artifact_dir: Path,
+    bundle_path: Path,
+    slug: str,
+    github_repo_slug: str = "",
+    storefront_base_url: str = "",
+    hide_internal_nav: bool = False,
+) -> str:
+    """Publish the complete tool under docs/products/<slug>/ with a plain page: use it online or download it. Nothing
+    is for sale, so there is no checkout link, preview limit or price."""
+    products_dir = Path(docs_dir) / "products"
+    product_dir = products_dir / slug
+    _copy_demo_assets(Path(artifact_dir), product_dir / "demo", inject_demo_gate=False)
+    shutil.copy2(bundle_path, product_dir / "bundle.zip")
+    (product_dir / "meta.json").write_text(json.dumps({
+        "venture_id": venture_id, "slug": slug, "title": title, "tagline": tagline, "price_cents": 0,
+        "offer_label": "Free tool", "delivery_model": "free_tool", "updated_at": _utc_iso(),
+    }, indent=2) + "\n", encoding="utf-8")
+    items = "\n".join(f"      <li>{html.escape(x.strip())}</li>" for x in features if x.strip())
+    (product_dir / "index.html").write_text(f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{html.escape(title)} (free tool)</title>
+  <meta name="description" content="{html.escape(tagline, quote=True)}" />
+  <style>
+    body {{ margin: 0; background: #0b0f19; color: #f8fafc; font-family: system-ui, sans-serif; line-height: 1.6; }}
+    main {{ max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }}
+    a {{ color: #38bdf8; }}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{html.escape(title)}</h1>
+    <p>{html.escape(tagline)}</p>
+    <p>Free to use. Nothing to buy and no account needed.</p>
+    <p><a href="./demo/index.html">Open the tool</a> or <a href="./bundle.zip" download>download it</a>.</p>
+    <ul>
+{items}
+    </ul>
+  </main>
+</body>
+</html>
+""", encoding="utf-8")
+    _rebuild_products_catalog(products_dir, hide_internal_nav=hide_internal_nav)
+    rebuild_seo_sitemap(docs_dir, github_repo_slug, storefront_base_url=storefront_base_url)
+    return _compute_demo_url(github_repo_slug, slug, storefront_base_url=storefront_base_url)
 
 
 _GOATCOUNTER_CODE_RE = re.compile(r"^[a-z0-9-]{2,50}$")

@@ -19,12 +19,17 @@ def test_two_different_people_need_no_note() -> None:
     assert launch_readiness_note(_brief("hn-201", "hn-202"), _digest(), allow_synthetic=False) == ""
 
 
-def test_one_person_or_a_repeated_person_tells_the_ceo_not_to_launch() -> None:
+def test_one_person_or_a_repeated_person_allows_only_a_free_tool() -> None:
     one = launch_readiness_note(_brief("hn-201"), _digest(), allow_synthetic=False)
-    assert "has 1 verified quote(s)" in one and "Do not choose launch_venture" in one
+    assert "a paid venture would only be postponed" in one and "price_cents 0" in one
     # the same record twice is one person: it never counts twice
-    assert "has 1 verified quote(s)" in launch_readiness_note(_brief("hn-201", "hn-201"), _digest(),
-                                                              allow_synthetic=False)
+    assert launch_readiness_note(_brief("hn-201", "hn-201"), _digest(), allow_synthetic=False) == one
+
+
+def test_nobody_quoted_or_a_free_tool_already_waiting_tells_the_ceo_not_to_launch() -> None:
+    for note in (launch_readiness_note(_brief(), _digest(), allow_synthetic=False),
+                 launch_readiness_note(_brief("hn-201"), _digest(), allow_synthetic=False, free_tool_open=True)):
+        assert "verified quote(s)" in note and "Do not choose launch_venture" in note
 
 
 def test_two_people_but_no_competitor_tells_the_ceo_not_to_launch() -> None:
@@ -54,13 +59,13 @@ def test_the_note_reaches_the_ceo_outside_any_fence(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(orch.ceo, "decide", lambda context: seen.append(context) or decide(context))
     sprint = orch.run_sprint()
     before, note = seen[0].split("AVC launch check", 1)
-    assert note.startswith(" (written by AVC") and "has 1 verified quote(s)" in note
+    assert note.startswith(" (written by AVC") and "has 1 verified quote" in note
     # AVC's own text: every untrusted block before it is already closed
     assert before.count("<<<UNTRUSTED DATA") == before.count("<<<END UNTRUSTED DATA") > 0
     # and repeated as the very last thing the CEO reads, after the whole debate
-    assert seen[0].rstrip().endswith("Choose whichever other action you think is most likely to succeed.")
+    assert seen[0].rstrip().endswith("already does; otherwise choose another action.")
     [event] = [e for e in sprint.events if e.title == "Not enough people for a launch"]
-    assert "has 1 verified quote(s)" in event.text  # the owner sees why nothing launched
+    assert "has 1 verified quote" in event.text  # the owner sees why nothing launched
 
 
 def test_a_mock_sprint_with_two_people_gets_no_note(tmp_path: Path, monkeypatch) -> None:

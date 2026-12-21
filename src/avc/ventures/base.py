@@ -15,6 +15,7 @@ from avc.agents import (
     spec_blocking_gaps,
     spec_missing_commercial_fields,
 )
+from avc.checkout_integrity import is_free_tool
 from avc.llm import BudgetExceededError, SprintDeadlineExceeded
 from avc.models import VentureRecord, VentureType
 from avc.research import fence_untrusted
@@ -203,7 +204,7 @@ def prepare_gated_spec(
         spec = builder.create_product_spec(
             title=venture.title,
             thesis=venture.thesis,
-            price_cents=price_cents or venture.price_cents or 1200,
+            price_cents=price_cents or build_price(venture, 1200),
             playbook_text=playbook_text,
             venture_type=venture.venture_type,
             promised_capabilities=promised,
@@ -217,6 +218,11 @@ def prepare_gated_spec(
     # blueprint generation. Then the QA spec review, same as BUILD_CORE.
     gated = enforce_spec_gate(venture, spec, promised)
     return review_gated_spec(venture, gated, builder, promised, qa_critic=qa_critic)
+
+
+def build_price(venture: VentureRecord, default: int) -> int:
+    """The price to design for: 0 for a free tool, never the default."""
+    return 0 if is_free_tool(venture.metadata) else venture.price_cents or default
 
 
 class VenturePlugin(ABC):

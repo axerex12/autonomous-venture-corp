@@ -41,6 +41,12 @@ _STAMP_KEYS = (
 )
 
 
+def is_free_tool(metadata: Any) -> bool:
+    """True for a venture approved on one person's evidence: always free, so it never gets a price or a checkout."""
+    evidence = metadata.get("demand_evidence") if isinstance(metadata, dict) else None
+    return isinstance(evidence, dict) and evidence.get("free_tool") is not None
+
+
 def clear_checkout_price_stamp(metadata: Dict[str, Any]) -> None:
     for key in _STAMP_KEYS:
         metadata.pop(key, None)
@@ -113,6 +119,8 @@ def assert_no_recorded_price_mismatch(
     ``venture.price_cents`` is refused. The recorded checkout keeps charging
     the stamped price, so publishing at a different displayed price would
     mislead buyers. Provision a new checkout product instead."""
+    if is_free_tool(metadata):  # every payment publisher starts here
+        raise CheckoutPriceMismatchError(f"a free tool never gets a {provider} checkout")
     recorded = recorded_checkout_price(metadata or {})
     if recorded is not None and recorded != int(unit_amount_cents):
         raise CheckoutPriceMismatchError(

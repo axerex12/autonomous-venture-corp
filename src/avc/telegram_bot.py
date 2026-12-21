@@ -279,8 +279,8 @@ class TelegramController:
 
     def send_human_request_alert(self, req: HumanRequest, secrets_url: str = "") -> bool:
         parts = [f"I need you: {req.title}", req.why_needed]
-        # only AVC's own requests (boardroom.SAME_PROBLEM_REQUEST, probe_page.PROBE_PAGE_REQUEST) carry verified sentences
-        gate_match = req.dedupe_key.startswith(("same_problem_match:", "probe_page_publish:"))
+        # only AVC's own requests (demand_gate.*_REQUEST, probe_page.PROBE_PAGE_REQUEST) carry verified sentences
+        gate_match = req.dedupe_key.startswith(("same_problem_match:", "free_tool_build:", "probe_page_publish:"))
         sentences = [s for s in (req.metadata or {}).get("sentences", []) if isinstance(s, dict)] if gate_match else []
         shown = 1000 if req.dedupe_key.startswith("probe_page_publish:") else 300  # a page approval covers the full quote
         if sentences:  # a same-problem match: the owner judges the people's own words, not the model's summary

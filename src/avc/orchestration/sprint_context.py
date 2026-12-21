@@ -127,7 +127,7 @@ def local_model_note(settings: Settings, config: CompanyConfig) -> str:
 
 
 def launch_readiness_note(
-    brief: ResearchBrief, research: Optional[LiveMarketDigest], *, allow_synthetic: bool
+    brief: ResearchBrief, research: Optional[LiveMarketDigest], *, allow_synthetic: bool, free_tool_open: bool = False
 ) -> str:
     """AVC's own note for the boardroom when the brief cannot pass the demand gate's first check (2+ different
     people, each quoted word for word): a launch this sprint would only be postponed, so the CEO is told before
@@ -136,6 +136,14 @@ def launch_readiness_note(
         why = "demand research is unavailable this sprint, so no quote can be verified"
     else:
         people = len(_check_pain_quotes(brief, research, allow_synthetic=allow_synthetic)[0])
+        if people == 1 and not free_tool_open:
+            return (
+                "AVC launch check (written by AVC, not a model): the research brief has 1 verified quote, so a paid "
+                "venture would only be postponed (it needs 2 people). A small FREE browser tool for that one person's "
+                "problem is allowed: choose launch_venture with the brief's top opportunity as title, venture_type "
+                "digital_product, price_cents 0 and concrete product_capabilities. The owner approves it before "
+                "anything is built. Do this when one offline HTML page can fully solve the problem and no free tool "
+                "already does; otherwise choose another action.")
         if people < 2:
             why = (f"the research brief has {people} verified quote(s) from different people, and a new venture "
                    "needs at least 2")

@@ -551,6 +551,8 @@ ROLE_INSTRUCTIONS = {
         "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly. "
         "A launch_venture for a NEW idea must be the Research Brief's top opportunity: this sprint's demand "
         "evidence is about that problem only, so a launch of any other new idea is refused. "
+        "A paid venture needs 2 verified people with the same problem. A FREE browser tool (venture_type "
+        "digital_product, price_cents 0) needs only 1, plus the owner's OK, and it can never charge later. "
         "Only use action='advance_venture' or 'iterate_venture' with an existing ven_* id from the Portfolio "
         "(never an opp_* postponed opportunity id). To re-attempt a postponed opportunity (opp_*), always use "
         "action='launch_venture' with its exact title. Pending probing opportunities (opp_*) collect passive "
@@ -668,7 +670,9 @@ class ResearcherAgent:
             "(3) why a buyer would pick ours instead. Drop any idea without "
             "this evidence. An opportunity needs at least 2 ids from different authors in (1): a problem only one "
             "person wrote about is not an opportunity yet, so list it under 'Watching (1 person)' instead. If no "
-            "problem has 2, say 'No opportunity with 2+ people this sprint'. Do NOT repeat stale or saturated niches. Note that request_human_help is "
+            "problem has 2, say 'No opportunity with 2+ people this sprint', then name as top opportunity the one "
+            "1-person problem that a small free browser tool (one offline HTML page, no server or login) could fully "
+            "solve, marked 'free tool, 1 person', if there is one. Do NOT repeat stale or saturated niches. Note that request_human_help is "
             "encouraged if an idea needs a new platform, domain, or API key from the owner.",
             f"Current Portfolio:\n{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}",
             f"Treasury: {treasury_summary}",
@@ -1613,7 +1617,7 @@ class QACriticAgent:
                     "or if there are placeholders, broken inline onclick quoting, "
                     "unwired <select>/<input>/<button> controls, thin/stub datasets (<6 real items), or spam/copyright risks. "
                     "Also set approved=false if a skeptical customer would not pay price_cents for it given free "
-                    "alternatives, or if it does not clearly solve the pain in metadata.demand_evidence.\n\n"
+                    "alternatives (for a free tool, price_cents 0: would not choose it over them), or if it does not clearly solve the pain in metadata.demand_evidence.\n\n"
                     + fence_untrusted("deliverable under review (model-written files; evidence quotes from public posts)", summary_payload)
                 ),
                 response_model=QAReviewResult,

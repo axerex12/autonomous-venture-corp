@@ -13,6 +13,7 @@ import httpx
 
 from avc.agents import BuilderAgent, GrowthAgent, GrowthKit, ProductSpec
 from avc.checkout_integrity import (
+    is_free_tool,
     CheckoutPriceMismatchError,
     assert_no_recorded_price_mismatch,
     extract_provider_price_cents,
@@ -22,6 +23,7 @@ from avc.checkout_integrity import (
 from avc.funnel import (
     PromoPublisher,
     _compute_demo_url,
+    deploy_free_tool_page,
     deploy_product_landing_page,
     rebuild_seo_sitemap,
     slugify_title,
@@ -54,7 +56,7 @@ from avc.validator import (
     validate_artifact_dir,
     validate_bundle_zip,
 )
-from avc.ventures.base import VenturePlugin, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
+from avc.ventures.base import VenturePlugin, build_price, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
 from avc.ventures.micro_saas_honesty import (
     BillingMismatchError,
     clear_checkout_billing_stamp,
@@ -870,7 +872,7 @@ class DigitalProductPlugin(VenturePlugin):
         blueprint = self.builder.build_digital_product(
             title=venture.title,
             thesis=venture.thesis,
-            price_cents=venture.price_cents or 1200,
+            price_cents=build_price(venture, 1200),
             playbook_text=playbook_text + spec_review_guidance(venture),
             spec=spec,
         )
@@ -893,7 +895,7 @@ class DigitalProductPlugin(VenturePlugin):
         bundle_path = self._package_bundle(artifact_dir)
 
         venture.title = blueprint.product_name
-        venture.price_cents = blueprint.price_cents
+        venture.price_cents = 0 if is_free_tool(venture.metadata) else blueprint.price_cents
         venture.bundle_path = str(bundle_path)
         venture.status = VentureStatus.QA_REVIEW
         venture.metadata["tagline"] = blueprint.tagline
@@ -914,7 +916,7 @@ class DigitalProductPlugin(VenturePlugin):
         spec = self.builder.create_product_spec(
             title=venture.title,
             thesis=venture.thesis,
-            price_cents=venture.price_cents or 1200,
+            price_cents=build_price(venture, 1200),
             playbook_text=playbook_text,
             promised_capabilities=promised_caps,
             supporting_evidence_ids=evidence_ids_of(venture),
@@ -928,7 +930,7 @@ class DigitalProductPlugin(VenturePlugin):
         venture.title = spec.product_name
         if not venture.slug:
             venture.slug = slugify_title(spec.product_name, venture.venture_id)
-        venture.price_cents = spec.price_cents
+        venture.price_cents = 0 if is_free_tool(venture.metadata) else spec.price_cents
         venture.metadata["tagline"] = spec.tagline
         venture.metadata["features"] = list(spec.features)
         venture.metadata["demo_limits"] = list(spec.demo_limits)
@@ -1137,6 +1139,24 @@ class DigitalProductPlugin(VenturePlugin):
 
         page_key = venture.slug or slugify_title(venture.title, venture.venture_id)
         venture.slug = page_key
+        if is_free_tool(venture.metadata):  # no checkout, no paid-offer copy, no promo posts
+            venture.demo_url = venture.published_url = deploy_free_tool_page(
+                docs_dir=self.state_store.docs_dir,
+                venture_id=venture.venture_id,
+                title=venture.title,
+                tagline=str(venture.metadata.get("tagline") or venture.thesis or venture.title),
+                features=list(venture.metadata.get("features") or []),
+                artifact_dir=artifact_dir,
+                bundle_path=self._package_bundle(artifact_dir),
+                slug=page_key,
+                github_repo_slug=self.github_repo_slug,
+                storefront_base_url=self.storefront_base_url,
+                hide_internal_nav=self.hide_internal_nav,
+            )
+            venture.dry_run = self.publisher.dry_run
+            venture.phase, venture.status = VenturePhase.POST_LAUNCH, VentureStatus.PUBLISHED
+            venture.updated_at = utc_now()
+            return venture
         expected_landing_url = _compute_demo_url(
             self.github_repo_slug,
             page_key,

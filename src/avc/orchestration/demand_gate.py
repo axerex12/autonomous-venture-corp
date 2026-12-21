@@ -18,8 +18,10 @@ from avc.models import (
     ProductFitVerdict,
     SourceQualification,
     VentureRecord,
+    VentureType,
     utc_now,
 )
+from avc.checkout_integrity import is_free_tool
 from avc.contracts import commercial_assessment
 from avc.research import (
     MIN_QUOTE_CHARS,
@@ -405,12 +407,21 @@ def match_key(quotes: List[Dict[str, Any]]) -> str:
 
 
 SAME_PROBLEM_REQUEST = "same_problem_match"  # human-request dedupe prefix; only the gate creates these
+FREE_TOOL_REQUEST = "free_tool_build"  # the same, for a free tool built on one person's evidence
 
 
-def _owner_review_gap(review: Any, quotes: List[Dict[str, Any]], *, allow_synthetic: bool) -> str:
+def free_tool_key(evidence: Dict[str, Any]) -> str:
+    """Names one exact free tool: its title, thesis, capabilities and the one verified sentence. The owner's approval
+    covers this and nothing else, and it can never equal a match_key."""
+    plan = [FREE_TOOL_REQUEST, evidence["free_tool"], evidence["product_fit"]["capabilities"],
+            match_key(evidence["verified"]["pain_quotes"])]
+    return hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _owner_review_gap(review: Any, quotes: List[Dict[str, Any]], *, allow_synthetic: bool, key: str = "") -> str:
     """Why the stored owner review does not approve exactly these sentences, or ''. A synthetic stand-in exists
     only for offline mock runs on synthetic records, which never pass production."""
-    key = match_key(quotes)
+    key = key or match_key(quotes)
     if (allow_synthetic and review == {"status": "synthetic_stand_in", "match_key": key}
             and all(q.get("synthetic") is True for q in quotes)):
         return ""
@@ -427,7 +438,8 @@ def _owner_match_gate(record: Dict[str, Any], lookup: Optional[Callable[[str], O
     """The last demand check: a person must confirm the proposed match. No model answer, confidence or agreement
     can stand in for it: only the owner's reply to the request for these exact sentences (avc resolve / decline)."""
     quotes = record["verified"]["pain_quotes"]
-    key = match_key(quotes)
+    free = record.get("free_tool") is not None
+    key = free_tool_key(record) if free else match_key(quotes)
     if allow_synthetic and all(q.get("synthetic") is True for q in quotes):
         review: Dict[str, Any] = {"status": "synthetic_stand_in", "match_key": key}  # mock runs only
     else:
@@ -437,6 +449,9 @@ def _owner_match_gate(record: Dict[str, Any], lookup: Optional[Callable[[str], O
         if review["status"] != "pending" and isinstance(found, dict):
             review.update(request_id=found.get("request_id", ""), resolved_at=found.get("resolved_at", ""))
     record["problem_match"]["owner_review"] = review
+    if free and review["status"] in ("declined", "pending"):
+        return ("the owner declined this free tool" if review["status"] == "declined"
+                else "this free tool awaits the owner's approval")
     if review["status"] == "declined":
         return "the owner declined this same-problem match"
     if review["status"] == "pending":
@@ -618,6 +633,7 @@ _INFRA_REASON_MARKERS = (
     # evidence; they must never expire an opportunity.
     "portfolio allocation",
     "prediction recording failed",
+    "free tool awaits the owner",  # waiting for an answer says nothing about demand
 )
 
 
@@ -877,6 +893,7 @@ def verify_demand_evidence(
     qualify_below_build_minimum: bool = False,
     commercial_required: bool = False,
     probe_commercial_satisfied: bool = False,
+    free_tool: Optional[Dict[str, str]] = None,
     source_quality: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     """Demand gate (see _verify_demand_evidence_impl) plus source-quality
@@ -905,6 +922,7 @@ def verify_demand_evidence(
         qualify_below_build_minimum=qualify_below_build_minimum,
         commercial_required=commercial_required,
         probe_commercial_satisfied=probe_commercial_satisfied,
+        free_tool=free_tool,
     )
     _annotate_source_quality(record, research, gap, source_quality)
     return record, gap
@@ -927,6 +945,7 @@ def _verify_demand_evidence_impl(
     qualify_below_build_minimum: bool = False,
     commercial_required: bool = False,
     probe_commercial_satisfied: bool = False,
+    free_tool: Optional[Dict[str, str]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     """(evidence record, reason to postpone or '').
 
@@ -941,12 +960,18 @@ def _verify_demand_evidence_impl(
       2-distinct-author requirement alongside this sprint's freshly qualified quotes.
     - qualify_below_build_minimum=True runs source qualification even with a single verbatim quote,
       so the probe gate can judge it (the build gate still needs 2+ qualified distinct authors).
+    - free_tool ({title, thesis}; owner's choice, 2026-12-21) builds a free tool on ONE qualified author whose
+      problem it directly solves. There is no same-problem check: the owner approves the exact tool instead, and it
+      can never carry a price (demand_approval_gap, checkout_integrity).
     """
+    needed = 2 if free_tool is None else 1
     record: Dict[str, Any] = {
         "verified": {"pain_quotes": [], "competitors": []},
         "unverified": {"pain_quotes": [], "competitors": []},
         "assumptions": {},
     }
+    if free_tool is not None:
+        record["free_tool"] = dict(free_tool)
     if brief is not None:
         record["assumptions"] = {
             "differentiator": brief.differentiator,
@@ -961,9 +986,9 @@ def _verify_demand_evidence_impl(
     )
     verified_quotes = len(record["verified"]["pain_quotes"])
     banked = _qualified_quotes_from(list(banked_quotes), allow_synthetic=allow_synthetic)
-    if verified_quotes < 2 and not banked and not (qualify_below_build_minimum and verified_quotes >= 1):
+    if verified_quotes < needed and not banked and not (qualify_below_build_minimum and verified_quotes >= 1):
         return record, (
-            f"needs 2+ pain quotes found verbatim in distinct fetched source records by distinct authors, has {verified_quotes} "
+            f"needs {needed}+ pain quotes found verbatim in distinct fetched source records by distinct authors, has {verified_quotes} "
             f"of {len(brief.pain_quotes)} claimed"
         )
     # each sentence on its own first: does it state its own author's open problem? One fresh call per sentence.
@@ -973,7 +998,7 @@ def _verify_demand_evidence_impl(
     qualified: List[Dict[str, Any]] = []
     for n, quote in enumerate(pending):
         # 2 can no longer qualify: no more calls (unless banking/probe wants every quote judged)
-        if not banked and not qualify_below_build_minimum and len(qualified) + len(pending) - n < 2:
+        if not banked and not qualify_below_build_minimum and len(qualified) + len(pending) - n < needed:
             record["unverified"]["pain_quotes"].append({**quote, "reason": "source qualification: not reached"})
             continue
         source = research.evidence_sources().get(quote["source_id"])
@@ -1013,8 +1038,8 @@ def _verify_demand_evidence_impl(
     # recorded explainably on every record; corroboration never equals willingness to pay.
     record["commercial"] = commercial_assessment(
         [{**q, "context": _fit_context(research, q)} for q in qualified])
-    if len(qualified) < 2 or len({normalize_author(q.get("author")) for q in qualified} - {""}) < 2:
-        return record, (f"needs 2+ sources by distinct authors that each state their own open problem, has "
+    if len(qualified) < needed or len({normalize_author(q.get("author")) for q in qualified} - {""}) < needed:
+        return record, (f"needs {needed}+ sources by distinct authors that each state their own open problem, has "
                         f"{len(qualified)}")
     # distinct qualified sentences are not yet one problem: an independent call must say they share it
     quotes = record["verified"]["pain_quotes"]
@@ -1023,8 +1048,11 @@ def _verify_demand_evidence_impl(
     shown = {q["sentence_id"]: {"title": q["title"], "quote": q["quote"], "context": _fit_context(research, q)}
              for q in quotes}
     orders = [[q["sentence_id"] for q in quotes], [q["sentence_id"] for q in quotes[::-1]]]
-    found = owner_match_review(match_key(quotes)) if owner_approval_first and owner_match_review is not None else None
-    if isinstance(found, dict) and found.get("status") == "resolved":
+    found = (owner_match_review(match_key(quotes))
+             if owner_approval_first and owner_match_review is not None and free_tool is None else None)
+    if free_tool is not None:  # one person: nothing to compare
+        record["problem_match"] = {"records_shown": shown, "orders": orders, "judgements_unverified": []}
+    elif isinstance(found, dict) and found.get("status") == "resolved":
         # The owner already confirmed exactly these sentences (owner's choice, 2026-12-19): no model may overrule it.
         # Three cloud sprints on 2026-12-18/19 rejected an approved match because the two author orders disagreed.
         record["problem_match"] = {"records_shown": shown, "orders": orders, "judgements_unverified": []}
@@ -1105,6 +1133,16 @@ def _verify_demand_evidence_impl(
     ]
     if not isinstance(verdicts, list) or not all(isinstance(v, ProductFitVerdict) for v in verdicts):
         return record, "product-fit check returned invalid output (not per-author verdicts)"
+    if free_tool is not None:  # count only the first person whose problem the tool directly solves
+        for q in record["verified"]["pain_quotes"]:
+            own = [v for v in record["product_fit"]["verdicts"]
+                   if str(v.get("source_id", "")).strip().strip("[]") == q["source_id"]]
+            if not product_fit_gap([q], capabilities, own):
+                record["unverified"]["pain_quotes"] += [
+                    {**other, "reason": "free tool: another person is counted"}
+                    for other in record["verified"]["pain_quotes"] if other is not q]
+                record["verified"]["pain_quotes"], record["product_fit"]["verdicts"] = [q], own
+                break
     if gap := product_fit_gap(record["verified"]["pain_quotes"], capabilities, record["product_fit"]["verdicts"]):
         return record, gap
     record["commercial"]["probe_satisfied"] = bool(probe_commercial_satisfied)
@@ -1167,7 +1205,12 @@ def demand_approval_gap(
     if not allow_synthetic and any(q.get("synthetic") is not False for q in quotes):
         return "approval evidence includes synthetic records"
     authors = {normalize_author(q.get("author")) if isinstance(q.get("author"), str) else "" for q in quotes} - {""}
-    if len({q["source_id"] for q in quotes}) < 2 or len(authors) < 2:
+    free = is_free_tool(venture.metadata)
+    if free and (venture.venture_type != VentureType.DIGITAL_PRODUCT or venture.price_cents):
+        return "a one-person approval covers only a free browser tool with no price"
+    if free and (len(quotes) != 1 or len(authors) != 1):
+        return "a free tool's approval needs exactly one author"
+    if not free and (len({q["source_id"] for q in quotes}) < 2 or len(authors) < 2):
         return "approval evidence lacks 2+ distinct sources by distinct authors"
     for q in quotes:
         if gap := source_eligibility_gap(q.get("qualification"), q):
@@ -1183,7 +1226,7 @@ def demand_approval_gap(
     except (ValidationError, AttributeError, TypeError):
         return "approval evidence has no valid same-problem check"
     # no judgements: the owner's earlier approval of exactly these sentences stood in for them (looked up again below)
-    if judgements or _owner_review_gap(match.get("owner_review"), quotes, allow_synthetic=False):
+    if not free and (judgements or _owner_review_gap(match.get("owner_review"), quotes, allow_synthetic=False)):
         overall, reasons = _same_problem_reasons(judgements, quotes, match.get("records_shown"), match.get("orders"))
     else:
         overall, reasons = "", {}
@@ -1199,7 +1242,11 @@ def demand_approval_gap(
     if gap := product_fit_gap(quotes, fit.get("capabilities"), fit.get("verdicts")):
         return f"approval evidence fails the product-fit check: {gap}"
     review = match.get("owner_review")
-    if gap := _owner_review_gap(review, quotes, allow_synthetic=allow_synthetic):
+    try:
+        key = free_tool_key(evidence) if free else match_key(quotes)
+    except (KeyError, TypeError, ValueError):
+        return "approval evidence does not describe the approved free tool"
+    if gap := _owner_review_gap(review, quotes, allow_synthetic=allow_synthetic, key=key):
         return f"approval evidence: {gap}"
     if isinstance(review, dict) and review.get("status") == "approved":  # the stored copy is not enough: the owner's answer must still be on record
         live = owner_match_review(review["match_key"]) if owner_match_review is not None else None
