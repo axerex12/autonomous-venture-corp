@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-21T02:06:18.852622Z",
+  "generated_at": "2026-12-21T06:14:15.043296Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 43,
-    "last_sprint_id": "sprint_20261221_020139_3247",
-    "last_sprint_at": "2026-12-21T02:06:18.746955Z",
-    "llm_calls_today": 1,
+    "sprint_count": 44,
+    "last_sprint_id": "sprint_20261221_060150_5beb",
+    "last_sprint_at": "2026-12-21T06:14:14.946178Z",
+    "llm_calls_today": 2,
     "llm_calls_date": "2026-12-21",
-    "smart_model_calls_today": 1,
+    "smart_model_calls_today": 2,
     "fast_model_calls_today": 0,
     "telegram_update_offset": 0,
     "colab_cu_monthly_budget": 200.0,
@@ -112,20 +112,133 @@
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261221_020139_3247",
-    "started_at": "2026-12-21T02:01:39.182894Z",
-    "finished_at": "2026-12-21T02:06:18.746955Z",
+    "sprint_id": "sprint_20261221_060150_5beb",
+    "started_at": "2026-12-21T06:01:50.981885Z",
+    "finished_at": "2026-12-21T06:14:14.946178Z",
     "status": "completed",
-    "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (Up to 6)\n\nAfter auditing all fetched records for first-person statements of an *unsolved* problem or desired tool:\n\n| # | Sentence ID | Problem/Desire Stated | Demand Type |\n|---|---|---|---|\n| 1 | `hn-50855370` (muse ev-78a8f589d731a077, author=joemoon) | Active search for a solution (level: active_search per muse tag) | unresolved_problem |\n| 2 | `src-e5f0305354` (muse ev-9b31654ed9063082, author=RTK) | Stated workaround they currently use manually | recurring_workaround |\n| 3 | `src-f463c84a53` (muse ev-1f61ac5359625ee2, author=cfgnunes) | Problem statement about a tool gap | unresolved_problem |\n| 4 | `src-69eef31f64` (muse ev-19844922393b76b7, author=croniev) | Workaround they're currently using | recurring_workaround |\n\n**Excluded records and why:**\n- **hn-50583761 thread (unemployment):** Job-search quality is an unsolvable vendor/market problem; no product niche.\n- **hn-50927814 (Claude output slop):** A communication etiquette gripe, not a solvable tooling gap.\n- **hn-50936177 (Google billing lockout):** Only Google can fix their own account/ban system; no third-party product solves this.\n- **src-60cd017dc8 / src-a9de9f...",
-    "messages": [],
+    "research_brief": "## Step 1 — Evidence Candidates\n\nScanning all [pain_search] records for first-person, current, unsolved problems with commercial potential. Skipping personal stories, general questions without a specific tool need, announcements/promotions, and problems already solved by the author.\n\n| # | Sentence ID | Problem stated | Demand Type |\n|---|-------------|---------------|-------------|\n| 1 | `hn-50936177#s4` | \"I can't login because of the broken SMS loop so I can't appeal\" — locked out of critical Google account, no recovery path for business email | unresolved_problem |\n| 2 | `src-60cd017dc8#s3` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" (Obsidian) | unresolved_problem |\n| 3 | `src-ab781712d2#t` / #s1–s4 | Community requesting Claude Code be \"more extensible,\" shipping function hooks on weekly cadence; active build-along feedback loop | question_or_survey *(borderline — community-driven feature request)* |\n| 4 | `src-5f0525dbf6#s6` | \"Auto Mode injects an instruction directing file work through Bash instead of the dedicated tools\" — silently disables nested CLAUDE.md and path-scoped rules | unresolved_proble...",
+    "messages": [
+      {
+        "role": "BUILDER",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "Research brief identifies Google Workspace account lockout as the top opportunity with 3 distinct-author pain quotes, no direct competitor doing proactive monitoring/appeal automation, and a $19/mo price point. Portfolio is empty (0/3 active), treasury at $0, all probes unvalidated.",
+        "proposal_or_critique": "As BUILDER I can ship this. The differentiator — backup MX routing + automated appeal letter generation + account-status alerting — maps cleanly to a small SaaS: DNS API integration for MX failover, templated Google Workspace appeal letters with variable substitution, and periodic OAuth health checks. Key build risks are (1) Google's ToS may restrict third-party monitoring of Workspace account...",
+        "recommended_action": "Create formal opportunity record with the 3 pain quotes, run competition check against existing Google recovery tools and MSP-style email continuity services, then probe demand before building. Do not launch without validating that users..."
+      },
+      {
+        "role": "GROWTH",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "Research brief identifies Google Workspace account lockout / business email continuity as the strongest opportunity in the batch, with three distinct HN authors reporting acute pain (disabled billing email, cascading account loss, forced phone verification with no recourse). No existing product addresses recovery or prevention. Portfolio is empty (0 active ventures, $0 revenue), and all recent...",
+        "proposal_or_critique": "The builder's scope is sound — appeal-template automation + backup MX wizard + health alerts at $19/mo — but GROWTH flags two conversion gaps before we commit. First, positioning: 'Google account lockout insurance' sounds niche and reactive; the buyer needs to feel urgency *before* disaster strikes. I'd reframe as **business email continuity** (proactive, not remedial) so the landing page sells...",
+        "recommended_action": "Launch as an explore venture with tightened v1 scope: pre-lockout continuity checklist + guided backup MX wizard, $19/mo. Position around **proactive business email continuity**, not disaster recovery. Before full build, run a one-page p..."
+      },
+      {
+        "role": "QA_CRITIC",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "QA_CRITIC review of the Google Workspace account lockout / business email continuity opportunity proposed by BUILDER and GROWTH in Round 1.",
+        "proposal_or_critique": "REJECT — not ready for launch. Here is why, point by point:\n\n**1. No willingness-to-pay evidence.** Three HN comments describe acute pain but zero of them say 'I would pay $X for this.' The research brief itself concedes monetization 'is unclear at the product level' and that it 'maps more naturally to a managed-service or consulting play than a self-serve micro_saas.' The owner has previously...",
+        "recommended_action": "Park this opportunity. Do not launch. Return to research phase with a specific mandate: find explicit willingness-to-pay evidence for business email continuity solutions, and assess whether the product surface (checklist + backup MX wiza..."
+      },
+      {
+        "role": "CEO",
+        "specialist_name": null,
+        "round_number": 1,
+        "summary": "QA_CRITIC delivers the correct call. The Google account lockout opportunity has strong pain evidence but fails our own launch gates: no willingness-to-pay signal, a commodity core (backup MX is free), a fragile differentiator (appeal templates vs. opaque Google flows), and $0 treasury to sustain it. This cannot be launched as-is.",
+        "proposal_or_critique": "I concur with QA on every point. The research brief itself flags monetization as 'unclear at the product level' — that's disqualifying language from our own evidence layer. Additionally, all three active specialists have 40 combined sprints with 0 shipped ventures and $0 revenue; we need to be ruthlessly selective about what enters the pipeline. Rather than force this opportunity through, I rec...",
+        "recommended_action": "hold_and_monitor"
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 1,
+        "summary": "Build specialist concurs with the CEO and QA verdict. From a pure implementation standpoint, this opportunity fails on both build-ROI and maintenance-cost axes before it even reaches the WTP evidence gap.",
+        "proposal_or_critique": "**Build feasibility critique:**\n\n1. **Google Workspace Admin SDK dependency.** Any 'account health monitoring' or 'status alerting' requires OAuth into Google Workspace APIs (Admin SDK Directory, Gmail API). This means: (a) a Google Cloud project with verified OAuth consent screen, (b) domain-wide delegation approval from each customer's Workspace admin — a friction-heavy onboarding step that k...",
+        "recommended_action": "PARK this opportunity (probe-only, no build slot). Do not allocate any of my 2 remaining sprint-days to it. If the board wants passive WTP testing, I can produce a static landing page with a Stripe payment-intent form in one micro-sessio..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "SelfImproveProbeScorer",
+        "round_number": 1,
+        "summary": "Probe scoring pipeline is blocked by environment constraints; manual three-factor ranking of all five opportunities using available evidence.",
+        "proposal_or_critique": "**Pipeline Status:** Automated probe scoring in src/avc/ cannot be built or tested — pytest is unavailable (confirmed in 3 failed self_improve sprints) and treasury is $0, so no compute to run probes. The pipeline remains theoretical.\n\n**Manual Three-Factor Ranking (all 5 probing opps):**\n\n| Factor | Google Lockout (top opp) | Other 4 opps |\n|--------|--------------------------|---------------|...",
+        "recommended_action": "1. **Do not attempt another self_improve sprint** for probe_scoring — environment blockers (no pytest, no treasury) are unsolvable by code changes alone.\n2. **Rank manually now:** Google Lockout is the only rankable candidate (strongest..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "round_number": 1,
+        "summary": "My assigned focus (SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph) has zero evidence backing in the current batch, and the owner explicitly declined creating a formal opportunity record for it. The top opportunity under discussion — Google account lockout continuity — is adjacent to but distinct from my domain. I will not conflate the two or claim demand...",
+        "proposal_or_critique": "**On the off-boarding opportunity (my assigned focus):**\nThe owner's request req_d3924159 was declined with clear reasoning: 'zero offboarding records in corpus/external evidence.' That determination stands. I cannot produce verbatim pain quotes from distinct authors, a competitor gap analysis against Augmentt/SaaS Alerts/Lifecycle Insights, or willingness-to-pay signals for this specific produ...",
+        "recommended_action": "Park the Google Lockout opportunity as probe-only per CEO recommendation. Do NOT create a formal opportunity record for off-boarding — owner already declined and evidence conditions remain unmet. If the board wants either opportunity to..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Board consensus is strong and unanimous: the Google Lockout opportunity has real pain but no willingness-to-pay evidence, commodity-level competition, and fragile build surface. QA, CEO, both specialists, and GROWTH all independently reject full build allocation.",
+        "proposal_or_critique": "As BUILDER I concede every point raised against my R1 scope. The Build Specialist correctly identified that Admin SDK OAuth onboarding kills self-serve conversion at $19/mo, the backup MX piece is a 200-line DNS wrapper any IT person can replicate from ForwardEmail docs in minutes, and appeal templates are a Notion template — not a SaaS moat. The GROWTH specialist's tighter scope (pre-lockout c...",
+        "recommended_action": "Park this opportunity as probe-only per CEO recommendation. Do not allocate a build slot. If the board authorizes even a minimal waitlist probe, assign it as a sub-task to GitHub Automation specialist (they already scoped it at <1 sprint..."
+      },
+      {
+        "role": "GROWTH",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Unanimous board convergence against launch. The Google account lockout opportunity has the strongest demand evidence in our pipeline (3 distinct authors, verbatim pain quotes) but fails on competition gap (ForwardEmail free tier covers backup MX), moat fragility (appeal templates are a Notion template, not SaaS), and — most critically — zero willingness-to-pay signals. The research brief itself...",
+        "proposal_or_critique": "I agree with QA's framework and CEO's recommendation but add a growth-specific constraint: even a passive waitlist probe costs nothing to stand up yet produces no discriminative signal without our broken validation pipeline (pytest missing, $0 treasury). A landing page that collects 3 signups tells us less than we think. The higher-leverage use of this sprint is not probing this opportunity but...",
+        "recommended_action": "Park Google Lockout as problem-level evidence only. Do not allocate build or probe sprint budget here. Redirect next sprint to source opportunities where buyers explicitly discuss paying for adjacent solutions, using targeted queries in..."
+      },
+      {
+        "role": "QA_CRITIC",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "QA_CRITIC R2 concurrence and final verdict on Google Lockout opportunity.",
+        "proposal_or_critique": "The board has reached unanimous rejection of this opportunity for launch, which is the correct outcome. My R1 veto stands unchallenged on all five grounds: (1) zero WTP evidence — nobody in any source says they'd pay; (2) the solution doesn't actually fix the problem Google controls; (3) backup MX is a commodity already available free; (4) validation pipeline is non-functional so we have no sig...",
+        "recommended_action": "REJECT — confirmed. Do not launch. Park as probe-only per CEO recommendation, but do not spend sprint capacity on landing pages given broken pipeline infrastructure. Redirect all build capacity toward opportunities with explicit WTP sign..."
+      },
+      {
+        "role": "CEO",
+        "specialist_name": null,
+        "round_number": 2,
+        "summary": "Unanimous board rejection of Google Lockout opportunity confirmed. QA veto stands on all 5 grounds (zero WTP, unsolvable core problem, commodity features, broken pipeline, owner alignment). Builder concedes fully. Portfolio remains empty at 0/3 active after 43 sprints with $0 revenue and $0 treasury.",
+        "proposal_or_critique": "As CEO, I'm ratifying the unanimous rejection. The board has done what we should: applied evidence rigor before committing scarce build capacity. Three structural problems remain unsolved and must be addressed before the next launch attempt:\n\n1. **WTP Evidence Gate**: We keep finding real pain but never willingness-to-pay signals before committing a slot. Effective immediately, no opportunity e...",
+        "recommended_action": "fire_specialist_name: ResearchSpecialist_Offboarding; hire_specialist_stage: growth; hire_specialist_instruction: Find opportunities where buyers already discuss paying for solutions in r/msp, Spiceworks Community, and r/googleworkspace..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "round_number": 2,
+        "summary": "Unanimous board rejection of Google Lockout opportunity is correct from a build-capacity standpoint. The three core features (OAuth monitoring, DNS wrapper, appeal templates) are commodity wrappers with no defensible moat at $19/mo pricing. My sprint budget should target opportunities in my actual specialization domain — GitHub Actions / CI optimization — where buyers already pay measurable per...",
+        "proposal_or_critique": "**Build-side confirmation of rejection:**\n\n- Admin SDK OAuth + domain-wide delegation = enterprise onboarding friction incompatible with $19/mo self-serve. I've shipped nothing in 21 sprints; burning even 1 sprint-hour on this wastes capacity that could go to a buildable product.\n- Backup MX wizard is literally `cloudflare.updateDNSRecord()` — not a product, not even a feature worth versioning....",
+        "recommended_action": "Ratify rejection. Park Google Lockout permanently absent explicit dollar-denominated WTP signals from distinct buyers. Redirect next sprint toward: (1) research targeting GitHub Actions / CI cost optimization communities where teams alre..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "SelfImproveProbeScorer",
+        "round_number": 2,
+        "summary": "Probe scoring pipeline is non-functional and cannot rank this batch meaningfully. Manual three-factor analysis confirms Google Lockout opportunity fails on competition gap (free commodity alternatives) and has zero WTP evidence. All four probe_results are identical zeros — the validation infrastructure never ran, making automated ranking impossible.",
+        "proposal_or_critique": "**Pipeline viability assessment:** Building scoring tooling in src/avc/ requires pytest to pass safety-locked writes; three consecutive self_improve sprints failed on this exact dependency gap (pytest not installed). With $0 treasury and no external probe deployment capability, any scoring code I write would operate on empty input. The pipeline is not a code problem — it's an environment constr...",
+        "recommended_action": "Accept CEO's structural diagnosis: the pipeline cannot produce signal under current constraints. Do not allocate sprint time to building scoring tooling that will fail safety locks. Instead, use this sprint for one of two viable paths: (..."
+      },
+      {
+        "role": "BUILDER",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "round_number": 2,
+        "summary": "Research domain provides no evidence to rescue either the Google Lockout or the Offboarding opportunity. The board has reached consensus rejection with valid reasoning across all three pillars (demand, competition gap, distribution).",
+        "proposal_or_critique": "**On my assigned off-boarding focus:** The owner's decline of req_d3924159 is correct and I cannot counter it. Zero verbatim pain quotes from distinct authors exist in the corpus. Competitors (Augmentt, SaaS Alerts, Lifecycle Insights) already operate in this space at enterprise pricing tiers that would require a different product strategy than micro-SaaS. Without primary evidence from r/msp, S...",
+        "recommended_action": "Park Google Lockout permanently (no WTP evidence, unsolvable at our layer, commodity alternatives exist). Do not create formal off-boarding opportunity record without primary-source pain quotes from SMB admin communities showing payment..."
+      }
+    ],
     "decision": {
-      "action": "hold_and_monitor",
+      "action": "update_company_config",
       "venture_type": null,
       "target_venture_id": null,
       "title": "",
       "thesis": "",
       "product_capabilities": [],
-      "price_cents": 900,
+      "price_cents": 0,
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
@@ -134,12 +247,12 @@
       "help_why": "",
       "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "",
+      "hire_specialist_name": "GrowthSpecialist_WTP",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "",
-      "hire_specialist_stage": null,
+      "hire_specialist_focus": "WTP evidence acquisition and validation",
+      "hire_specialist_stage": "growth",
       "retire_specialist_name": "",
-      "fire_specialist_name": "",
+      "fire_specialist_name": "ResearchSpecialist_Offboarding",
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
@@ -148,46 +261,46 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Current research batch lacks the mandatory 2+ distinct-author demand quotes with willingness-to-pay evidence required to launch a venture (top candidate AI Agent Checkpoint Middleware is single-source). Attempting launch_venture would trigger automatic postponement, no active ventures exist to advance, self_improve cannot execute due to missing pytest environment, and treasury is $0. Holding po..."
+      "rationale": "Board unanimously rejected the Google account lockout micro‑SaaS due to lack of willingness‑to‑pay evidence and unsolvable core problem. CEO mandates tightening the WTP evidence gate and removing dead‑weight specialists. Firing the off‑boarding research specialist aligns with this directive, and hiring a growth‑focused specialist will target the new priority of pre‑screening opportunities for e..."
     },
     "qa_result": null,
-    "outcome_summary": "Held position: Current research batch lacks the mandatory 2+ distinct-author demand quotes with willingness-to-pay evidence required to launch a venture (top candidate AI Agent Checkpoint Middleware is single-source). Attempting launch_venture would trigger automatic postponement, no active ventures exist to advance, self_improve cannot execute due to missing pytest environment, and treasury is...",
-    "llm_calls_used": 6,
+    "outcome_summary": "Updated company config: Fired specialist ResearchSpecialist_Offboarding; Hired specialist GrowthSpecialist_WTP [growth]",
+    "llm_calls_used": 20,
     "market_signals": [
       {
-        "title": "Ask HN: Safest file encryption tool for Linux CLI",
-        "url": "https://news.ycombinator.com/item?id=50849389",
+        "title": "Ask HN: Dev Communication Problem with Team",
+        "url": "https://news.ycombinator.com/item?id=50680059",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Any tool to remove AI Watermark from image?",
-        "url": "https://news.ycombinator.com/item?id=50348613",
+        "title": "Ask HN: How to validate my idea/MVP?",
+        "url": "https://news.ycombinator.com/item?id=50671969",
         "source": "pain_search"
       },
       {
-        "title": "Is there a \"Firebase\" for agentic backends",
-        "url": "https://news.ycombinator.com/item?id=50671359",
+        "title": "This Industrial Revolution Belongs to the Builders",
+        "url": "https://news.ycombinator.com/item?id=50583252",
         "source": "pain_search"
       },
       {
-        "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-        "url": "https://news.ycombinator.com/item?id=50314217",
+        "title": "Tell HN: I'm working on original approaches to tag-based file organization",
+        "url": "https://news.ycombinator.com/item?id=50467717",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-        "url": "https://news.ycombinator.com/item?id=50266077",
+        "title": "What do Americans want? Their thoughts on AI are so confusing",
+        "url": "https://news.ycombinator.com/item?id=50654961",
         "source": "pain_search"
       },
       {
-        "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-        "url": "https://news.ycombinator.com/item?id=50538449",
+        "title": "Tell HN: Made my first sale as a first time founder",
+        "url": "https://news.ycombinator.com/item?id=50438610",
         "source": "pain_search"
       }
     ],
     "research_sources": {
-      "pain_search": "partial: thread 50583761: The read operation timed out; thread 50805617: The read operation timed out",
-      "pain_github": "ok",
+      "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'wish there was': The read operation timed out; thread 50583761: The read operation timed out; thread 50583252: The read operation timed out",
+      "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
       "pain_stackexchange": "ok",
       "pain_lobsters": "ok",
       "pain_reddit": "ok",
@@ -198,35 +311,53 @@
       "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
       "pain_hn_pileon": "partial: hn pile-on time budget reached",
       "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-      "source_quality": "{\"active_search_count\": 61, \"duplicate_count\": 22, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 61, \"feature_request\": 40, \"none\": 822, \"problem_discussion\": 253, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9452, \"research_confidence\": 0.7113, \"total_signals\": 1240, \"unique_signals\": 1218, \"willingness_to_pay_count\": 26}",
-      "funnel_metrics": "corpus 1141/1141/297/982; hn 1/1/1/0; muse 20/20/6/6",
+      "source_quality": "{\"active_search_count\": 61, \"duplicate_count\": 22, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 61, \"feature_request\": 40, \"none\": 822, \"problem_discussion\": 253, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9452, \"research_confidence\": 0.7112, \"total_signals\": 1240, \"unique_signals\": 1218, \"willingness_to_pay_count\": 26}",
+      "funnel_metrics": "corpus 1142/1142/298/982; muse 20/20/6/6",
       "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-      "second_person_search": "partial: lobsters 'agent checkpoint recovery tool': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=agent+checkpoint+recovery+tool&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'langgraph checkpointer alternative': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=langgraph+checkpointer+alternative&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'multi-tenant agent state persistence': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=multi-tenant+agent+state+persistence&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404; lobsters 'vs code auto-update crash lost work': Client error '404 Not Found' for url 'https://lobste.rs/search.json?q=vs+code+auto-update+crash+lost+work&what=stories&order=newest'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
-      "context_budget": "context[ceo] est_tokens=11628/24000 required=1382 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,launch_note,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=12077/24000 required=1742 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
       "gemini-3.6-flash": 1,
-      "self_hosted:qwen4-35b-a3b": 5
+      "groq:openai/gpt-oss-120b": 1,
+      "cloudflare:@cf/openai/gpt-oss-120b": 1,
+      "self_hosted:qwen4-35b-a3b": 17
     },
-    "provider_failures": [],
+    "provider_failures": [
+      {
+        "provider": "gemini",
+        "error_type": "APITimeoutError"
+      },
+      {
+        "provider": "nvidia",
+        "error_type": "ReadTimeout"
+      },
+      {
+        "provider": "groq",
+        "error_type": "HTTPStatusError"
+      },
+      {
+        "provider": "openrouter",
+        "error_type": "ReadTimeout"
+      }
+    ],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_a663f8d1",
+        "event_id": "evt_63f791a0",
         "seq": 1,
-        "timestamp": "2026-12-21T02:01:39.183032Z",
-        "sprint_id": "sprint_20261221_020139_3247",
+        "timestamp": "2026-12-21T06:01:50.982012Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261221_020139_3247",
+        "title": "Sprint Started: sprint_20261221_060150_5beb",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -235,10 +366,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_eccdac7f",
+        "event_id": "evt_826bacac",
         "seq": 2,
-        "timestamp": "2026-12-21T02:02:45.477805Z",
-        "sprint_id": "sprint_20261221_020139_3247",
+        "timestamp": "2026-12-21T06:03:23.165677Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -248,7 +379,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 64731,
+        "duration_ms": 90938,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -256,10 +387,10 @@
         }
       },
       {
-        "event_id": "evt_29dacf58",
+        "event_id": "evt_d62b67f8",
         "seq": 3,
-        "timestamp": "2026-12-21T02:03:49.178918Z",
-        "sprint_id": "sprint_20261221_020139_3247",
+        "timestamp": "2026-12-21T06:04:17.316187Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
         "actor_role": "SPECIALIST",
         "specialist_name": "ResearchSpecialist_Offboarding",
         "kind": "specialist_work",
@@ -267,64 +398,361 @@
         "room": "research_desk",
         "mood": "thinking",
         "title": "ResearchSpecialist_Offboarding (research)",
-        "text": "DEMAND EVIDENCE GAP — CRITICAL FINDING\n\nAfter auditing every fetched record in the task context, there is ZERO direct evidence of SMB pain around employee off-boarding automation. None of the 8 HN threads or 10 single po",
+        "text": "RESEARCH BRIEF — Employee Off-Boarding Automation for SMBs (Google Workspace + Microsoft Graph)\n\n## 1. Demand Evidence Assessment\n\n**Critical finding from fetched signals: ZERO direct demand records exist.** None of the ",
         "detail": "",
-        "duration_ms": 63699,
+        "duration_ms": 54149,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_e921655f",
+        "event_id": "evt_84eb1f50",
         "seq": 4,
-        "timestamp": "2026-12-21T02:04:52.745472Z",
-        "sprint_id": "sprint_20261221_020139_3247",
-        "actor_role": "RESEARCHER",
-        "specialist_name": null,
-        "kind": "research_signals",
-        "bubble_type": "thought",
-        "room": "research_desk",
-        "mood": "thinking",
-        "title": "Searched for a second person",
-        "text": "49 new posts for: agent checkpoint recovery tool, langgraph checkpointer alternative, multi-tenant agent state persistence, vs code auto-update crash lost work, ai agent recovery checkpoint framework-agnostic, sketch to wireframe tool ipad, google workspace account locked no recovery, business email suspended google...",
-        "detail": "",
-        "duration_ms": 0,
-        "model": "",
-        "venture_id": null,
-        "metadata": {}
-      },
-      {
-        "event_id": "evt_56ccc12c",
-        "seq": 5,
-        "timestamp": "2026-12-21T02:05:52.304234Z",
-        "sprint_id": "sprint_20261221_020139_3247",
+        "timestamp": "2026-12-21T06:05:21.261745Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: AI Agent Checkpoint/Persistence Middleware — developers using LangGraph and similar frameworks must hand-write checkpointers, recovery logic,...",
-        "text": "No opportunity in this batch meets the 2+ distinct-author threshold with willingness-to-pay evidence. The strongest multi-author cluster (Obsidian Smart List line-move, ~4 sources) is rejected by the owner due to existing free plugins (Classic Line Moves, Smart List Tweaks). Remaining candidates are single-source: A...",
+        "title": "Research Brief: Google account lockout / business email continuity — users locked out of critical Google accounts (especially billing email for a business) w...",
+        "text": "No single problem in this batch has strong multi-author evidence. The Google account lockout / business email continuity theme touches the most distinct sources (hn-50936177, hn-50950879, hn-50937132) with three different authors describing being locked out or fearing permanent loss of access to accounts tied to Goo...",
         "detail": "",
-        "duration_ms": 123034,
+        "duration_ms": 63827,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_a20d603a",
-        "seq": 6,
-        "timestamp": "2026-12-21T02:05:52.767027Z",
-        "sprint_id": "sprint_20261221_020139_3247",
-        "actor_role": "RESEARCHER",
+        "event_id": "evt_b16e0b60",
+        "seq": 5,
+        "timestamp": "2026-12-21T06:05:38.466966Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "BUILDER",
         "specialist_name": null,
-        "kind": "research_brief",
-        "bubble_type": "thought",
-        "room": "whiteboard",
-        "mood": "thinking",
-        "title": "Not enough people for a launch",
-        "text": "AVC launch check (written by AVC, not a model): the research brief has 1 verified quote(s) from different people, and a new venture needs at least 2. Do not choose launch_venture this sprint; it would only be postponed. Choose whichever other action you think is most likely to succeed.",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: BUILDER",
+        "text": "As BUILDER I can ship this. The differentiator — backup MX routing + automated appeal letter generation + account-status alerting — maps cleanly to a small SaaS: DNS API integration for MX failover, templated Google Workspace appeal letters with variable substitution, and periodic OAuth health checks. Key build risk...",
+        "detail": "",
+        "duration_ms": 16720,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Research brief identifies Google Workspace account lockout as the top opportunity with 3 distinct-author pain quotes, no direct competitor doing proactive monitoring/appeal automation, and a $19/mo price point. Portfolio is empty (0/3 ac..."
+        }
+      },
+      {
+        "event_id": "evt_2c4f3f78",
+        "seq": 6,
+        "timestamp": "2026-12-21T06:06:00.153758Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "GROWTH",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: GROWTH",
+        "text": "The builder's scope is sound — appeal-template automation + backup MX wizard + health alerts at $19/mo — but GROWTH flags two conversion gaps before we commit. First, positioning: 'Google account lockout insurance' sounds niche and reactive; the buyer needs to feel urgency *before* disaster strikes. I'd reframe as *...",
+        "detail": "",
+        "duration_ms": 21686,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Research brief identifies Google Workspace account lockout / business email continuity as the strongest opportunity in the batch, with three distinct HN authors reporting acute pain (disabled billing email, cascading account loss, forced..."
+        }
+      },
+      {
+        "event_id": "evt_c5f3b054",
+        "seq": 7,
+        "timestamp": "2026-12-21T06:06:24.996955Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "QA_CRITIC",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: QA_CRITIC",
+        "text": "REJECT — not ready for launch. Here is why, point by point:\n\n**1. No willingness-to-pay evidence.** Three HN comments describe acute pain but zero of them say 'I would pay $X for this.' The research brief itself concedes monetization 'is unclear at the product level' and that it 'maps more naturally to a managed-ser...",
+        "detail": "",
+        "duration_ms": 24842,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "QA_CRITIC review of the Google Workspace account lockout / business email continuity opportunity proposed by BUILDER and GROWTH in Round 1."
+        }
+      },
+      {
+        "event_id": "evt_911d8287",
+        "seq": 8,
+        "timestamp": "2026-12-21T06:06:42.277075Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "CEO",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: CEO",
+        "text": "I concur with QA on every point. The research brief itself flags monetization as 'unclear at the product level' — that's disqualifying language from our own evidence layer. Additionally, all three active specialists have 40 combined sprints with 0 shipped ventures and $0 revenue; we need to be ruthlessly selective a...",
+        "detail": "",
+        "duration_ms": 17279,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "QA_CRITIC delivers the correct call. The Google account lockout opportunity has strong pain evidence but fails our own launch gates: no willingness-to-pay signal, a commodity core (backup MX is free), a fragile differentiator (appeal tem..."
+        }
+      },
+      {
+        "event_id": "evt_06b61657",
+        "seq": 9,
+        "timestamp": "2026-12-21T06:07:06.300721Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+        "text": "**Build feasibility critique:**\n\n1. **Google Workspace Admin SDK dependency.** Any 'account health monitoring' or 'status alerting' requires OAuth into Google Workspace APIs (Admin SDK Directory, Gmail API). This means: (a) a Google Cloud project with verified OAuth consent screen, (b) domain-wide delegation approva...",
+        "detail": "",
+        "duration_ms": 24023,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Build specialist concurs with the CEO and QA verdict. From a pure implementation standpoint, this opportunity fails on both build-ROI and maintenance-cost axes before it even reaches the WTP evidence gap."
+        }
+      },
+      {
+        "event_id": "evt_cf9fb528",
+        "seq": 10,
+        "timestamp": "2026-12-21T06:07:30.522729Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: SelfImproveProbeScorer",
+        "text": "**Pipeline Status:** Automated probe scoring in src/avc/ cannot be built or tested — pytest is unavailable (confirmed in 3 failed self_improve sprints) and treasury is $0, so no compute to run probes. The pipeline remains theoretical.\n\n**Manual Three-Factor Ranking (all 5 probing opps):**\n\n| Factor | Google Lockout...",
+        "detail": "",
+        "duration_ms": 24221,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Probe scoring pipeline is blocked by environment constraints; manual three-factor ranking of all five opportunities using available evidence."
+        }
+      },
+      {
+        "event_id": "evt_8fd3a3da",
+        "seq": 11,
+        "timestamp": "2026-12-21T06:07:53.750695Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 1: ResearchSpecialist_Offboarding",
+        "text": "**On the off-boarding opportunity (my assigned focus):**\nThe owner's request req_d3924159 was declined with clear reasoning: 'zero offboarding records in corpus/external evidence.' That determination stands. I cannot produce verbatim pain quotes from distinct authors, a competitor gap analysis against Augmentt/SaaS...",
+        "detail": "",
+        "duration_ms": 23227,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "My assigned focus (SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph) has zero evidence backing in the current batch, and the owner explicitly declined creating a formal opportunity record for it. Th..."
+        }
+      },
+      {
+        "event_id": "evt_0a9d066f",
+        "seq": 12,
+        "timestamp": "2026-12-21T06:08:13.279325Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "BUILDER",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: BUILDER",
+        "text": "As BUILDER I concede every point raised against my R1 scope. The Build Specialist correctly identified that Admin SDK OAuth onboarding kills self-serve conversion at $19/mo, the backup MX piece is a 200-line DNS wrapper any IT person can replicate from ForwardEmail docs in minutes, and appeal templates are a Notion...",
+        "detail": "",
+        "duration_ms": 19528,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Board consensus is strong and unanimous: the Google Lockout opportunity has real pain but no willingness-to-pay evidence, commodity-level competition, and fragile build surface. QA, CEO, both specialists, and GROWTH all independently rej..."
+        }
+      },
+      {
+        "event_id": "evt_734b574c",
+        "seq": 13,
+        "timestamp": "2026-12-21T06:08:33.014856Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "GROWTH",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: GROWTH",
+        "text": "I agree with QA's framework and CEO's recommendation but add a growth-specific constraint: even a passive waitlist probe costs nothing to stand up yet produces no discriminative signal without our broken validation pipeline (pytest missing, $0 treasury). A landing page that collects 3 signups tells us less than we t...",
+        "detail": "",
+        "duration_ms": 19735,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Unanimous board convergence against launch. The Google account lockout opportunity has the strongest demand evidence in our pipeline (3 distinct authors, verbatim pain quotes) but fails on competition gap (ForwardEmail free tier covers b..."
+        }
+      },
+      {
+        "event_id": "evt_fa6d25be",
+        "seq": 14,
+        "timestamp": "2026-12-21T06:08:54.949391Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "QA_CRITIC",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: QA_CRITIC",
+        "text": "The board has reached unanimous rejection of this opportunity for launch, which is the correct outcome. My R1 veto stands unchallenged on all five grounds: (1) zero WTP evidence — nobody in any source says they'd pay; (2) the solution doesn't actually fix the problem Google controls; (3) backup MX is a commodity alr...",
+        "detail": "",
+        "duration_ms": 21934,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "QA_CRITIC R2 concurrence and final verdict on Google Lockout opportunity."
+        }
+      },
+      {
+        "event_id": "evt_522e05bc",
+        "seq": 15,
+        "timestamp": "2026-12-21T06:09:17.530956Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "CEO",
+        "specialist_name": null,
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: CEO",
+        "text": "As CEO, I'm ratifying the unanimous rejection. The board has done what we should: applied evidence rigor before committing scarce build capacity. Three structural problems remain unsolved and must be addressed before the next launch attempt:\n\n1. **WTP Evidence Gate**: We keep finding real pain but never willingness-...",
+        "detail": "",
+        "duration_ms": 22581,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Unanimous board rejection of Google Lockout opportunity confirmed. QA veto stands on all 5 grounds (zero WTP, unsolvable core problem, commodity features, broken pipeline, owner alignment). Builder concedes fully. Portfolio remains empty..."
+        }
+      },
+      {
+        "event_id": "evt_4d2de620",
+        "seq": 16,
+        "timestamp": "2026-12-21T06:09:41.100448Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+        "text": "**Build-side confirmation of rejection:**\n\n- Admin SDK OAuth + domain-wide delegation = enterprise onboarding friction incompatible with $19/mo self-serve. I've shipped nothing in 21 sprints; burning even 1 sprint-hour on this wastes capacity that could go to a buildable product.\n- Backup MX wizard is literally `clo...",
+        "detail": "",
+        "duration_ms": 23569,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Unanimous board rejection of Google Lockout opportunity is correct from a build-capacity standpoint. The three core features (OAuth monitoring, DNS wrapper, appeal templates) are commodity wrappers with no defensible moat at $19/mo prici..."
+        }
+      },
+      {
+        "event_id": "evt_5dabbbc6",
+        "seq": 17,
+        "timestamp": "2026-12-21T06:10:08.693073Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "SelfImproveProbeScorer",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: SelfImproveProbeScorer",
+        "text": "**Pipeline viability assessment:** Building scoring tooling in src/avc/ requires pytest to pass safety-locked writes; three consecutive self_improve sprints failed on this exact dependency gap (pytest not installed). With $0 treasury and no external probe deployment capability, any scoring code I write would operate...",
+        "detail": "",
+        "duration_ms": 27592,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Probe scoring pipeline is non-functional and cannot rank this batch meaningfully. Manual three-factor analysis confirms Google Lockout opportunity fails on competition gap (free commodity alternatives) and has zero WTP evidence. All four..."
+        }
+      },
+      {
+        "event_id": "evt_ed5e23e3",
+        "seq": 18,
+        "timestamp": "2026-12-21T06:10:33.681638Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "kind": "debate_turn",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "talking",
+        "title": "Boardroom Round 2: ResearchSpecialist_Offboarding",
+        "text": "**On my assigned off-boarding focus:** The owner's decline of req_d3924159 is correct and I cannot counter it. Zero verbatim pain quotes from distinct authors exist in the corpus. Competitors (Augmentt, SaaS Alerts, Lifecycle Insights) already operate in this space at enterprise pricing tiers that would require a di...",
+        "detail": "",
+        "duration_ms": 24988,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "summary": "Research domain provides no evidence to rescue either the Google Lockout or the Offboarding opportunity. The board has reached consensus rejection with valid reasoning across all three pillars (demand, competition gap, distribution)."
+        }
+      },
+      {
+        "event_id": "evt_bd2cdda0",
+        "seq": 19,
+        "timestamp": "2026-12-21T06:14:14.940634Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "CEO",
+        "specialist_name": null,
+        "kind": "decision",
+        "bubble_type": "speech",
+        "room": "boardroom",
+        "mood": "excited",
+        "title": "CEO Decision: update_company_config",
+        "text": "Board unanimously rejected the Google account lockout micro‑SaaS due to lack of willingness‑to‑pay evidence and unsolvable core problem. CEO mandates tightening the WTP evidence gate and removing dead‑weight specialists. Firing the off‑boarding research specialist aligns with this directive, and hiring a growth‑focu...",
+        "detail": "",
+        "duration_ms": 221258,
+        "model": "",
+        "venture_id": null,
+        "metadata": {
+          "title": "",
+          "action": "update_company_config"
+        }
+      },
+      {
+        "event_id": "evt_bcb254ba",
+        "seq": 20,
+        "timestamp": "2026-12-21T06:14:14.941411Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "ResearchSpecialist_Offboarding",
+        "kind": "roster_fire",
+        "bubble_type": "speech",
+        "room": "entrance",
+        "mood": "leaving",
+        "title": "Offboarded: ResearchSpecialist_Offboarding",
+        "text": "Packing up my desk. Fired specialist ResearchSpecialist_Offboarding",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -332,32 +760,29 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_f3e3cf12",
-        "seq": 7,
-        "timestamp": "2026-12-21T02:06:18.743420Z",
-        "sprint_id": "sprint_20261221_020139_3247",
-        "actor_role": "CEO",
-        "specialist_name": null,
-        "kind": "decision",
+        "event_id": "evt_6fddc9c1",
+        "seq": 21,
+        "timestamp": "2026-12-21T06:14:14.941428Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "GrowthSpecialist_WTP",
+        "kind": "roster_hire",
         "bubble_type": "speech",
-        "room": "boardroom",
+        "room": "entrance",
         "mood": "excited",
-        "title": "CEO Decision: hold_and_monitor",
-        "text": "Current research batch lacks the mandatory 2+ distinct-author demand quotes with willingness-to-pay evidence required to launch a venture (top candidate AI Agent Checkpoint Middleware is single-source). Attempting launch_venture would trigger automatic postponement, no active ventures exist to advance, self_improve...",
+        "title": "Joined Team: GrowthSpecialist_WTP",
+        "text": "Reporting for duty! Hired specialist GrowthSpecialist_WTP [growth]",
         "detail": "",
-        "duration_ms": 25970,
+        "duration_ms": 0,
         "model": "",
         "venture_id": null,
-        "metadata": {
-          "title": "",
-          "action": "hold_and_monitor"
-        }
+        "metadata": {}
       },
       {
-        "event_id": "evt_9960a32b",
-        "seq": 8,
-        "timestamp": "2026-12-21T02:06:18.748074Z",
-        "sprint_id": "sprint_20261221_020139_3247",
+        "event_id": "evt_d440d11b",
+        "seq": 22,
+        "timestamp": "2026-12-21T06:14:14.947341Z",
+        "sprint_id": "sprint_20261221_060150_5beb",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -365,23 +790,25 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Held position: Current research batch lacks the mandatory 2+ distinct-author demand quotes with willingness-to-pay evidence required to launch a venture (top candidate AI Agent Checkpoint Middleware is single-source). Attempting launch_venture would trigger automatic postponement, no active ventures exist to advance...",
+        "text": "Updated company config: Fired specialist ResearchSpecialist_Offboarding; Hired specialist GrowthSpecialist_WTP [growth]",
         "detail": "",
         "duration_ms": 0,
         "model": "",
         "venture_id": null,
         "metadata": {
+          "status": "completed",
+          "llm_calls_used": 20,
           "model_usage": {
             "gemini-3.6-flash": 1,
-            "self_hosted:qwen4-35b-a3b": 5
+            "groq:openai/gpt-oss-120b": 1,
+            "cloudflare:@cf/openai/gpt-oss-120b": 1,
+            "self_hosted:qwen4-35b-a3b": 17
           },
-          "status": "completed",
-          "llm_calls_used": 6,
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.711,
+            "research_quality_score": 0.694,
             "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
@@ -394,10 +821,8 @@
             "simulated_revenue_cents": 0,
             "actual_expenses_cents": 0,
             "business_progress": false,
-            "business_outcome": "blocked",
-            "blocking_reasons": [
-              "CEO chose hold_and_monitor."
-            ]
+            "business_outcome": "no_business_progress",
+            "blocking_reasons": []
           }
         }
       }
@@ -406,7 +831,7 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.711,
+      "research_quality_score": 0.694,
       "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
@@ -419,236 +844,11 @@
       "simulated_revenue_cents": 0,
       "actual_expenses_cents": 0,
       "business_progress": false,
-      "business_outcome": "blocked",
-      "blocking_reasons": [
-        "CEO chose hold_and_monitor."
-      ]
+      "business_outcome": "no_business_progress",
+      "blocking_reasons": []
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261220_060145_7158",
-      "started_at": "2026-12-20T06:01:45.494199Z",
-      "finished_at": "2026-12-20T06:08:07.886614Z",
-      "status": "completed",
-      "research_brief": "# Step 1: Evidence Candidates\n\n| # | Sentence ID | Demand Type | Notes |\n|---|-----------|-------------|-------|\n| 1 | `[hn-50806373#s2]` | unresolved_problem | Author has diagnosed depression, suspects ADHD but \"in my country it's hard to get tested when you're in your 30s\" — active barrier preventing them from getting care. |\n| 2 | `[src-25eb0e4503#s1]` | unresolved_problem | Author needs a f...",
-      "messages": [],
-      "decision": {
-        "action": "hold_and_monitor",
-        "venture_type": null,
-        "target_venture_id": null,
-        "title": "",
-        "thesis": "",
-        "product_capabilities": [],
-        "price_cents": 900,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "All current opportunities lack the required demand evidence, competition gap, and validated distribution channel. The Obsidian plugin opportunity is duplicated by existing free plugins per owner feedback. No venture meets the launch criteria, treasury balance is zero, and active venture slots are unused. Continue probing and evidence gathering before any new launch."
-      },
-      "qa_result": null,
-      "outcome_summary": "Held position: All current opportunities lack the required demand evidence, competition gap, and validated distribution channel. The Obsidian plugin opportunity is duplicated by existing free plugins per owner feedback. No venture meets the launch criteria, treasury balance is zero, and active venture slots are unused. Continue probing and evidence gathering before any new launch.",
-      "llm_calls_used": 19,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "partial: thread 50583761: The read operation timed out; thread 50805617: The read operation timed out",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
-        "pain_hn_pileon": "partial: hn pile-on time budget reached",
-        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
-        "source_quality": "{\"active_search_count\": 59, \"duplicate_count\": 21, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 59, \"feature_request\": 35, \"none\": 791, \"problem_discussion\": 240, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9427, \"research_confidence\": 0.7104, \"total_signals\": 1187, \"unique_signals\": 1166, \"willingness_to_pay_count\": 26}",
-        "funnel_metrics": "corpus 1089/1089/283/934; muse 20/20/6/6",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=11537/24000 required=1543 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "groq:openai/gpt-oss-120b": 1,
-        "gemini-3.1-flash-lite": 2,
-        "self_hosted:qwen4-35b-a3b": 16
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini_fast",
-          "error_type": "RateLimitError"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_af77d0c8",
-          "seq": 1,
-          "timestamp": "2026-12-20T06:01:45.494390Z",
-          "sprint_id": "sprint_20261220_060145_7158",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261220_060145_7158",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_b3e23649",
-          "seq": 19,
-          "timestamp": "2026-12-20T06:08:07.879305Z",
-          "sprint_id": "sprint_20261220_060145_7158",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: hold_and_monitor",
-          "text": "All current opportunities lack the required demand evidence, competition gap, and validated distribution channel. The Obsidian plugin opportunity is duplicated by existing free plugins per owner feedback. No venture meets the launch criteria, treasury balance is zero, and active venture slots are unused. Continue pr...",
-          "detail": "",
-          "duration_ms": 1550,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "title": "",
-            "action": "hold_and_monitor"
-          }
-        },
-        {
-          "event_id": "evt_974e8e5a",
-          "seq": 20,
-          "timestamp": "2026-12-20T06:08:07.887985Z",
-          "sprint_id": "sprint_20261220_060145_7158",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Held position: All current opportunities lack the required demand evidence, competition gap, and validated distribution channel. The Obsidian plugin opportunity is duplicated by existing free plugins per owner feedback. No venture meets the launch criteria, treasury balance is zero, and active venture slots are unus...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "model_usage": {
-              "groq:openai/gpt-oss-120b": 1,
-              "gemini-3.1-flash-lite": 2,
-              "self_hosted:qwen4-35b-a3b": 16
-            },
-            "status": "completed",
-            "llm_calls_used": 19,
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.722,
-              "opportunities_discovered": 10,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "CEO chose hold_and_monitor."
-              ]
-            }
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.722,
-        "opportunities_discovered": 10,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "CEO chose hold_and_monitor."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261220_100142_a989",
       "started_at": "2026-12-20T10:01:42.432736Z",
@@ -821,13 +1021,13 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
+            "llm_calls_used": 19,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "groq:openai/gpt-oss-120b": 1,
               "self_hosted:qwen4-35b-a3b": 17
             },
-            "status": "completed",
-            "llm_calls_used": 19,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1061,6 +1261,8 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
+            "llm_calls_used": 10,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 2,
               "cloudflare:@cf/openai/gpt-oss-120b": 2,
@@ -1068,8 +1270,6 @@
               "self_hosted:qwen4-35b-a3b": 3,
               "gemini-3.6-flash": 1
             },
-            "status": "completed",
-            "llm_calls_used": 10,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1304,14 +1504,14 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
+            "llm_calls_used": 21,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": 17,
               "groq:openai/gpt-oss-120b": 1,
               "cloudflare:@cf/openai/gpt-oss-120b": 2
             },
-            "status": "completed",
-            "llm_calls_used": 21,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1540,13 +1740,13 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
+            "llm_calls_used": 9,
             "model_usage": {
               "groq:openai/gpt-oss-120b": 2,
               "cloudflare:@cf/openai/gpt-oss-120b": 1,
               "self_hosted:qwen4-35b-a3b": 6
             },
-            "status": "completed",
-            "llm_calls_used": 9,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1596,7 +1796,7 @@
       "started_at": "2026-12-21T02:01:39.182894Z",
       "finished_at": "2026-12-21T02:06:18.746955Z",
       "status": "completed",
-      "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (Up to 6)\n\nAfter auditing all fetched records for first-person statements of an *unsolved* problem or desired tool:\n\n| # | Sentence ID | Problem/Desire Stated | Demand Type |\n|---|---|---|---|\n| 1 | `hn-50855370` (muse ev-78a8f589d731a077, author=joemoon) | Active search for a solution (level: active_search per muse tag) | unresolved_problem |\n| 2 | `src-e5f0305354` (muse ev-9b31654ed9063082, author=RTK) | Stated workaround they currently use manually | recurring_workaround |\n| 3 | `src-f463c84a53` (muse ev-1f61ac5359625ee2, author=cfgnunes) | Problem statement about a tool gap | unresolved_problem |\n| 4 | `src-69eef31f64` (muse ev-19844922393b76b7, author=croniev) | Workaround they're currently using | recurring_workaround |\n\n**Excluded records and why:**\n- **hn-50583761 thread (unemployment):** Job-search quality is an unsolvable vendor/market problem; no product niche.\n- **hn-50927814 (Claude output slop):** A communication etiquette gripe, not a solvable tooling gap.\n- **hn-50936177 (Google billing lockout):** Only Google can fix their own account/ban system; no third-party product solves this.\n- **src-60cd017dc8 / src-a9de9f...",
+      "research_brief": "# Research Report\n\n## Step 1: Evidence Candidates (Up to 6)\n\nAfter auditing all fetched records for first-person statements of an *unsolved* problem or desired tool:\n\n| # | Sentence ID | Problem/Desire Stated | Demand Type |\n|---|---|---|---|\n| 1 | `hn-50855370` (muse ev-78a8f589d731a077, author=joemoon) | Active search for a solution (level: active_search per muse tag) | unresolved_problem |\n|...",
       "messages": [],
       "decision": {
         "action": "hold_and_monitor",
@@ -1715,103 +1915,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_eccdac7f",
-          "seq": 2,
-          "timestamp": "2026-12-21T02:02:45.477805Z",
-          "sprint_id": "sprint_20261221_020139_3247",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 64731,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_29dacf58",
-          "seq": 3,
-          "timestamp": "2026-12-21T02:03:49.178918Z",
-          "sprint_id": "sprint_20261221_020139_3247",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "ResearchSpecialist_Offboarding",
-          "kind": "specialist_work",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "ResearchSpecialist_Offboarding (research)",
-          "text": "DEMAND EVIDENCE GAP — CRITICAL FINDING\n\nAfter auditing every fetched record in the task context, there is ZERO direct evidence of SMB pain around employee off-boarding automation. None of the 8 HN threads or 10 single po",
-          "detail": "",
-          "duration_ms": 63699,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_e921655f",
-          "seq": 4,
-          "timestamp": "2026-12-21T02:04:52.745472Z",
-          "sprint_id": "sprint_20261221_020139_3247",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Searched for a second person",
-          "text": "49 new posts for: agent checkpoint recovery tool, langgraph checkpointer alternative, multi-tenant agent state persistence, vs code auto-update crash lost work, ai agent recovery checkpoint framework-agnostic, sketch to wireframe tool ipad, google workspace account locked no recovery, business email suspended google...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_56ccc12c",
-          "seq": 5,
-          "timestamp": "2026-12-21T02:05:52.304234Z",
-          "sprint_id": "sprint_20261221_020139_3247",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: AI Agent Checkpoint/Persistence Middleware — developers using LangGraph and similar frameworks must hand-write checkpointers, recovery logic,...",
-          "text": "No opportunity in this batch meets the 2+ distinct-author threshold with willingness-to-pay evidence. The strongest multi-author cluster (Obsidian Smart List line-move, ~4 sources) is rejected by the owner due to existing free plugins (Classic Line Moves, Smart List Tweaks). Remaining candidates are single-source: A...",
-          "detail": "",
-          "duration_ms": 123034,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_a20d603a",
-          "seq": 6,
-          "timestamp": "2026-12-21T02:05:52.767027Z",
-          "sprint_id": "sprint_20261221_020139_3247",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "thought",
-          "room": "whiteboard",
-          "mood": "thinking",
-          "title": "Not enough people for a launch",
-          "text": "AVC launch check (written by AVC, not a model): the research brief has 1 verified quote(s) from different people, and a new venture needs at least 2. Do not choose launch_venture this sprint; it would only be postponed. Choose whichever other action you think is most likely to succeed.",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
           "event_id": "evt_f3e3cf12",
           "seq": 7,
           "timestamp": "2026-12-21T02:06:18.743420Z",
@@ -1851,12 +1954,12 @@
           "model": "",
           "venture_id": null,
           "metadata": {
+            "status": "completed",
+            "llm_calls_used": 6,
             "model_usage": {
               "gemini-3.6-flash": 1,
               "self_hosted:qwen4-35b-a3b": 5
             },
-            "status": "completed",
-            "llm_calls_used": 6,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1903,6 +2006,743 @@
         "blocking_reasons": [
           "CEO chose hold_and_monitor."
         ]
+      }
+    },
+    {
+      "sprint_id": "sprint_20261221_060150_5beb",
+      "started_at": "2026-12-21T06:01:50.981885Z",
+      "finished_at": "2026-12-21T06:14:14.946178Z",
+      "status": "completed",
+      "research_brief": "## Step 1 — Evidence Candidates\n\nScanning all [pain_search] records for first-person, current, unsolved problems with commercial potential. Skipping personal stories, general questions without a specific tool need, announcements/promotions, and problems already solved by the author.\n\n| # | Sentence ID | Problem stated | Demand Type |\n|---|-------------|---------------|-------------|\n| 1 | `hn-50936177#s4` | \"I can't login because of the broken SMS loop so I can't appeal\" — locked out of critical Google account, no recovery path for business email | unresolved_problem |\n| 2 | `src-60cd017dc8#s3` | \"The new line movement logic added to lists in the latest release actively hinders keyboard only edits of notes.\" (Obsidian) | unresolved_problem |\n| 3 | `src-ab781712d2#t` / #s1–s4 | Community requesting Claude Code be \"more extensible,\" shipping function hooks on weekly cadence; active build-along feedback loop | question_or_survey *(borderline — community-driven feature request)* |\n| 4 | `src-5f0525dbf6#s6` | \"Auto Mode injects an instruction directing file work through Bash instead of the dedicated tools\" — silently disables nested CLAUDE.md and path-scoped rules | unresolved_proble...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Research brief identifies Google Workspace account lockout as the top opportunity with 3 distinct-author pain quotes, no direct competitor doing proactive monitoring/appeal automation, and a $19/mo price point. Portfolio is empty (0/3 active), treasury at $0, all probes unvalidated.",
+          "proposal_or_critique": "As BUILDER I can ship this. The differentiator — backup MX routing + automated appeal letter generation + account-status alerting — maps cleanly to a small SaaS: DNS API integration for MX failover, templated Google Workspace appeal letters with variable substitution, and periodic OAuth health checks. Key build risks are (1) Google's ToS may restrict third-party monitoring of Workspace account...",
+          "recommended_action": "Create formal opportunity record with the 3 pain quotes, run competition check against existing Google recovery tools and MSP-style email continuity services, then probe demand before building. Do not launch without validating that users..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Research brief identifies Google Workspace account lockout / business email continuity as the strongest opportunity in the batch, with three distinct HN authors reporting acute pain (disabled billing email, cascading account loss, forced phone verification with no recourse). No existing product addresses recovery or prevention. Portfolio is empty (0 active ventures, $0 revenue), and all recent...",
+          "proposal_or_critique": "The builder's scope is sound — appeal-template automation + backup MX wizard + health alerts at $19/mo — but GROWTH flags two conversion gaps before we commit. First, positioning: 'Google account lockout insurance' sounds niche and reactive; the buyer needs to feel urgency *before* disaster strikes. I'd reframe as **business email continuity** (proactive, not remedial) so the landing page sells...",
+          "recommended_action": "Launch as an explore venture with tightened v1 scope: pre-lockout continuity checklist + guided backup MX wizard, $19/mo. Position around **proactive business email continuity**, not disaster recovery. Before full build, run a one-page p..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA_CRITIC review of the Google Workspace account lockout / business email continuity opportunity proposed by BUILDER and GROWTH in Round 1.",
+          "proposal_or_critique": "REJECT — not ready for launch. Here is why, point by point:\n\n**1. No willingness-to-pay evidence.** Three HN comments describe acute pain but zero of them say 'I would pay $X for this.' The research brief itself concedes monetization 'is unclear at the product level' and that it 'maps more naturally to a managed-service or consulting play than a self-serve micro_saas.' The owner has previously...",
+          "recommended_action": "Park this opportunity. Do not launch. Return to research phase with a specific mandate: find explicit willingness-to-pay evidence for business email continuity solutions, and assess whether the product surface (checklist + backup MX wiza..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA_CRITIC delivers the correct call. The Google account lockout opportunity has strong pain evidence but fails our own launch gates: no willingness-to-pay signal, a commodity core (backup MX is free), a fragile differentiator (appeal templates vs. opaque Google flows), and $0 treasury to sustain it. This cannot be launched as-is.",
+          "proposal_or_critique": "I concur with QA on every point. The research brief itself flags monetization as 'unclear at the product level' — that's disqualifying language from our own evidence layer. Additionally, all three active specialists have 40 combined sprints with 0 shipped ventures and $0 revenue; we need to be ruthlessly selective about what enters the pipeline. Rather than force this opportunity through, I rec...",
+          "recommended_action": "hold_and_monitor"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "Build specialist concurs with the CEO and QA verdict. From a pure implementation standpoint, this opportunity fails on both build-ROI and maintenance-cost axes before it even reaches the WTP evidence gap.",
+          "proposal_or_critique": "**Build feasibility critique:**\n\n1. **Google Workspace Admin SDK dependency.** Any 'account health monitoring' or 'status alerting' requires OAuth into Google Workspace APIs (Admin SDK Directory, Gmail API). This means: (a) a Google Cloud project with verified OAuth consent screen, (b) domain-wide delegation approval from each customer's Workspace admin — a friction-heavy onboarding step that k...",
+          "recommended_action": "PARK this opportunity (probe-only, no build slot). Do not allocate any of my 2 remaining sprint-days to it. If the board wants passive WTP testing, I can produce a static landing page with a Stripe payment-intent form in one micro-sessio..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 1,
+          "summary": "Probe scoring pipeline is blocked by environment constraints; manual three-factor ranking of all five opportunities using available evidence.",
+          "proposal_or_critique": "**Pipeline Status:** Automated probe scoring in src/avc/ cannot be built or tested — pytest is unavailable (confirmed in 3 failed self_improve sprints) and treasury is $0, so no compute to run probes. The pipeline remains theoretical.\n\n**Manual Three-Factor Ranking (all 5 probing opps):**\n\n| Factor | Google Lockout (top opp) | Other 4 opps |\n|--------|--------------------------|---------------|...",
+          "recommended_action": "1. **Do not attempt another self_improve sprint** for probe_scoring — environment blockers (no pytest, no treasury) are unsolvable by code changes alone.\n2. **Rank manually now:** Google Lockout is the only rankable candidate (strongest..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "round_number": 1,
+          "summary": "My assigned focus (SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph) has zero evidence backing in the current batch, and the owner explicitly declined creating a formal opportunity record for it. The top opportunity under discussion — Google account lockout continuity — is adjacent to but distinct from my domain. I will not conflate the two or claim demand...",
+          "proposal_or_critique": "**On the off-boarding opportunity (my assigned focus):**\nThe owner's request req_d3924159 was declined with clear reasoning: 'zero offboarding records in corpus/external evidence.' That determination stands. I cannot produce verbatim pain quotes from distinct authors, a competitor gap analysis against Augmentt/SaaS Alerts/Lifecycle Insights, or willingness-to-pay signals for this specific produ...",
+          "recommended_action": "Park the Google Lockout opportunity as probe-only per CEO recommendation. Do NOT create a formal opportunity record for off-boarding — owner already declined and evidence conditions remain unmet. If the board wants either opportunity to..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Board consensus is strong and unanimous: the Google Lockout opportunity has real pain but no willingness-to-pay evidence, commodity-level competition, and fragile build surface. QA, CEO, both specialists, and GROWTH all independently reject full build allocation.",
+          "proposal_or_critique": "As BUILDER I concede every point raised against my R1 scope. The Build Specialist correctly identified that Admin SDK OAuth onboarding kills self-serve conversion at $19/mo, the backup MX piece is a 200-line DNS wrapper any IT person can replicate from ForwardEmail docs in minutes, and appeal templates are a Notion template — not a SaaS moat. The GROWTH specialist's tighter scope (pre-lockout c...",
+          "recommended_action": "Park this opportunity as probe-only per CEO recommendation. Do not allocate a build slot. If the board authorizes even a minimal waitlist probe, assign it as a sub-task to GitHub Automation specialist (they already scoped it at <1 sprint..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous board convergence against launch. The Google account lockout opportunity has the strongest demand evidence in our pipeline (3 distinct authors, verbatim pain quotes) but fails on competition gap (ForwardEmail free tier covers backup MX), moat fragility (appeal templates are a Notion template, not SaaS), and — most critically — zero willingness-to-pay signals. The research brief itself...",
+          "proposal_or_critique": "I agree with QA's framework and CEO's recommendation but add a growth-specific constraint: even a passive waitlist probe costs nothing to stand up yet produces no discriminative signal without our broken validation pipeline (pytest missing, $0 treasury). A landing page that collects 3 signups tells us less than we think. The higher-leverage use of this sprint is not probing this opportunity but...",
+          "recommended_action": "Park Google Lockout as problem-level evidence only. Do not allocate build or probe sprint budget here. Redirect next sprint to source opportunities where buyers explicitly discuss paying for adjacent solutions, using targeted queries in..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "QA_CRITIC R2 concurrence and final verdict on Google Lockout opportunity.",
+          "proposal_or_critique": "The board has reached unanimous rejection of this opportunity for launch, which is the correct outcome. My R1 veto stands unchallenged on all five grounds: (1) zero WTP evidence — nobody in any source says they'd pay; (2) the solution doesn't actually fix the problem Google controls; (3) backup MX is a commodity already available free; (4) validation pipeline is non-functional so we have no sig...",
+          "recommended_action": "REJECT — confirmed. Do not launch. Park as probe-only per CEO recommendation, but do not spend sprint capacity on landing pages given broken pipeline infrastructure. Redirect all build capacity toward opportunities with explicit WTP sign..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous board rejection of Google Lockout opportunity confirmed. QA veto stands on all 5 grounds (zero WTP, unsolvable core problem, commodity features, broken pipeline, owner alignment). Builder concedes fully. Portfolio remains empty at 0/3 active after 43 sprints with $0 revenue and $0 treasury.",
+          "proposal_or_critique": "As CEO, I'm ratifying the unanimous rejection. The board has done what we should: applied evidence rigor before committing scarce build capacity. Three structural problems remain unsolved and must be addressed before the next launch attempt:\n\n1. **WTP Evidence Gate**: We keep finding real pain but never willingness-to-pay signals before committing a slot. Effective immediately, no opportunity e...",
+          "recommended_action": "fire_specialist_name: ResearchSpecialist_Offboarding; hire_specialist_stage: growth; hire_specialist_instruction: Find opportunities where buyers already discuss paying for solutions in r/msp, Spiceworks Community, and r/googleworkspace..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "Unanimous board rejection of Google Lockout opportunity is correct from a build-capacity standpoint. The three core features (OAuth monitoring, DNS wrapper, appeal templates) are commodity wrappers with no defensible moat at $19/mo pricing. My sprint budget should target opportunities in my actual specialization domain — GitHub Actions / CI optimization — where buyers already pay measurable per...",
+          "proposal_or_critique": "**Build-side confirmation of rejection:**\n\n- Admin SDK OAuth + domain-wide delegation = enterprise onboarding friction incompatible with $19/mo self-serve. I've shipped nothing in 21 sprints; burning even 1 sprint-hour on this wastes capacity that could go to a buildable product.\n- Backup MX wizard is literally `cloudflare.updateDNSRecord()` — not a product, not even a feature worth versioning....",
+          "recommended_action": "Ratify rejection. Park Google Lockout permanently absent explicit dollar-denominated WTP signals from distinct buyers. Redirect next sprint toward: (1) research targeting GitHub Actions / CI cost optimization communities where teams alre..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "SelfImproveProbeScorer",
+          "round_number": 2,
+          "summary": "Probe scoring pipeline is non-functional and cannot rank this batch meaningfully. Manual three-factor analysis confirms Google Lockout opportunity fails on competition gap (free commodity alternatives) and has zero WTP evidence. All four probe_results are identical zeros — the validation infrastructure never ran, making automated ranking impossible.",
+          "proposal_or_critique": "**Pipeline viability assessment:** Building scoring tooling in src/avc/ requires pytest to pass safety-locked writes; three consecutive self_improve sprints failed on this exact dependency gap (pytest not installed). With $0 treasury and no external probe deployment capability, any scoring code I write would operate on empty input. The pipeline is not a code problem — it's an environment constr...",
+          "recommended_action": "Accept CEO's structural diagnosis: the pipeline cannot produce signal under current constraints. Do not allocate sprint time to building scoring tooling that will fail safety locks. Instead, use this sprint for one of two viable paths: (..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "round_number": 2,
+          "summary": "Research domain provides no evidence to rescue either the Google Lockout or the Offboarding opportunity. The board has reached consensus rejection with valid reasoning across all three pillars (demand, competition gap, distribution).",
+          "proposal_or_critique": "**On my assigned off-boarding focus:** The owner's decline of req_d3924159 is correct and I cannot counter it. Zero verbatim pain quotes from distinct authors exist in the corpus. Competitors (Augmentt, SaaS Alerts, Lifecycle Insights) already operate in this space at enterprise pricing tiers that would require a different product strategy than micro-SaaS. Without primary evidence from r/msp, S...",
+          "recommended_action": "Park Google Lockout permanently (no WTP evidence, unsolvable at our layer, commodity alternatives exist). Do not create formal off-boarding opportunity record without primary-source pain quotes from SMB admin communities showing payment..."
+        }
+      ],
+      "decision": {
+        "action": "update_company_config",
+        "venture_type": null,
+        "target_venture_id": null,
+        "title": "",
+        "thesis": "",
+        "product_capabilities": [],
+        "price_cents": 0,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "GrowthSpecialist_WTP",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "WTP evidence acquisition and validation",
+        "hire_specialist_stage": "growth",
+        "retire_specialist_name": "",
+        "fire_specialist_name": "ResearchSpecialist_Offboarding",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Board unanimously rejected the Google account lockout micro‑SaaS due to lack of willingness‑to‑pay evidence and unsolvable core problem. CEO mandates tightening the WTP evidence gate and removing dead‑weight specialists. Firing the off‑boarding research specialist aligns with this directive, and hiring a growth‑focused specialist will target the new priority of pre‑screening opportunities for e..."
+      },
+      "qa_result": null,
+      "outcome_summary": "Updated company config: Fired specialist ResearchSpecialist_Offboarding; Hired specialist GrowthSpecialist_WTP [growth]",
+      "llm_calls_used": 20,
+      "market_signals": [
+        {
+          "title": "Ask HN: Dev Communication Problem with Team",
+          "url": "https://news.ycombinator.com/item?id=50680059",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: How to validate my idea/MVP?",
+          "url": "https://news.ycombinator.com/item?id=50671969",
+          "source": "pain_search"
+        },
+        {
+          "title": "This Industrial Revolution Belongs to the Builders",
+          "url": "https://news.ycombinator.com/item?id=50583252",
+          "source": "pain_search"
+        },
+        {
+          "title": "Tell HN: I'm working on original approaches to tag-based file organization",
+          "url": "https://news.ycombinator.com/item?id=50467717",
+          "source": "pain_search"
+        },
+        {
+          "title": "What do Americans want? Their thoughts on AI are so confusing",
+          "url": "https://news.ycombinator.com/item?id=50654961",
+          "source": "pain_search"
+        },
+        {
+          "title": "Tell HN: Made my first sale as a first time founder",
+          "url": "https://news.ycombinator.com/item?id=50438610",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "partial: 'is there a tool': The read operation timed out; 'is there an app': The read operation timed out; 'wish there was': The read operation timed out; thread 50583761: The read operation timed out; thread 50583252: The read operation timed out",
+        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_discourse": "unavailable: research deadline reached before querying remaining forums; all discourse forums failed: research deadline reached before querying remaining forums",
+        "pain_hn_pileon": "partial: hn pile-on time budget reached",
+        "external_evidence": "14 merged, 7 duplicates, 0 skipped",
+        "source_quality": "{\"active_search_count\": 61, \"duplicate_count\": 22, \"independent_sources_count\": 17, \"intent_breakdown\": {\"active_solution_search\": 61, \"feature_request\": 40, \"none\": 822, \"problem_discussion\": 253, \"willingness_to_pay\": 26}, \"provenance_coverage\": 0.9452, \"research_confidence\": 0.7112, \"total_signals\": 1240, \"unique_signals\": 1218, \"willingness_to_pay_count\": 26}",
+        "funnel_metrics": "corpus 1142/1142/298/982; muse 20/20/6/6",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=active_search muse_evidence=20 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=12077/24000 required=1742 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "gemini-3.6-flash": 1,
+        "groq:openai/gpt-oss-120b": 1,
+        "cloudflare:@cf/openai/gpt-oss-120b": 1,
+        "self_hosted:qwen4-35b-a3b": 17
+      },
+      "provider_failures": [
+        {
+          "provider": "gemini",
+          "error_type": "APITimeoutError"
+        },
+        {
+          "provider": "nvidia",
+          "error_type": "ReadTimeout"
+        },
+        {
+          "provider": "groq",
+          "error_type": "HTTPStatusError"
+        },
+        {
+          "provider": "openrouter",
+          "error_type": "ReadTimeout"
+        }
+      ],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_63f791a0",
+          "seq": 1,
+          "timestamp": "2026-12-21T06:01:50.982012Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261221_060150_5beb",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_826bacac",
+          "seq": 2,
+          "timestamp": "2026-12-21T06:03:23.165677Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 90938,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_d62b67f8",
+          "seq": 3,
+          "timestamp": "2026-12-21T06:04:17.316187Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "specialist_work",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "ResearchSpecialist_Offboarding (research)",
+          "text": "RESEARCH BRIEF — Employee Off-Boarding Automation for SMBs (Google Workspace + Microsoft Graph)\n\n## 1. Demand Evidence Assessment\n\n**Critical finding from fetched signals: ZERO direct demand records exist.** None of the ",
+          "detail": "",
+          "duration_ms": 54149,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_84eb1f50",
+          "seq": 4,
+          "timestamp": "2026-12-21T06:05:21.261745Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: Google account lockout / business email continuity — users locked out of critical Google accounts (especially billing email for a business) w...",
+          "text": "No single problem in this batch has strong multi-author evidence. The Google account lockout / business email continuity theme touches the most distinct sources (hn-50936177, hn-50950879, hn-50937132) with three different authors describing being locked out or fearing permanent loss of access to accounts tied to Goo...",
+          "detail": "",
+          "duration_ms": 63827,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_b16e0b60",
+          "seq": 5,
+          "timestamp": "2026-12-21T06:05:38.466966Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "As BUILDER I can ship this. The differentiator — backup MX routing + automated appeal letter generation + account-status alerting — maps cleanly to a small SaaS: DNS API integration for MX failover, templated Google Workspace appeal letters with variable substitution, and periodic OAuth health checks. Key build risk...",
+          "detail": "",
+          "duration_ms": 16720,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Research brief identifies Google Workspace account lockout as the top opportunity with 3 distinct-author pain quotes, no direct competitor doing proactive monitoring/appeal automation, and a $19/mo price point. Portfolio is empty (0/3 ac..."
+          }
+        },
+        {
+          "event_id": "evt_2c4f3f78",
+          "seq": 6,
+          "timestamp": "2026-12-21T06:06:00.153758Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "The builder's scope is sound — appeal-template automation + backup MX wizard + health alerts at $19/mo — but GROWTH flags two conversion gaps before we commit. First, positioning: 'Google account lockout insurance' sounds niche and reactive; the buyer needs to feel urgency *before* disaster strikes. I'd reframe as *...",
+          "detail": "",
+          "duration_ms": 21686,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Research brief identifies Google Workspace account lockout / business email continuity as the strongest opportunity in the batch, with three distinct HN authors reporting acute pain (disabled billing email, cascading account loss, forced..."
+          }
+        },
+        {
+          "event_id": "evt_c5f3b054",
+          "seq": 7,
+          "timestamp": "2026-12-21T06:06:24.996955Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "REJECT — not ready for launch. Here is why, point by point:\n\n**1. No willingness-to-pay evidence.** Three HN comments describe acute pain but zero of them say 'I would pay $X for this.' The research brief itself concedes monetization 'is unclear at the product level' and that it 'maps more naturally to a managed-ser...",
+          "detail": "",
+          "duration_ms": 24842,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA_CRITIC review of the Google Workspace account lockout / business email continuity opportunity proposed by BUILDER and GROWTH in Round 1."
+          }
+        },
+        {
+          "event_id": "evt_911d8287",
+          "seq": 8,
+          "timestamp": "2026-12-21T06:06:42.277075Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "I concur with QA on every point. The research brief itself flags monetization as 'unclear at the product level' — that's disqualifying language from our own evidence layer. Additionally, all three active specialists have 40 combined sprints with 0 shipped ventures and $0 revenue; we need to be ruthlessly selective a...",
+          "detail": "",
+          "duration_ms": 17279,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA_CRITIC delivers the correct call. The Google account lockout opportunity has strong pain evidence but fails our own launch gates: no willingness-to-pay signal, a commodity core (backup MX is free), a fragile differentiator (appeal tem..."
+          }
+        },
+        {
+          "event_id": "evt_06b61657",
+          "seq": 9,
+          "timestamp": "2026-12-21T06:07:06.300721Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "**Build feasibility critique:**\n\n1. **Google Workspace Admin SDK dependency.** Any 'account health monitoring' or 'status alerting' requires OAuth into Google Workspace APIs (Admin SDK Directory, Gmail API). This means: (a) a Google Cloud project with verified OAuth consent screen, (b) domain-wide delegation approva...",
+          "detail": "",
+          "duration_ms": 24023,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Build specialist concurs with the CEO and QA verdict. From a pure implementation standpoint, this opportunity fails on both build-ROI and maintenance-cost axes before it even reaches the WTP evidence gap."
+          }
+        },
+        {
+          "event_id": "evt_cf9fb528",
+          "seq": 10,
+          "timestamp": "2026-12-21T06:07:30.522729Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: SelfImproveProbeScorer",
+          "text": "**Pipeline Status:** Automated probe scoring in src/avc/ cannot be built or tested — pytest is unavailable (confirmed in 3 failed self_improve sprints) and treasury is $0, so no compute to run probes. The pipeline remains theoretical.\n\n**Manual Three-Factor Ranking (all 5 probing opps):**\n\n| Factor | Google Lockout...",
+          "detail": "",
+          "duration_ms": 24221,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Probe scoring pipeline is blocked by environment constraints; manual three-factor ranking of all five opportunities using available evidence."
+          }
+        },
+        {
+          "event_id": "evt_8fd3a3da",
+          "seq": 11,
+          "timestamp": "2026-12-21T06:07:53.750695Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: ResearchSpecialist_Offboarding",
+          "text": "**On the off-boarding opportunity (my assigned focus):**\nThe owner's request req_d3924159 was declined with clear reasoning: 'zero offboarding records in corpus/external evidence.' That determination stands. I cannot produce verbatim pain quotes from distinct authors, a competitor gap analysis against Augmentt/SaaS...",
+          "detail": "",
+          "duration_ms": 23227,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "My assigned focus (SMB employee off-boarding automation via Google Workspace Admin SDK and Microsoft Graph) has zero evidence backing in the current batch, and the owner explicitly declined creating a formal opportunity record for it. Th..."
+          }
+        },
+        {
+          "event_id": "evt_0a9d066f",
+          "seq": 12,
+          "timestamp": "2026-12-21T06:08:13.279325Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "As BUILDER I concede every point raised against my R1 scope. The Build Specialist correctly identified that Admin SDK OAuth onboarding kills self-serve conversion at $19/mo, the backup MX piece is a 200-line DNS wrapper any IT person can replicate from ForwardEmail docs in minutes, and appeal templates are a Notion...",
+          "detail": "",
+          "duration_ms": 19528,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Board consensus is strong and unanimous: the Google Lockout opportunity has real pain but no willingness-to-pay evidence, commodity-level competition, and fragile build surface. QA, CEO, both specialists, and GROWTH all independently rej..."
+          }
+        },
+        {
+          "event_id": "evt_734b574c",
+          "seq": 13,
+          "timestamp": "2026-12-21T06:08:33.014856Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "I agree with QA's framework and CEO's recommendation but add a growth-specific constraint: even a passive waitlist probe costs nothing to stand up yet produces no discriminative signal without our broken validation pipeline (pytest missing, $0 treasury). A landing page that collects 3 signups tells us less than we t...",
+          "detail": "",
+          "duration_ms": 19735,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous board convergence against launch. The Google account lockout opportunity has the strongest demand evidence in our pipeline (3 distinct authors, verbatim pain quotes) but fails on competition gap (ForwardEmail free tier covers b..."
+          }
+        },
+        {
+          "event_id": "evt_fa6d25be",
+          "seq": 14,
+          "timestamp": "2026-12-21T06:08:54.949391Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "The board has reached unanimous rejection of this opportunity for launch, which is the correct outcome. My R1 veto stands unchallenged on all five grounds: (1) zero WTP evidence — nobody in any source says they'd pay; (2) the solution doesn't actually fix the problem Google controls; (3) backup MX is a commodity alr...",
+          "detail": "",
+          "duration_ms": 21934,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA_CRITIC R2 concurrence and final verdict on Google Lockout opportunity."
+          }
+        },
+        {
+          "event_id": "evt_522e05bc",
+          "seq": 15,
+          "timestamp": "2026-12-21T06:09:17.530956Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "As CEO, I'm ratifying the unanimous rejection. The board has done what we should: applied evidence rigor before committing scarce build capacity. Three structural problems remain unsolved and must be addressed before the next launch attempt:\n\n1. **WTP Evidence Gate**: We keep finding real pain but never willingness-...",
+          "detail": "",
+          "duration_ms": 22581,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous board rejection of Google Lockout opportunity confirmed. QA veto stands on all 5 grounds (zero WTP, unsolvable core problem, commodity features, broken pipeline, owner alignment). Builder concedes fully. Portfolio remains empty..."
+          }
+        },
+        {
+          "event_id": "evt_4d2de620",
+          "seq": 16,
+          "timestamp": "2026-12-21T06:09:41.100448Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "**Build-side confirmation of rejection:**\n\n- Admin SDK OAuth + domain-wide delegation = enterprise onboarding friction incompatible with $19/mo self-serve. I've shipped nothing in 21 sprints; burning even 1 sprint-hour on this wastes capacity that could go to a buildable product.\n- Backup MX wizard is literally `clo...",
+          "detail": "",
+          "duration_ms": 23569,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous board rejection of Google Lockout opportunity is correct from a build-capacity standpoint. The three core features (OAuth monitoring, DNS wrapper, appeal templates) are commodity wrappers with no defensible moat at $19/mo prici..."
+          }
+        },
+        {
+          "event_id": "evt_5dabbbc6",
+          "seq": 17,
+          "timestamp": "2026-12-21T06:10:08.693073Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "SelfImproveProbeScorer",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: SelfImproveProbeScorer",
+          "text": "**Pipeline viability assessment:** Building scoring tooling in src/avc/ requires pytest to pass safety-locked writes; three consecutive self_improve sprints failed on this exact dependency gap (pytest not installed). With $0 treasury and no external probe deployment capability, any scoring code I write would operate...",
+          "detail": "",
+          "duration_ms": 27592,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Probe scoring pipeline is non-functional and cannot rank this batch meaningfully. Manual three-factor analysis confirms Google Lockout opportunity fails on competition gap (free commodity alternatives) and has zero WTP evidence. All four..."
+          }
+        },
+        {
+          "event_id": "evt_ed5e23e3",
+          "seq": 18,
+          "timestamp": "2026-12-21T06:10:33.681638Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: ResearchSpecialist_Offboarding",
+          "text": "**On my assigned off-boarding focus:** The owner's decline of req_d3924159 is correct and I cannot counter it. Zero verbatim pain quotes from distinct authors exist in the corpus. Competitors (Augmentt, SaaS Alerts, Lifecycle Insights) already operate in this space at enterprise pricing tiers that would require a di...",
+          "detail": "",
+          "duration_ms": 24988,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Research domain provides no evidence to rescue either the Google Lockout or the Offboarding opportunity. The board has reached consensus rejection with valid reasoning across all three pillars (demand, competition gap, distribution)."
+          }
+        },
+        {
+          "event_id": "evt_bd2cdda0",
+          "seq": 19,
+          "timestamp": "2026-12-21T06:14:14.940634Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: update_company_config",
+          "text": "Board unanimously rejected the Google account lockout micro‑SaaS due to lack of willingness‑to‑pay evidence and unsolvable core problem. CEO mandates tightening the WTP evidence gate and removing dead‑weight specialists. Firing the off‑boarding research specialist aligns with this directive, and hiring a growth‑focu...",
+          "detail": "",
+          "duration_ms": 221258,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "",
+            "action": "update_company_config"
+          }
+        },
+        {
+          "event_id": "evt_bcb254ba",
+          "seq": 20,
+          "timestamp": "2026-12-21T06:14:14.941411Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "ResearchSpecialist_Offboarding",
+          "kind": "roster_fire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "leaving",
+          "title": "Offboarded: ResearchSpecialist_Offboarding",
+          "text": "Packing up my desk. Fired specialist ResearchSpecialist_Offboarding",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_6fddc9c1",
+          "seq": 21,
+          "timestamp": "2026-12-21T06:14:14.941428Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "GrowthSpecialist_WTP",
+          "kind": "roster_hire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "excited",
+          "title": "Joined Team: GrowthSpecialist_WTP",
+          "text": "Reporting for duty! Hired specialist GrowthSpecialist_WTP [growth]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_d440d11b",
+          "seq": 22,
+          "timestamp": "2026-12-21T06:14:14.947341Z",
+          "sprint_id": "sprint_20261221_060150_5beb",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Updated company config: Fired specialist ResearchSpecialist_Offboarding; Hired specialist GrowthSpecialist_WTP [growth]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "status": "completed",
+            "llm_calls_used": 20,
+            "model_usage": {
+              "gemini-3.6-flash": 1,
+              "groq:openai/gpt-oss-120b": 1,
+              "cloudflare:@cf/openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 17
+            },
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.694,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "no_business_progress",
+              "blocking_reasons": []
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.694,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "no_business_progress",
+        "blocking_reasons": []
       }
     }
   ],
@@ -2005,7 +2845,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-21T02:01:39.691412Z"
+    "updated_at": "2026-12-21T06:01:51.704440Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2025,11 +2865,11 @@
         "focus": "GitHub Actions automation, SaaS backend, UI/UX",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 21,
+        "sprints_participated": 22,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261221_020139_3247",
+        "last_active_sprint": "sprint_20261221_060150_5beb",
         "hired_at": "2026-12-17T15:04:44.853401Z"
       },
       {
@@ -2038,28 +2878,28 @@
         "focus": "probe_scoring_and_pipeline_automation",
         "specialty_stage": "self_improve",
         "active": true,
-        "sprints_participated": 10,
+        "sprints_participated": 11,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261221_020139_3247",
+        "last_active_sprint": "sprint_20261221_060150_5beb",
         "hired_at": "2026-12-19T14:10:53.425695Z"
       },
       {
-        "name": "ResearchSpecialist_Offboarding",
+        "name": "GrowthSpecialist_WTP",
         "system_instruction": "",
-        "focus": "SMB employee off‑boarding automation",
-        "specialty_stage": "research",
+        "focus": "WTP evidence acquisition and validation",
+        "specialty_stage": "growth",
         "active": true,
-        "sprints_participated": 9,
+        "sprints_participated": 1,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261221_020139_3247",
-        "hired_at": "2026-12-19T18:09:18.871941Z"
+        "last_active_sprint": "sprint_20261221_060150_5beb",
+        "hired_at": "2026-12-21T06:14:14.940952Z"
       }
     ],
-    "updated_at": "2026-12-21T02:06:18.746218Z"
+    "updated_at": "2026-12-21T06:14:14.945639Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2106,7 +2946,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-21T02:06:18.852287+00:00",
+      "generated_at": "2026-12-21T06:14:15.043068+00:00",
       "decision": null
     },
     {
@@ -2152,7 +2992,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-21T02:06:18.852449+00:00",
+      "generated_at": "2026-12-21T06:14:15.043141+00:00",
       "decision": null
     },
     {
@@ -2198,7 +3038,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-21T02:06:18.852494+00:00",
+      "generated_at": "2026-12-21T06:14:15.043182+00:00",
       "decision": null
     },
     {
@@ -2244,7 +3084,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-21T02:06:18.852542+00:00",
+      "generated_at": "2026-12-21T06:14:15.043220+00:00",
       "decision": null
     },
     {
@@ -2290,7 +3130,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-21T02:06:18.852580+00:00",
+      "generated_at": "2026-12-21T06:14:15.043256+00:00",
       "decision": null
     }
   ]
