@@ -5084,5 +5084,463 @@
     "outcome": "",
     "created_at": "2026-12-20T18:11:17.957566Z",
     "updated_at": "2026-12-20T18:11:17.957724Z"
+  },
+  {
+    "opportunity_id": "opp_16858d5f",
+    "title": "Local Desktop AI Agent Daemon",
+    "venture_type": "micro_saas",
+    "thesis": "A local-first daemon that lets AI agents control native desktop applications and access websites that block cloud IPs, enabling power users to automate workflows without cloud sandbox limitations.",
+    "status": "probing",
+    "postponements": [
+      {
+        "at": "2026-12-21T08:57:23.280592+00:00",
+        "sprint_id": "sprint_20261221_084636_603b",
+        "reason": "needs 2+ distinct sources by distinct authors stating the same specific problem, has 0",
+        "infra": false
+      }
+    ],
+    "evidence": {
+      "verified": {
+        "pain_quotes": [],
+        "competitors": []
+      },
+      "unverified": {
+        "pain_quotes": [
+          {
+            "source_id": "hn-46691243",
+            "sentence_id": "hn-46691243#s1",
+            "why_unmet_need": "Author is struggling to get agentic coding workflows to deliver real results despite widespread claims that they work.",
+            "demand_type": "question_or_survey",
+            "author": "terabytest",
+            "reason": "not an unresolved problem: model classified the post as 'question_or_survey'"
+          },
+          {
+            "source_id": "src-00dbc4ac45",
+            "sentence_id": "src-00dbc4ac45#s3",
+            "quote": "Right now the bot's own computer can use a browser and desktop, but the local machine only gets terminal-level access, so I can't ask it to open apps or do UI work on my Mac from my phone.",
+            "field": "summary",
+            "start": 161,
+            "end": 349,
+            "url": "https://forum.cursor.com/t/174043/19",
+            "title": "",
+            "author": "Hyuntae_EOM",
+            "domain": "forum.cursor.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-adbcabc08dbc1880",
+            "created_at": "2026-11-03T14:09:44.834000+00:00",
+            "retrieved_at": "2026-12-20T10:02:20.653098+00:00",
+            "need_claim_unverified": "Author cannot control local desktop apps or UI from a remote AI agent \u2014 only terminal access is available, blocking their core workflow.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-00dbc4ac45",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "so I can't ask it to open apps or do UI work on my Mac from my phone",
+              "actor": "I",
+              "task": "open apps or do UI work on my Mac from my phone",
+              "obstacle": "local machine only gets terminal-level access",
+              "desired_outcome": "be able to open apps and perform UI work on my Mac from my phone"
+            },
+            "reason": "cross-source problem check: the two author orders disagree on relation (different_problem vs same_specific_need)"
+          },
+          {
+            "source_id": "src-15c596fa91",
+            "sentence_id": "src-15c596fa91#s1",
+            "quote": "It would be a fix to allow the bots to do local work on our machines that need access to websites and services that block the bots computer which causes so many limitations.",
+            "field": "summary",
+            "start": 0,
+            "end": 173,
+            "url": "https://forum.cursor.com/t/174043/7",
+            "title": "",
+            "author": "megaatlas",
+            "domain": "forum.cursor.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-417748f78025c78c",
+            "created_at": "2026-10-08T15:35:19.783000+00:00",
+            "retrieved_at": "2026-12-20T10:02:20.652395+00:00",
+            "need_claim_unverified": "Author wants agents to run local work on machines that can access sites and services which block cloud-based bot computers.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-15c596fa91",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "block the bots computer which causes so many limitations",
+              "actor": "our team",
+              "task": "allow bots to do local work on our machines",
+              "obstacle": "websites and services block the bots' computer",
+              "desired_outcome": "bots can perform local work without being blocked"
+            },
+            "reason": "cross-source problem check: the two author orders disagree on relation (different_problem vs same_specific_need)"
+          }
+        ],
+        "competitors": []
+      },
+      "assumptions": {
+        "differentiator": "Existing agents (Manus, Claude Computer Use) run in cloud sandboxes \u2014 they get blocked by sites detecting datacenter IPs, cannot reach native macOS/Windows apps installed on the user's machine, and require a network hop. A local-first agent daemon running directly on the user's hardware bypasses bot detection entirely, has full access to all desktop applications (Lutron Designer, UniFi Controller, slicers, DAWs), and needs no cloud subscription for compute \u2014 only an LLM API key.",
+        "claimed_competitor_prices": {
+          "Manus AI": "~$19/mo",
+          "Anthropic Claude Pro (Computer Use API)": "$20/mo Pro; usage-based API"
+        }
+      },
+      "commercial": {
+        "per_author_level": {
+          "hyuntae_eom": "problem",
+          "megaatlas": "none"
+        },
+        "level_counts": {
+          "problem": 1,
+          "none": 1
+        },
+        "highest_level": "problem",
+        "distinct_authors": 2,
+        "corroboration_established": true,
+        "active_search_established": false,
+        "existing_spend_established": false,
+        "willingness_to_pay_established": false,
+        "note": "corroboration is not willingness to pay; levels from explicit quote words only",
+        "source_quality": {
+          "mean_overall_quality_score": 0.6332,
+          "min_source_reliability": 0.95,
+          "assessed_quotes": 3
+        }
+      },
+      "problem_match": {
+        "records_shown": {
+          "src-00dbc4ac45#s3": {
+            "title": "",
+            "quote": "Right now the bot's own computer can use a browser and desktop, but the local machine only gets terminal-level access, so I can't ask it to open apps or do UI work on my Mac from my phone.",
+            "context": "+1 for this. I use Grok Bot as a personal agent, and I'd really like it to control my local Mac (desktop apps, windows, local browser), not only the remote box. Right now the bot's own computer can use a browser and desktop, but the local machine only gets terminal-level access, so I can't ask it to open apps or do UI work on my Mac from my phone.\nMy concrete use case: run Claude in Orca on my Mac, and from mobile tell Grok Bot to drive it (open the app, send prompts, read results). It would also help for logging in with local 1Password and for making calls from the Mac, since I can place calls there but not from my iPhone.\nEven a limited version would help: an opt-in local computer-use mode with per-action approval."
+          },
+          "src-15c596fa91#s1": {
+            "title": "",
+            "quote": "It would be a fix to allow the bots to do local work on our machines that need access to websites and services that block the bots computer which causes so many limitations.",
+            "context": "It would be a fix to allow the bots to do local work on our machines that need access to websites and services that block the bots computer which causes so many limitations.\nManus is a good example of how this can work well."
+          }
+        },
+        "orders": [
+          [
+            "src-00dbc4ac45#s3",
+            "src-15c596fa91#s1"
+          ],
+          [
+            "src-15c596fa91#s1",
+            "src-00dbc4ac45#s3"
+          ]
+        ],
+        "judgements_unverified": [
+          {
+            "authors": [
+              {
+                "sentence_id": "src-00dbc4ac45#s3",
+                "evidence": "only gets terminal-level access, so I can't ask it to open apps",
+                "actor": "bot user",
+                "task": "control the local Mac's desktop applications and UI via the bot from a phone",
+                "desired_outcome": "be able to ask the bot to open apps or perform UI work on the Mac remotely",
+                "obstacle": "the local machine is limited to terminal\u2011level access",
+                "manifestation": "the bot cannot open apps or do UI work on the Mac from the phone"
+              },
+              {
+                "sentence_id": "src-15c596fa91#s1",
+                "evidence": "allow the bots to do local work on our machines that need access to websites and services that block the bots computer",
+                "actor": "bot user",
+                "task": "enable bots to perform local work on users' machines that requires accessing external websites and services",
+                "desired_outcome": "a fix that lets bots access those blocked websites and services without limitations",
+                "obstacle": "websites and services block the bot's computer",
+                "manifestation": "the bots are unable to reach those sites, causing many limitations"
+              }
+            ],
+            "manifestation_differences": "The first author is blocked by local permission limits (terminal\u2011only access) preventing UI actions, while the second author is blocked by external network blocks that prevent the bot's computer from reaching certain websites/services.",
+            "differences_explanation": "Because the mechanisms and symptoms differ, the authors are trying to achieve different tasks and want different results: one wants UI control of local apps, the other wants network access for bots. The differing obstacles do not lead to a shared specific need.",
+            "same_task": "no",
+            "same_desired_outcome": "no",
+            "same_obstacle": "no",
+            "relation": "different_problem",
+            "shared_problem": "",
+            "authors_with_shared_need": []
+          },
+          {
+            "authors": [
+              {
+                "sentence_id": "src-15c596fa91#s1",
+                "evidence": "allow the bots to do local work on our machines that need access to websites and services that block the bots computer",
+                "actor": "bot user",
+                "task": "running bots that interact with websites and services",
+                "desired_outcome": "allow the bot to perform tasks locally on the user's machine",
+                "obstacle": "services block the bot's remote computer IP/access",
+                "manifestation": "limitations caused by web services blocking the remote bot computer"
+              },
+              {
+                "sentence_id": "src-00dbc4ac45#s3",
+                "evidence": "I can't ask it to open apps or do UI work on my Mac from my phone",
+                "actor": "personal agent user",
+                "task": "controlling local Mac desktop applications and UI from a mobile device",
+                "desired_outcome": "the bot has direct UI/desktop-level control of the local Mac",
+                "obstacle": "the connection to the local machine is restricted to terminal-level access",
+                "manifestation": "inability to open local apps or perform UI-based tasks on the Mac remotely"
+              }
+            ],
+            "manifestation_differences": "The first author faces network-level blocking from web services, whereas the second author faces architectural limitations where the current bot connection only allows terminal-level commands rather than GUI/desktop interaction.",
+            "differences_explanation": "These differences do not change the core need. Both authors require an agent/bot to operate locally on their machine because their current remote-only implementation is blocked by technical or network environment constraints.",
+            "same_task": "yes",
+            "same_desired_outcome": "yes",
+            "same_obstacle": "yes",
+            "relation": "same_specific_need",
+            "shared_problem": "enabling bot control of local machine GUI/environment",
+            "authors_with_shared_need": [
+              "src-15c596fa91#s1",
+              "src-00dbc4ac45#s3"
+            ]
+          }
+        ]
+      },
+      "source_quality": {
+        "gate_passed": false,
+        "assessed_quotes": 3,
+        "mean_overall_quality_score": 0.6332,
+        "min_source_reliability": 0.95,
+        "per_quote": [
+          {
+            "source_id": "hn-46691243",
+            "evidence_id": "",
+            "overall_quality_score": 0.71,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": null
+          },
+          {
+            "source_id": "src-00dbc4ac45",
+            "evidence_id": "ev-adbcabc08dbc1880",
+            "overall_quality_score": 0.6847,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": null
+          },
+          {
+            "source_id": "src-15c596fa91",
+            "evidence_id": "ev-417748f78025c78c",
+            "overall_quality_score": 0.5048,
+            "source_reliability": 0.95,
+            "intent_tier": "none",
+            "has_provenance": true,
+            "gate_outcome": null
+          }
+        ],
+        "reliability_updates": [],
+        "note": "quality/reliability inform ranking and reporting only; they do not change the gate verdict and never establish willingness to pay"
+      },
+      "banked_pain_quotes": [
+        {
+          "source_id": "src-00dbc4ac45",
+          "sentence_id": "src-00dbc4ac45#s3",
+          "quote": "Right now the bot's own computer can use a browser and desktop, but the local machine only gets terminal-level access, so I can't ask it to open apps or do UI work on my Mac from my phone.",
+          "field": "summary",
+          "start": 161,
+          "end": 349,
+          "url": "https://forum.cursor.com/t/174043/19",
+          "title": "",
+          "author": "Hyuntae_EOM",
+          "domain": "forum.cursor.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "origin": "avc_researcher",
+          "evidence_id": "ev-adbcabc08dbc1880",
+          "created_at": "2026-11-03T14:09:44.834000+00:00",
+          "retrieved_at": "2026-12-20T10:02:20.653098+00:00",
+          "need_claim_unverified": "Author cannot control local desktop apps or UI from a remote AI agent \u2014 only terminal access is available, blocking their core workflow.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-00dbc4ac45",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "so I can't ask it to open apps or do UI work on my Mac from my phone",
+            "actor": "I",
+            "task": "open apps or do UI work on my Mac from my phone",
+            "obstacle": "local machine only gets terminal-level access",
+            "desired_outcome": "be able to open apps and perform UI work on my Mac from my phone"
+          },
+          "reason": "cross-source problem check: the two author orders disagree on relation (different_problem vs same_specific_need)"
+        },
+        {
+          "source_id": "src-15c596fa91",
+          "sentence_id": "src-15c596fa91#s1",
+          "quote": "It would be a fix to allow the bots to do local work on our machines that need access to websites and services that block the bots computer which causes so many limitations.",
+          "field": "summary",
+          "start": 0,
+          "end": 173,
+          "url": "https://forum.cursor.com/t/174043/7",
+          "title": "",
+          "author": "megaatlas",
+          "domain": "forum.cursor.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "origin": "avc_researcher",
+          "evidence_id": "ev-417748f78025c78c",
+          "created_at": "2026-10-08T15:35:19.783000+00:00",
+          "retrieved_at": "2026-12-20T10:02:20.652395+00:00",
+          "need_claim_unverified": "Author wants agents to run local work on machines that can access sites and services which block cloud-based bot computers.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-15c596fa91",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "block the bots computer which causes so many limitations",
+            "actor": "our team",
+            "task": "allow bots to do local work on our machines",
+            "obstacle": "websites and services block the bots' computer",
+            "desired_outcome": "bots can perform local work without being blocked"
+          },
+          "reason": "cross-source problem check: the two author orders disagree on relation (different_problem vs same_specific_need)"
+        }
+      ],
+      "probe": {
+        "lifecycle_state": "probe_eligible",
+        "commercial_highest_level": "problem",
+        "willingness_to_pay_established": false,
+        "eligible": true,
+        "stage": "validation_landing_page",
+        "qualified_sources": 2,
+        "verbatim_sources": 0,
+        "min_qualified_sources": 1,
+        "waitlist_target": 5,
+        "same_problem": "disagreed_recorded_not_fatal",
+        "competitor_required": false,
+        "reason": "2 qualified distinct-author source(s), 0 verbatim"
+      },
+      "probe_page": {
+        "status": "waiting_for_owner"
+      },
+      "probe_lifecycle": {
+        "state": "probe_eligible",
+        "reason": "eligible but no deployed probe page; cannot validate",
+        "metrics": {
+          "deployed": false,
+          "deployed_file": false,
+          "deployment_verified": null,
+          "verification_status": "never_ran",
+          "visits": null,
+          "manual_waitlist_signups": 0,
+          "qualified_visits": 0,
+          "cta_clicks": 0,
+          "qualified_signups": 0,
+          "unqualified_signups": 0,
+          "purchase_commitments": 0,
+          "real_events": 0
+        },
+        "waitlist_target": 5,
+        "commitment_target": 1,
+        "target_met": false,
+        "window_elapsed": false,
+        "window": {
+          "started_at": null,
+          "ends_at": null,
+          "window_days": 14,
+          "extensions": 0,
+          "verdict_round": 1,
+          "elapsed": false
+        },
+        "verdict_round": 1,
+        "extensions": 0,
+        "enough_visits_for_verdict": false,
+        "verdict_readiness": "not_ready",
+        "extend_baseline": null,
+        "new_since_extend": false,
+        "visits_crossed_after_extend": false,
+        "verdict_rearm_suppressed_by_extend": false,
+        "build_blocked": false,
+        "decision": null,
+        "decision_history": [],
+        "evaluated_at": "2026-12-21T08:57:23.686542+00:00",
+        "validated": false,
+        "validation_blockers": [
+          "page_not_deployed",
+          "qualified_target_not_met",
+          "no_recorded_build_decision",
+          "visits_unknown"
+        ],
+        "commercial_satisfied": false,
+        "satisfies_commercial_required": false,
+        "recommended_opportunity_status": null,
+        "desired_opportunity_status": null,
+        "status_transition_reason": "no probe-driven status change"
+      },
+      "probe_summary": {
+        "opportunity_id": "opp_16858d5f",
+        "title": "Local Desktop AI Agent Daemon",
+        "opportunity_status": "probing",
+        "state": "probe_eligible",
+        "reason": "eligible but no deployed probe page; cannot validate",
+        "page_url": "",
+        "page_slug": "",
+        "deployed_file": false,
+        "deployment_verified": null,
+        "verification_status": "never_ran",
+        "verification_checked_at": null,
+        "visits": null,
+        "qualified_visits": 0,
+        "cta_clicks": 0,
+        "qualified_signups": 0,
+        "unqualified_signups": 0,
+        "purchase_commitments": 0,
+        "real_events": 0,
+        "waitlist_target": 5,
+        "commitment_target": 1,
+        "manual_waitlist_signups": 0,
+        "target_met": false,
+        "window": {
+          "started_at": null,
+          "ends_at": null,
+          "window_days": 14,
+          "elapsed": false,
+          "extensions": 0
+        },
+        "verdict_round": 1,
+        "verdict_dedupe_key": "probe_verdict:opp_16858d5f",
+        "min_visits_for_verdict": 50,
+        "verdict_readiness": "not_ready",
+        "extend_baseline": null,
+        "new_since_extend": false,
+        "verdict_rearm_suppressed_by_extend": false,
+        "build_blocked": false,
+        "build_blocked_dedupe_key": "probe_build_blocked:opp_16858d5f:r1",
+        "decision": null,
+        "validated": false,
+        "validation_blockers": [
+          "page_not_deployed",
+          "qualified_target_not_met",
+          "no_recorded_build_decision",
+          "visits_unknown"
+        ],
+        "commercial_satisfied": false,
+        "satisfies_commercial_required": false,
+        "recommended_opportunity_status": null,
+        "desired_opportunity_status": null,
+        "readback_status": "never_ran",
+        "readback_provider": "",
+        "readback_at": null,
+        "generated_at": "2026-12-21T08:57:23.686556+00:00"
+      }
+    },
+    "venture_id": null,
+    "outcome": "",
+    "created_at": "2026-12-21T08:57:23.280584Z",
+    "updated_at": "2026-12-21T08:57:23.686775Z"
   }
 ]
