@@ -24,6 +24,7 @@ from avc.boardroom import (
 )
 from avc.config import Settings
 from avc.llm import MockLLMClient
+from avc.orchestration import sprint_context
 from avc.models import (
     BoardroomDecision,
     CapabilityVerification,
@@ -467,6 +468,16 @@ def test_live_mode_still_runs_self_improvement(tmp_path: Path) -> None:
     orch.self_improve_engine = FakeEngine()
     result = _run(orch, orch.state_store, BoardroomDecision(action="self_improve", improve_title="t"))
     assert len(calls) == 1 and result.startswith("Self-improvement pr_opened")
+
+
+def test_live_self_improvement_without_pytest_is_skipped_before_any_work(tmp_path: Path, monkeypatch) -> None:
+    # cloud sprints 2026-12-20 14:01 and 22:01: no test could run, and the model wrote its own pytest package
+    orch = _repo_orch(tmp_path, dry_run=False, sandbox=False)
+    monkeypatch.setattr(sprint_context.importlib.util, "find_spec", lambda name: None)
+    monkeypatch.setattr(orch.self_improve_engine, "run_improvement", lambda **k: pytest.fail("engine invoked"))
+    monkeypatch.setattr(orch, "_run_stage_specialists", lambda *a, **k: pytest.fail("specialist called"))
+    result = _run(orch, orch.state_store, BoardroomDecision(action="self_improve", improve_title="t"))
+    assert result == "Self-improvement skipped: pytest is not installed here, so no change can be tested."
 
 
 # --- H2: iterate never republishes a published venture ----------------------------------------------------

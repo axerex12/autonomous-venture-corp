@@ -21,7 +21,6 @@ from avc.orchestration.demand_gate import (
 )
 from avc.orchestration.sprint_context import (
     CEO_PROMPT_HEADROOM_TOKENS,
-    DRY_RUN_SELF_IMPROVE_NOTE,
     RECENT_SPRINTS_IN_CONTEXT,
     action_status_note,
     fit_ceo_context,
@@ -29,13 +28,13 @@ from avc.orchestration.sprint_context import (
     local_model_note,
     recent_sprints_text,
     researcher_prompt_budgets,
+    self_improve_block_note,
     sprint_tally_text,
 )
 
 __all__ = [
     "CEO_PROMPT_HEADROOM_TOKENS",
     "DEMAND_APPROVAL_POLICY",
-    "DRY_RUN_SELF_IMPROVE_NOTE",
     "FIT_CONTEXT_CHARS",
     "MAX_CAPABILITIES",
     "QUALIFY_CONTEXT_CHARS",
@@ -57,6 +56,7 @@ __all__ = [
     "product_fit_gap",
     "recent_sprints_text",
     "researcher_prompt_budgets",
+    "self_improve_block_note",
     "source_eligibility_gap",
     "sprint_tally_text",
     "verify_demand_evidence",

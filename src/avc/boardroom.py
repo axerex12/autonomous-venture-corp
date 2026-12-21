@@ -235,7 +235,6 @@ from avc.orchestration.demand_gate import (
 )
 from avc.orchestration.sprint_context import (
     CEO_PROMPT_HEADROOM_TOKENS,
-    DRY_RUN_SELF_IMPROVE_NOTE,
     RECENT_SPRINTS_IN_CONTEXT,
     _sprint_result,
     action_status_note,
@@ -244,6 +243,7 @@ from avc.orchestration.sprint_context import (
     local_model_note,
     recent_sprints_text,
     researcher_prompt_budgets,
+    self_improve_block_note,
     sprint_tally_text,
 )
 
@@ -3439,7 +3439,7 @@ class BoardroomOrchestrator:
                 # truncated or dropped first. Estimates logged per sprint.
                 past = self.state_store.load_recent_sprints(limit=1_000_000)
                 open_requests = sum(r.status == HumanRequestStatus.OPEN for r in recent_requests)
-                practice_note = DRY_RUN_SELF_IMPROVE_NOTE if self.settings.dry_run else ""
+                practice_note = self_improve_block_note(self.settings)
                 launch_note = launch_readiness_note(brief, research, allow_synthetic=isinstance(self.llm, MockLLMClient))
                 if launch_note:
                     logger.info("Launch check: %s", launch_note)
@@ -4780,6 +4780,10 @@ class BoardroomOrchestrator:
                 f"({decision.improve_title or decision.title})"
             )
             return "Dry-run: self-improvement skipped (it would modify the git checkout)."
+
+        if decision.action == "self_improve" and self_improve_block_note(self.settings):
+            # without a test runner the model spent its repairs writing a fake pytest package (2026-12-17, 12-20)
+            return "Self-improvement skipped: pytest is not installed here, so no change can be tested."
 
         if decision.action == "self_improve":
             si_notes, _ = self._run_stage_specialists(

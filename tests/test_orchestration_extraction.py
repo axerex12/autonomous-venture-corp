@@ -122,6 +122,6 @@ def test_ceo_is_told_when_self_improve_cannot_run_its_tests(monkeypatch) -> None
     from avc.orchestration import sprint_context
 
     live = Settings(AVC_DRY_RUN=False, AVC_LLM_BACKEND="cloud")
-    assert "self_improve" not in sprint_context.action_status_note(live, {}, 0, 0)  # pytest is installed here
+    assert sprint_context.self_improve_block_note(live) == ""  # pytest is installed here
     monkeypatch.setattr(sprint_context.importlib.util, "find_spec", lambda name: None)
-    assert "self_improve cannot succeed here" in sprint_context.action_status_note(live, {}, 0, 0)
+    assert "self_improve cannot succeed here" in sprint_context.self_improve_block_note(live)

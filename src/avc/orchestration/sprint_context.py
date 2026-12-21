@@ -20,6 +20,11 @@ DRY_RUN_SELF_IMPROVE_NOTE = (
     "It changes no code, and no earlier self_improve in this practice run changed any code either. Choosing "
     "self_improve achieves nothing this sprint."
 )
+# cloud sprints 2026-12-20 14:01 and 22:01 spent themselves on this
+NO_PYTEST_SELF_IMPROVE_NOTE = (
+    "AVC check (written by AVC, not a model): self_improve cannot succeed here. Its tests need pytest, which is not "
+    "installed, so AVC skips it and no code changes. Choosing self_improve achieves nothing this sprint."
+)
 
 RECENT_SPRINTS_IN_CONTEXT = 6
 CEO_PROMPT_HEADROOM_TOKENS = 4096  # system instruction, chat template and the JSON schema
@@ -55,6 +60,13 @@ def sprint_tally_text(sprints: List[SprintMeeting]) -> str:
             + "; ".join(parts) + ".")
 
 
+def self_improve_block_note(settings: Settings) -> str:
+    """Why self_improve can achieve nothing this sprint, or ''."""
+    if settings.dry_run:
+        return DRY_RUN_SELF_IMPROVE_NOTE
+    return NO_PYTEST_SELF_IMPROVE_NOTE if importlib.util.find_spec("pytest") is None else ""
+
+
 def action_status_note(settings: Settings, treasury: Dict[str, int], open_requests: int, active_ventures: int) -> str:
     """AVC's own line on what each kind of action can achieve right now. Information only: every action stays
     allowed, and every gate still runs."""
@@ -62,9 +74,6 @@ def action_status_note(settings: Settings, treasury: Dict[str, int], open_reques
     if settings.dry_run:
         parts.append("this is a practice run: ventures are researched, specified and built in a sandbox, but "
                      "publishing and spending (reinvest_treasury) are skipped")
-    elif importlib.util.find_spec("pytest") is None:  # cloud sprint 2026-12-20 14:01 spent itself on this
-        parts.append("self_improve cannot succeed here: its tests need pytest, which is not installed, so it changes "
-                     "no code")
     if settings.dry_run_sandbox is not None:
         parts.append("request_deep_think is skipped too: no Colab worker reads this practice run's queue")
     if treasury.get("available_balance_cents", 0) <= 0:

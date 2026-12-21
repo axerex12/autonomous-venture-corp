@@ -461,3 +461,23 @@ def test_reply_fetch_caps_threads_and_replies_and_drops_a_malformed_thread_only(
     assert len(replies) == research.THREAD_MAX_REPLIES == 80
     assert any("thread 501" in e for e in scraper.partial_errors["pain_search"])
     assert sum("ask_hn" in i.tags for i in items) == 5 * 5  # every post kept despite the malformed thread
+
+
+def test_slow_main_sources_leave_the_forum_search_its_time(monkeypatch) -> None:
+    # 7 of 12 cloud sprints on 2026-12-19/21 read no forum: slow Hacker News answers had used up the forum time
+    from avc import research
+
+    clock = [0.0]
+    hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        if request.url.host == "hn.algolia.com":
+            clock[0] += research.PILEON_TIME_BUDGET_SECONDS
+        return httpx.Response(200, json={"hits": [], "items": [], "topic_list": {"topics": []}})
+
+    monkeypatch.setattr(research.time, "monotonic", lambda: clock[0])
+    digest = MarketResearchScraper(transport=httpx.MockTransport(handler)).gather_digest()
+    assert {host for host, _, _ in research.DISCOURSE_PILEON_ENDPOINTS} <= set(hosts)
+    assert digest.source_status["pain_discourse"] == "empty"
+    assert digest.source_status["pain_hn_pileon"] == "partial"  # the extra searches still stop at their own limit

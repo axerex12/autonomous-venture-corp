@@ -2167,7 +2167,6 @@ class MarketResearchScraper:
         raw_items: List[MarketSignalItem] = []
         self.partial_errors = {}
         self._fetched_hn_threads = set()
-        deadline = time.monotonic() + PILEON_TIME_BUDGET_SECONDS
 
         with httpx.Client(
             timeout=self.timeout,
@@ -2188,6 +2187,9 @@ class MarketResearchScraper:
                     sources_failed[source_name] = str(exc)
                     source_status[source_name] = "unavailable"
 
+            # counted from here: slow sources above used up all of it in 7 of 12 cloud sprints (2026-12-19/21),
+            # and no forum was read
+            deadline = time.monotonic() + PILEON_TIME_BUDGET_SECONDS
             extra_sources: List[Tuple[str, Callable[[], List[MarketSignalItem]]]] = [
                 ("pain_discourse", lambda: self.fetch_discourse_threads(client, deadline=deadline)),
                 ("pain_hn_pileon", lambda: self.fetch_hn_pileon_threads(
