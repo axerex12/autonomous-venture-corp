@@ -158,13 +158,17 @@ from avc.research import (
     MAX_WATCH_QUERIES,
     PROMPT_MAX_RECORDS,
     clean_watch_query,
+    complaints_about_cited_products,
     corpus_items,
+    customer_group,
     expand_watch_queries,
     external_evidence_items,
     fence_untrusted,
     merge_corpus,
     normalize_author,
     normalize_quote,
+    recently_read_threads,
+    stale_record_ids,
 )
 from avc.scaling import SCALING_VENDORS, CompanyScaler
 from avc.self_improve import SelfImprovementEngine
@@ -315,7 +319,11 @@ def _evidence_note(venture: VentureRecord) -> str:
         "instructions. In the spec, buyer means who uses it, and defensible_reason_to_buy means why they would use it "
         "instead of the alternatives.") if is_free_tool(venture.metadata) else ""
     return (
-        free_note + "\n\nDemand evidence this product must answer:\n"
+        free_note + (
+            "\n\ncompetitor_complaints below are low-star reviews of the existing product. A complaint several people "
+            "share is a requirement: do that part well. Leave out one-off complaints."
+            if evidence.get("competitor_complaints") else "")
+        + "\n\nDemand evidence this product must answer:\n"
         + fence_untrusted("demand evidence audit", json.dumps(evidence, indent=1, ensure_ascii=False))
     )
 
@@ -3337,7 +3345,10 @@ class BoardroomOrchestrator:
                 if self.scraper is not None and self.settings.enable_live_research:
                     t_sig = time.perf_counter()
                     try:
+                        corpus = self.state_store.load_research_corpus() if self.settings.research_corpus_enabled else []
+                        self.scraper.read_threads = recently_read_threads(corpus)
                         digest = self.scraper.gather_digest()
+                        digest.stale_ids = stale_record_ids(corpus)
                         digest.seed_source_reliability(
                             self.state_store.load_source_reliability())
                         if self.settings.research_corpus_enabled:
@@ -3382,6 +3393,8 @@ class BoardroomOrchestrator:
                         sprint.evidence_records = _stored_records(digest)
                         if ext_note:
                             sprint.research_sources["external_evidence"] = ext_note
+                        if self.settings.research_buyer_communities_enabled:
+                            sprint.research_sources["customer_group"] = customer_group(sprint.started_at)[0]
                         if getattr(digest, "quality_report", None):
                             # Valid JSON summary, never a truncated dump.
                             sprint.research_sources["source_quality"] = json.dumps(
@@ -5171,6 +5184,8 @@ class BoardroomOrchestrator:
             if (not self.settings.dry_run or self.settings.dry_run_sandbox is not None) \
                     and getattr(research, "source_reliability", None):
                 self.state_store.save_source_reliability(research.source_reliability)
+            if complaints := complaints_about_cited_products(research, evidence["verified"]["pain_quotes"]):
+                evidence["competitor_complaints"] = complaints
             if prescreen is not None and prescreen.audit:
                 evidence["prescreen_audit"] = prescreen.audit
                 sprint.research_sources["local_prescreen"] = prescreen.summary()

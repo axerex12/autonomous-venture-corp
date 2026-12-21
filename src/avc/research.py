@@ -8,6 +8,7 @@ import re
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypedDict
 from urllib.parse import quote
@@ -30,7 +31,10 @@ PAIN_QUERIES = ("is there a tool", "is there an app", "would pay for", "looking 
 THREAD_FETCHES = 3
 THREAD_MIN_COMMENTS = 5
 THREAD_MAX_DEPTH = 2  # replies and replies to them; deeper is mostly back-and-forth
-THREAD_MAX_REPLIES = 80  # shortcut: first 80 in thread order; rank by demand_signal if the best replies sit later
+THREAD_MAX_REPLIES = 80
+THREAD_KEPT_REPLIES = 40  # the likeliest needs; 6 threads kept whole were 43% of the corpus on 2026-12-21
+THREAD_REREAD_DAYS = 7  # a thread read this recently is skipped, so the time goes to one AVC has not read
+STALE_AFTER_SPRINTS = 12  # about 2 days: after that a record gives its place in the prompt to newer ones
 # More places where people state a need, all free with no account or key (owner's choice, 2026-12-12). Their
 # records are pain_search records like Ask HN posts, so every demand-gate check applies to them unchanged.
 # GitHub's unauthenticated search allows 10 requests a minute: keep this list short.
@@ -45,6 +49,7 @@ PAIN_SOURCES = (
     "pain_discourse",
     "pain_hn_pileon",
     "pain_buyer",
+    "pain_reviews",
 )
 # vNext Part 2 (§7.3): buyer-community coverage beyond dev sources. Operator /
 # business-owner / no-code-builder Discourse forums where customers discuss
@@ -53,13 +58,10 @@ PAIN_SOURCES = (
 # off), capped per sprint, rotates forums/queries deterministically, and a
 # forum that 403/429s is recorded and skipped, never fatal. Search JSON only
 # (the existing Discourse mechanism); no new scraping infrastructure.
-BUYER_DISCOURSE_FORUMS = (
+BUYER_DISCOURSE_FORUMS = (  # answered search.json on 2026-12-21; Webflow, Glide and Airtable did not
     "forum.bubble.io",
     "community.make.com",
-    "forum.webflow.com",
     "community.retool.com",
-    "forum.glideapps.com",
-    "community.airtable.com",
 )
 # Commercial-intent query shaping for buyer communities: alternatives/reviews,
 # active search and willingness-to-pay phrasing, not generic complaints.
@@ -71,12 +73,32 @@ BUYER_PAIN_QUERIES = (
     "workaround spreadsheet",
 )
 BUYER_MAX_RECORDS = 12
-# Business-owner/operator subreddits added to the existing Reddit OAuth search
-# (one request total, same rate-limit budget) when buyer coverage is enabled.
-BUYER_SUBREDDITS = (
-    "smallbusiness", "Entrepreneur", "bookkeeping", "ecommerce",
-    "restaurateur", "realtors", "propertymanagement",
+# One customer group per sprint (owner's choice, 2026-12-21), each with its subreddits and the WordPress plugin
+# searches whose low-star reviews to read. Sprints run every 4 hours, so all six groups come round once a day.
+CUSTOMER_GROUPS: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
+    ("content creators", ("NewTubers", "podcasting", "Twitch", "VideoEditing", "Blogging"),
+     ("podcast", "video gallery", "newsletter")),
+    ("local businesses", ("smallbusiness", "sweatystartup", "restaurateur", "Plumbing", "electricians"),
+     ("appointment booking", "restaurant menu", "opening hours")),
+    ("online sellers", ("shopify", "ecommerce", "Etsy", "EtsySellers", "FulfillmentByAmazon"),
+     ("woocommerce invoice", "woocommerce shipping", "product feed")),
+    ("freelancers and agencies", ("freelance", "agency", "Bookkeeping", "consulting"),
+     ("invoice", "client portal", "contact form")),
+    ("software makers", ("SaaS", "n8n", "ObsidianMD", "excel"),
+     ("import export", "backup", "api")),
+    ("education, property and nonprofits", ("Teachers", "nonprofit", "PropertyManagement", "realtors"),
+     ("online course", "real estate", "donation")),
 )
+BUYER_SUBREDDITS = {s.casefold() for name, subs, _ in CUSTOMER_GROUPS if name != "software makers" for s in subs}
+REVIEW_PLUGINS_PER_SPRINT = 3
+REVIEW_INSTALLS = (1_000, 300_000)  # used enough to matter; above that, Jetpack and Yoast answer every search
+REVIEW_MIN_LOW_RATINGS = 5
+REVIEWS_PER_PLUGIN = 15
+REVIEW_MAX_AGE_DAYS = 365  # an older complaint may be fixed by now
+
+
+def customer_group(now: Optional[datetime] = None) -> Tuple[str, Tuple[str, ...], Tuple[str, ...]]:
+    return CUSTOMER_GROUPS[(now or datetime.now(timezone.utc)).hour // 4 % len(CUSTOMER_GROUPS)]
 # Operator Stack Exchange sites added to the main fetch only (not corroboration,
 # whose per-query budget stays as-is): +3 requests/sprint, far under 300/day/IP.
 BUYER_STACKEXCHANGE_SITES = ("freelancing", "workplace", "money")
@@ -610,6 +632,32 @@ def external_evidence_items(entries: List[Any]) -> Tuple[List["MarketSignalItem"
     return items, skipped
 
 
+def recently_read_threads(entries: List[Dict[str, Any]], now: Optional[datetime] = None) -> set[str]:
+    """Threads whose replies AVC fetched within THREAD_REREAD_DAYS. Only title-less replies count: a search returns
+    the opening post every sprint without the thread being read, and last_seen_at moves every sprint too."""
+    since = (now or utc_now()) - timedelta(days=THREAD_REREAD_DAYS)
+    return {thread_id_of(i) for i in corpus_items(entries)
+            if not i.title and i.retrieved_at is not None and i.retrieved_at >= since} - {""}
+
+
+def stale_record_ids(entries: List[Dict[str, Any]]) -> set[str]:
+    return {str(e["item"].get("source_id")) for e in entries
+            if isinstance(e.get("item"), dict) and int(e.get("times_seen") or 0) >= STALE_AFTER_SPRINTS}
+
+
+def complaints_about_cited_products(
+    research: Optional["LiveMarketDigest"], quotes: List[Dict[str, Any]], limit: int = 8
+) -> List[Dict[str, str]]:
+    """Low-star reviews of the products the counted quotes complain about, for the builder. Public text, no names."""
+    if research is None:
+        return []
+    sources = research.evidence_sources()
+    products = {thread_id_of(sources[q["source_id"]]) for q in quotes if q.get("source_id") in sources}
+    products = {t for t in products if t.startswith("thread:wpreview:")}
+    return [{"product": r.existing_solution, "complaint": r.summary[:300], "url": r.url}
+            for r in sources.values() if thread_id_of(r) in products][:limit]
+
+
 def corpus_items(entries: List[Dict[str, Any]]) -> List["MarketSignalItem"]:
     """Corpus entries back as pain records, tagged so prompts/metrics can tell their origin. Corrupt or
     synthetic entries are skipped, never trusted."""
@@ -763,6 +811,7 @@ class LiveMarketDigest(BaseModel):
     # imports this module).
     quality_report: Dict[str, Any] = Field(default_factory=dict)
     source_reliability: Dict[str, Any] = Field(default_factory=dict)
+    stale_ids: set[str] = Field(default_factory=set)  # shown for days already: ranked after everything newer
     _reliability_base: Dict[str, Any] = PrivateAttr(default_factory=dict)
 
     def seed_source_reliability(self, profiles: Dict[str, Any]) -> None:
@@ -941,8 +990,13 @@ class LiveMarketDigest(BaseModel):
             else:
                 singletons.extend(group)
 
+        def _newest_first(pool: List[MarketSignalItem], n: int) -> List[MarketSignalItem]:
+            fresh = _round_robin_pain_records([r for r in pool if r.source_id not in self.stale_ids], n, quality)
+            return fresh + _round_robin_pain_records(
+                [r for r in pool if r.source_id in self.stale_ids], n - len(fresh), quality)
+
         if not multi_threads:
-            return _round_robin_pain_records(singletons, limit, quality)
+            return _newest_first(singletons, limit)
 
         def _mean_quality(group: List[MarketSignalItem]) -> float:
             scores = [quality[r.source_id] for r in group if r.source_id in quality]
@@ -950,6 +1004,9 @@ class LiveMarketDigest(BaseModel):
 
         multi_threads.sort(
             key=lambda pair: (
+                all(r.source_id in self.stale_ids for r in pair[1] if not r.title),
+                # today's reviews of a product first (3 products at most): long threads always outrank them otherwise
+                not any("plugin_review" in r.tags and "corpus" not in r.tags for r in pair[1]),
                 -int(pair[0]["need_authors"] >= 2),
                 -pair[0]["need_authors"],
                 -_mean_quality(pair[1]),
@@ -991,7 +1048,7 @@ class LiveMarketDigest(BaseModel):
 
         remaining_slots = limit - len(picked_threads)
         singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
-        return picked_threads + _round_robin_pain_records(singleton_pool, remaining_slots, quality)
+        return picked_threads + _newest_first(singleton_pool, remaining_slots)
 
     def funnel_metrics(self) -> Dict[str, Dict[str, int]]:
         """Per-origin deterministic funnel counts: fetched -> verbatim-citable -> need-stating ->
@@ -1010,6 +1067,7 @@ class LiveMarketDigest(BaseModel):
             origin = ("muse" if r.origin == "muse" or "origin:muse" in tags else
                       "external" if "external_evidence" in tags else
                       "buyer_community" if "buyer_community" in tags else
+                      "plugin_review" if "plugin_review" in tags else
                       "corpus" if "corpus" in tags else
                       "discourse" if "forum" in tags else
                       "github" if tags & {"github_issue", "github_comment"} else
@@ -1261,6 +1319,7 @@ class MarketResearchScraper:
         self.buyer_max_forums = max(1, min(buyer_max_forums, len(BUYER_DISCOURSE_FORUMS)))
         self.partial_errors: Dict[str, List[str]] = {}
         self._fetched_hn_threads: set[str] = set()
+        self.read_threads: set[str] = set()  # set by the sprint from the corpus: see recently_read_threads
 
     def fetch_hacker_news(self, client: httpx.Client) -> List[MarketSignalItem]:
         """Fetch high-traction Ask HN and Show HN posts via the HN Algolia API."""
@@ -1347,7 +1406,8 @@ class MarketResearchScraper:
                 )
                 items.append(item)
                 # only threads opened by a stated need, not a survey or pitch (7H.8); the id goes into a URL path
-                if demand_signal(item) == 3 and str(hit["objectID"]).isdigit():
+                if (demand_signal(item) == 3 and str(hit["objectID"]).isdigit()
+                        and f"thread:hn:{oid}" not in self.read_threads):
                     threads[str(hit["objectID"])] = _parse_int_score(hit.get("num_comments"))
         if len(errors) == len(PAIN_QUERIES):
             self.partial_errors["pain_search"] = errors
@@ -1573,7 +1633,7 @@ class MarketResearchScraper:
 
     @staticmethod
     def _walk_replies(root: object, story_id: str) -> List[MarketSignalItem]:
-        """Up to THREAD_MAX_REPLIES replies of depth <= THREAD_MAX_DEPTH, in thread order. Raises on a malformed
+        """The THREAD_KEPT_REPLIES likeliest needs among the first THREAD_MAX_REPLIES replies. Raises on a malformed
         tree, so the caller drops that whole thread rather than keep part of it."""
         if not isinstance(root, dict):
             raise ValueError("response is not a JSON object")
@@ -1599,7 +1659,79 @@ class MarketResearchScraper:
                 ))
             if depth < THREAD_MAX_DEPTH:
                 stack += [(child, depth + 1) for child in reversed(children(node))]
-        return replies
+        return sorted(replies, key=demand_signal, reverse=True)[:THREAD_KEPT_REPLIES]
+
+    def fetch_plugin_reviews(
+        self, client: httpx.Client, deadline: float | None = None, *, now: Optional[datetime] = None
+    ) -> List[MarketSignalItem]:
+        """Recent 1- and 2-star reviews of popular WordPress plugins for this sprint's customer group: people who
+        chose a product and say what is wrong with it. Public RSS, which wordpress.org's robots.txt allows; Shopify's
+        terms forbid automated reading and G2, Capterra and Trustpilot refuse it (checked 2026-12-21)."""
+        if not self.buyer_communities_enabled:
+            return []
+        now = now or datetime.now(timezone.utc)
+        group, _, searches = customer_group(now)
+        resp = client.get("https://api.wordpress.org/plugins/info/1.2/", params={
+            "action": "query_plugins", "request[search]": searches[now.toordinal() % len(searches)],
+            "request[per_page]": "24"})
+        resp.raise_for_status()
+
+        def low(plugin: Dict[str, Any]) -> int:
+            ratings = plugin.get("ratings")
+            return sum(_parse_int_score(ratings.get(s)) for s in ("1", "2")) if isinstance(ratings, dict) else 0
+
+        plugins = [p for p in _json_list(resp, "plugins") if isinstance(p, dict)
+                   and re.fullmatch(r"[a-z0-9-]+", str(p.get("slug") or ""))  # it goes into a URL path
+                   and REVIEW_INSTALLS[0] <= _parse_int_score(p.get("active_installs")) <= REVIEW_INSTALLS[1]
+                   and low(p) >= REVIEW_MIN_LOW_RATINGS]
+        plugins.sort(key=low, reverse=True)
+        items: List[MarketSignalItem] = []
+        errors: List[str] = []
+        limited = False
+        for plugin in plugins[:REVIEW_PLUGINS_PER_SPRINT]:
+            slug = plugin["slug"]
+            found: Dict[str, MarketSignalItem] = {}
+            for stars in ("1", "2"):
+                if limited:  # wordpress.org asked us to slow down: no more requests this sprint
+                    break
+                if deadline is not None and time.monotonic() >= deadline:
+                    errors.append("plugin review time budget reached")
+                    break
+                try:
+                    feed = client.get(f"https://wordpress.org/support/plugin/{slug}/reviews/feed/",
+                                      params={"filter": stars})
+                    feed.raise_for_status()
+                    entries = ET.fromstring(feed.text).findall(".//item")
+                except Exception as exc:  # noqa: BLE001 - one plugin must not drop the rest
+                    errors.append(f"{slug}: {type(exc).__name__}: {exc}")
+                    limited = isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
+                    continue
+                for entry in entries:
+                    try:
+                        written = parsedate_to_datetime(_find_child_text(entry, ("pubDate",)) or "")
+                    except (TypeError, ValueError):
+                        continue
+                    url = str(_find_child_text(entry, ("link",)) or "").strip()
+                    text = re.sub(r"^\s*(?:Replies: \d+\s*)?Rating: \d stars?\s*|\s*This topic was modified .{1,80}$", "", _clean_text(
+                        _find_child_text(entry, ("description",)), max_len=_NO_TRUNCATION))
+                    headline = re.sub(r"^\[.*?\]\s*|\s*\(\d stars?\)$", "", _clean_text(
+                        _find_child_text(entry, ("title",)), max_len=300))
+                    author = _hit_author({"author": _find_child_text(entry, ("creator",))})
+                    if (written.tzinfo is None or (now - written).days > REVIEW_MAX_AGE_DAYS or not author or not text
+                            or not url.startswith("https://wordpress.org/support/topic/")):
+                        continue
+                    found[url] = MarketSignalItem(
+                        source="pain_search", title="", url=url, author=author, created_at=written,
+                        # both are the reviewer's own words; no title, so the group is not named after one review
+                        summary=f"{headline.rstrip('.')}. {text}" if headline else text,
+                        existing_solution=_clean_text(str(plugin.get("name") or slug), max_len=120),
+                        tags=["plugin_review", f"query:wpreview {slug}", f"thread:wpreview:{slug}",
+                              f"stars:{stars}", f"customers:{group}"])
+            items += sorted(found.values(), key=lambda i: str(i.created_at), reverse=True)[:REVIEWS_PER_PLUGIN]
+        self.partial_errors["pain_reviews"] = errors
+        if errors and not items:
+            raise RuntimeError("no plugin review could be read: " + "; ".join(errors))
+        return items
 
     def fetch_discourse_threads(
         self, client: httpx.Client, deadline: float | None = None
@@ -1661,6 +1793,7 @@ class MarketResearchScraper:
                 and not t.get("pinned_globally")
                 and _parse_int_score(t.get("posts_count")) >= DISCOURSE_MIN_POSTS
                 and str(t.get("id", "")).isdigit()
+                and f"thread:discourse:{host}:{t['id']}" not in self.read_threads
             ]
             candidates.sort(
                 key=lambda t: (
@@ -1708,7 +1841,8 @@ class MarketResearchScraper:
         errors: List[str] = []
         search_failures = 0
         candidates: Dict[str, Tuple[int, MarketSignalItem]] = {}
-        already = set(seen_threads or ())
+        already = set(seen_threads or ()) | {t.rsplit(":", 1)[1] for t in self.read_threads
+                                             if t.startswith("thread:hn:")}
 
         for query in PAIN_QUERIES:
             if deadline is not None and time.monotonic() >= deadline:
@@ -2092,7 +2226,7 @@ class MarketResearchScraper:
         subs = "ObsidianMD+n8n+freelance+shopify+SaaS+excel"
         query = '"is there a tool" OR "looking for a tool" OR "would pay for"'
         if self.buyer_communities_enabled:
-            subs += "+" + "+".join(BUYER_SUBREDDITS)
+            subs = "+".join(customer_group()[1])
             query += ' OR "alternative to" OR "what do you use" OR "recommend a tool"'
         search_resp = client.get(
             f"https://oauth.reddit.com/r/{subs}/search",
@@ -2136,7 +2270,7 @@ class MarketResearchScraper:
                     + (["buyer_community"]
                        # Reddit returns canonical case ("SmallBusiness"); compare case-insensitively
                        if str(post.get("subreddit") or "").casefold()
-                       in {s.casefold() for s in BUYER_SUBREDDITS} else []),
+                       in BUYER_SUBREDDITS else []),
                     author=author,
                     created_at=_created_at(post.get("created_utc")),
                 )
@@ -2199,6 +2333,8 @@ class MarketResearchScraper:
             if self.buyer_communities_enabled:
                 extra_sources.append(
                     ("pain_buyer", lambda: self.fetch_buyer_communities(client, deadline=deadline)))
+                # first: it takes about 5 requests and must not lose its turn to slow Hacker News threads
+                extra_sources.insert(0, ("pain_reviews", lambda: self.fetch_plugin_reviews(client, deadline=deadline)))
             for extra_name, extra_fetcher in extra_sources:
                 try:
                     fetched = extra_fetcher()

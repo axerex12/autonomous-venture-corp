@@ -438,7 +438,7 @@ def test_reply_fetch_caps_threads_and_replies_and_drops_a_malformed_thread_only(
     def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         gets.append(url)
-        if "/items/500" in url:  # busiest: 100 replies, only THREAD_MAX_REPLIES kept
+        if "/items/500" in url:  # busiest: 100 replies, only THREAD_KEPT_REPLIES kept
             return httpx.Response(200, json={"id": 500, "children": [
                 {"id": 1000 + n, "type": "comment", "author": f"u{n}", "text": f"I need this too, case {n}."}
                 for n in range(100)]})
@@ -458,7 +458,7 @@ def test_reply_fetch_caps_threads_and_replies_and_drops_a_malformed_thread_only(
     thread_gets = sorted({u.rsplit("/", 1)[1] for u in gets if "/items/" in u})
     assert thread_gets == ["500", "501", "502"] and research.THREAD_FETCHES == 3  # 503 is 4th; "../x" never fetched
     replies = [i for i in items if "comment" in i.tags]
-    assert len(replies) == research.THREAD_MAX_REPLIES == 80
+    assert len(replies) == research.THREAD_KEPT_REPLIES == 40
     assert any("thread 501" in e for e in scraper.partial_errors["pain_search"])
     assert sum("ask_hn" in i.tags for i in items) == 5 * 5  # every post kept despite the malformed thread
 
@@ -481,3 +481,144 @@ def test_slow_main_sources_leave_the_forum_search_its_time(monkeypatch) -> None:
     assert {host for host, _, _ in research.DISCOURSE_PILEON_ENDPOINTS} <= set(hosts)
     assert digest.source_status["pain_discourse"] == "empty"
     assert digest.source_status["pain_hn_pileon"] == "partial"  # the extra searches still stop at their own limit
+
+
+def _thread_entry(oid: int, story: int, *, read_days_ago: float, times_seen: int = 1, title: str = "") -> dict:
+    from datetime import timedelta
+
+    from avc.models import utc_now
+
+    item = MarketSignalItem(source="pain_search", title=title, summary=f"I still can't export invoice {oid}.",
+                            url=f"https://news.ycombinator.com/item?id={oid}", author=f"u{oid}",
+                            tags=["comment", f"thread:hn:{story}"],
+                            retrieved_at=utc_now() - timedelta(days=read_days_ago))
+    return {"item": item.model_dump(mode="json"), "first_seen_at": "", "last_seen_at": utc_now().isoformat(),
+            "times_seen": times_seen}
+
+
+def test_a_thread_read_this_week_is_not_fetched_again() -> None:
+    from avc import research
+
+    corpus = [_thread_entry(11, 500, read_days_ago=1), _thread_entry(12, 501, read_days_ago=9),
+              _thread_entry(13, 502, read_days_ago=0, title="Ask HN: only the opening post was seen")]
+    read = research.recently_read_threads(corpus)
+    assert read == {"thread:hn:500"}
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        gets.append(str(request.url))
+        if "/items/" in str(request.url):
+            return httpx.Response(200, json={"id": 1, "children": []})
+        return httpx.Response(200, json={"hits": [
+            {"title": f"Ask HN: Is there a tool for thing {n}?", "objectID": str(n), "author": f"op{n}",
+             "num_comments": 50} for n in (500, 501)]})
+
+    scraper = MarketResearchScraper()
+    scraper.read_threads = read
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        scraper.fetch_pain_signals(client)
+        scraper.fetch_hn_pileon_threads(client)
+    assert {u.rsplit("/", 1)[1] for u in gets if "/items/" in u} == {"501"}
+
+
+def test_records_shown_for_days_give_their_place_to_newer_ones() -> None:
+    from avc import research
+
+    corpus = [_thread_entry(n, 500, read_days_ago=3, times_seen=research.STALE_AFTER_SPRINTS) for n in range(20, 24)]
+    corpus += [_thread_entry(n, 600, read_days_ago=0) for n in range(30, 34)]
+    digest = LiveMarketDigest(source_status={"pain_search": "ok"}, items=research.corpus_items(corpus))
+    digest.stale_ids = research.stale_record_ids(corpus)
+    assert digest.stale_ids == {f"hn-{n}" for n in range(20, 24)}
+    picked = [r.source_id for r in digest.select_pain_records(8)]
+    assert set(picked[:4]) == {f"hn-{n}" for n in range(30, 34)}
+    assert set(picked) >= digest.stale_ids  # still there when nothing newer fills the space
+
+
+def test_every_customer_group_comes_round_once_a_day() -> None:
+    from avc import research
+
+    names = [research.customer_group(datetime(2026, 12, 21, hour, 1, tzinfo=timezone.utc))[0]
+             for hour in (2, 6, 10, 14, 18, 22)]
+    assert sorted(names) == sorted(g[0] for g in research.CUSTOMER_GROUPS)
+
+
+_REVIEW = """<item><title>[Bookly] {title} (1 star)</title><link>{link}</link><pubDate>{date}</pubDate>
+<dc:creator>{author}</dc:creator><description><![CDATA[<p>Replies: 2</p><p>Rating: 1 star</p><p>{text}</p>]]></description></item>"""
+
+
+def _review_handler(gets: list[str]):
+    topic = "https://wordpress.org/support/topic/"
+    rows = [
+        dict(title="Paid but broken", link=topic + "a/", date="Mon, 14 Dec 2026 08:00:00 +0000", author="ann",
+             text="I paid 99 euros and my clients still can't cancel a booking.</p><p>This topic was modified 9 days ago."),
+        dict(title="Old bug", link=topic + "b/", date="Mon, 14 Dec 2020 08:00:00 +0000", author="bob",
+             text="This was broken six years ago and may be fixed."),
+        dict(title="No author", link=topic + "c/", date="Mon, 14 Dec 2026 08:00:00 +0000", author="",
+             text="Nobody signed this review, so it proves nothing."),
+        dict(title="Elsewhere", link="https://evil.example/x", date="Mon, 14 Dec 2026 08:00:00 +0000", author="eve",
+             text="This link leaves wordpress.org and is dropped."),
+    ]
+    feed = ('<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>'
+            + "".join(_REVIEW.format(**r) for r in rows) + "</channel></rss>")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        gets.append(str(request.url))
+        if request.url.host == "api.wordpress.org":
+            plugin = {"name": "Bookly", "active_installs": 60000, "ratings": {"1": 90, "2": 10}}
+            return httpx.Response(200, json={"plugins": [
+                {**plugin, "slug": "bookly"}, {**plugin, "slug": "../admin"},
+                {**plugin, "slug": "tiny", "active_installs": 10},
+                {**plugin, "slug": "giant", "active_installs": 5_000_000},
+                {**plugin, "slug": "loved", "ratings": {"1": 0, "2": 1}}]})
+        return httpx.Response(200, text=feed if request.url.params["filter"] == "1" else "<rss><channel/></rss>")
+    return handler
+
+
+def test_recent_signed_low_star_reviews_become_evidence_about_a_named_product() -> None:
+    from avc import research
+
+    gets: list[str] = []
+    now = datetime(2026, 12, 21, 6, 1, tzinfo=timezone.utc)
+    with httpx.Client(transport=httpx.MockTransport(_review_handler(gets))) as client:
+        assert MarketResearchScraper().fetch_plugin_reviews(client, now=now) == [] and gets == []  # off by default
+        [item] = MarketResearchScraper(buyer_communities_enabled=True).fetch_plugin_reviews(client, now=now)
+    assert (item.author, item.existing_solution) == ("ann", "Bookly")
+    assert item.summary == "Paid but broken. I paid 99 euros and my clients still can't cancel a booking."
+    assert all("/plugin/bookly/" in u for u in gets if "/reviews/" in u)
+
+    digest = LiveMarketDigest(source_status={"pain_reviews": "ok"}, items=[item])
+    assert digest.demand_research_available and digest.funnel_metrics()["plugin_review"]["fetched"] == 1
+    complaints = research.complaints_about_cited_products(digest, [{"source_id": item.source_id}])
+    assert complaints == [{"product": "Bookly", "complaint": item.summary, "url": item.url}]
+    assert research.complaints_about_cited_products(digest, [{"source_id": "hn-1"}]) == []
+    assert research.complaints_about_cited_products(None, [{"source_id": item.source_id}]) == []
+
+
+def test_plugin_reviews_stop_when_the_site_says_slow_down() -> None:
+    import pytest
+
+    gets: list[str] = []
+    answer = _review_handler(gets)
+
+    def busy(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429) if gets.append("") or request.url.host == "wordpress.org" else answer(request)
+
+    with httpx.Client(transport=httpx.MockTransport(busy)) as client:
+        with pytest.raises(RuntimeError, match="429"):
+            MarketResearchScraper(buyer_communities_enabled=True).fetch_plugin_reviews(
+                client, now=datetime(2026, 12, 21, 6, 1, tzinfo=timezone.utc))
+    assert len(gets) == 3  # the plugin search (counted twice) and one refused feed, then nothing more
+
+
+def test_todays_product_reviews_reach_the_researcher_before_long_threads() -> None:
+    def post(n: int, tag: str, *extra: str) -> MarketSignalItem:
+        return MarketSignalItem(source="pain_search", title="", author=f"p{n}", summary=f"I still can't export list {n}.",
+                                url=f"https://wordpress.org/support/topic/{n}/", tags=[*extra, tag])
+
+    long_threads = [post(100 * t + n, f"thread:hn:{t}", "comment") for t in range(1, 7) for n in range(20)]
+    reviews = [post(n, "thread:wpreview:bookly", "plugin_review") for n in range(3)]
+    older = [post(50 + n, "thread:wpreview:old", "plugin_review", "corpus") for n in range(3)]
+    digest = LiveMarketDigest(source_status={"pain_search": "ok"}, items=long_threads + older + reviews)
+    picked = digest.select_pain_records(24)
+    assert {r.source_id for r in picked[:3]} == {r.source_id for r in reviews}
+    assert not {r.source_id for r in older} & {r.source_id for r in picked}  # yesterday's reviews get no such place

@@ -417,7 +417,11 @@ def test_buyer_discourse_capped_tagged_and_funnel_origin():
         assert off.fetch_buyer_communities(client) == []
 
 
-def test_buyer_stackexchange_and_reddit_expansion():
+def test_buyer_stackexchange_and_reddit_expansion(monkeypatch):
+    from avc import research
+
+    groups = {g[0]: g for g in research.CUSTOMER_GROUPS}
+    monkeypatch.setattr(research, "customer_group", lambda now=None: groups["local businesses"])
     sites = []
 
     def se_handler(request):
@@ -447,7 +451,7 @@ def test_buyer_stackexchange_and_reddit_expansion():
         buyer_communities_enabled=True, reddit_client_id="cid", reddit_client_secret="sec")
     with httpx.Client(transport=httpx.MockTransport(reddit_handler)) as client:
         items = scraper.fetch_reddit_oauth(client)
-    assert "smallbusiness" in seen["url"] and "bookkeeping" in seen["url"]
+    assert "smallbusiness" in seen["url"] and "sweatystartup" in seen["url"] and "Etsy" not in seen["url"]
     assert "alternative to" in seen["q"]
     assert len(items) == 1 and "buyer_community" in items[0].tags
     assert items[0].created_at is not None
