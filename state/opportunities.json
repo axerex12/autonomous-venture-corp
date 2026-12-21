@@ -5090,7 +5090,7 @@
     "title": "Local Desktop AI Agent Daemon",
     "venture_type": "micro_saas",
     "thesis": "A local-first daemon that lets AI agents control native desktop applications and access websites that block cloud IPs, enabling power users to automate workflows without cloud sandbox limitations.",
-    "status": "probing",
+    "status": "expired",
     "postponements": [
       {
         "at": "2026-12-21T08:57:23.280592+00:00",
@@ -5428,8 +5428,8 @@
         "status": "waiting_for_owner"
       },
       "probe_lifecycle": {
-        "state": "probe_eligible",
-        "reason": "eligible but no deployed probe page; cannot validate",
+        "state": "probe_rejected",
+        "reason": "recorded kill decision (no measured event data)",
         "metrics": {
           "deployed": false,
           "deployed_file": false,
@@ -5459,15 +5459,22 @@
         "verdict_round": 1,
         "extensions": 0,
         "enough_visits_for_verdict": false,
-        "verdict_readiness": "not_ready",
+        "verdict_readiness": "decision_recorded",
         "extend_baseline": null,
         "new_since_extend": false,
         "visits_crossed_after_extend": false,
         "verdict_rearm_suppressed_by_extend": false,
         "build_blocked": false,
-        "decision": null,
+        "decision": {
+          "verdict": "kill",
+          "by": "owner",
+          "at": "2026-12-21T10:01:40.197420+00:00",
+          "request_id": "req_b6a603ba",
+          "source": "probe_page_declined",
+          "round": 1
+        },
         "decision_history": [],
-        "evaluated_at": "2026-12-21T08:57:23.686542+00:00",
+        "evaluated_at": "2026-12-21T10:01:40.719041+00:00",
         "validated": false,
         "validation_blockers": [
           "page_not_deployed",
@@ -5477,16 +5484,16 @@
         ],
         "commercial_satisfied": false,
         "satisfies_commercial_required": false,
-        "recommended_opportunity_status": null,
-        "desired_opportunity_status": null,
-        "status_transition_reason": "no probe-driven status change"
+        "recommended_opportunity_status": "expired",
+        "desired_opportunity_status": "rejected",
+        "status_transition_reason": "kill decision: stop probing/re-researching"
       },
       "probe_summary": {
         "opportunity_id": "opp_16858d5f",
         "title": "Local Desktop AI Agent Daemon",
         "opportunity_status": "probing",
-        "state": "probe_eligible",
-        "reason": "eligible but no deployed probe page; cannot validate",
+        "state": "probe_rejected",
+        "reason": "recorded kill decision (no measured event data)",
         "page_url": "",
         "page_slug": "",
         "deployed_file": false,
@@ -5514,13 +5521,20 @@
         "verdict_round": 1,
         "verdict_dedupe_key": "probe_verdict:opp_16858d5f",
         "min_visits_for_verdict": 50,
-        "verdict_readiness": "not_ready",
+        "verdict_readiness": "decision_recorded",
         "extend_baseline": null,
         "new_since_extend": false,
         "verdict_rearm_suppressed_by_extend": false,
         "build_blocked": false,
         "build_blocked_dedupe_key": "probe_build_blocked:opp_16858d5f:r1",
-        "decision": null,
+        "decision": {
+          "verdict": "kill",
+          "by": "owner",
+          "at": "2026-12-21T10:01:40.197420+00:00",
+          "request_id": "req_b6a603ba",
+          "source": "probe_page_declined",
+          "round": 1
+        },
         "validated": false,
         "validation_blockers": [
           "page_not_deployed",
@@ -5530,17 +5544,828 @@
         ],
         "commercial_satisfied": false,
         "satisfies_commercial_required": false,
-        "recommended_opportunity_status": null,
-        "desired_opportunity_status": null,
+        "recommended_opportunity_status": "expired",
+        "desired_opportunity_status": "rejected",
         "readback_status": "never_ran",
         "readback_provider": "",
         "readback_at": null,
-        "generated_at": "2026-12-21T08:57:23.686556+00:00"
-      }
+        "generated_at": "2026-12-21T10:01:40.719063+00:00"
+      },
+      "probe_decision": {
+        "verdict": "kill",
+        "by": "owner",
+        "at": "2026-12-21T10:01:40.197420+00:00",
+        "request_id": "req_b6a603ba",
+        "source": "probe_page_declined",
+        "round": 1
+      },
+      "probe_decision_history": []
     },
     "venture_id": null,
     "outcome": "",
     "created_at": "2026-12-21T08:57:23.280584Z",
-    "updated_at": "2026-12-21T08:57:23.686775Z"
+    "updated_at": "2026-12-21T10:01:40.719298Z"
+  },
+  {
+    "opportunity_id": "opp_130f7fb2",
+    "title": "AI Update Regression Detector",
+    "venture_type": "digital_product",
+    "thesis": "Provides a free tool that monitors AI assistant model updates, detects regression in user-defined persona metrics, and alerts users to take action.",
+    "status": "postponed",
+    "postponements": [
+      {
+        "at": "2026-12-21T10:11:21.149664+00:00",
+        "sprint_id": "sprint_20261221_100139_bda6",
+        "reason": "this free tool awaits the owner's approval",
+        "infra": true
+      }
+    ],
+    "evidence": {
+      "verified": {
+        "pain_quotes": [
+          {
+            "source_id": "src-18444da7b0",
+            "sentence_id": "src-18444da7b0#s3",
+            "quote": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+            "field": "summary",
+            "start": 77,
+            "end": 230,
+            "url": "https://community.openai.com/t/1419938/12",
+            "title": "",
+            "author": "RosaHunter",
+            "domain": "community.openai.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-375829c38efb95bc",
+            "created_at": "2026-11-25T00:31:02.418000+00:00",
+            "retrieved_at": "2026-12-21T08:46:51.203965+00:00",
+            "need_claim_unverified": "User relies on a carefully trained virtual assistant for routine work; model update disrupted workflow with no preservation or rollback option.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-18444da7b0",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "I could not figure out what happened",
+              "actor": "the author",
+              "task": "figure out what happened to the GPT virtual assistant while doing routine announcements",
+              "obstacle": "cannot determine the cause of the assistant's failure",
+              "desired_outcome": "understand and restore the assistant's proper operation"
+            }
+          }
+        ],
+        "competitors": []
+      },
+      "unverified": {
+        "pain_quotes": [
+          {
+            "source_id": "0cbf13b325",
+            "sentence_id": "src-0cbf13b325#s4",
+            "why_unmet_need": "User identifies that warmth, humor, spontaneity, creative intuition and established rhythm were lost after model switch with no recovery path.",
+            "demand_type": "unresolved_problem",
+            "author": null,
+            "reason": "unknown source id: not a fetched pain_search record"
+          },
+          {
+            "source_id": "src-ea58a239de",
+            "sentence_id": "src-ea58a239de#s7",
+            "quote": "I also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on.",
+            "field": "summary",
+            "start": 399,
+            "end": 535,
+            "url": "https://community.openai.com/t/1419938/16",
+            "title": "",
+            "author": "julez122",
+            "domain": "community.openai.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-956999a15a8e72a8",
+            "created_at": "2026-11-25T11:45:17.442000+00:00",
+            "retrieved_at": "2026-12-21T08:46:51.204278+00:00",
+            "need_claim_unverified": "Daily Codex user reports model update degraded response quality and mid-work feedback with no way to restore prior behavior.",
+            "demand_type_unverified": "recurring_workaround",
+            "qualification": {
+              "source_id": "src-ea58a239de",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "it has gotten more sparse with its responses, gives less feedback mid-work",
+              "actor": "the author",
+              "task": "use Codex with GPT 6.2 daily",
+              "obstacle": "sparse responses and reduced mid\u2011work feedback",
+              "desired_outcome": "more frequent feedback and richer responses"
+            },
+            "reason": "free tool: another person is counted"
+          },
+          {
+            "source_id": "src-5be41416c9",
+            "sentence_id": "src-5be41416c9#s2",
+            "quote": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+            "field": "summary",
+            "start": 21,
+            "end": 164,
+            "url": "https://community.openai.com/t/1419938/20",
+            "title": "",
+            "author": "lob337",
+            "domain": "community.openai.com",
+            "source": "pain_search",
+            "synthetic": false,
+            "origin": "avc_researcher",
+            "evidence_id": "ev-2cc5851e0db6649b",
+            "created_at": "2026-11-25T13:10:51.197000+00:00",
+            "retrieved_at": "2026-12-21T08:46:51.204590+00:00",
+            "need_claim_unverified": "Pro subscriber spent 3 hours trying to restore previous model behavior after update and failed; needs a preservation or rollback mechanism.",
+            "demand_type_unverified": "unresolved_problem",
+            "qualification": {
+              "source_id": "src-5be41416c9",
+              "built_or_offers_evidence": "",
+              "solved_evidence": "",
+              "affected": "the_author",
+              "specificity": "concrete_task_blocked",
+              "kind": "own_unresolved_problem",
+              "experience_evidence": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+              "actor": "I",
+              "task": "revert model behavior to previous version",
+              "obstacle": "cannot revert model to previous behavior",
+              "desired_outcome": "model behaves like previous gpt-6 chat"
+            },
+            "reason": "free tool: another person is counted"
+          }
+        ],
+        "competitors": [
+          {
+            "name": "OpenAI Custom GPTs / Memory",
+            "url": "https://openai.com/chatgpt/pricing/",
+            "claimed_price": "$20/month (Plus)",
+            "status": "buyer_mismatch",
+            "detail": "page buyer signals ['teams', 'team', 'enterprise', 'company'] do not match claimed buyer segment 'ChatGPT power users'; paid plan buyer unproven",
+            "price_evidence": [
+              "$0",
+              "$8",
+              "$20",
+              "$100",
+              "$500"
+            ],
+            "checked_at": "2026-12-21T10:10:32.342318Z",
+            "relation": "adjacent",
+            "same_job_evidence": [
+              "memory"
+            ],
+            "job_terms": [
+              "custom instructions",
+              "memory",
+              "persona"
+            ],
+            "buyer_segment": "ChatGPT power users",
+            "buyer_signals": [
+              "teams",
+              "team",
+              "enterprise",
+              "company",
+              "developers",
+              "developer",
+              "stores",
+              "students",
+              "individuals",
+              "personal"
+            ],
+            "recency_signals": [
+              "\u00a9 2015"
+            ],
+            "latest_page_year": 2048
+          },
+          {
+            "name": "Character.ai",
+            "url": "https://character.ai/premium",
+            "claimed_price": "$9.99/month",
+            "status": "unreachable",
+            "detail": "Client error '404 Not Found' for url 'https://character.ai/premium'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+            "price_evidence": [],
+            "checked_at": "2026-12-21T10:10:32.527268Z",
+            "relation": "adjacent",
+            "same_job_evidence": [],
+            "job_terms": [
+              "stay in character",
+              "personality",
+              "persistent conversation"
+            ],
+            "buyer_segment": "casual consumers seeking consistent AI companions",
+            "buyer_signals": [],
+            "recency_signals": [],
+            "latest_page_year": null
+          }
+        ]
+      },
+      "assumptions": {
+        "differentiator": "Existing tools (Custom GPTs, Character.ai) let you set a persona but cannot detect when an update degrades it or restore your prior configuration. Our tool versions your entire interaction style\u2014prompts, tuned responses, workflow patterns\u2014and alerts you to regressions, offering one-click rollback or migration to alternative models that preserve the same quality.",
+        "claimed_competitor_prices": {
+          "OpenAI Custom GPTs / Memory": "$20/month (Plus)",
+          "Character.ai": "$9.99/month"
+        }
+      },
+      "free_tool": {
+        "title": "AI Update Regression Detector",
+        "thesis": "Provides a free tool that monitors AI assistant model updates, detects regression in user-defined persona metrics, and alerts users to take action."
+      },
+      "commercial": {
+        "per_author_level": {
+          "julez122": "none",
+          "rosahunter": "none",
+          "lob337": "problem"
+        },
+        "level_counts": {
+          "none": 2,
+          "problem": 1
+        },
+        "highest_level": "problem",
+        "distinct_authors": 3,
+        "corroboration_established": true,
+        "active_search_established": false,
+        "existing_spend_established": false,
+        "willingness_to_pay_established": false,
+        "note": "corroboration is not willingness to pay; levels from explicit quote words only",
+        "probe_satisfied": false,
+        "source_quality": {
+          "mean_overall_quality_score": 0.6121,
+          "min_source_reliability": 0.95,
+          "assessed_quotes": 3
+        }
+      },
+      "problem_match": {
+        "records_shown": {
+          "src-ea58a239de#s7": {
+            "title": "",
+            "quote": "I also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on.",
+            "context": "I'm glad I'm not the only one who felt the change. 6.2 is incredibly clinical and robotic. It doesn't reply to your messages, it evaluates them. You share something funny, it replies as if you asked it to dissect it. It doesn't have that vibe that brought me to ChatGPT - that natural, conversational vibe - instead it sounds like an assistant. As if everything you text it, is a task for it to do.\nI also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on. Codex always had a robotic tone which I did not mind, yet it seems the 6.2 over at ChatGPT has the same tone now. It feels like working on a project with Codex, when I just want a normal conversation with ChatGPT. It sucks. Really. As someone who doesnt use ChatGPT as assistant or for work, but as a conversation partner or a creative collaborator, it makes me less eager to share things, to talk about mundane things and to work with my creative projects with ChatGPT."
+          },
+          "src-18444da7b0#s3": {
+            "title": "",
+            "quote": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+            "context": "Another lobotomy! EVERY SINGLE TIME there is an update this seems to happen. Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on. Had it do a web review and here we are. The drop in quality and disrupted work flow is VERY evident."
+          },
+          "src-5be41416c9#s2": {
+            "title": "",
+            "quote": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+            "context": "Just to add to this. I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat. After about 3 hours I gave up. To add insult to injury voice mode then told me it had no memory of a discussion from that afternoon, rather than apologize it then rather rudely told me just to start it over from scratch.\nTo be blunt this isn\u2019t my problem to solve. As a pro paid subscriber I deserve better. I never asked or wanted to be a beta tester.\nAll it would Take is a single UAT tester to \u201cbuild\u201d an ongoing rapport or familiarity with a model. Like others, they would have noticed in literally 30 seconds something was drastically wrong.\nBecause I have 2 or 3 older chats in the \u201cgpt-6\u201d mod"
+          }
+        },
+        "orders": [
+          [
+            "src-ea58a239de#s7",
+            "src-18444da7b0#s3",
+            "src-5be41416c9#s2"
+          ],
+          [
+            "src-5be41416c9#s2",
+            "src-18444da7b0#s3",
+            "src-ea58a239de#s7"
+          ]
+        ],
+        "judgements_unverified": [],
+        "owner_review": {
+          "status": "pending",
+          "match_key": "6db3e1981dff4e810bee205f8f980db053fda324d74ae6abc4eb27ac13a9f88c"
+        }
+      },
+      "competitor_check": {
+        "required": false,
+        "verified": false,
+        "note": "no competitor's paid offering could be verified (OpenAI Custom GPTs / Memory: buyer_mismatch, Character.ai: unreachable); advisory only, not required"
+      },
+      "product_fit": {
+        "capabilities": [
+          "Monitors selected AI assistant endpoints for response quality changes",
+          "Allows users to define persona performance metrics (tone, length, style)",
+          "Generates alerts via email/webhook when regression exceeds threshold",
+          "Offers one-click snapshot export of previous persona settings"
+        ],
+        "capabilities_status": "proposed, not verified in the built product",
+        "verdicts": [
+          {
+            "source_id": "src-18444da7b0",
+            "sentence_evidence": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+            "author_problem": "Unable to determine why the trusted GPT virtual assistant\u2019s performance degraded.",
+            "verdict": "directly_solves",
+            "citations": [
+              {
+                "number": 1,
+                "how_it_solves": "Monitors selected AI assistant endpoints for response quality changes, revealing when the assistant\u2019s performance deviates."
+              },
+              {
+                "number": 4,
+                "how_it_solves": "Offers one-click snapshot export of previous persona settings, letting the user compare current behavior to the earlier trained version."
+              }
+            ],
+            "explanation": "The monitoring and snapshot capabilities together let the user detect and compare regressions, directly addressing the inability to figure out what happened to the assistant."
+          }
+        ]
+      },
+      "source_quality": {
+        "gate_passed": false,
+        "assessed_quotes": 3,
+        "mean_overall_quality_score": 0.6121,
+        "min_source_reliability": 0.95,
+        "per_quote": [
+          {
+            "source_id": "src-18444da7b0",
+            "evidence_id": "ev-375829c38efb95bc",
+            "overall_quality_score": 0.559,
+            "source_reliability": 0.95,
+            "intent_tier": "none",
+            "has_provenance": true,
+            "gate_outcome": "gate_passed"
+          },
+          {
+            "source_id": "0cbf13b325",
+            "evidence_id": "",
+            "overall_quality_score": null,
+            "source_reliability": null,
+            "intent_tier": null,
+            "has_provenance": null,
+            "gate_outcome": null
+          },
+          {
+            "source_id": "src-ea58a239de",
+            "evidence_id": "ev-956999a15a8e72a8",
+            "overall_quality_score": 0.5599,
+            "source_reliability": 0.95,
+            "intent_tier": "none",
+            "has_provenance": true,
+            "gate_outcome": null
+          },
+          {
+            "source_id": "src-5be41416c9",
+            "evidence_id": "ev-2cc5851e0db6649b",
+            "overall_quality_score": 0.7175,
+            "source_reliability": 0.95,
+            "intent_tier": "problem_discussion",
+            "has_provenance": true,
+            "gate_outcome": null
+          }
+        ],
+        "reliability_updates": [
+          {
+            "source": "pain_search",
+            "domain": "community.openai.com",
+            "evidence_id": "ev-375829c38efb95bc",
+            "outcome": "gate_passed"
+          }
+        ],
+        "note": "quality/reliability inform ranking and reporting only; they do not change the gate verdict and never establish willingness to pay"
+      },
+      "free_tool_plan": {
+        "verified": {
+          "pain_quotes": [
+            {
+              "source_id": "src-18444da7b0",
+              "sentence_id": "src-18444da7b0#s3",
+              "quote": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+              "field": "summary",
+              "start": 77,
+              "end": 230,
+              "url": "https://community.openai.com/t/1419938/12",
+              "title": "",
+              "author": "RosaHunter",
+              "domain": "community.openai.com",
+              "source": "pain_search",
+              "synthetic": false,
+              "origin": "avc_researcher",
+              "evidence_id": "ev-375829c38efb95bc",
+              "created_at": "2026-11-25T00:31:02.418000+00:00",
+              "retrieved_at": "2026-12-21T08:46:51.203965+00:00",
+              "need_claim_unverified": "User relies on a carefully trained virtual assistant for routine work; model update disrupted workflow with no preservation or rollback option.",
+              "demand_type_unverified": "unresolved_problem",
+              "qualification": {
+                "source_id": "src-18444da7b0",
+                "built_or_offers_evidence": "",
+                "solved_evidence": "",
+                "affected": "the_author",
+                "specificity": "concrete_task_blocked",
+                "kind": "own_unresolved_problem",
+                "experience_evidence": "I could not figure out what happened",
+                "actor": "the author",
+                "task": "figure out what happened to the GPT virtual assistant while doing routine announcements",
+                "obstacle": "cannot determine the cause of the assistant's failure",
+                "desired_outcome": "understand and restore the assistant's proper operation"
+              }
+            }
+          ],
+          "competitors": []
+        },
+        "unverified": {
+          "pain_quotes": [
+            {
+              "source_id": "0cbf13b325",
+              "sentence_id": "src-0cbf13b325#s4",
+              "why_unmet_need": "User identifies that warmth, humor, spontaneity, creative intuition and established rhythm were lost after model switch with no recovery path.",
+              "demand_type": "unresolved_problem",
+              "author": null,
+              "reason": "unknown source id: not a fetched pain_search record"
+            },
+            {
+              "source_id": "src-ea58a239de",
+              "sentence_id": "src-ea58a239de#s7",
+              "quote": "I also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on.",
+              "field": "summary",
+              "start": 399,
+              "end": 535,
+              "url": "https://community.openai.com/t/1419938/16",
+              "title": "",
+              "author": "julez122",
+              "domain": "community.openai.com",
+              "source": "pain_search",
+              "synthetic": false,
+              "origin": "avc_researcher",
+              "evidence_id": "ev-956999a15a8e72a8",
+              "created_at": "2026-11-25T11:45:17.442000+00:00",
+              "retrieved_at": "2026-12-21T08:46:51.204278+00:00",
+              "need_claim_unverified": "Daily Codex user reports model update degraded response quality and mid-work feedback with no way to restore prior behavior.",
+              "demand_type_unverified": "recurring_workaround",
+              "qualification": {
+                "source_id": "src-ea58a239de",
+                "built_or_offers_evidence": "",
+                "solved_evidence": "",
+                "affected": "the_author",
+                "specificity": "concrete_task_blocked",
+                "kind": "own_unresolved_problem",
+                "experience_evidence": "it has gotten more sparse with its responses, gives less feedback mid-work",
+                "actor": "the author",
+                "task": "use Codex with GPT 6.2 daily",
+                "obstacle": "sparse responses and reduced mid\u2011work feedback",
+                "desired_outcome": "more frequent feedback and richer responses"
+              },
+              "reason": "free tool: another person is counted"
+            },
+            {
+              "source_id": "src-5be41416c9",
+              "sentence_id": "src-5be41416c9#s2",
+              "quote": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+              "field": "summary",
+              "start": 21,
+              "end": 164,
+              "url": "https://community.openai.com/t/1419938/20",
+              "title": "",
+              "author": "lob337",
+              "domain": "community.openai.com",
+              "source": "pain_search",
+              "synthetic": false,
+              "origin": "avc_researcher",
+              "evidence_id": "ev-2cc5851e0db6649b",
+              "created_at": "2026-11-25T13:10:51.197000+00:00",
+              "retrieved_at": "2026-12-21T08:46:51.204590+00:00",
+              "need_claim_unverified": "Pro subscriber spent 3 hours trying to restore previous model behavior after update and failed; needs a preservation or rollback mechanism.",
+              "demand_type_unverified": "unresolved_problem",
+              "qualification": {
+                "source_id": "src-5be41416c9",
+                "built_or_offers_evidence": "",
+                "solved_evidence": "",
+                "affected": "the_author",
+                "specificity": "concrete_task_blocked",
+                "kind": "own_unresolved_problem",
+                "experience_evidence": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+                "actor": "I",
+                "task": "revert model behavior to previous version",
+                "obstacle": "cannot revert model to previous behavior",
+                "desired_outcome": "model behaves like previous gpt-6 chat"
+              },
+              "reason": "free tool: another person is counted"
+            }
+          ],
+          "competitors": [
+            {
+              "name": "OpenAI Custom GPTs / Memory",
+              "url": "https://openai.com/chatgpt/pricing/",
+              "claimed_price": "$20/month (Plus)",
+              "status": "buyer_mismatch",
+              "detail": "page buyer signals ['teams', 'team', 'enterprise', 'company'] do not match claimed buyer segment 'ChatGPT power users'; paid plan buyer unproven",
+              "price_evidence": [
+                "$0",
+                "$8",
+                "$20",
+                "$100",
+                "$500"
+              ],
+              "checked_at": "2026-12-21T10:10:32.342318Z",
+              "relation": "adjacent",
+              "same_job_evidence": [
+                "memory"
+              ],
+              "job_terms": [
+                "custom instructions",
+                "memory",
+                "persona"
+              ],
+              "buyer_segment": "ChatGPT power users",
+              "buyer_signals": [
+                "teams",
+                "team",
+                "enterprise",
+                "company",
+                "developers",
+                "developer",
+                "stores",
+                "students",
+                "individuals",
+                "personal"
+              ],
+              "recency_signals": [
+                "\u00a9 2015"
+              ],
+              "latest_page_year": 2048
+            },
+            {
+              "name": "Character.ai",
+              "url": "https://character.ai/premium",
+              "claimed_price": "$9.99/month",
+              "status": "unreachable",
+              "detail": "Client error '404 Not Found' for url 'https://character.ai/premium'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+              "price_evidence": [],
+              "checked_at": "2026-12-21T10:10:32.527268Z",
+              "relation": "adjacent",
+              "same_job_evidence": [],
+              "job_terms": [
+                "stay in character",
+                "personality",
+                "persistent conversation"
+              ],
+              "buyer_segment": "casual consumers seeking consistent AI companions",
+              "buyer_signals": [],
+              "recency_signals": [],
+              "latest_page_year": null
+            }
+          ]
+        },
+        "assumptions": {
+          "differentiator": "Existing tools (Custom GPTs, Character.ai) let you set a persona but cannot detect when an update degrades it or restore your prior configuration. Our tool versions your entire interaction style\u2014prompts, tuned responses, workflow patterns\u2014and alerts you to regressions, offering one-click rollback or migration to alternative models that preserve the same quality.",
+          "claimed_competitor_prices": {
+            "OpenAI Custom GPTs / Memory": "$20/month (Plus)",
+            "Character.ai": "$9.99/month"
+          }
+        },
+        "free_tool": {
+          "title": "AI Update Regression Detector",
+          "thesis": "Provides a free tool that monitors AI assistant model updates, detects regression in user-defined persona metrics, and alerts users to take action."
+        },
+        "commercial": {
+          "per_author_level": {
+            "julez122": "none",
+            "rosahunter": "none",
+            "lob337": "problem"
+          },
+          "level_counts": {
+            "none": 2,
+            "problem": 1
+          },
+          "highest_level": "problem",
+          "distinct_authors": 3,
+          "corroboration_established": true,
+          "active_search_established": false,
+          "existing_spend_established": false,
+          "willingness_to_pay_established": false,
+          "note": "corroboration is not willingness to pay; levels from explicit quote words only",
+          "probe_satisfied": false,
+          "source_quality": {
+            "mean_overall_quality_score": 0.6121,
+            "min_source_reliability": 0.95,
+            "assessed_quotes": 3
+          }
+        },
+        "problem_match": {
+          "records_shown": {
+            "src-ea58a239de#s7": {
+              "title": "",
+              "quote": "I also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on.",
+              "context": "I'm glad I'm not the only one who felt the change. 6.2 is incredibly clinical and robotic. It doesn't reply to your messages, it evaluates them. You share something funny, it replies as if you asked it to dissect it. It doesn't have that vibe that brought me to ChatGPT - that natural, conversational vibe - instead it sounds like an assistant. As if everything you text it, is a task for it to do.\nI also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on. Codex always had a robotic tone which I did not mind, yet it seems the 6.2 over at ChatGPT has the same tone now. It feels like working on a project with Codex, when I just want a normal conversation with ChatGPT. It sucks. Really. As someone who doesnt use ChatGPT as assistant or for work, but as a conversation partner or a creative collaborator, it makes me less eager to share things, to talk about mundane things and to work with my creative projects with ChatGPT."
+            },
+            "src-18444da7b0#s3": {
+              "title": "",
+              "quote": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+              "context": "Another lobotomy! EVERY SINGLE TIME there is an update this seems to happen. Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on. Had it do a web review and here we are. The drop in quality and disrupted work flow is VERY evident."
+            },
+            "src-5be41416c9#s2": {
+              "title": "",
+              "quote": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+              "context": "Just to add to this. I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat. After about 3 hours I gave up. To add insult to injury voice mode then told me it had no memory of a discussion from that afternoon, rather than apologize it then rather rudely told me just to start it over from scratch.\nTo be blunt this isn\u2019t my problem to solve. As a pro paid subscriber I deserve better. I never asked or wanted to be a beta tester.\nAll it would Take is a single UAT tester to \u201cbuild\u201d an ongoing rapport or familiarity with a model. Like others, they would have noticed in literally 30 seconds something was drastically wrong.\nBecause I have 2 or 3 older chats in the \u201cgpt-6\u201d mod"
+            }
+          },
+          "orders": [
+            [
+              "src-ea58a239de#s7",
+              "src-18444da7b0#s3",
+              "src-5be41416c9#s2"
+            ],
+            [
+              "src-5be41416c9#s2",
+              "src-18444da7b0#s3",
+              "src-ea58a239de#s7"
+            ]
+          ],
+          "judgements_unverified": [],
+          "owner_review": {
+            "status": "pending",
+            "match_key": "6db3e1981dff4e810bee205f8f980db053fda324d74ae6abc4eb27ac13a9f88c"
+          }
+        },
+        "competitor_check": {
+          "required": false,
+          "verified": false,
+          "note": "no competitor's paid offering could be verified (OpenAI Custom GPTs / Memory: buyer_mismatch, Character.ai: unreachable); advisory only, not required"
+        },
+        "product_fit": {
+          "capabilities": [
+            "Monitors selected AI assistant endpoints for response quality changes",
+            "Allows users to define persona performance metrics (tone, length, style)",
+            "Generates alerts via email/webhook when regression exceeds threshold",
+            "Offers one-click snapshot export of previous persona settings"
+          ],
+          "capabilities_status": "proposed, not verified in the built product",
+          "verdicts": [
+            {
+              "source_id": "src-18444da7b0",
+              "sentence_evidence": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+              "author_problem": "Unable to determine why the trusted GPT virtual assistant\u2019s performance degraded.",
+              "verdict": "directly_solves",
+              "citations": [
+                {
+                  "number": 1,
+                  "how_it_solves": "Monitors selected AI assistant endpoints for response quality changes, revealing when the assistant\u2019s performance deviates."
+                },
+                {
+                  "number": 4,
+                  "how_it_solves": "Offers one-click snapshot export of previous persona settings, letting the user compare current behavior to the earlier trained version."
+                }
+              ],
+              "explanation": "The monitoring and snapshot capabilities together let the user detect and compare regressions, directly addressing the inability to figure out what happened to the assistant."
+            }
+          ]
+        },
+        "source_quality": {
+          "gate_passed": false,
+          "assessed_quotes": 3,
+          "mean_overall_quality_score": 0.6121,
+          "min_source_reliability": 0.95,
+          "per_quote": [
+            {
+              "source_id": "src-18444da7b0",
+              "evidence_id": "ev-375829c38efb95bc",
+              "overall_quality_score": 0.559,
+              "source_reliability": 0.95,
+              "intent_tier": "none",
+              "has_provenance": true,
+              "gate_outcome": "gate_passed"
+            },
+            {
+              "source_id": "0cbf13b325",
+              "evidence_id": "",
+              "overall_quality_score": null,
+              "source_reliability": null,
+              "intent_tier": null,
+              "has_provenance": null,
+              "gate_outcome": null
+            },
+            {
+              "source_id": "src-ea58a239de",
+              "evidence_id": "ev-956999a15a8e72a8",
+              "overall_quality_score": 0.5599,
+              "source_reliability": 0.95,
+              "intent_tier": "none",
+              "has_provenance": true,
+              "gate_outcome": null
+            },
+            {
+              "source_id": "src-5be41416c9",
+              "evidence_id": "ev-2cc5851e0db6649b",
+              "overall_quality_score": 0.7175,
+              "source_reliability": 0.95,
+              "intent_tier": "problem_discussion",
+              "has_provenance": true,
+              "gate_outcome": null
+            }
+          ],
+          "reliability_updates": [
+            {
+              "source": "pain_search",
+              "domain": "community.openai.com",
+              "evidence_id": "ev-375829c38efb95bc",
+              "outcome": "gate_passed"
+            }
+          ],
+          "note": "quality/reliability inform ranking and reporting only; they do not change the gate verdict and never establish willingness to pay"
+        }
+      },
+      "banked_pain_quotes": [
+        {
+          "source_id": "src-18444da7b0",
+          "sentence_id": "src-18444da7b0#s3",
+          "quote": "Today, while doing some routine announcements, I could not figure out what happened to the carefully trained and curated GPT virtual assistant I rely on.",
+          "field": "summary",
+          "start": 77,
+          "end": 230,
+          "url": "https://community.openai.com/t/1419938/12",
+          "title": "",
+          "author": "RosaHunter",
+          "domain": "community.openai.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "origin": "avc_researcher",
+          "evidence_id": "ev-375829c38efb95bc",
+          "created_at": "2026-11-25T00:31:02.418000+00:00",
+          "retrieved_at": "2026-12-21T08:46:51.203965+00:00",
+          "need_claim_unverified": "User relies on a carefully trained virtual assistant for routine work; model update disrupted workflow with no preservation or rollback option.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-18444da7b0",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "I could not figure out what happened",
+            "actor": "the author",
+            "task": "figure out what happened to the GPT virtual assistant while doing routine announcements",
+            "obstacle": "cannot determine the cause of the assistant's failure",
+            "desired_outcome": "understand and restore the assistant's proper operation"
+          }
+        },
+        {
+          "source_id": "src-ea58a239de",
+          "sentence_id": "src-ea58a239de#s7",
+          "quote": "I also use Codex with GPT 6.2 daily and even there it has gotten more sparse with its responses, gives less feedback mid-work and so on.",
+          "field": "summary",
+          "start": 399,
+          "end": 535,
+          "url": "https://community.openai.com/t/1419938/16",
+          "title": "",
+          "author": "julez122",
+          "domain": "community.openai.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "origin": "avc_researcher",
+          "evidence_id": "ev-956999a15a8e72a8",
+          "created_at": "2026-11-25T11:45:17.442000+00:00",
+          "retrieved_at": "2026-12-21T08:46:51.204278+00:00",
+          "need_claim_unverified": "Daily Codex user reports model update degraded response quality and mid-work feedback with no way to restore prior behavior.",
+          "demand_type_unverified": "recurring_workaround",
+          "qualification": {
+            "source_id": "src-ea58a239de",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "it has gotten more sparse with its responses, gives less feedback mid-work",
+            "actor": "the author",
+            "task": "use Codex with GPT 6.2 daily",
+            "obstacle": "sparse responses and reduced mid\u2011work feedback",
+            "desired_outcome": "more frequent feedback and richer responses"
+          },
+          "reason": "free tool: another person is counted"
+        },
+        {
+          "source_id": "src-5be41416c9",
+          "sentence_id": "src-5be41416c9#s2",
+          "quote": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+          "field": "summary",
+          "start": 21,
+          "end": 164,
+          "url": "https://community.openai.com/t/1419938/20",
+          "title": "",
+          "author": "lob337",
+          "domain": "community.openai.com",
+          "source": "pain_search",
+          "synthetic": false,
+          "origin": "avc_researcher",
+          "evidence_id": "ev-2cc5851e0db6649b",
+          "created_at": "2026-11-25T13:10:51.197000+00:00",
+          "retrieved_at": "2026-12-21T08:46:51.204590+00:00",
+          "need_claim_unverified": "Pro subscriber spent 3 hours trying to restore previous model behavior after update and failed; needs a preservation or rollback mechanism.",
+          "demand_type_unverified": "unresolved_problem",
+          "qualification": {
+            "source_id": "src-5be41416c9",
+            "built_or_offers_evidence": "",
+            "solved_evidence": "",
+            "affected": "the_author",
+            "specificity": "concrete_task_blocked",
+            "kind": "own_unresolved_problem",
+            "experience_evidence": "I spent many hours last night trying to revert \u201c6.2 sol\u201d (or even 6.1) back to \u201cact\u201d \u201cbehave\u201d or \u201crespond\u201d like my previous just \u201cgpt-6 \u201c chat.",
+            "actor": "I",
+            "task": "revert model behavior to previous version",
+            "obstacle": "cannot revert model to previous behavior",
+            "desired_outcome": "model behaves like previous gpt-6 chat"
+          },
+          "reason": "free tool: another person is counted"
+        }
+      ]
+    },
+    "venture_id": null,
+    "outcome": "",
+    "created_at": "2026-12-21T10:11:21.149657Z",
+    "updated_at": "2026-12-21T10:11:21.149994Z"
   }
 ]
