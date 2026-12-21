@@ -62,8 +62,8 @@ class Settings(BaseSettings):
 
     # Core AVC flags (env_prefix="AVC_" simulated via explicit validation aliases so mixed names work cleanly)
     dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")  # live only via explicit AVC_DRY_RUN=false
-    # Wall-clock budget for all LLM calls in one sprint; the Actions job is killed at 20 min (setup ~2-3 min)
-    sprint_deadline_seconds: int = Field(default=900, validation_alias="AVC_SPRINT_DEADLINE_SECONDS")
+    # Wall-clock budget for all LLM calls in one sprint; the Actions job is killed at 30 min (setup ~2-3 min)
+    sprint_deadline_seconds: int = Field(default=1200, validation_alias="AVC_SPRINT_DEADLINE_SECONDS")
     model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")
     fallback_model: str = Field(default="", validation_alias="AVC_FALLBACK_MODEL")
     fast_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="AVC_FAST_MODEL")

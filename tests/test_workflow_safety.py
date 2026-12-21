@@ -176,3 +176,9 @@ def test_the_watch_runner_loads_the_context_it_tells_avc() -> None:
     loaded = re.findall(r"& \$lms load \$model -c (\d+) ", text)
     told = re.findall(r'\$env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "(\d+)"', text)
     assert len(loaded) == len(told) == 1 and loaded == told
+
+
+def test_the_job_outlives_the_sprints_own_time_limit() -> None:
+    # AVC stops itself and saves; if GitHub kills the job first, that sprint's state is never committed
+    job_minutes = _workflow()["jobs"]["run-sprint"]["timeout-minutes"]
+    assert job_minutes * 60 - Settings.model_fields["sprint_deadline_seconds"].default >= 8 * 60
