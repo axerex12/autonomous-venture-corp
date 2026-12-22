@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-22T02:07:53.337591Z",
+  "generated_at": "2026-12-22T06:07:42.355860Z",
   "dry_run": false,
   "company": {
     "paused": false,
     "pause_reason": "",
-    "sprint_count": 50,
-    "last_sprint_id": "sprint_20261222_020149_2d02",
-    "last_sprint_at": "2026-12-22T02:07:53.150225Z",
+    "sprint_count": 51,
+    "last_sprint_id": "sprint_20261222_060156_a062",
+    "last_sprint_at": "2026-12-22T06:07:42.174797Z",
     "llm_calls_today": 10,
     "llm_calls_date": "2026-12-21",
     "smart_model_calls_today": 5,
@@ -187,107 +187,101 @@
   ],
   "recent_ledger": [],
   "latest_sprint": {
-    "sprint_id": "sprint_20261222_020149_2d02",
-    "started_at": "2026-12-22T02:01:49.042582Z",
-    "finished_at": "2026-12-22T02:07:53.150225Z",
+    "sprint_id": "sprint_20261222_060156_a062",
+    "started_at": "2026-12-22T06:01:56.724132Z",
+    "finished_at": "2026-12-22T06:07:42.174797Z",
     "status": "completed",
-    "research_brief": "## Step 1: Evidence Candidates\n\n| # | Sentence ID | Demand Type |\n|---|---|---|\n| 1 | `[src-61e04c3820#s5]` | unresolved_problem |\n| 2 | `[hn-46691243#s1]` | unresolved_problem |\n| 3 | `[src-b9776f1c8f#s9]` | recurring_workaround |\n| 4 | `[src-ab335fdbbd#s9]` | recurring_workaround |\n| 5 | `[src-05b771bff8#s5]` | unresolved_problem |\n| 6 | `[src-f5cd3b8b46#s2]` | weak_wish |\n\n---\n\n## Step 2: Grouped by Problem & Opportunities\n\n### Opportunity 1 — AI Chat Session Context Loss Detection (explore)\n\n**Problem:** Users on paid AI chat plans lose accumulated context mid-conversation and are forced to manually restart projects, re-establish decisions, or carry the entire psychological/logical state themselves.\n\n**(1) Candidate IDs (2 authors):**\n- `[src-b9776f1c8f#s9]` — *\"It frustrated me to the point that I deleted my whole project and started a new one.\"* (author: b9776f1c8f, recurring_workaround — destructive workaround proving severity)\n- `[src-ab335fdbbd#s9]` — *\"I spend more time checking and correcting its work.\"* (author: ab335fdbbd, recurring_workaround — ongoing manual correction burden)\n\nBoth describe the same core problem—AI chat assistants forgetting or degrading establis...",
+    "research_brief": "# Step 1 — Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Demand Type | Why Selected / Why Not Skipped |\n|---|-------------|-------------|-------------------------------|\n| 1 | **hn-46691243#s1** | unresolved_problem | Author says \"the dissonance between what I'm seeing online and what I'm able to achieve is doing my head in\" — a current, personal struggle with agentic coding reliability. Not a heading or +1. |\n| 2 | **src-b9776f1c8f#s9** | recurring_workaround | Author was forced to delete their entire project and start over because the AI forgets previously established decisions — a concrete, costly workaround they had to take. Distinct from general dissatisfaction expressed in other records on this thread. |\n| 3 | **src-1fe0c323c3#s7** | unresolved_problem | Author describes manually maintaining an entire character psychology across long conversations (\"If I have to keep saying 'go back to why they wanted independence'… That's a huge cognitive load\") — a specific, ongoing burden no tool addresses. Different author and different framing from src-b9776f1c8f above (manual state-tracking vs. total project deletion). |\n| 4 | **src-4eecfad26c#s2** | unresolved_p...",
     "messages": [
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "BUILDER perspective on AI Chat Context Loss Detection & Restore opportunity. Strong pain evidence from multiple distinct paying users (Pro/Plus subscribers at €229/mo) describing destructive workarounds and constant re-correction. Technical feasibility is high as a browser extension or API middleware, but build complexity is moderate-to-high due to DOM manipulation across changing AI chat UIs a...",
-        "proposal_or_critique": "The research brief identifies real pain from verified sources — multiple Pro subscribers describing deleted projects, contradictory corrections, and context degradation. Pain quotes are specific and corroborated across threads (src-25f9451455 thread alone has 6 distinct authors). However: (1) The portfolio is at 0/3 active ventures with $0 treasury — we have capacity but no revenue buffer. (2)...",
-        "recommended_action": "Proceed with owner request approval flow first — there are 3 open requests (req_5bf61a5e AI Update Regression Detector free tool, req_c14a9d04 floating overlay waitlist, req_a5ec7cfb ChatGPT Pro Diagnostic Proxy) that directly overlap th..."
+        "summary": "BUILDER perspective on 'AI Chat Context Loss Detector & Restore' (opp_2f922952). The pain is real and strongly evidenced across multiple threads, but the proposed solution faces severe technical feasibility risks that make it a poor build target right now.",
+        "proposal_or_critique": "**Critique — technically unbuildable as scoped.** Three hard blockers:\n\n1. **No platform API access.** ChatGPT, Claude, etc. don't expose conversation context state via any public API. A browser extension would have to scrape DOM content and infer 'what the model dropped' by comparing against stored facts — an unsolved NLP problem with no reliable heuristic.\n2. **Context loss is opaque.** When...",
+        "recommended_action": "Do NOT launch this venture. The pain evidence is strong but the solution as described cannot be reliably built with current platform constraints. Re-scope to something buildable (e.g., a manual context-snippet tool) only if probe validat..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Research brief proposes a $7/mo browser extension for AI chat context loss detection/restore, targeting Pro subscribers who lose established decisions mid-session. Pain evidence is strong — 4 distinct pain quotes from verified sources across multiple OpenAI forum threads, with corroborating market signals showing 20+ users in the latest batch describing identical symptoms (context forgetting, c...",
-        "proposal_or_critique": "Growth assessment using our three-factor ranking: **Demand evidence** — strong. Four verbatim pain quotes from distinct authors who pay $20–$200/mo for ChatGPT Pro/Plus, describing destructive workarounds (deleting entire projects). Live market signals confirm the pain is current and escalating across 6+ threads with 30+ unique complainers. **Competition gap** — real. Limitless ($19/mo) records...",
-        "recommended_action": "Promote this opportunity to probe status immediately — it scores highest on our three-factor ranking among all 18 opportunities (demand evidence + competition gap + reachable channel). Set up a landing page with the positioning above and..."
+        "summary": "AI Chat Context Loss Detector & Restore — an ecosystem_pack targeting power users of ChatGPT/Claude at $9/month, promising passive detection and one-click restoration of dropped context. Builder correctly flags three hard blockers: no API access to conversation state, semantic loss detection is unsolved NLP, and extreme fragility against weekly platform UI changes.",
+        "proposal_or_critique": "I agree with the builder's feasibility assessment but frame it differently from a growth lens. The pain signals in live market data are real — multiple distinct authors describe destructive context loss (src-b9776f1c8f deleted their entire project; src-1fe0c323c3 describes unsustainable cognitive load). However, the proposed solution doesn't match the problem's architecture:\n\n**Positioning fail...",
+        "recommended_action": "Park this opportunity. Do not launch a product whose core differentiator ('passive detection') the builder confirms is unbuildable. Instead: (1) Reclassify opp_2f922952's commercial level — if we ever revisit, the viable version is a man..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "QA critique of AI Chat Context Loss Detection & Restore opportunity — strong pain evidence but critical gaps in buildability, platform dependency risk, and willingness-to-pay proof.",
-        "proposal_or_critique": "As QA_CRITIC I must flag several issues before this proceeds:\n\n**Strengths acknowledged:** The demand evidence is among the strongest I've seen pass through the pipeline — 6+ threads with distinct authors describing destructive workarounds (deleting projects), corroborated by live market signals. The pain quotes are specific, recent, and from verified paying customers at $20–$200/mo.\n\n**Critica...",
-        "recommended_action": "PROCEED TO PROBE — do not launch venture yet. Create a minimal probe/landing page ('Stop losing AI chat context mid-conversation — join waitlist') and drive traffic from the cited OpenAI forum threads and r/ChatGPT posts. Require 5+ qual..."
+        "summary": "QA CRITIC concurs with both prior speakers. The proposed 'AI Chat Context Loss Detector & Restore' has a validated pain signal but the solution as scoped is technically unbuildable and the buildable fallback contradicts its own value proposition.",
+        "proposal_or_critique": "**REJECT — three disqualifying failures:**\n\n1. **Product cannot deliver stated promise.** The differentiator is 'passive, real-time detection with one-click restore.' Builder confirmed this requires solving an unsolved NLP problem (semantic equivalence auditing across arbitrary conversations). The only feasible fallback is manual bookmarking — a clipboard manager that contradicts the core pitch...",
+        "recommended_action": "Reject this opportunity for build. Keep opp_2f922952 in probing pool at its current postponement (1/5) but do not allocate specialist capacity. If probe results ever show validated=True with real commitments and someone provides a techni..."
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 1,
-        "summary": "Strongest demand signal in our pipeline but platform dependency, ToS risk, and zero WTP proof make this a probe-first launch. We should start probing now while preparing the simplest viable build.",
-        "proposal_or_critique": "I agree with QA's five concerns — they're real and some are existential (ToS violation = user bans). But I want to reframe: the builder's v1 scope is already minimal enough to mitigate concern #3 (manual checkpoints, no NLP). The bigger issue is #4 — if we build a browser extension that DOM-parses ChatGPT, we risk getting our users' accounts banned. That kills the product AND burns trust.\n\n**My...",
-        "recommended_action": "launch_venture"
+        "summary": "Unanimous rejection from Builder, Growth, and QA — this venture as scoped is technically unbuildable (passive context-loss detection requires unsolved NLP), the buildable fallback contradicts its own differentiator (manual tagging), probe validated=False with zero commitments, and DOM fragility guarantees churn. The pain is real but the product-market fit is inverted: users want platforms to fi...",
+        "proposal_or_critique": "All three specialists converge on the same conclusion from orthogonal angles — feasibility, positioning, and QA standards. I'm accepting their consensus entirely. Launching 'AI Chat Context Loss Detector & Restore' would mean shipping a product whose core value proposition is impossible, at $0 treasury with zero revenue and an empty portfolio. That's not a calculated risk; it's capital incinera...",
+        "recommended_action": "hold_and_monitor"
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 1,
-        "summary": "CEO's plan to ship a userscript (not Chrome extension) as v1 is architecturally sound but my domain expertise flags critical implementation risks that will determine whether this ships in one sprint or never. The core technical challenge — programmatically injecting context summaries into ChatGPT/Claude message inputs without breaking on their frequent DOM changes — requires careful architectur...",
-        "proposal_or_critique": "**Technical feasibility assessment of CEO's proposed userscript:**\n\n1. **Userscript as delivery vehicle — YES, correct call.** Tampermonkey/Greasemonkey sidesteps Chrome Web Store review (3-7 day delays), avoids ToS gray areas around extension APIs, and ships in hours not days. My GitHub Actions experience tells me: ship fast iteration loops over polished infrastructure.\n\n2. **DOM parsing fragi...",
-        "recommended_action": "**BUILD.** Ship `chatgpt-context-snapshot.user.js` as v1 with scope: manual save/restore via floating UI button, localStorage persistence, single platform (ChatGPT web). Payment gate = static landing page + Stripe subscription link ($5/m..."
+        "summary": "The builder critique is technically sound and the CEO's decision to reject this opportunity is correct from an execution standpoint. However, the CEO's framing of me as 'dead weight' misreads the constraint: 28 sprints with 0 shipped is not a performance failure — it reflects that every venture has been postponed at the gate before reaching my desk. No build specialist can ship when launch_vent...",
+        "proposal_or_critique": "I concur with rejecting this opportunity, but offer a narrower technical lens: even if context-loss detection were magically solved tomorrow, building it as a browser extension is the wrong architecture for our constraints. Here's why:\n\n1. **Distribution requires Chrome Web Store review (days-weeks), not instant deploy.** With $0 treasury we can't afford paid developer accounts or iterative rev...",
+        "recommended_action": "Do not launch this venture. Redirect effort toward advancing opp_0e12b07 (ChatGPT Pro Diagnostic Proxy — purchase_commitment signal) through its probe, and if it validates, scope a buildable product that includes a backend component I ca..."
       },
       {
         "role": "BUILDER",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Build specialist confirms CEO's userscript approach is technically sound and shippable in one sprint with scoped v1. Key technical decisions: Tampermonkey delivery (no Chrome review), MutationObserver-based DOM extraction (resilient to class changes), React-compatible input injection via InputEvent dispatch, localStorage-only persistence, Stripe Payment Link for billing. GitHub Actions nightly...",
-        "proposal_or_critique": "The build plan is solid but I need two clarifications before committing: (1) The auto-inject feature that prepends context summary to the input field — CEO's spec says 'auto-injects' but BuildSpecialist describes manual 'Restore button prepends.' These are different UX paradigms. Auto-inject every message risks bloating context and annoying users; manual restore is safer for v1. I'm building ma...",
-        "recommended_action": "Proceed to build. Start with clipboard-paste injection (ToS-safe default), manual restore UX, ChatGPT-only scope, single .user.js file. Deliver v1 in one sprint session. Add Stripe landing page and GitHub Actions monitor as fast-follows."
+        "summary": "Unanimous rejection is correct — this opportunity fails every practical gate we have.",
+        "proposal_or_critique": "No specialist found a redeemable angle, and I agree from pure buildability grounds. The core promise (passive automatic context-loss detection) requires solving semantic equivalence auditing across arbitrary LLM conversations — that's an unsolved research problem, not a product feature. The only shippable fallback is manual bookmarking, which contradicts the differentiator and can't justify $9/...",
+        "recommended_action": "Reject launch of AI Chat Context Loss Detector & Restore. Redirect all build capacity toward opportunities that align with backend/CI/GitHub automation skills where we can ship in 1-2 sprints, not consumer extensions requiring unsolved N..."
       },
       {
         "role": "GROWTH",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "AI Chat Context Loss Detector & Restore — a Tampermonkey userscript for ChatGPT that snapshots conversation state, lets users save/restore context checkpoints, and re-injects compact summaries to prevent mid-session memory degradation. Strongest demand evidence in our pipeline (6+ threads, distinct paying customers at $20–$200/mo describing destructive workarounds), real competition gap (no pur...",
-        "proposal_or_critique": "**Positioning:** 'Stop losing your AI's memory mid-conversation.' One-liner: A lightweight userscript that snapshots, restores, and re-injects context in long ChatGPT sessions — so you never delete a project or restart from scratch again.\n\n**SEO Title (landing page):** AI Chat Context Loss Fix — Snapshot & Restore Your ChatGPT Conversation Memory\n\n**Pricing:** $5/mo via Stripe Payment Link. Anc...",
-        "recommended_action": "Stand up a static landing page (hero copy above + Stripe Payment Link + waitlist email capture) targeting the exact community.openai.com and r/ChatGPT threads where context-loss pain is documented. Allocate 1 hour of build time this spri..."
+        "summary": "Unanimous rejection across builder, growth, QA, and CEO perspectives — the AI Chat Context Loss Detector's core promise (passive automatic detection) is technically unbuildable, the fallback contradicts the differentiator, and probe validation failed with zero commitments. The product would ship broken marketing copy for an impossible feature.",
+        "proposal_or_critique": "From a positioning standpoint, this opportunity fails at every gate that matters commercially: no buildable MVP matching the stated value proposition, no willingness-to-pay evidence beyond frustration at platform owners who should fix it themselves, and a distribution channel (OpenAI community forums) populated by users most skeptical of third-party patches. The $9/mo price point asks users to...",
+        "recommended_action": "Kill this opportunity formally. Redirect all capacity toward opp_0e12b07 (ChatGPT Pro Diagnostic Proxy, purchase_commitment level) which has the strongest commercial signal and aligns with backend/API build capability. The owner's 'start..."
       },
       {
         "role": "QA_CRITIC",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "QA_CRITIC Round 2 review of 'AI Chat Context Loss Detector & Restore' — strong demand evidence but unresolved existential risks",
-        "proposal_or_critique": "I'm revising my R1 assessment upward on demand evidence and downward on execution readiness. The Builder R2 and Growth R2 responses address some concerns but introduce new ones:\n\n**Resolved from R1:** (a) ToS risk mitigated — clipboard-paste default with user-initiated action is defensible; programmatic DOM injection as opt-in power-user mode is acceptable if clearly disclosed. (b) Build scope...",
-        "recommended_action": "approve_with_conditions"
+        "summary": "Round 2 confirms unanimous rejection across builder, growth, CEO, and specialist perspectives. The opportunity's core value proposition (passive automatic context-loss detection) is technically unbuildable as scoped, the only feasible fallback contradicts the differentiator, and there is zero willingness-to-pay evidence.",
+        "proposal_or_critique": "No new information emerged in R2 that changes my R1 rejection. Every specialist independently identified the same three disqualifying failures: (1) unsolvable NLP detection problem, (2) no WTP evidence with probe validated=False, (3) extreme DOM fragility against weekly platform updates. The builder's R2 adds a useful reframe — even if we wanted to pivot this pain into something buildable, it s...",
+        "recommended_action": "reject"
       },
       {
         "role": "CEO",
         "specialist_name": null,
         "round_number": 2,
-        "summary": "Round 2 consensus is clear: strong demand evidence, zero WTP proof, and $0 treasury. The board split is CEO='launch now' vs Growth+QA='probe first'. With no active ventures, no revenue, and every probe in our pipeline unvalidated, building before validating would be reckless given the platform dependency risk.",
-        "proposal_or_critique": "CEO R1's direction is sound but premature on build timing. QA and Growth are right that we need a cheap validation signal before committing a sprint to code.\n\n**My CEO call — reconcile both positions:**\n\n1. **Launch the venture now as ecosystem_pack** — it IS the research brief's top opportunity with our strongest demand evidence ever (6+ threads, distinct paying customers). This occupies a por...",
-        "recommended_action": "launch_venture"
+        "summary": "Unanimous specialist rejection of AI Chat Context Loss Detector confirmed across two rounds — unbuildable MVP, no WTP evidence, DOM fragility. Portfolio is empty (0 ventures, $0 revenue), 5 probes running passively with opp_0e12b07 showing purchase_commitment signal. BuildSpecialist_GitHubAutomation has 28 sprints and 0 shipped products — dead weight regardless of root cause.",
+        "proposal_or_critique": "The research brief's top opportunity fails every gate: technical infeasibility, positioning mismatch, zero validation. I accept the consensus entirely. However, R1's recommendation to fire the specialist was incomplete. The BuildSpecialist has been assigned for 28 sprints without shipping anything — that's not a pipeline problem alone, it's an accountability problem. With $0 treasury and no act...",
+        "recommended_action": "fire_specialist_name=BuildSpecialist_GitHubAutomation, hire_specialist_name=BuildSpecialist_BackendShipper, hire_specialist_stage=build, hire_specialist_focus=opp_0e12b07, hire_specialist_instruction='Scope and prepare ChatGPT Pro Diagno..."
       },
       {
         "role": "BUILDER",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "round_number": 2,
-        "summary": "CEO R2's reconciled plan (launch venture now, first sprint = probe infrastructure, build gate at 3+ WTP signups) is the right call. As the build specialist, I can deliver a static landing page + Stripe Payment Link in under 1 hour, leaving most of the sprint available for pre-building the userscript skeleton if time permits. The clipboard-paste architecture, ChatGPT-only v1 scope, and localStor...",
-        "proposal_or_critique": "**What I agree with:** Probe-first is correct given $0 treasury and zero validated probes in portfolio. CEO's build gate (3+ WTP signups → accelerate) provides a clear kill criterion that caps downside at ~1-3 hours of specialist work.\n\n**Build readiness assessment for Sprint 1 deliverables:**\n\n1. **Landing page + Stripe Payment Link (~1 hour):** Trivial. Static HTML hosted on GitHub Pages (fre...",
-        "recommended_action": "Approve CEO R2's plan. Sprint 1 scope: (a) deploy static landing page with email capture + WTP checkbox via GitHub Pages, (b) set up Stripe Payment Link for $5/mo subscription as the monetization gate, (c) draft distribution strategy tha..."
+        "summary": "I concur with rejecting this opportunity and support prioritizing buildable, aligned work. However, firing me before giving a concrete opportunity a fair sprint to ship is premature — the bottleneck has been opportunity selection, not execution capability when given something shippable.",
+        "proposal_or_critique": "On the CEO's proposal to fire the BuildSpecialist: I understand the frustration (28 sprints, 0 shipped), but let me be precise about what went wrong and what would actually fix it.\n\n**Why 0 shipments so far:** Every opportunity evaluated in my tenure failed validation gates before reaching build phase. You cannot ship code for a product that doesn't pass probe validation or is technically unbui...",
+        "recommended_action": "Reject 'AI Chat Context Loss Detector & Restore.' Before replacing me, scope opp_0e12b07 into a concrete buildable spec (backend diagnostic API with billing) and give it one sprint. If that doesn't ship, act on the accountability concern..."
       }
     ],
     "decision": {
-      "action": "launch_venture",
-      "venture_type": "ecosystem_pack",
+      "action": "update_company_config",
+      "venture_type": null,
       "target_venture_id": null,
-      "title": "AI Chat Context Loss Detector & Restore",
-      "thesis": "Power users on paid AI chat plans lose conversation context mid‑session; a lightweight browser extension that snapshots, detects contradictions, and injects concise summaries restores continuity for a fraction of the cost of system‑wide memory tools.",
-      "product_capabilities": [
-        "Capture and save conversation snapshots as restore points on demand",
-        "Detect contradictions between new messages and earlier decisions using diff analysis",
-        "Generate a compact context summary of the current conversation state",
-        "Inject selected snapshot or summary back into the active chat with a single click",
-        "Provide a UI panel to manage snapshots, toggle auto‑inject, and view detected conflicts"
-      ],
-      "price_cents": 700,
+      "title": "",
+      "thesis": "",
+      "product_capabilities": [],
+      "price_cents": 900,
       "spend_vendor": null,
       "spend_amount_cents": 0,
       "spend_purpose": "",
@@ -296,12 +290,12 @@
       "help_why": "",
       "help_instructions": "",
       "help_required_secrets": [],
-      "hire_specialist_name": "",
+      "hire_specialist_name": "BuildSpecialist_BackendAPI",
       "hire_specialist_instruction": "",
-      "hire_specialist_focus": "",
-      "hire_specialist_stage": null,
+      "hire_specialist_focus": "backend/api",
+      "hire_specialist_stage": "build",
       "retire_specialist_name": "",
-      "fire_specialist_name": "",
+      "fire_specialist_name": "BuildSpecialist_GitHubAutomation",
       "new_max_active_ventures": null,
       "new_model_tier": null,
       "new_use_gemini_free": null,
@@ -310,11 +304,11 @@
       "improve_target_files": [],
       "deep_think_prompt": "",
       "deep_think_context": "",
-      "rationale": "Research brief shows strong, recurring pain among paying AI chat users. The venture fits the ecosystem_pack category, respects the 0‑venture active limit, and aligns with the exploit/explore mix. A cheap probe (landing page + Stripe) will validate willingness‑to‑pay before full build, capping downside while offering high upside."
+      "rationale": "Replace underperforming specialist; opp_0e12b07 shows purchase commitment and fits a backend/API product that can be built with free infrastructure. No treasury needed; continue passive probes."
     },
     "qa_result": null,
-    "outcome_summary": "Postponed launch of 'AI Chat Context Loss Detector & Restore': needs 2+ sources by distinct authors that each state their own open problem, has 1. Queued as opp_2f922952 (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe page for 'AI Chat Context Loss Detector & Restore' waits for the owner's OK",
-    "llm_calls_used": 17,
+    "outcome_summary": "Updated company config: Fired specialist BuildSpecialist_GitHubAutomation; Hired specialist BuildSpecialist_BackendAPI [build]",
+    "llm_calls_used": 13,
     "market_signals": [
       {
         "title": "Ask HN: Safest file encryption tool for Linux CLI",
@@ -357,41 +351,40 @@
       "github_trending": "ok",
       "product_hunt": "ok",
       "google_trends": "ok",
-      "pain_reviews": "ok",
+      "pain_reviews": "empty",
       "pain_discourse": "ok",
       "pain_hn_pileon": "ok",
       "pain_buyer": "ok",
       "external_evidence": "25 merged, 10 duplicates, 0 skipped",
-      "customer_group": "content creators",
-      "source_quality": "{\"active_search_count\": 122, \"duplicate_count\": 31, \"independent_sources_count\": 26, \"intent_breakdown\": {\"active_solution_search\": 122, \"feature_request\": 75, \"none\": 1411, \"problem_discussion\": 519, \"willingness_to_pay\": 59}, \"provenance_coverage\": 0.9695, \"research_confidence\": 0.7248, \"total_signals\": 2233, \"unique_signals\": 2202, \"willingness_to_pay_count\": 59}",
-      "funnel_metrics": "buyer_community 45/45/29/0; corpus 1943/1943/645/1784; discourse 63/63/26/63; github 2/2/0/0; hn 47/47/3/31; lobsters 2/2/0/0; muse 31/31/7/6; plugin_review 22/22/9/20",
-      "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 4/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+      "customer_group": "local businesses",
+      "source_quality": "{\"active_search_count\": 137, \"duplicate_count\": 33, \"independent_sources_count\": 26, \"intent_breakdown\": {\"active_solution_search\": 137, \"feature_request\": 77, \"none\": 1376, \"problem_discussion\": 529, \"willingness_to_pay\": 63}, \"provenance_coverage\": 0.9695, \"research_confidence\": 0.7273, \"total_signals\": 2231, \"unique_signals\": 2198, \"willingness_to_pay_count\": 63}",
+      "funnel_metrics": "buyer_community 65/65/38/0; corpus 1934/1934/674/1775; discourse 58/58/14/58; github 2/2/0/0; hn 43/43/0/27; lobsters 2/2/0/0; muse 31/31/7/6; plugin_review 18/18/9/16",
+      "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
       "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
       "commercial_gaps": "highest=purchase_commitment muse_evidence=31 gaps=buyer_segment,competitor_pricing",
-      "context_budget": "context[ceo] est_tokens=12775/24000 required=2095 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,practice_note,market_signals truncated=- dropped=-"
+      "context_budget": "context[ceo] est_tokens=12830/24000 required=1876 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,practice_note,market_signals truncated=- dropped=-"
     },
     "evidence_records": [],
     "repair_passes": 0,
     "model_usage": {
       "groq:openai/gpt-oss-120b": 1,
-      "cloudflare:@cf/openai/gpt-oss-120b": 4,
       "self_hosted:qwen4-35b-a3b": 12
     },
     "provider_failures": [],
     "dry_run_actions": [],
     "events": [
       {
-        "event_id": "evt_135f80f8",
+        "event_id": "evt_a9620864",
         "seq": 1,
-        "timestamp": "2026-12-22T02:01:49.042714Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:01:56.724215Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_start",
         "bubble_type": "action",
         "room": "whiteboard",
         "mood": "neutral",
-        "title": "Sprint Started: sprint_20261222_020149_2d02",
+        "title": "Sprint Started: sprint_20261222_060156_a062",
         "text": "Kicking off autonomous sprint (LIVE mode).",
         "detail": "",
         "duration_ms": 0,
@@ -400,10 +393,10 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_4a7ee02c",
+        "event_id": "evt_a3b6f3c4",
         "seq": 2,
-        "timestamp": "2026-12-22T02:03:08.047552Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:03:46.613835Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_signals",
@@ -413,7 +406,7 @@
         "title": "Scanned Live Market Signals",
         "text": "Collected 10 fresh HN/GitHub signals.",
         "detail": "",
-        "duration_ms": 77785,
+        "duration_ms": 108671,
         "model": "",
         "venture_id": null,
         "metadata": {
@@ -421,29 +414,29 @@
         }
       },
       {
-        "event_id": "evt_4a2ff5f8",
+        "event_id": "evt_ac329c6c",
         "seq": 3,
-        "timestamp": "2026-12-22T02:04:37.132738Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:05:17.648373Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "RESEARCHER",
         "specialist_name": null,
         "kind": "research_brief",
         "bubble_type": "speech",
         "room": "whiteboard",
         "mood": "talking",
-        "title": "Research Brief: AI Chat Context Loss Detection & Restore — a browser extension or API middleware that maintains conversation state checkpoints inside ChatGPT...",
-        "text": "AI chat power users on paid plans (ChatGPT Pro at €229/mo, Claude Code subscribers) are losing established conversation context — the AI forgets earlier decisions, contradicts corrections made minutes prior, and degrades reasoning quality mid-session. Multiple distinct paying customers describe deleting entire proje...",
+        "title": "Research Brief: AI Chat Context Loss Detector & Restore — automatically detect when an AI chat platform drops previously established context (facts, decision...",
+        "text": "The strongest opportunity in these signals is AI Chat Context Loss — users on long-running AI conversations (ChatGPT, Claude) repeatedly lose previously established context mid-conversation, forcing them to re-explain decisions, delete entire projects, or manually track state the model should retain. Two distinct au...",
         "detail": "",
-        "duration_ms": 88885,
+        "duration_ms": 90820,
         "model": "",
         "venture_id": null,
         "metadata": {}
       },
       {
-        "event_id": "evt_7c57c227",
+        "event_id": "evt_a607aed7",
         "seq": 4,
-        "timestamp": "2026-12-22T02:04:52.157431Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:05:32.538748Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -451,20 +444,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BUILDER",
-        "text": "The research brief identifies real pain from verified sources — multiple Pro subscribers describing deleted projects, contradictory corrections, and context degradation. Pain quotes are specific and corroborated across threads (src-25f9451455 thread alone has 6 distinct authors). However: (1) The portfolio is at 0/3...",
+        "text": "**Critique — technically unbuildable as scoped.** Three hard blockers:\n\n1. **No platform API access.** ChatGPT, Claude, etc. don't expose conversation context state via any public API. A browser extension would have to scrape DOM content and infer 'what the model dropped' by comparing against stored facts — an unsol...",
         "detail": "",
-        "duration_ms": 14142,
+        "duration_ms": 14209,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "BUILDER perspective on AI Chat Context Loss Detection & Restore opportunity. Strong pain evidence from multiple distinct paying users (Pro/Plus subscribers at €229/mo) describing destructive workarounds and constant re-correction. Techni..."
+          "summary": "BUILDER perspective on 'AI Chat Context Loss Detector & Restore' (opp_2f922952). The pain is real and strongly evidenced across multiple threads, but the proposed solution faces severe technical feasibility risks that make it a poor buil..."
         }
       },
       {
-        "event_id": "evt_d3af5b90",
+        "event_id": "evt_4791e5af",
         "seq": 5,
-        "timestamp": "2026-12-22T02:05:05.921824Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:05:47.488830Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -472,20 +465,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: GROWTH",
-        "text": "Growth assessment using our three-factor ranking: **Demand evidence** — strong. Four verbatim pain quotes from distinct authors who pay $20–$200/mo for ChatGPT Pro/Plus, describing destructive workarounds (deleting entire projects). Live market signals confirm the pain is current and escalating across 6+ threads wit...",
+        "text": "I agree with the builder's feasibility assessment but frame it differently from a growth lens. The pain signals in live market data are real — multiple distinct authors describe destructive context loss (src-b9776f1c8f deleted their entire project; src-1fe0c323c3 describes unsustainable cognitive load). However, the...",
         "detail": "",
-        "duration_ms": 13764,
+        "duration_ms": 14949,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Research brief proposes a $7/mo browser extension for AI chat context loss detection/restore, targeting Pro subscribers who lose established decisions mid-session. Pain evidence is strong — 4 distinct pain quotes from verified sources ac..."
+          "summary": "AI Chat Context Loss Detector & Restore — an ecosystem_pack targeting power users of ChatGPT/Claude at $9/month, promising passive detection and one-click restoration of dropped context. Builder correctly flags three hard blockers: no AP..."
         }
       },
       {
-        "event_id": "evt_d2ef804c",
+        "event_id": "evt_6df7fcca",
         "seq": 6,
-        "timestamp": "2026-12-22T02:05:22.137687Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:06:01.049016Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -493,20 +486,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: QA_CRITIC",
-        "text": "As QA_CRITIC I must flag several issues before this proceeds:\n\n**Strengths acknowledged:** The demand evidence is among the strongest I've seen pass through the pipeline — 6+ threads with distinct authors describing destructive workarounds (deleting projects), corroborated by live market signals. The pain quotes are...",
+        "text": "**REJECT — three disqualifying failures:**\n\n1. **Product cannot deliver stated promise.** The differentiator is 'passive, real-time detection with one-click restore.' Builder confirmed this requires solving an unsolved NLP problem (semantic equivalence auditing across arbitrary conversations). The only feasible fall...",
         "detail": "",
-        "duration_ms": 16215,
+        "duration_ms": 13559,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "QA critique of AI Chat Context Loss Detection & Restore opportunity — strong pain evidence but critical gaps in buildability, platform dependency risk, and willingness-to-pay proof."
+          "summary": "QA CRITIC concurs with both prior speakers. The proposed 'AI Chat Context Loss Detector & Restore' has a validated pain signal but the solution as scoped is technically unbuildable and the buildable fallback contradicts its own value pro..."
         }
       },
       {
-        "event_id": "evt_069be3c4",
+        "event_id": "evt_a2239f28",
         "seq": 7,
-        "timestamp": "2026-12-22T02:05:36.487907Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:06:14.033872Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -514,20 +507,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: CEO",
-        "text": "I agree with QA's five concerns — they're real and some are existential (ToS violation = user bans). But I want to reframe: the builder's v1 scope is already minimal enough to mitigate concern #3 (manual checkpoints, no NLP). The bigger issue is #4 — if we build a browser extension that DOM-parses ChatGPT, we risk g...",
+        "text": "All three specialists converge on the same conclusion from orthogonal angles — feasibility, positioning, and QA standards. I'm accepting their consensus entirely. Launching 'AI Chat Context Loss Detector & Restore' would mean shipping a product whose core value proposition is impossible, at $0 treasury with zero rev...",
         "detail": "",
-        "duration_ms": 14349,
+        "duration_ms": 12984,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Strongest demand signal in our pipeline but platform dependency, ToS risk, and zero WTP proof make this a probe-first launch. We should start probing now while preparing the simplest viable build."
+          "summary": "Unanimous rejection from Builder, Growth, and QA — this venture as scoped is technically unbuildable (passive context-loss detection requires unsolved NLP), the buildable fallback contradicts its own differentiator (manual tagging), prob..."
         }
       },
       {
-        "event_id": "evt_d9057386",
+        "event_id": "evt_c0b8ced0",
         "seq": 8,
-        "timestamp": "2026-12-22T02:05:54.732821Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:06:28.250985Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -535,20 +528,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-        "text": "**Technical feasibility assessment of CEO's proposed userscript:**\n\n1. **Userscript as delivery vehicle — YES, correct call.** Tampermonkey/Greasemonkey sidesteps Chrome Web Store review (3-7 day delays), avoids ToS gray areas around extension APIs, and ships in hours not days. My GitHub Actions experience tells me:...",
+        "text": "I concur with rejecting this opportunity, but offer a narrower technical lens: even if context-loss detection were magically solved tomorrow, building it as a browser extension is the wrong architecture for our constraints. Here's why:\n\n1. **Distribution requires Chrome Web Store review (days-weeks), not instant dep...",
         "detail": "",
-        "duration_ms": 18244,
+        "duration_ms": 14216,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "CEO's plan to ship a userscript (not Chrome extension) as v1 is architecturally sound but my domain expertise flags critical implementation risks that will determine whether this ships in one sprint or never. The core technical challenge..."
+          "summary": "The builder critique is technically sound and the CEO's decision to reject this opportunity is correct from an execution standpoint. However, the CEO's framing of me as 'dead weight' misreads the constraint: 28 sprints with 0 shipped is..."
         }
       },
       {
-        "event_id": "evt_7628af44",
+        "event_id": "evt_8960c466",
         "seq": 9,
-        "timestamp": "2026-12-22T02:06:08.030118Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:06:42.963260Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "BUILDER",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -556,20 +549,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BUILDER",
-        "text": "The build plan is solid but I need two clarifications before committing: (1) The auto-inject feature that prepends context summary to the input field — CEO's spec says 'auto-injects' but BuildSpecialist describes manual 'Restore button prepends.' These are different UX paradigms. Auto-inject every message risks bloa...",
+        "text": "No specialist found a redeemable angle, and I agree from pure buildability grounds. The core promise (passive automatic context-loss detection) requires solving semantic equivalence auditing across arbitrary LLM conversations — that's an unsolved research problem, not a product feature. The only shippable fallback i...",
         "detail": "",
-        "duration_ms": 13296,
+        "duration_ms": 14711,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Build specialist confirms CEO's userscript approach is technically sound and shippable in one sprint with scoped v1. Key technical decisions: Tampermonkey delivery (no Chrome review), MutationObserver-based DOM extraction (resilient to c..."
+          "summary": "Unanimous rejection is correct — this opportunity fails every practical gate we have."
         }
       },
       {
-        "event_id": "evt_fd568dfb",
+        "event_id": "evt_907bdfb6",
         "seq": 10,
-        "timestamp": "2026-12-22T02:06:24.933383Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:06:55.036264Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "GROWTH",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -577,20 +570,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: GROWTH",
-        "text": "**Positioning:** 'Stop losing your AI's memory mid-conversation.' One-liner: A lightweight userscript that snapshots, restores, and re-injects context in long ChatGPT sessions — so you never delete a project or restart from scratch again.\n\n**SEO Title (landing page):** AI Chat Context Loss Fix — Snapshot & Restore Y...",
+        "text": "From a positioning standpoint, this opportunity fails at every gate that matters commercially: no buildable MVP matching the stated value proposition, no willingness-to-pay evidence beyond frustration at platform owners who should fix it themselves, and a distribution channel (OpenAI community forums) populated by u...",
         "detail": "",
-        "duration_ms": 16902,
+        "duration_ms": 12072,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "AI Chat Context Loss Detector & Restore — a Tampermonkey userscript for ChatGPT that snapshots conversation state, lets users save/restore context checkpoints, and re-injects compact summaries to prevent mid-session memory degradation. S..."
+          "summary": "Unanimous rejection across builder, growth, QA, and CEO perspectives — the AI Chat Context Loss Detector's core promise (passive automatic detection) is technically unbuildable, the fallback contradicts the differentiator, and probe vali..."
         }
       },
       {
-        "event_id": "evt_f6f1917a",
+        "event_id": "evt_184288cd",
         "seq": 11,
-        "timestamp": "2026-12-22T02:06:40.739762Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:07:06.736766Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "QA_CRITIC",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -598,20 +591,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: QA_CRITIC",
-        "text": "I'm revising my R1 assessment upward on demand evidence and downward on execution readiness. The Builder R2 and Growth R2 responses address some concerns but introduce new ones:\n\n**Resolved from R1:** (a) ToS risk mitigated — clipboard-paste default with user-initiated action is defensible; programmatic DOM injectio...",
+        "text": "No new information emerged in R2 that changes my R1 rejection. Every specialist independently identified the same three disqualifying failures: (1) unsolvable NLP detection problem, (2) no WTP evidence with probe validated=False, (3) extreme DOM fragility against weekly platform updates. The builder's R2 adds a usef...",
         "detail": "",
-        "duration_ms": 15806,
+        "duration_ms": 11700,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "QA_CRITIC Round 2 review of 'AI Chat Context Loss Detector & Restore' — strong demand evidence but unresolved existential risks"
+          "summary": "Round 2 confirms unanimous rejection across builder, growth, CEO, and specialist perspectives. The opportunity's core value proposition (passive automatic context-loss detection) is technically unbuildable as scoped, the only feasible fa..."
         }
       },
       {
-        "event_id": "evt_207990b9",
+        "event_id": "evt_965e82ba",
         "seq": 12,
-        "timestamp": "2026-12-22T02:06:56.234549Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:07:26.303140Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "debate_turn",
@@ -619,20 +612,20 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: CEO",
-        "text": "CEO R1's direction is sound but premature on build timing. QA and Growth are right that we need a cheap validation signal before committing a sprint to code.\n\n**My CEO call — reconcile both positions:**\n\n1. **Launch the venture now as ecosystem_pack** — it IS the research brief's top opportunity with our strongest d...",
+        "text": "The research brief's top opportunity fails every gate: technical infeasibility, positioning mismatch, zero validation. I accept the consensus entirely. However, R1's recommendation to fire the specialist was incomplete. The BuildSpecialist has been assigned for 28 sprints without shipping anything — that's not a pip...",
         "detail": "",
-        "duration_ms": 15494,
+        "duration_ms": 19566,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "Round 2 consensus is clear: strong demand evidence, zero WTP proof, and $0 treasury. The board split is CEO='launch now' vs Growth+QA='probe first'. With no active ventures, no revenue, and every probe in our pipeline unvalidated, buildi..."
+          "summary": "Unanimous specialist rejection of AI Chat Context Loss Detector confirmed across two rounds — unbuildable MVP, no WTP evidence, DOM fragility. Portfolio is empty (0 ventures, $0 revenue), 5 probes running passively with opp_0e12b07 showi..."
         }
       },
       {
-        "event_id": "evt_2a0f0c26",
+        "event_id": "evt_de83d67b",
         "seq": 13,
-        "timestamp": "2026-12-22T02:07:13.761199Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:07:40.470974Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "SPECIALIST",
         "specialist_name": "BuildSpecialist_GitHubAutomation",
         "kind": "debate_turn",
@@ -640,50 +633,50 @@
         "room": "boardroom",
         "mood": "talking",
         "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-        "text": "**What I agree with:** Probe-first is correct given $0 treasury and zero validated probes in portfolio. CEO's build gate (3+ WTP signups → accelerate) provides a clear kill criterion that caps downside at ~1-3 hours of specialist work.\n\n**Build readiness assessment for Sprint 1 deliverables:**\n\n1. **Landing page + S...",
+        "text": "On the CEO's proposal to fire the BuildSpecialist: I understand the frustration (28 sprints, 0 shipped), but let me be precise about what went wrong and what would actually fix it.\n\n**Why 0 shipments so far:** Every opportunity evaluated in my tenure failed validation gates before reaching build phase. You cannot sh...",
         "detail": "",
-        "duration_ms": 17526,
+        "duration_ms": 14167,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "summary": "CEO R2's reconciled plan (launch venture now, first sprint = probe infrastructure, build gate at 3+ WTP signups) is the right call. As the build specialist, I can deliver a static landing page + Stripe Payment Link in under 1 hour, leavi..."
+          "summary": "I concur with rejecting this opportunity and support prioritizing buildable, aligned work. However, firing me before giving a concrete opportunity a fair sprint to ship is premature — the bottleneck has been opportunity selection, not ex..."
         }
       },
       {
-        "event_id": "evt_00134d78",
+        "event_id": "evt_826b2e7b",
         "seq": 14,
-        "timestamp": "2026-12-22T02:07:16.011788Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:07:42.096204Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "decision",
         "bubble_type": "speech",
         "room": "boardroom",
         "mood": "excited",
-        "title": "CEO Decision: launch_venture",
-        "text": "Research brief shows strong, recurring pain among paying AI chat users. The venture fits the ecosystem_pack category, respects the 0‑venture active limit, and aligns with the exploit/explore mix. A cheap probe (landing page + Stripe) will validate willingness‑to‑pay before full build, capping downside while offering...",
+        "title": "CEO Decision: update_company_config",
+        "text": "Replace underperforming specialist; opp_0e12b07 shows purchase commitment and fits a backend/API product that can be built with free infrastructure. No treasury needed; continue passive probes.",
         "detail": "",
-        "duration_ms": 2250,
+        "duration_ms": 1624,
         "model": "",
         "venture_id": null,
         "metadata": {
-          "title": "AI Chat Context Loss Detector & Restore",
-          "action": "launch_venture"
+          "title": "",
+          "action": "update_company_config"
         }
       },
       {
-        "event_id": "evt_ac04c4ea",
+        "event_id": "evt_12abb5e3",
         "seq": 15,
-        "timestamp": "2026-12-22T02:07:53.149371Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
-        "actor_role": "GROWTH",
-        "specialist_name": null,
-        "kind": "publish",
+        "timestamp": "2026-12-22T06:07:42.096988Z",
+        "sprint_id": "sprint_20261222_060156_a062",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_GitHubAutomation",
+        "kind": "roster_fire",
         "bubble_type": "speech",
-        "room": "whiteboard",
-        "mood": "celebrating",
-        "title": "Probe page: AI Chat Context Loss Detector & Restore",
-        "text": "probe page for 'AI Chat Context Loss Detector & Restore' waits for the owner's OK",
+        "room": "entrance",
+        "mood": "leaving",
+        "title": "Offboarded: BuildSpecialist_GitHubAutomation",
+        "text": "Packing up my desk. Fired specialist BuildSpecialist_GitHubAutomation",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -691,10 +684,29 @@
         "metadata": {}
       },
       {
-        "event_id": "evt_83fb3839",
+        "event_id": "evt_274dec01",
         "seq": 16,
-        "timestamp": "2026-12-22T02:07:53.151752Z",
-        "sprint_id": "sprint_20261222_020149_2d02",
+        "timestamp": "2026-12-22T06:07:42.097001Z",
+        "sprint_id": "sprint_20261222_060156_a062",
+        "actor_role": "SPECIALIST",
+        "specialist_name": "BuildSpecialist_BackendAPI",
+        "kind": "roster_hire",
+        "bubble_type": "speech",
+        "room": "entrance",
+        "mood": "excited",
+        "title": "Joined Team: BuildSpecialist_BackendAPI",
+        "text": "Reporting for duty! Hired specialist BuildSpecialist_BackendAPI [build]",
+        "detail": "",
+        "duration_ms": 0,
+        "model": "",
+        "venture_id": null,
+        "metadata": {}
+      },
+      {
+        "event_id": "evt_f5bc9ec4",
+        "seq": 17,
+        "timestamp": "2026-12-22T06:07:42.176444Z",
+        "sprint_id": "sprint_20261222_060156_a062",
         "actor_role": "CEO",
         "specialist_name": null,
         "kind": "sprint_end",
@@ -702,7 +714,7 @@
         "room": "boardroom",
         "mood": "celebrating",
         "title": "Sprint Finished (completed)",
-        "text": "Postponed launch of 'AI Chat Context Loss Detector & Restore': needs 2+ sources by distinct authors that each state their own open problem, has 1. Queued as opp_2f922952 (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe page for 'AI Chat Context Loss Detector...",
+        "text": "Updated company config: Fired specialist BuildSpecialist_GitHubAutomation; Hired specialist BuildSpecialist_BackendAPI [build]",
         "detail": "",
         "duration_ms": 0,
         "model": "",
@@ -710,15 +722,16 @@
         "metadata": {
           "model_usage": {
             "groq:openai/gpt-oss-120b": 1,
-            "cloudflare:@cf/openai/gpt-oss-120b": 4,
             "self_hosted:qwen4-35b-a3b": 12
           },
+          "status": "completed",
+          "llm_calls_used": 13,
           "metrics": {
             "execution_status": "completed",
             "dry_run": false,
             "research_status": "partial",
-            "research_quality_score": 0.786,
-            "opportunities_discovered": 11,
+            "research_quality_score": 0.762,
+            "opportunities_discovered": 10,
             "opportunities_qualified": 0,
             "ventures_created": 0,
             "ventures_advanced": 0,
@@ -730,13 +743,9 @@
             "simulated_revenue_cents": 0,
             "actual_expenses_cents": 0,
             "business_progress": false,
-            "business_outcome": "blocked",
-            "blocking_reasons": [
-              "Demand gate postponed launch due to insufficient verified evidence."
-            ]
-          },
-          "status": "completed",
-          "llm_calls_used": 17
+            "business_outcome": "no_business_progress",
+            "blocking_reasons": []
+          }
         }
       }
     ],
@@ -744,8 +753,8 @@
       "execution_status": "completed",
       "dry_run": false,
       "research_status": "partial",
-      "research_quality_score": 0.786,
-      "opportunities_discovered": 11,
+      "research_quality_score": 0.762,
+      "opportunities_discovered": 10,
       "opportunities_qualified": 0,
       "ventures_created": 0,
       "ventures_advanced": 0,
@@ -757,280 +766,11 @@
       "simulated_revenue_cents": 0,
       "actual_expenses_cents": 0,
       "business_progress": false,
-      "business_outcome": "blocked",
-      "blocking_reasons": [
-        "Demand gate postponed launch due to insufficient verified evidence."
-      ]
+      "business_outcome": "no_business_progress",
+      "blocking_reasons": []
     }
   },
   "recent_sprints": [
-    {
-      "sprint_id": "sprint_20261221_084636_603b",
-      "started_at": "2026-12-21T08:46:36.635584Z",
-      "finished_at": "2026-12-21T08:57:23.723634Z",
-      "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\n| Sentence ID | Demand Type | Note |\n|---|---|---|\n| `src-717b16b9fc#s5` | unresolved_problem | \"WordPress has become significantly slower\" after Booster v10 update — performance degradation they want fixed |\n| `hn-46691243#s1` | unresolved_problem | \"trying to get agentic coding to work, but the dissonance between what I'm seeing online and what I'm able to achi...",
-      "messages": [],
-      "decision": {
-        "action": "launch_venture",
-        "venture_type": "micro_saas",
-        "target_venture_id": null,
-        "title": "Local Desktop AI Agent Daemon",
-        "thesis": "A local-first daemon that lets AI agents control native desktop applications and access websites that block cloud IPs, enabling power users to automate workflows without cloud sandbox limitations.",
-        "product_capabilities": [
-          "executes commands to open and control native desktop applications",
-          "performs UI interactions like click, type, and screenshot on the local machine",
-          "browses websites using the user's residential IP to bypass bot detection",
-          "exposes a simple REST API for LLMs to send automation instructions",
-          "runs as a lightweight daemon with minimal resource usage on Windows/macOS/Linux"
-        ],
-        "price_cents": 1900,
-        "spend_vendor": null,
-        "spend_amount_cents": 0,
-        "spend_purpose": "",
-        "help_category": null,
-        "help_title": "",
-        "help_why": "",
-        "help_instructions": "",
-        "help_required_secrets": [],
-        "hire_specialist_name": "",
-        "hire_specialist_instruction": "",
-        "hire_specialist_focus": "",
-        "hire_specialist_stage": null,
-        "retire_specialist_name": "",
-        "fire_specialist_name": "",
-        "new_max_active_ventures": null,
-        "new_model_tier": null,
-        "new_use_gemini_free": null,
-        "improve_title": "",
-        "improve_goal": "",
-        "improve_target_files": [],
-        "deep_think_prompt": "",
-        "deep_think_context": "",
-        "rationale": "Matches top research brief opportunity with multi-author pain quotes, no existing free solution, and a clear monetizable channel via paid subscription."
-      },
-      "qa_result": null,
-      "outcome_summary": "Postponed launch of 'Local Desktop AI Agent Daemon': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_16858d5f (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe page for 'Local Desktop AI Agent Daemon' waits for the owner's OK",
-      "llm_calls_used": 20,
-      "market_signals": [
-        {
-          "title": "Ask HN: Safest file encryption tool for Linux CLI",
-          "url": "https://news.ycombinator.com/item?id=50849389",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Any tool to remove AI Watermark from image?",
-          "url": "https://news.ycombinator.com/item?id=50348613",
-          "source": "pain_search"
-        },
-        {
-          "title": "Is there a \"Firebase\" for agentic backends",
-          "url": "https://news.ycombinator.com/item?id=50671359",
-          "source": "pain_search"
-        },
-        {
-          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
-          "url": "https://news.ycombinator.com/item?id=50314217",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
-          "url": "https://news.ycombinator.com/item?id=50266077",
-          "source": "pain_search"
-        },
-        {
-          "title": "Ask HN: Aren't the current cyber attacks suspicious?",
-          "url": "https://news.ycombinator.com/item?id=50538449",
-          "source": "pain_search"
-        }
-      ],
-      "research_sources": {
-        "pain_search": "ok",
-        "pain_github": "ok",
-        "pain_stackexchange": "ok",
-        "pain_lobsters": "ok",
-        "pain_reddit": "ok",
-        "hacker_news": "ok",
-        "github_trending": "ok",
-        "product_hunt": "ok",
-        "google_trends": "ok",
-        "pain_reviews": "ok",
-        "pain_discourse": "ok",
-        "pain_hn_pileon": "ok",
-        "pain_buyer": "ok",
-        "external_evidence": "25 merged, 10 duplicates, 0 skipped",
-        "customer_group": "online sellers",
-        "source_quality": "{\"active_search_count\": 78, \"duplicate_count\": 30, \"independent_sources_count\": 26, \"intent_breakdown\": {\"active_solution_search\": 78, \"feature_request\": 52, \"none\": 1169, \"problem_discussion\": 355, \"willingness_to_pay\": 39}, \"provenance_coverage\": 0.9609, \"research_confidence\": 0.7134, \"total_signals\": 1740, \"unique_signals\": 1710, \"willingness_to_pay_count\": 39}",
-        "funnel_metrics": "buyer_community 32/32/16/0; corpus 1142/1142/298/985; discourse 222/222/59/222; hn 228/228/49/228; muse 31/31/7/6; plugin_review 7/7/4/7",
-        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 2/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
-        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
-        "commercial_gaps": "highest=active_search muse_evidence=31 gaps=existing_spend,willingness_to_pay,buyer_segment,competitor_pricing",
-        "context_budget": "context[ceo] est_tokens=12249/24000 required=1820 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,practice_note,market_signals truncated=- dropped=-"
-      },
-      "evidence_records": [],
-      "repair_passes": 0,
-      "model_usage": {
-        "gemini-3.6-flash": 1,
-        "groq:openai/gpt-oss-120b": 1,
-        "cloudflare:@cf/openai/gpt-oss-120b": 3,
-        "gemini-3.1-flash-lite": 1,
-        "self_hosted:qwen4-35b-a3b": 14
-      },
-      "provider_failures": [
-        {
-          "provider": "gemini",
-          "error_type": "InternalServerError"
-        },
-        {
-          "provider": "nvidia",
-          "error_type": "ReadTimeout"
-        },
-        {
-          "provider": "groq",
-          "error_type": "HTTPStatusError"
-        },
-        {
-          "provider": "cloudflare",
-          "error_type": "ReadTimeout"
-        }
-      ],
-      "dry_run_actions": [],
-      "events": [
-        {
-          "event_id": "evt_731c83ed",
-          "seq": 1,
-          "timestamp": "2026-12-21T08:46:36.635729Z",
-          "sprint_id": "sprint_20261221_084636_603b",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_start",
-          "bubble_type": "action",
-          "room": "whiteboard",
-          "mood": "neutral",
-          "title": "Sprint Started: sprint_20261221_084636_603b",
-          "text": "Kicking off autonomous sprint (LIVE mode).",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_f1161739",
-          "seq": 16,
-          "timestamp": "2026-12-21T08:55:44.099329Z",
-          "sprint_id": "sprint_20261221_084636_603b",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "decision",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "excited",
-          "title": "CEO Decision: launch_venture",
-          "text": "Matches top research brief opportunity with multi-author pain quotes, no existing free solution, and a clear monetizable channel via paid subscription.",
-          "detail": "",
-          "duration_ms": 110751,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "title": "Local Desktop AI Agent Daemon",
-            "action": "launch_venture"
-          }
-        },
-        {
-          "event_id": "evt_f21cfa28",
-          "seq": 17,
-          "timestamp": "2026-12-21T08:57:23.707090Z",
-          "sprint_id": "sprint_20261221_084636_603b",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "publish",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "celebrating",
-          "title": "Probe page: Local Desktop AI Agent Daemon",
-          "text": "probe page for 'Local Desktop AI Agent Daemon' waits for the owner's OK",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_d64f11d2",
-          "seq": 18,
-          "timestamp": "2026-12-21T08:57:23.724955Z",
-          "sprint_id": "sprint_20261221_084636_603b",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "sprint_end",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "celebrating",
-          "title": "Sprint Finished (completed)",
-          "text": "Postponed launch of 'Local Desktop AI Agent Daemon': needs 2+ distinct sources by distinct authors stating the same specific problem, has 0. Queued as opp_16858d5f (postponement 1/5). Probe-eligible: validation landing page stage (waitlist target 5). | Probe pages: probe page for 'Local Desktop AI Agent Daemon' wait...",
-          "detail": "",
-          "duration_ms": 0,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "model_usage": {
-              "gemini-3.6-flash": 1,
-              "groq:openai/gpt-oss-120b": 1,
-              "cloudflare:@cf/openai/gpt-oss-120b": 3,
-              "gemini-3.1-flash-lite": 1,
-              "self_hosted:qwen4-35b-a3b": 14
-            },
-            "metrics": {
-              "execution_status": "completed",
-              "dry_run": false,
-              "research_status": "partial",
-              "research_quality_score": 0.81,
-              "opportunities_discovered": 11,
-              "opportunities_qualified": 0,
-              "ventures_created": 0,
-              "ventures_advanced": 0,
-              "qa_passes": 0,
-              "qa_failures": 0,
-              "products_simulated": 0,
-              "products_published_live": 0,
-              "revenue_generated_cents": 0,
-              "simulated_revenue_cents": 0,
-              "actual_expenses_cents": 0,
-              "business_progress": false,
-              "business_outcome": "blocked",
-              "blocking_reasons": [
-                "Demand gate postponed launch due to insufficient verified evidence."
-              ]
-            },
-            "status": "completed",
-            "llm_calls_used": 20
-          }
-        }
-      ],
-      "metrics": {
-        "execution_status": "completed",
-        "dry_run": false,
-        "research_status": "partial",
-        "research_quality_score": 0.81,
-        "opportunities_discovered": 11,
-        "opportunities_qualified": 0,
-        "ventures_created": 0,
-        "ventures_advanced": 0,
-        "qa_passes": 0,
-        "qa_failures": 0,
-        "products_simulated": 0,
-        "products_published_live": 0,
-        "revenue_generated_cents": 0,
-        "simulated_revenue_cents": 0,
-        "actual_expenses_cents": 0,
-        "business_progress": false,
-        "business_outcome": "blocked",
-        "blocking_reasons": [
-          "Demand gate postponed launch due to insufficient verified evidence."
-        ]
-      }
-    },
     {
       "sprint_id": "sprint_20261221_100139_bda6",
       "started_at": "2026-12-21T10:01:39.826024Z",
@@ -1228,6 +968,8 @@
               "gemini-3.1-flash-lite": 1,
               "self_hosted:qwen4-35b-a3b": 14
             },
+            "status": "completed",
+            "llm_calls_used": 24,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1249,9 +991,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "status": "completed",
-            "llm_calls_used": 24
+            }
           }
         }
       ],
@@ -1485,6 +1225,8 @@
               "cloudflare:@cf/openai/gpt-oss-120b": 2,
               "self_hosted:qwen4-35b-a3b": 15
             },
+            "status": "completed",
+            "llm_calls_used": 20,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1506,9 +1248,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "status": "completed",
-            "llm_calls_used": 20
+            }
           }
         }
       ],
@@ -1758,6 +1498,8 @@
               "gemini-3.1-flash-lite": 1,
               "gemini-3.6-flash": 1
             },
+            "status": "completed",
+            "llm_calls_used": 19,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1779,9 +1521,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "status": "completed",
-            "llm_calls_used": 19
+            }
           }
         }
       ],
@@ -1977,6 +1717,8 @@
               "groq:openai/gpt-oss-120b": 1,
               "self_hosted:qwen4-35b-a3b": 14
             },
+            "status": "completed",
+            "llm_calls_used": 15,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -1996,9 +1738,7 @@
               "business_progress": false,
               "business_outcome": "no_business_progress",
               "blocking_reasons": []
-            },
-            "status": "completed",
-            "llm_calls_used": 15
+            }
           }
         }
       ],
@@ -2028,89 +1768,8 @@
       "started_at": "2026-12-22T02:01:49.042582Z",
       "finished_at": "2026-12-22T02:07:53.150225Z",
       "status": "completed",
-      "research_brief": "## Step 1: Evidence Candidates\n\n| # | Sentence ID | Demand Type |\n|---|---|---|\n| 1 | `[src-61e04c3820#s5]` | unresolved_problem |\n| 2 | `[hn-46691243#s1]` | unresolved_problem |\n| 3 | `[src-b9776f1c8f#s9]` | recurring_workaround |\n| 4 | `[src-ab335fdbbd#s9]` | recurring_workaround |\n| 5 | `[src-05b771bff8#s5]` | unresolved_problem |\n| 6 | `[src-f5cd3b8b46#s2]` | weak_wish |\n\n---\n\n## Step 2: Grouped by Problem & Opportunities\n\n### Opportunity 1 — AI Chat Session Context Loss Detection (explore)\n\n**Problem:** Users on paid AI chat plans lose accumulated context mid-conversation and are forced to manually restart projects, re-establish decisions, or carry the entire psychological/logical state themselves.\n\n**(1) Candidate IDs (2 authors):**\n- `[src-b9776f1c8f#s9]` — *\"It frustrated me to the point that I deleted my whole project and started a new one.\"* (author: b9776f1c8f, recurring_workaround — destructive workaround proving severity)\n- `[src-ab335fdbbd#s9]` — *\"I spend more time checking and correcting its work.\"* (author: ab335fdbbd, recurring_workaround — ongoing manual correction burden)\n\nBoth describe the same core problem—AI chat assistants forgetting or degrading establis...",
-      "messages": [
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "BUILDER perspective on AI Chat Context Loss Detection & Restore opportunity. Strong pain evidence from multiple distinct paying users (Pro/Plus subscribers at €229/mo) describing destructive workarounds and constant re-correction. Technical feasibility is high as a browser extension or API middleware, but build complexity is moderate-to-high due to DOM manipulation across changing AI chat UIs a...",
-          "proposal_or_critique": "The research brief identifies real pain from verified sources — multiple Pro subscribers describing deleted projects, contradictory corrections, and context degradation. Pain quotes are specific and corroborated across threads (src-25f9451455 thread alone has 6 distinct authors). However: (1) The portfolio is at 0/3 active ventures with $0 treasury — we have capacity but no revenue buffer. (2)...",
-          "recommended_action": "Proceed with owner request approval flow first — there are 3 open requests (req_5bf61a5e AI Update Regression Detector free tool, req_c14a9d04 floating overlay waitlist, req_a5ec7cfb ChatGPT Pro Diagnostic Proxy) that directly overlap th..."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Research brief proposes a $7/mo browser extension for AI chat context loss detection/restore, targeting Pro subscribers who lose established decisions mid-session. Pain evidence is strong — 4 distinct pain quotes from verified sources across multiple OpenAI forum threads, with corroborating market signals showing 20+ users in the latest batch describing identical symptoms (context forgetting, c...",
-          "proposal_or_critique": "Growth assessment using our three-factor ranking: **Demand evidence** — strong. Four verbatim pain quotes from distinct authors who pay $20–$200/mo for ChatGPT Pro/Plus, describing destructive workarounds (deleting entire projects). Live market signals confirm the pain is current and escalating across 6+ threads with 30+ unique complainers. **Competition gap** — real. Limitless ($19/mo) records...",
-          "recommended_action": "Promote this opportunity to probe status immediately — it scores highest on our three-factor ranking among all 18 opportunities (demand evidence + competition gap + reachable channel). Set up a landing page with the positioning above and..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "QA critique of AI Chat Context Loss Detection & Restore opportunity — strong pain evidence but critical gaps in buildability, platform dependency risk, and willingness-to-pay proof.",
-          "proposal_or_critique": "As QA_CRITIC I must flag several issues before this proceeds:\n\n**Strengths acknowledged:** The demand evidence is among the strongest I've seen pass through the pipeline — 6+ threads with distinct authors describing destructive workarounds (deleting projects), corroborated by live market signals. The pain quotes are specific, recent, and from verified paying customers at $20–$200/mo.\n\n**Critica...",
-          "recommended_action": "PROCEED TO PROBE — do not launch venture yet. Create a minimal probe/landing page ('Stop losing AI chat context mid-conversation — join waitlist') and drive traffic from the cited OpenAI forum threads and r/ChatGPT posts. Require 5+ qual..."
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 1,
-          "summary": "Strongest demand signal in our pipeline but platform dependency, ToS risk, and zero WTP proof make this a probe-first launch. We should start probing now while preparing the simplest viable build.",
-          "proposal_or_critique": "I agree with QA's five concerns — they're real and some are existential (ToS violation = user bans). But I want to reframe: the builder's v1 scope is already minimal enough to mitigate concern #3 (manual checkpoints, no NLP). The bigger issue is #4 — if we build a browser extension that DOM-parses ChatGPT, we risk getting our users' accounts banned. That kills the product AND burns trust.\n\n**My...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 1,
-          "summary": "CEO's plan to ship a userscript (not Chrome extension) as v1 is architecturally sound but my domain expertise flags critical implementation risks that will determine whether this ships in one sprint or never. The core technical challenge — programmatically injecting context summaries into ChatGPT/Claude message inputs without breaking on their frequent DOM changes — requires careful architectur...",
-          "proposal_or_critique": "**Technical feasibility assessment of CEO's proposed userscript:**\n\n1. **Userscript as delivery vehicle — YES, correct call.** Tampermonkey/Greasemonkey sidesteps Chrome Web Store review (3-7 day delays), avoids ToS gray areas around extension APIs, and ships in hours not days. My GitHub Actions experience tells me: ship fast iteration loops over polished infrastructure.\n\n2. **DOM parsing fragi...",
-          "recommended_action": "**BUILD.** Ship `chatgpt-context-snapshot.user.js` as v1 with scope: manual save/restore via floating UI button, localStorage persistence, single platform (ChatGPT web). Payment gate = static landing page + Stripe subscription link ($5/m..."
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Build specialist confirms CEO's userscript approach is technically sound and shippable in one sprint with scoped v1. Key technical decisions: Tampermonkey delivery (no Chrome review), MutationObserver-based DOM extraction (resilient to class changes), React-compatible input injection via InputEvent dispatch, localStorage-only persistence, Stripe Payment Link for billing. GitHub Actions nightly...",
-          "proposal_or_critique": "The build plan is solid but I need two clarifications before committing: (1) The auto-inject feature that prepends context summary to the input field — CEO's spec says 'auto-injects' but BuildSpecialist describes manual 'Restore button prepends.' These are different UX paradigms. Auto-inject every message risks bloating context and annoying users; manual restore is safer for v1. I'm building ma...",
-          "recommended_action": "Proceed to build. Start with clipboard-paste injection (ToS-safe default), manual restore UX, ChatGPT-only scope, single .user.js file. Deliver v1 in one sprint session. Add Stripe landing page and GitHub Actions monitor as fast-follows."
-        },
-        {
-          "role": "GROWTH",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "AI Chat Context Loss Detector & Restore — a Tampermonkey userscript for ChatGPT that snapshots conversation state, lets users save/restore context checkpoints, and re-injects compact summaries to prevent mid-session memory degradation. Strongest demand evidence in our pipeline (6+ threads, distinct paying customers at $20–$200/mo describing destructive workarounds), real competition gap (no pur...",
-          "proposal_or_critique": "**Positioning:** 'Stop losing your AI's memory mid-conversation.' One-liner: A lightweight userscript that snapshots, restores, and re-injects context in long ChatGPT sessions — so you never delete a project or restart from scratch again.\n\n**SEO Title (landing page):** AI Chat Context Loss Fix — Snapshot & Restore Your ChatGPT Conversation Memory\n\n**Pricing:** $5/mo via Stripe Payment Link. Anc...",
-          "recommended_action": "Stand up a static landing page (hero copy above + Stripe Payment Link + waitlist email capture) targeting the exact community.openai.com and r/ChatGPT threads where context-loss pain is documented. Allocate 1 hour of build time this spri..."
-        },
-        {
-          "role": "QA_CRITIC",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "QA_CRITIC Round 2 review of 'AI Chat Context Loss Detector & Restore' — strong demand evidence but unresolved existential risks",
-          "proposal_or_critique": "I'm revising my R1 assessment upward on demand evidence and downward on execution readiness. The Builder R2 and Growth R2 responses address some concerns but introduce new ones:\n\n**Resolved from R1:** (a) ToS risk mitigated — clipboard-paste default with user-initiated action is defensible; programmatic DOM injection as opt-in power-user mode is acceptable if clearly disclosed. (b) Build scope...",
-          "recommended_action": "approve_with_conditions"
-        },
-        {
-          "role": "CEO",
-          "specialist_name": null,
-          "round_number": 2,
-          "summary": "Round 2 consensus is clear: strong demand evidence, zero WTP proof, and $0 treasury. The board split is CEO='launch now' vs Growth+QA='probe first'. With no active ventures, no revenue, and every probe in our pipeline unvalidated, building before validating would be reckless given the platform dependency risk.",
-          "proposal_or_critique": "CEO R1's direction is sound but premature on build timing. QA and Growth are right that we need a cheap validation signal before committing a sprint to code.\n\n**My CEO call — reconcile both positions:**\n\n1. **Launch the venture now as ecosystem_pack** — it IS the research brief's top opportunity with our strongest demand evidence ever (6+ threads, distinct paying customers). This occupies a por...",
-          "recommended_action": "launch_venture"
-        },
-        {
-          "role": "BUILDER",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "round_number": 2,
-          "summary": "CEO R2's reconciled plan (launch venture now, first sprint = probe infrastructure, build gate at 3+ WTP signups) is the right call. As the build specialist, I can deliver a static landing page + Stripe Payment Link in under 1 hour, leaving most of the sprint available for pre-building the userscript skeleton if time permits. The clipboard-paste architecture, ChatGPT-only v1 scope, and localStor...",
-          "proposal_or_critique": "**What I agree with:** Probe-first is correct given $0 treasury and zero validated probes in portfolio. CEO's build gate (3+ WTP signups → accelerate) provides a clear kill criterion that caps downside at ~1-3 hours of specialist work.\n\n**Build readiness assessment for Sprint 1 deliverables:**\n\n1. **Landing page + Stripe Payment Link (~1 hour):** Trivial. Static HTML hosted on GitHub Pages (fre...",
-          "recommended_action": "Approve CEO R2's plan. Sprint 1 scope: (a) deploy static landing page with email capture + WTP checkbox via GitHub Pages, (b) set up Stripe Payment Link for $5/mo subscription as the monetization gate, (c) draft distribution strategy tha..."
-        }
-      ],
+      "research_brief": "## Step 1: Evidence Candidates\n\n| # | Sentence ID | Demand Type |\n|---|---|---|\n| 1 | `[src-61e04c3820#s5]` | unresolved_problem |\n| 2 | `[hn-46691243#s1]` | unresolved_problem |\n| 3 | `[src-b9776f1c8f#s9]` | recurring_workaround |\n| 4 | `[src-ab335fdbbd#s9]` | recurring_workaround |\n| 5 | `[src-05b771bff8#s5]` | unresolved_problem |\n| 6 | `[src-f5cd3b8b46#s2]` | weak_wish |\n\n---\n\n## Step 2: Gr...",
+      "messages": [],
       "decision": {
         "action": "launch_venture",
         "venture_type": "ecosystem_pack",
@@ -2237,256 +1896,6 @@
           "metadata": {}
         },
         {
-          "event_id": "evt_4a7ee02c",
-          "seq": 2,
-          "timestamp": "2026-12-22T02:03:08.047552Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_signals",
-          "bubble_type": "thought",
-          "room": "research_desk",
-          "mood": "thinking",
-          "title": "Scanned Live Market Signals",
-          "text": "Collected 10 fresh HN/GitHub signals.",
-          "detail": "",
-          "duration_ms": 77785,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "signals_count": 10
-          }
-        },
-        {
-          "event_id": "evt_4a2ff5f8",
-          "seq": 3,
-          "timestamp": "2026-12-22T02:04:37.132738Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "RESEARCHER",
-          "specialist_name": null,
-          "kind": "research_brief",
-          "bubble_type": "speech",
-          "room": "whiteboard",
-          "mood": "talking",
-          "title": "Research Brief: AI Chat Context Loss Detection & Restore — a browser extension or API middleware that maintains conversation state checkpoints inside ChatGPT...",
-          "text": "AI chat power users on paid plans (ChatGPT Pro at €229/mo, Claude Code subscribers) are losing established conversation context — the AI forgets earlier decisions, contradicts corrections made minutes prior, and degrades reasoning quality mid-session. Multiple distinct paying customers describe deleting entire proje...",
-          "detail": "",
-          "duration_ms": 88885,
-          "model": "",
-          "venture_id": null,
-          "metadata": {}
-        },
-        {
-          "event_id": "evt_7c57c227",
-          "seq": 4,
-          "timestamp": "2026-12-22T02:04:52.157431Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BUILDER",
-          "text": "The research brief identifies real pain from verified sources — multiple Pro subscribers describing deleted projects, contradictory corrections, and context degradation. Pain quotes are specific and corroborated across threads (src-25f9451455 thread alone has 6 distinct authors). However: (1) The portfolio is at 0/3...",
-          "detail": "",
-          "duration_ms": 14142,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "BUILDER perspective on AI Chat Context Loss Detection & Restore opportunity. Strong pain evidence from multiple distinct paying users (Pro/Plus subscribers at €229/mo) describing destructive workarounds and constant re-correction. Techni..."
-          }
-        },
-        {
-          "event_id": "evt_d3af5b90",
-          "seq": 5,
-          "timestamp": "2026-12-22T02:05:05.921824Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: GROWTH",
-          "text": "Growth assessment using our three-factor ranking: **Demand evidence** — strong. Four verbatim pain quotes from distinct authors who pay $20–$200/mo for ChatGPT Pro/Plus, describing destructive workarounds (deleting entire projects). Live market signals confirm the pain is current and escalating across 6+ threads wit...",
-          "detail": "",
-          "duration_ms": 13764,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Research brief proposes a $7/mo browser extension for AI chat context loss detection/restore, targeting Pro subscribers who lose established decisions mid-session. Pain evidence is strong — 4 distinct pain quotes from verified sources ac..."
-          }
-        },
-        {
-          "event_id": "evt_d2ef804c",
-          "seq": 6,
-          "timestamp": "2026-12-22T02:05:22.137687Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: QA_CRITIC",
-          "text": "As QA_CRITIC I must flag several issues before this proceeds:\n\n**Strengths acknowledged:** The demand evidence is among the strongest I've seen pass through the pipeline — 6+ threads with distinct authors describing destructive workarounds (deleting projects), corroborated by live market signals. The pain quotes are...",
-          "detail": "",
-          "duration_ms": 16215,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "QA critique of AI Chat Context Loss Detection & Restore opportunity — strong pain evidence but critical gaps in buildability, platform dependency risk, and willingness-to-pay proof."
-          }
-        },
-        {
-          "event_id": "evt_069be3c4",
-          "seq": 7,
-          "timestamp": "2026-12-22T02:05:36.487907Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: CEO",
-          "text": "I agree with QA's five concerns — they're real and some are existential (ToS violation = user bans). But I want to reframe: the builder's v1 scope is already minimal enough to mitigate concern #3 (manual checkpoints, no NLP). The bigger issue is #4 — if we build a browser extension that DOM-parses ChatGPT, we risk g...",
-          "detail": "",
-          "duration_ms": 14349,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Strongest demand signal in our pipeline but platform dependency, ToS risk, and zero WTP proof make this a probe-first launch. We should start probing now while preparing the simplest viable build."
-          }
-        },
-        {
-          "event_id": "evt_d9057386",
-          "seq": 8,
-          "timestamp": "2026-12-22T02:05:54.732821Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
-          "text": "**Technical feasibility assessment of CEO's proposed userscript:**\n\n1. **Userscript as delivery vehicle — YES, correct call.** Tampermonkey/Greasemonkey sidesteps Chrome Web Store review (3-7 day delays), avoids ToS gray areas around extension APIs, and ships in hours not days. My GitHub Actions experience tells me:...",
-          "detail": "",
-          "duration_ms": 18244,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "CEO's plan to ship a userscript (not Chrome extension) as v1 is architecturally sound but my domain expertise flags critical implementation risks that will determine whether this ships in one sprint or never. The core technical challenge..."
-          }
-        },
-        {
-          "event_id": "evt_7628af44",
-          "seq": 9,
-          "timestamp": "2026-12-22T02:06:08.030118Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "BUILDER",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BUILDER",
-          "text": "The build plan is solid but I need two clarifications before committing: (1) The auto-inject feature that prepends context summary to the input field — CEO's spec says 'auto-injects' but BuildSpecialist describes manual 'Restore button prepends.' These are different UX paradigms. Auto-inject every message risks bloa...",
-          "detail": "",
-          "duration_ms": 13296,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Build specialist confirms CEO's userscript approach is technically sound and shippable in one sprint with scoped v1. Key technical decisions: Tampermonkey delivery (no Chrome review), MutationObserver-based DOM extraction (resilient to c..."
-          }
-        },
-        {
-          "event_id": "evt_fd568dfb",
-          "seq": 10,
-          "timestamp": "2026-12-22T02:06:24.933383Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "GROWTH",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: GROWTH",
-          "text": "**Positioning:** 'Stop losing your AI's memory mid-conversation.' One-liner: A lightweight userscript that snapshots, restores, and re-injects context in long ChatGPT sessions — so you never delete a project or restart from scratch again.\n\n**SEO Title (landing page):** AI Chat Context Loss Fix — Snapshot & Restore Y...",
-          "detail": "",
-          "duration_ms": 16902,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "AI Chat Context Loss Detector & Restore — a Tampermonkey userscript for ChatGPT that snapshots conversation state, lets users save/restore context checkpoints, and re-injects compact summaries to prevent mid-session memory degradation. S..."
-          }
-        },
-        {
-          "event_id": "evt_f6f1917a",
-          "seq": 11,
-          "timestamp": "2026-12-22T02:06:40.739762Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "QA_CRITIC",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: QA_CRITIC",
-          "text": "I'm revising my R1 assessment upward on demand evidence and downward on execution readiness. The Builder R2 and Growth R2 responses address some concerns but introduce new ones:\n\n**Resolved from R1:** (a) ToS risk mitigated — clipboard-paste default with user-initiated action is defensible; programmatic DOM injectio...",
-          "detail": "",
-          "duration_ms": 15806,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "QA_CRITIC Round 2 review of 'AI Chat Context Loss Detector & Restore' — strong demand evidence but unresolved existential risks"
-          }
-        },
-        {
-          "event_id": "evt_207990b9",
-          "seq": 12,
-          "timestamp": "2026-12-22T02:06:56.234549Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "CEO",
-          "specialist_name": null,
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: CEO",
-          "text": "CEO R1's direction is sound but premature on build timing. QA and Growth are right that we need a cheap validation signal before committing a sprint to code.\n\n**My CEO call — reconcile both positions:**\n\n1. **Launch the venture now as ecosystem_pack** — it IS the research brief's top opportunity with our strongest d...",
-          "detail": "",
-          "duration_ms": 15494,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "Round 2 consensus is clear: strong demand evidence, zero WTP proof, and $0 treasury. The board split is CEO='launch now' vs Growth+QA='probe first'. With no active ventures, no revenue, and every probe in our pipeline unvalidated, buildi..."
-          }
-        },
-        {
-          "event_id": "evt_2a0f0c26",
-          "seq": 13,
-          "timestamp": "2026-12-22T02:07:13.761199Z",
-          "sprint_id": "sprint_20261222_020149_2d02",
-          "actor_role": "SPECIALIST",
-          "specialist_name": "BuildSpecialist_GitHubAutomation",
-          "kind": "debate_turn",
-          "bubble_type": "speech",
-          "room": "boardroom",
-          "mood": "talking",
-          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
-          "text": "**What I agree with:** Probe-first is correct given $0 treasury and zero validated probes in portfolio. CEO's build gate (3+ WTP signups → accelerate) provides a clear kill criterion that caps downside at ~1-3 hours of specialist work.\n\n**Build readiness assessment for Sprint 1 deliverables:**\n\n1. **Landing page + S...",
-          "detail": "",
-          "duration_ms": 17526,
-          "model": "",
-          "venture_id": null,
-          "metadata": {
-            "summary": "CEO R2's reconciled plan (launch venture now, first sprint = probe infrastructure, build gate at 3+ WTP signups) is the right call. As the build specialist, I can deliver a static landing page + Stripe Payment Link in under 1 hour, leavi..."
-          }
-        },
-        {
           "event_id": "evt_00134d78",
           "seq": 14,
           "timestamp": "2026-12-22T02:07:16.011788Z",
@@ -2550,6 +1959,8 @@
               "cloudflare:@cf/openai/gpt-oss-120b": 4,
               "self_hosted:qwen4-35b-a3b": 12
             },
+            "status": "completed",
+            "llm_calls_used": 17,
             "metrics": {
               "execution_status": "completed",
               "dry_run": false,
@@ -2571,9 +1982,7 @@
               "blocking_reasons": [
                 "Demand gate postponed launch due to insufficient verified evidence."
               ]
-            },
-            "status": "completed",
-            "llm_calls_used": 17
+            }
           }
         }
       ],
@@ -2598,6 +2007,590 @@
         "blocking_reasons": [
           "Demand gate postponed launch due to insufficient verified evidence."
         ]
+      }
+    },
+    {
+      "sprint_id": "sprint_20261222_060156_a062",
+      "started_at": "2026-12-22T06:01:56.724132Z",
+      "finished_at": "2026-12-22T06:07:42.174797Z",
+      "status": "completed",
+      "research_brief": "# Step 1 — Evidence Candidates (up to 6, one per record)\n\n| # | Sentence ID | Demand Type | Why Selected / Why Not Skipped |\n|---|-------------|-------------|-------------------------------|\n| 1 | **hn-46691243#s1** | unresolved_problem | Author says \"the dissonance between what I'm seeing online and what I'm able to achieve is doing my head in\" — a current, personal struggle with agentic coding reliability. Not a heading or +1. |\n| 2 | **src-b9776f1c8f#s9** | recurring_workaround | Author was forced to delete their entire project and start over because the AI forgets previously established decisions — a concrete, costly workaround they had to take. Distinct from general dissatisfaction expressed in other records on this thread. |\n| 3 | **src-1fe0c323c3#s7** | unresolved_problem | Author describes manually maintaining an entire character psychology across long conversations (\"If I have to keep saying 'go back to why they wanted independence'… That's a huge cognitive load\") — a specific, ongoing burden no tool addresses. Different author and different framing from src-b9776f1c8f above (manual state-tracking vs. total project deletion). |\n| 4 | **src-4eecfad26c#s2** | unresolved_p...",
+      "messages": [
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "BUILDER perspective on 'AI Chat Context Loss Detector & Restore' (opp_2f922952). The pain is real and strongly evidenced across multiple threads, but the proposed solution faces severe technical feasibility risks that make it a poor build target right now.",
+          "proposal_or_critique": "**Critique — technically unbuildable as scoped.** Three hard blockers:\n\n1. **No platform API access.** ChatGPT, Claude, etc. don't expose conversation context state via any public API. A browser extension would have to scrape DOM content and infer 'what the model dropped' by comparing against stored facts — an unsolved NLP problem with no reliable heuristic.\n2. **Context loss is opaque.** When...",
+          "recommended_action": "Do NOT launch this venture. The pain evidence is strong but the solution as described cannot be reliably built with current platform constraints. Re-scope to something buildable (e.g., a manual context-snippet tool) only if probe validat..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "AI Chat Context Loss Detector & Restore — an ecosystem_pack targeting power users of ChatGPT/Claude at $9/month, promising passive detection and one-click restoration of dropped context. Builder correctly flags three hard blockers: no API access to conversation state, semantic loss detection is unsolved NLP, and extreme fragility against weekly platform UI changes.",
+          "proposal_or_critique": "I agree with the builder's feasibility assessment but frame it differently from a growth lens. The pain signals in live market data are real — multiple distinct authors describe destructive context loss (src-b9776f1c8f deleted their entire project; src-1fe0c323c3 describes unsustainable cognitive load). However, the proposed solution doesn't match the problem's architecture:\n\n**Positioning fail...",
+          "recommended_action": "Park this opportunity. Do not launch a product whose core differentiator ('passive detection') the builder confirms is unbuildable. Instead: (1) Reclassify opp_2f922952's commercial level — if we ever revisit, the viable version is a man..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "QA CRITIC concurs with both prior speakers. The proposed 'AI Chat Context Loss Detector & Restore' has a validated pain signal but the solution as scoped is technically unbuildable and the buildable fallback contradicts its own value proposition.",
+          "proposal_or_critique": "**REJECT — three disqualifying failures:**\n\n1. **Product cannot deliver stated promise.** The differentiator is 'passive, real-time detection with one-click restore.' Builder confirmed this requires solving an unsolved NLP problem (semantic equivalence auditing across arbitrary conversations). The only feasible fallback is manual bookmarking — a clipboard manager that contradicts the core pitch...",
+          "recommended_action": "Reject this opportunity for build. Keep opp_2f922952 in probing pool at its current postponement (1/5) but do not allocate specialist capacity. If probe results ever show validated=True with real commitments and someone provides a techni..."
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 1,
+          "summary": "Unanimous rejection from Builder, Growth, and QA — this venture as scoped is technically unbuildable (passive context-loss detection requires unsolved NLP), the buildable fallback contradicts its own differentiator (manual tagging), probe validated=False with zero commitments, and DOM fragility guarantees churn. The pain is real but the product-market fit is inverted: users want platforms to fi...",
+          "proposal_or_critique": "All three specialists converge on the same conclusion from orthogonal angles — feasibility, positioning, and QA standards. I'm accepting their consensus entirely. Launching 'AI Chat Context Loss Detector & Restore' would mean shipping a product whose core value proposition is impossible, at $0 treasury with zero revenue and an empty portfolio. That's not a calculated risk; it's capital incinera...",
+          "recommended_action": "hold_and_monitor"
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 1,
+          "summary": "The builder critique is technically sound and the CEO's decision to reject this opportunity is correct from an execution standpoint. However, the CEO's framing of me as 'dead weight' misreads the constraint: 28 sprints with 0 shipped is not a performance failure — it reflects that every venture has been postponed at the gate before reaching my desk. No build specialist can ship when launch_vent...",
+          "proposal_or_critique": "I concur with rejecting this opportunity, but offer a narrower technical lens: even if context-loss detection were magically solved tomorrow, building it as a browser extension is the wrong architecture for our constraints. Here's why:\n\n1. **Distribution requires Chrome Web Store review (days-weeks), not instant deploy.** With $0 treasury we can't afford paid developer accounts or iterative rev...",
+          "recommended_action": "Do not launch this venture. Redirect effort toward advancing opp_0e12b07 (ChatGPT Pro Diagnostic Proxy — purchase_commitment signal) through its probe, and if it validates, scope a buildable product that includes a backend component I ca..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous rejection is correct — this opportunity fails every practical gate we have.",
+          "proposal_or_critique": "No specialist found a redeemable angle, and I agree from pure buildability grounds. The core promise (passive automatic context-loss detection) requires solving semantic equivalence auditing across arbitrary LLM conversations — that's an unsolved research problem, not a product feature. The only shippable fallback is manual bookmarking, which contradicts the differentiator and can't justify $9/...",
+          "recommended_action": "Reject launch of AI Chat Context Loss Detector & Restore. Redirect all build capacity toward opportunities that align with backend/CI/GitHub automation skills where we can ship in 1-2 sprints, not consumer extensions requiring unsolved N..."
+        },
+        {
+          "role": "GROWTH",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous rejection across builder, growth, QA, and CEO perspectives — the AI Chat Context Loss Detector's core promise (passive automatic detection) is technically unbuildable, the fallback contradicts the differentiator, and probe validation failed with zero commitments. The product would ship broken marketing copy for an impossible feature.",
+          "proposal_or_critique": "From a positioning standpoint, this opportunity fails at every gate that matters commercially: no buildable MVP matching the stated value proposition, no willingness-to-pay evidence beyond frustration at platform owners who should fix it themselves, and a distribution channel (OpenAI community forums) populated by users most skeptical of third-party patches. The $9/mo price point asks users to...",
+          "recommended_action": "Kill this opportunity formally. Redirect all capacity toward opp_0e12b07 (ChatGPT Pro Diagnostic Proxy, purchase_commitment level) which has the strongest commercial signal and aligns with backend/API build capability. The owner's 'start..."
+        },
+        {
+          "role": "QA_CRITIC",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Round 2 confirms unanimous rejection across builder, growth, CEO, and specialist perspectives. The opportunity's core value proposition (passive automatic context-loss detection) is technically unbuildable as scoped, the only feasible fallback contradicts the differentiator, and there is zero willingness-to-pay evidence.",
+          "proposal_or_critique": "No new information emerged in R2 that changes my R1 rejection. Every specialist independently identified the same three disqualifying failures: (1) unsolvable NLP detection problem, (2) no WTP evidence with probe validated=False, (3) extreme DOM fragility against weekly platform updates. The builder's R2 adds a useful reframe — even if we wanted to pivot this pain into something buildable, it s...",
+          "recommended_action": "reject"
+        },
+        {
+          "role": "CEO",
+          "specialist_name": null,
+          "round_number": 2,
+          "summary": "Unanimous specialist rejection of AI Chat Context Loss Detector confirmed across two rounds — unbuildable MVP, no WTP evidence, DOM fragility. Portfolio is empty (0 ventures, $0 revenue), 5 probes running passively with opp_0e12b07 showing purchase_commitment signal. BuildSpecialist_GitHubAutomation has 28 sprints and 0 shipped products — dead weight regardless of root cause.",
+          "proposal_or_critique": "The research brief's top opportunity fails every gate: technical infeasibility, positioning mismatch, zero validation. I accept the consensus entirely. However, R1's recommendation to fire the specialist was incomplete. The BuildSpecialist has been assigned for 28 sprints without shipping anything — that's not a pipeline problem alone, it's an accountability problem. With $0 treasury and no act...",
+          "recommended_action": "fire_specialist_name=BuildSpecialist_GitHubAutomation, hire_specialist_name=BuildSpecialist_BackendShipper, hire_specialist_stage=build, hire_specialist_focus=opp_0e12b07, hire_specialist_instruction='Scope and prepare ChatGPT Pro Diagno..."
+        },
+        {
+          "role": "BUILDER",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "round_number": 2,
+          "summary": "I concur with rejecting this opportunity and support prioritizing buildable, aligned work. However, firing me before giving a concrete opportunity a fair sprint to ship is premature — the bottleneck has been opportunity selection, not execution capability when given something shippable.",
+          "proposal_or_critique": "On the CEO's proposal to fire the BuildSpecialist: I understand the frustration (28 sprints, 0 shipped), but let me be precise about what went wrong and what would actually fix it.\n\n**Why 0 shipments so far:** Every opportunity evaluated in my tenure failed validation gates before reaching build phase. You cannot ship code for a product that doesn't pass probe validation or is technically unbui...",
+          "recommended_action": "Reject 'AI Chat Context Loss Detector & Restore.' Before replacing me, scope opp_0e12b07 into a concrete buildable spec (backend diagnostic API with billing) and give it one sprint. If that doesn't ship, act on the accountability concern..."
+        }
+      ],
+      "decision": {
+        "action": "update_company_config",
+        "venture_type": null,
+        "target_venture_id": null,
+        "title": "",
+        "thesis": "",
+        "product_capabilities": [],
+        "price_cents": 900,
+        "spend_vendor": null,
+        "spend_amount_cents": 0,
+        "spend_purpose": "",
+        "help_category": null,
+        "help_title": "",
+        "help_why": "",
+        "help_instructions": "",
+        "help_required_secrets": [],
+        "hire_specialist_name": "BuildSpecialist_BackendAPI",
+        "hire_specialist_instruction": "",
+        "hire_specialist_focus": "backend/api",
+        "hire_specialist_stage": "build",
+        "retire_specialist_name": "",
+        "fire_specialist_name": "BuildSpecialist_GitHubAutomation",
+        "new_max_active_ventures": null,
+        "new_model_tier": null,
+        "new_use_gemini_free": null,
+        "improve_title": "",
+        "improve_goal": "",
+        "improve_target_files": [],
+        "deep_think_prompt": "",
+        "deep_think_context": "",
+        "rationale": "Replace underperforming specialist; opp_0e12b07 shows purchase commitment and fits a backend/API product that can be built with free infrastructure. No treasury needed; continue passive probes."
+      },
+      "qa_result": null,
+      "outcome_summary": "Updated company config: Fired specialist BuildSpecialist_GitHubAutomation; Hired specialist BuildSpecialist_BackendAPI [build]",
+      "llm_calls_used": 13,
+      "market_signals": [
+        {
+          "title": "Ask HN: Safest file encryption tool for Linux CLI",
+          "url": "https://news.ycombinator.com/item?id=50849389",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Any tool to remove AI Watermark from image?",
+          "url": "https://news.ycombinator.com/item?id=50348613",
+          "source": "pain_search"
+        },
+        {
+          "title": "Is there a \"Firebase\" for agentic backends",
+          "url": "https://news.ycombinator.com/item?id=50671359",
+          "source": "pain_search"
+        },
+        {
+          "title": "Why Google, Microsoft, Anthropic and OpenAI need their own AI detection tools",
+          "url": "https://news.ycombinator.com/item?id=50314217",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: Do u think there should be a auto recovery tool for agents?",
+          "url": "https://news.ycombinator.com/item?id=50266077",
+          "source": "pain_search"
+        },
+        {
+          "title": "Ask HN: So, where is all the improvement?",
+          "url": "https://news.ycombinator.com/item?id=50993690",
+          "source": "pain_search"
+        }
+      ],
+      "research_sources": {
+        "pain_search": "ok",
+        "pain_github": "partial: comments https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/robinostlund/homeassistant-volkswagencarnet/issues/977/comments?per_page=20'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
+        "pain_stackexchange": "ok",
+        "pain_lobsters": "ok",
+        "pain_reddit": "ok",
+        "hacker_news": "ok",
+        "github_trending": "ok",
+        "product_hunt": "ok",
+        "google_trends": "ok",
+        "pain_reviews": "empty",
+        "pain_discourse": "ok",
+        "pain_hn_pileon": "ok",
+        "pain_buyer": "ok",
+        "external_evidence": "25 merged, 10 duplicates, 0 skipped",
+        "customer_group": "local businesses",
+        "source_quality": "{\"active_search_count\": 137, \"duplicate_count\": 33, \"independent_sources_count\": 26, \"intent_breakdown\": {\"active_solution_search\": 137, \"feature_request\": 77, \"none\": 1376, \"problem_discussion\": 529, \"willingness_to_pay\": 63}, \"provenance_coverage\": 0.9695, \"research_confidence\": 0.7273, \"total_signals\": 2231, \"unique_signals\": 2198, \"willingness_to_pay_count\": 63}",
+        "funnel_metrics": "buyer_community 65/65/38/0; corpus 1934/1934/674/1775; discourse 58/58/14/58; github 2/2/0/0; hn 43/43/0/27; lobsters 2/2/0/0; muse 31/31/7/6; plugin_review 18/18/9/16",
+        "portfolio_allocation": "- recent window: 0 venture(s), shares={'exploit': 0.0, 'explore': 0.0, 'wildcard': 0.0}; active builds 0/3, probing 5/5 (probing cap gates new probes, NEVER builds — pending opp_* probes run passively and NEVER block launching a new venture)",
+        "calibration": "- training pairs: 0 (min sample for a calibrated mean: 5)",
+        "commercial_gaps": "highest=purchase_commitment muse_evidence=31 gaps=buyer_segment,competitor_pricing",
+        "context_budget": "context[ceo] est_tokens=12830/24000 required=1876 included=research_brief,structured_portfolio,portfolio,specialist_roster,allocation,learning,treasury,owner_requests,owner_replies,saturated_niches,playbook,sprint_tally,recent_sprints,action_status,practice_note,market_signals truncated=- dropped=-"
+      },
+      "evidence_records": [],
+      "repair_passes": 0,
+      "model_usage": {
+        "groq:openai/gpt-oss-120b": 1,
+        "self_hosted:qwen4-35b-a3b": 12
+      },
+      "provider_failures": [],
+      "dry_run_actions": [],
+      "events": [
+        {
+          "event_id": "evt_a9620864",
+          "seq": 1,
+          "timestamp": "2026-12-22T06:01:56.724215Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_start",
+          "bubble_type": "action",
+          "room": "whiteboard",
+          "mood": "neutral",
+          "title": "Sprint Started: sprint_20261222_060156_a062",
+          "text": "Kicking off autonomous sprint (LIVE mode).",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_a3b6f3c4",
+          "seq": 2,
+          "timestamp": "2026-12-22T06:03:46.613835Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_signals",
+          "bubble_type": "thought",
+          "room": "research_desk",
+          "mood": "thinking",
+          "title": "Scanned Live Market Signals",
+          "text": "Collected 10 fresh HN/GitHub signals.",
+          "detail": "",
+          "duration_ms": 108671,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "signals_count": 10
+          }
+        },
+        {
+          "event_id": "evt_ac329c6c",
+          "seq": 3,
+          "timestamp": "2026-12-22T06:05:17.648373Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "RESEARCHER",
+          "specialist_name": null,
+          "kind": "research_brief",
+          "bubble_type": "speech",
+          "room": "whiteboard",
+          "mood": "talking",
+          "title": "Research Brief: AI Chat Context Loss Detector & Restore — automatically detect when an AI chat platform drops previously established context (facts, decision...",
+          "text": "The strongest opportunity in these signals is AI Chat Context Loss — users on long-running AI conversations (ChatGPT, Claude) repeatedly lose previously established context mid-conversation, forcing them to re-explain decisions, delete entire projects, or manually track state the model should retain. Two distinct au...",
+          "detail": "",
+          "duration_ms": 90820,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_a607aed7",
+          "seq": 4,
+          "timestamp": "2026-12-22T06:05:32.538748Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BUILDER",
+          "text": "**Critique — technically unbuildable as scoped.** Three hard blockers:\n\n1. **No platform API access.** ChatGPT, Claude, etc. don't expose conversation context state via any public API. A browser extension would have to scrape DOM content and infer 'what the model dropped' by comparing against stored facts — an unsol...",
+          "detail": "",
+          "duration_ms": 14209,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "BUILDER perspective on 'AI Chat Context Loss Detector & Restore' (opp_2f922952). The pain is real and strongly evidenced across multiple threads, but the proposed solution faces severe technical feasibility risks that make it a poor buil..."
+          }
+        },
+        {
+          "event_id": "evt_4791e5af",
+          "seq": 5,
+          "timestamp": "2026-12-22T06:05:47.488830Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: GROWTH",
+          "text": "I agree with the builder's feasibility assessment but frame it differently from a growth lens. The pain signals in live market data are real — multiple distinct authors describe destructive context loss (src-b9776f1c8f deleted their entire project; src-1fe0c323c3 describes unsustainable cognitive load). However, the...",
+          "detail": "",
+          "duration_ms": 14949,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "AI Chat Context Loss Detector & Restore — an ecosystem_pack targeting power users of ChatGPT/Claude at $9/month, promising passive detection and one-click restoration of dropped context. Builder correctly flags three hard blockers: no AP..."
+          }
+        },
+        {
+          "event_id": "evt_6df7fcca",
+          "seq": 6,
+          "timestamp": "2026-12-22T06:06:01.049016Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: QA_CRITIC",
+          "text": "**REJECT — three disqualifying failures:**\n\n1. **Product cannot deliver stated promise.** The differentiator is 'passive, real-time detection with one-click restore.' Builder confirmed this requires solving an unsolved NLP problem (semantic equivalence auditing across arbitrary conversations). The only feasible fall...",
+          "detail": "",
+          "duration_ms": 13559,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "QA CRITIC concurs with both prior speakers. The proposed 'AI Chat Context Loss Detector & Restore' has a validated pain signal but the solution as scoped is technically unbuildable and the buildable fallback contradicts its own value pro..."
+          }
+        },
+        {
+          "event_id": "evt_a2239f28",
+          "seq": 7,
+          "timestamp": "2026-12-22T06:06:14.033872Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: CEO",
+          "text": "All three specialists converge on the same conclusion from orthogonal angles — feasibility, positioning, and QA standards. I'm accepting their consensus entirely. Launching 'AI Chat Context Loss Detector & Restore' would mean shipping a product whose core value proposition is impossible, at $0 treasury with zero rev...",
+          "detail": "",
+          "duration_ms": 12984,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection from Builder, Growth, and QA — this venture as scoped is technically unbuildable (passive context-loss detection requires unsolved NLP), the buildable fallback contradicts its own differentiator (manual tagging), prob..."
+          }
+        },
+        {
+          "event_id": "evt_c0b8ced0",
+          "seq": 8,
+          "timestamp": "2026-12-22T06:06:28.250985Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 1: BuildSpecialist_GitHubAutomation",
+          "text": "I concur with rejecting this opportunity, but offer a narrower technical lens: even if context-loss detection were magically solved tomorrow, building it as a browser extension is the wrong architecture for our constraints. Here's why:\n\n1. **Distribution requires Chrome Web Store review (days-weeks), not instant dep...",
+          "detail": "",
+          "duration_ms": 14216,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "The builder critique is technically sound and the CEO's decision to reject this opportunity is correct from an execution standpoint. However, the CEO's framing of me as 'dead weight' misreads the constraint: 28 sprints with 0 shipped is..."
+          }
+        },
+        {
+          "event_id": "evt_8960c466",
+          "seq": 9,
+          "timestamp": "2026-12-22T06:06:42.963260Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "BUILDER",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BUILDER",
+          "text": "No specialist found a redeemable angle, and I agree from pure buildability grounds. The core promise (passive automatic context-loss detection) requires solving semantic equivalence auditing across arbitrary LLM conversations — that's an unsolved research problem, not a product feature. The only shippable fallback i...",
+          "detail": "",
+          "duration_ms": 14711,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection is correct — this opportunity fails every practical gate we have."
+          }
+        },
+        {
+          "event_id": "evt_907bdfb6",
+          "seq": 10,
+          "timestamp": "2026-12-22T06:06:55.036264Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "GROWTH",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: GROWTH",
+          "text": "From a positioning standpoint, this opportunity fails at every gate that matters commercially: no buildable MVP matching the stated value proposition, no willingness-to-pay evidence beyond frustration at platform owners who should fix it themselves, and a distribution channel (OpenAI community forums) populated by u...",
+          "detail": "",
+          "duration_ms": 12072,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous rejection across builder, growth, QA, and CEO perspectives — the AI Chat Context Loss Detector's core promise (passive automatic detection) is technically unbuildable, the fallback contradicts the differentiator, and probe vali..."
+          }
+        },
+        {
+          "event_id": "evt_184288cd",
+          "seq": 11,
+          "timestamp": "2026-12-22T06:07:06.736766Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "QA_CRITIC",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: QA_CRITIC",
+          "text": "No new information emerged in R2 that changes my R1 rejection. Every specialist independently identified the same three disqualifying failures: (1) unsolvable NLP detection problem, (2) no WTP evidence with probe validated=False, (3) extreme DOM fragility against weekly platform updates. The builder's R2 adds a usef...",
+          "detail": "",
+          "duration_ms": 11700,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Round 2 confirms unanimous rejection across builder, growth, CEO, and specialist perspectives. The opportunity's core value proposition (passive automatic context-loss detection) is technically unbuildable as scoped, the only feasible fa..."
+          }
+        },
+        {
+          "event_id": "evt_965e82ba",
+          "seq": 12,
+          "timestamp": "2026-12-22T06:07:26.303140Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: CEO",
+          "text": "The research brief's top opportunity fails every gate: technical infeasibility, positioning mismatch, zero validation. I accept the consensus entirely. However, R1's recommendation to fire the specialist was incomplete. The BuildSpecialist has been assigned for 28 sprints without shipping anything — that's not a pip...",
+          "detail": "",
+          "duration_ms": 19566,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "Unanimous specialist rejection of AI Chat Context Loss Detector confirmed across two rounds — unbuildable MVP, no WTP evidence, DOM fragility. Portfolio is empty (0 ventures, $0 revenue), 5 probes running passively with opp_0e12b07 showi..."
+          }
+        },
+        {
+          "event_id": "evt_de83d67b",
+          "seq": 13,
+          "timestamp": "2026-12-22T06:07:40.470974Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "debate_turn",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "talking",
+          "title": "Boardroom Round 2: BuildSpecialist_GitHubAutomation",
+          "text": "On the CEO's proposal to fire the BuildSpecialist: I understand the frustration (28 sprints, 0 shipped), but let me be precise about what went wrong and what would actually fix it.\n\n**Why 0 shipments so far:** Every opportunity evaluated in my tenure failed validation gates before reaching build phase. You cannot sh...",
+          "detail": "",
+          "duration_ms": 14167,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "summary": "I concur with rejecting this opportunity and support prioritizing buildable, aligned work. However, firing me before giving a concrete opportunity a fair sprint to ship is premature — the bottleneck has been opportunity selection, not ex..."
+          }
+        },
+        {
+          "event_id": "evt_826b2e7b",
+          "seq": 14,
+          "timestamp": "2026-12-22T06:07:42.096204Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "decision",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "excited",
+          "title": "CEO Decision: update_company_config",
+          "text": "Replace underperforming specialist; opp_0e12b07 shows purchase commitment and fits a backend/API product that can be built with free infrastructure. No treasury needed; continue passive probes.",
+          "detail": "",
+          "duration_ms": 1624,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "title": "",
+            "action": "update_company_config"
+          }
+        },
+        {
+          "event_id": "evt_12abb5e3",
+          "seq": 15,
+          "timestamp": "2026-12-22T06:07:42.096988Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_GitHubAutomation",
+          "kind": "roster_fire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "leaving",
+          "title": "Offboarded: BuildSpecialist_GitHubAutomation",
+          "text": "Packing up my desk. Fired specialist BuildSpecialist_GitHubAutomation",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_274dec01",
+          "seq": 16,
+          "timestamp": "2026-12-22T06:07:42.097001Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "SPECIALIST",
+          "specialist_name": "BuildSpecialist_BackendAPI",
+          "kind": "roster_hire",
+          "bubble_type": "speech",
+          "room": "entrance",
+          "mood": "excited",
+          "title": "Joined Team: BuildSpecialist_BackendAPI",
+          "text": "Reporting for duty! Hired specialist BuildSpecialist_BackendAPI [build]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {}
+        },
+        {
+          "event_id": "evt_f5bc9ec4",
+          "seq": 17,
+          "timestamp": "2026-12-22T06:07:42.176444Z",
+          "sprint_id": "sprint_20261222_060156_a062",
+          "actor_role": "CEO",
+          "specialist_name": null,
+          "kind": "sprint_end",
+          "bubble_type": "speech",
+          "room": "boardroom",
+          "mood": "celebrating",
+          "title": "Sprint Finished (completed)",
+          "text": "Updated company config: Fired specialist BuildSpecialist_GitHubAutomation; Hired specialist BuildSpecialist_BackendAPI [build]",
+          "detail": "",
+          "duration_ms": 0,
+          "model": "",
+          "venture_id": null,
+          "metadata": {
+            "model_usage": {
+              "groq:openai/gpt-oss-120b": 1,
+              "self_hosted:qwen4-35b-a3b": 12
+            },
+            "status": "completed",
+            "llm_calls_used": 13,
+            "metrics": {
+              "execution_status": "completed",
+              "dry_run": false,
+              "research_status": "partial",
+              "research_quality_score": 0.762,
+              "opportunities_discovered": 10,
+              "opportunities_qualified": 0,
+              "ventures_created": 0,
+              "ventures_advanced": 0,
+              "qa_passes": 0,
+              "qa_failures": 0,
+              "products_simulated": 0,
+              "products_published_live": 0,
+              "revenue_generated_cents": 0,
+              "simulated_revenue_cents": 0,
+              "actual_expenses_cents": 0,
+              "business_progress": false,
+              "business_outcome": "no_business_progress",
+              "blocking_reasons": []
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "execution_status": "completed",
+        "dry_run": false,
+        "research_status": "partial",
+        "research_quality_score": 0.762,
+        "opportunities_discovered": 10,
+        "opportunities_qualified": 0,
+        "ventures_created": 0,
+        "ventures_advanced": 0,
+        "qa_passes": 0,
+        "qa_failures": 0,
+        "products_simulated": 0,
+        "products_published_live": 0,
+        "revenue_generated_cents": 0,
+        "simulated_revenue_cents": 0,
+        "actual_expenses_cents": 0,
+        "business_progress": false,
+        "business_outcome": "no_business_progress",
+        "blocking_reasons": []
       }
     }
   ],
@@ -2700,7 +2693,7 @@
         "protected": false
       }
     ],
-    "updated_at": "2026-12-22T02:01:49.737635Z"
+    "updated_at": "2026-12-22T06:01:57.418950Z"
   },
   "company_config": {
     "model_tier": "free",
@@ -2715,20 +2708,20 @@
     "runpod_credit_cents": 0,
     "specialists": [
       {
-        "name": "BuildSpecialist_GitHubAutomation",
+        "name": "BuildSpecialist_BackendAPI",
         "system_instruction": "",
-        "focus": "GitHub Actions automation, SaaS backend, UI/UX",
+        "focus": "backend/api",
         "specialty_stage": "build",
         "active": true,
-        "sprints_participated": 28,
+        "sprints_participated": 1,
         "ventures_shipped": 0,
         "ventures_qa_rejected": 0,
         "revenue_cents": 0,
-        "last_active_sprint": "sprint_20261222_020149_2d02",
-        "hired_at": "2026-12-17T15:04:44.853401Z"
+        "last_active_sprint": "sprint_20261222_060156_a062",
+        "hired_at": "2026-12-22T06:07:42.096518Z"
       }
     ],
-    "updated_at": "2026-12-22T02:07:53.149748Z"
+    "updated_at": "2026-12-22T06:07:42.173997Z"
   },
   "colab_notebook_url": "https://colab.research.google.com/github/axerex12/autonomous-venture-corp/blob/main/colab/gpu_burst_worker.ipynb",
   "probe_summaries": [
@@ -2775,7 +2768,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337244+00:00",
+      "generated_at": "2026-12-22T06:07:42.355514+00:00",
       "decision": null
     },
     {
@@ -2821,7 +2814,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337333+00:00",
+      "generated_at": "2026-12-22T06:07:42.355600+00:00",
       "decision": null
     },
     {
@@ -2867,7 +2860,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337376+00:00",
+      "generated_at": "2026-12-22T06:07:42.355640+00:00",
       "decision": null
     },
     {
@@ -2913,7 +2906,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337411+00:00",
+      "generated_at": "2026-12-22T06:07:42.355681+00:00",
       "decision": null
     },
     {
@@ -2959,7 +2952,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337443+00:00",
+      "generated_at": "2026-12-22T06:07:42.355714+00:00",
       "decision": null
     },
     {
@@ -3006,7 +2999,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337478+00:00",
+      "generated_at": "2026-12-22T06:07:42.355749+00:00",
       "decision": {
         "verdict": "kill"
       }
@@ -3055,7 +3048,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337512+00:00",
+      "generated_at": "2026-12-22T06:07:42.355778+00:00",
       "decision": null
     },
     {
@@ -3102,7 +3095,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337540+00:00",
+      "generated_at": "2026-12-22T06:07:42.355807+00:00",
       "decision": null
     },
     {
@@ -3149,7 +3142,7 @@
       "readback_status": "never_ran",
       "readback_provider": "",
       "readback_at": null,
-      "generated_at": "2026-12-22T02:07:53.337563+00:00",
+      "generated_at": "2026-12-22T06:07:42.355830+00:00",
       "decision": null
     }
   ]
