@@ -11,6 +11,7 @@ from typing import List, Optional, Tuple
 import httpx
 
 from avc.agents import BuilderAgent, GrowthAgent
+from avc.checkout_integrity import CheckoutRefusedError
 from avc.models import (
     GPUJob,
     GPUJobStatus,
@@ -265,6 +266,8 @@ class ShortVideoPlugin(VenturePlugin):
                 venture.metadata["checkout_external_id"] = ext_id
                 if checkout_url and checkout_url not in desc:
                     venture.metadata["description"] = f"{desc}\n\nGet it / Support here: {checkout_url}".strip()
+            except CheckoutRefusedError:
+                raise  # parks in boardroom: the owner fixes the shop first
             except Exception as exc:
                 logger.warning("Checkout link creation failed for %s: %s", venture.venture_id, exc)
 

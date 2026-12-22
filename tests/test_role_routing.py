@@ -400,6 +400,23 @@ def test_fetch_discourse_threads_logs_deadline_and_exception_type() -> None:
             scraper.fetch_discourse_threads(client)
 
 
+def test_a_badly_formed_answer_is_repaired_with_the_task_and_the_whole_answer_in_view() -> None:
+    prompts: list[str] = []
+    broken = json.dumps({"wrong": "start " + "x" * 5000 + " end"})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompts.append(json.loads(request.content)["messages"][1]["content"])
+        return httpx.Response(200, json={"choices": [{"message": {
+            "content": broken if len(prompts) == 1 else '{"answer": "repaired"}'}}]})
+
+    provider = OpenAICompatibleProvider(
+        name="cerebras", endpoint_url="https://api.cerebras.ai/v1/chat/completions", api_key="test-key",
+        smart_model="m", fast_model="m", rpm_limit=1000, schema_repair_retries=1, transport=httpx.MockTransport(handler))
+    assert provider.generate_structured(system_instruction="s", prompt="Build the tax table.",
+                                        response_model=_AnswerModel).answer == "repaired"
+    assert "Build the tax table." in prompts[1] and broken in prompts[1] and "answer\n  Field required" in prompts[1]
+
+
 def test_openai_compatible_prompt_trimming_and_schema_repair(tmp_path: Path) -> None:
     seen_prompts: list[str] = []
 

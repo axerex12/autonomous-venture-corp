@@ -12,10 +12,11 @@ from avc.agents import ROLE_INSTRUCTIONS, ProductSpec, _demo_rule
 from avc.context_budget import ContextSection, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
 from avc.models import AgentRole
-from avc.research import fence_untrusted
 from avc.sandbox import PREVIEW_DIR_NAME
 from avc.qa_acceptance import run_acceptance_tests
-from avc.validator import validate_artifact_dir
+from avc.validator import EXCLUDED_METADATA_JSONS, validate_artifact_dir
+
+_SOURCE_SUFFIXES = {".html", ".css", ".js", ".json", ".md", ".svg", ".txt"}
 
 
 class BuilderToolAction(BaseModel):
@@ -95,6 +96,19 @@ class IterativeBuilderLoop:
         files_written: List[str] = []
         last_passed = False
         last_errors: List[str] = []
+        open_file = ""  # last written, patched or read: what the next step most likely needs
+
+        def _file_sections(files: List[str]) -> List[ContextSection]:
+            """The files as they are now, so a patch can quote them exactly. When room runs out, the open file and
+            those named in a failing check stay."""
+            named = " ".join(last_errors)
+            # shortcut: unfenced, as in polish_and_package: the fence would rewrite code. Upgrade with a code-safe fence.
+            return [ContextSection(
+                f"file:{rel}",
+                f"===== {rel} =====\n" + (artifact_root / rel).read_text(encoding="utf-8", errors="ignore"),
+                priority=85 if rel == open_file else 80 if rel in named else 60)
+                for rel in files if Path(rel).suffix.lower() in _SOURCE_SUFFIXES
+                and Path(rel).name not in EXCLUDED_METADATA_JSONS]  # spec.json: the spec is in the prompt already
 
         def _list_rel() -> List[str]:
             out: List[str] = []
@@ -154,6 +168,8 @@ class IterativeBuilderLoop:
                         "capability_acceptance_tests entry (acceptance_test -> expected_result, checked via "
                         "verification_method) and the acceptance_criteria.\n"
                         "- Label fields and buttons with exactly the names the acceptance tests use.\n"
+                        "- Your files are shown below as they are now. `patch_file` replaces the first copy of `target`, "
+                        "which must be copied from the file exactly. If a file is cut short, `read_file` puts it first.\n"
                         f"- Preview: {_demo_rule(spec.price_cents)}.\n"
                         "- Always call `run_checks` and verify passed=true before calling `finish`.",
                         priority=100, required=True),
@@ -168,9 +184,10 @@ class IterativeBuilderLoop:
                         if last_errors else "", priority=100, required=bool(last_errors)),
                     ContextSection("thesis", f"Thesis: {thesis}", priority=70),
                     ContextSection("files", f"Current workspace files: {json.dumps(current_files)}",
-                                   priority=60),
+                                   priority=75),
+                    *_file_sections(current_files),
                     ContextSection("history", f"Recent tool observations:\n{recent_log}",
-                                   priority=50),
+                                   priority=75),
                     ContextSection("playbook", f"Playbook:\n{playbook_text}" if playbook_text else "",
                                    priority=30),
                 ], agent="builder", budget_tokens=self.context_budget_tokens)
@@ -193,7 +210,7 @@ class IterativeBuilderLoop:
                         rel = target.relative_to(artifact_root).as_posix()
                         if rel not in files_written:
                             files_written.append(rel)
-                        last_passed = False
+                        last_passed, open_file = False, rel
                         obs = f"Step {step} write_file({rel}) -> wrote {len(act.content)} chars."
                 elif act.action == "patch_file":
                     target = _safe_workspace_path(artifact_root, act.path)
@@ -202,6 +219,7 @@ class IterativeBuilderLoop:
                     else:
                         existing = target.read_text(encoding="utf-8", errors="ignore")
                         if not act.target or act.target not in existing:
+                            open_file = target.relative_to(artifact_root.resolve()).as_posix()
                             obs = f"Step {step} patch_file({act.path!r}) -> ERROR: target snippet not found."
                         else:
                             updated = existing.replace(act.target, act.replacement, 1)
@@ -209,15 +227,15 @@ class IterativeBuilderLoop:
                             rel = target.relative_to(artifact_root).as_posix()
                             if rel not in files_written:
                                 files_written.append(rel)
-                            last_passed = False
+                            last_passed, open_file = False, rel
                             obs = f"Step {step} patch_file({rel}) -> patched cleanly."
                 elif act.action == "read_file":
                     target = _safe_workspace_path(artifact_root, act.path)
                     if target is None or not target.is_file():
                         obs = f"Step {step} read_file({act.path!r}) -> ERROR: file not found."
                     else:
-                        text = target.read_text(encoding="utf-8", errors="ignore")[:8000]
-                        obs = f"Step {step} read_file({act.path}) ->\n{fence_untrusted('workspace file', text)}"
+                        open_file = target.relative_to(artifact_root.resolve()).as_posix()
+                        obs = f"Step {step} read_file({open_file}) -> shown whole among the files below."
                 elif act.action == "list_files":
                     obs = f"Step {step} list_files -> {json.dumps(_list_rel())}"
                 elif act.action == "run_checks":

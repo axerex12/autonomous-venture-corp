@@ -417,11 +417,9 @@ def test_buyer_discourse_capped_tagged_and_funnel_origin():
         assert off.fetch_buyer_communities(client) == []
 
 
-def test_buyer_stackexchange_and_reddit_expansion(monkeypatch):
+def test_buyer_stackexchange_and_reddit_expansion():
     from avc import research
 
-    groups = {g[0]: g for g in research.CUSTOMER_GROUPS}
-    monkeypatch.setattr(research, "customer_group", lambda now=None: groups["local businesses"])
     sites = []
 
     def se_handler(request):
@@ -438,8 +436,10 @@ def test_buyer_stackexchange_and_reddit_expansion(monkeypatch):
     def reddit_handler(request):
         if "access_token" in str(request.url):
             return httpx.Response(200, json={"access_token": "t"})
-        seen["url"] = str(request.url)
+        seen.setdefault("urls", []).append(str(request.url))
         seen["q"] = request.url.params.get("q")
+        if "invented_name" in str(request.url):
+            return httpx.Response(404)
         return httpx.Response(200, json={"data": {"children": [{"data": {
             "author": "owner1", "subreddit": "smallbusiness",
             "title": "What do you use for invoicing?",
@@ -450,10 +450,15 @@ def test_buyer_stackexchange_and_reddit_expansion(monkeypatch):
     scraper = MarketResearchScraper(
         buyer_communities_enabled=True, reddit_client_id="cid", reddit_client_secret="sec")
     with httpx.Client(transport=httpx.MockTransport(reddit_handler)) as client:
+        scraper.subreddits = ["choir", "Equestrian"]  # the Researcher's own choice
         items = scraper.fetch_reddit_oauth(client)
-    assert "smallbusiness" in seen["url"] and "sweatystartup" in seen["url"] and "Etsy" not in seen["url"]
+        assert "/r/choir+Equestrian/" in seen["urls"][-1] and scraper.partial_errors == {}
+        scraper.subreddits = ["invented_name"]  # refused: read the starter mix, and say so
+        assert len(scraper.fetch_reddit_oauth(client)) == 1
+        assert f"/r/{'+'.join(research.STARTER_SUBREDDITS)}/" in seen["urls"][-1]
+        assert "r/invented_name: HTTP 404" in scraper.partial_errors["pain_reddit"][0]
     assert "alternative to" in seen["q"]
-    assert len(items) == 1 and "buyer_community" in items[0].tags
+    assert len(items) == 1 and items[0].tags == ["reddit_oauth", "r/smallbusiness"]
     assert items[0].created_at is not None
 
 

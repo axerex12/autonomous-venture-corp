@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from avc.context_budget import ContextSection, fit_sections
+from avc.context_budget import ContextSection, budget_for, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
-from avc.research import LiveMarketDigest, fence_untrusted
+from avc.qa_acceptance import corrected_expectation
+from avc.research import LiveMarketDigest, clean_watch_query, fence_untrusted
 from avc.models import (
     AgentRole,
     BoardroomDecision,
@@ -28,6 +30,37 @@ from avc.models import (
 
 
 MAX_PAIN_CLAIMS = 4  # the demand gate rejects any claim past this many, with the reason kept
+
+
+class ResearchPlan(BaseModel):
+    """Whom to listen to this sprint and where to find them: the Researcher's own choice (owner's decision,
+    2026-12-22: no fixed customer groups). It only decides what gets read; the demand gate is the same for all."""
+
+    audiences: List[str] = Field(min_length=1, description=(
+        "One to three kinds of people to listen to this sprint, in plain words, e.g. 'wedding photographers'."))
+    why: str = Field(default="", description="One sentence: why these people, now.")
+    subreddits: List[str] = Field(default_factory=list, description=(
+        "Up to 8 existing public subreddits where these people talk about their own work, names only, no 'r/'."))
+    plugin_searches: List[str] = Field(default_factory=list, description=(
+        "Up to 3 searches of the WordPress plugin directory, 1-3 plain words each, for plugins these people pay "
+        "for, e.g. 'appointment booking'. Empty if they have no use for a website."))
+
+    @field_validator("audiences")
+    @classmethod
+    def _first_three(cls, value: List[str]) -> List[str]:
+        return [a.strip()[:80] for a in value[:3]]
+
+    @field_validator("subreddits")
+    @classmethod
+    def _real_names_only(cls, value: List[str]) -> List[str]:
+        # they go into a URL path
+        names = [re.fullmatch(r"(?:/?r/)?(\w{2,21})/?", v.strip(), re.ASCII) for v in value]
+        return list(dict.fromkeys(m.group(1) for m in names if m))[:8]
+
+    @field_validator("plugin_searches")
+    @classmethod
+    def _plain_words_only(cls, value: List[str]) -> List[str]:
+        return list(dict.fromkeys(q for q in map(clean_watch_query, value) if q))[:3]
 
 
 class ResearchBrief(BaseModel):
@@ -119,6 +152,11 @@ class CapabilityAcceptanceTest(BaseModel):
     expected_result: str = Field(
         default="",
         description="Observable result that proves the capability works.",
+    )
+    calculation: str = Field(
+        default="",
+        description=("When the expected number is calculated from numbers typed in the test: plain arithmetic whose result "
+                     "is exactly that number, e.g. '20 * 35' or '1250 * (1 + 19 / 100)'. Else empty."),
     )
     verification_method: str = Field(
         default="",
@@ -520,7 +558,8 @@ ROLE_INSTRUCTIONS = {
         "people complain about in public AND already pay money to solve, then propose a product that solves "
         "them better or cheaper (digital_product, short_video, ecosystem_pack such as Chrome extensions, "
         "Obsidian plugins, n8n workflow bundles, MCP servers, or CLI tools, micro_saas on Cloudflare Workers/VPS, "
-        "or wildcard_experiment). Never propose something a "
+        "or wildcard_experiment). You choose the audience and the product yourself: any people, in any field; "
+        "nothing is assigned to you. Never propose something a "
         "free top Google result already does. Never repeat stale or saturated niches. Portfolio allocation "
         "(exploit/explore/wildcard caps) is enforced in code at launch; rank candidates by demand evidence + "
         "competition gap + distribution channel. Solve obstacles yourself first (new code, scrapers, or wildcard experiments) "
@@ -550,6 +589,8 @@ ROLE_INSTRUCTIONS = {
         "Enforce legal/non-scam/ToS compliance and respect QA veto. The owner lets you choose any action you "
         "believe can succeed; AVC's own checks (demand evidence for new launches, QA, budget, owner approval) "
         "still decide whether it goes ahead. "
+        "You and your team choose what to build and for whom: any audience, in any field, and target_audience names "
+        "the people you chose. "
         "ONE SHARP PROBLEM PER VENTURE: never combine two unrelated products or audiences into a single mashup title "
         "(e.g. 'Tool A & Tool B'). Each venture must solve one concrete, verified problem cleanly. "
         "A launch_venture for a NEW idea must be the Research Brief's top opportunity: this sprint's demand "
@@ -592,6 +633,30 @@ def _model_fields(**fields: object) -> str:
 def _settled_price(asked: int, answered: int) -> int:
     """Whether something is free is the owner's decision: the model may adjust a price, never add or drop it."""
     return 0 if asked == 0 else answered if answered >= 100 else asked
+
+
+def _whole_files(files: Dict[str, str], room: int, named: str = "") -> Dict[str, str]:
+    """The files to show a model that returns complete files: each one whole or not at all, since a file rewritten
+    from its first part loses the rest. Files named in the errors always go along, then code, then data and docs."""
+    shown: Dict[str, str] = {}
+    for name, text in sorted(files.items(), key=lambda f: (
+            f[0] not in named, not f[0].endswith((".js", ".html")), len(f[1]))):
+        if name in named or len(text) <= room:
+            shown[name] = text
+            room -= len(text)
+    return shown
+
+
+def _only_seen(updated: Dict[str, str], existing: Dict[str, str], shown: Dict[str, str]) -> Dict[str, str]:
+    """The returned files without those that would replace a file the model was not shown, however it is spelled."""
+    def plain(name: str) -> str:
+        return posixpath.normpath(name.strip().replace("\\", "/").lstrip("/"))
+    return {k: v for k, v in updated.items() if plain(k) in shown or plain(k) not in existing}
+
+
+def _left_out_note(files: Dict[str, str], shown: Dict[str, str]) -> str:
+    left_out = [name for name in files if name not in shown]
+    return f"\nToo long to show, so leave these files as they are: {', '.join(left_out)}" if left_out else ""
 
 
 def _demo_rule(price_cents: int) -> str:
@@ -648,6 +713,27 @@ class ResearcherAgent:
         self.context_budget_tokens = max(1000, int(context_budget_tokens))
         self.last_context_report: Dict[str, Any] = {}
 
+    def choose_audience(self, *, history: str, portfolio_summary: str, owner_rejected: str = "",
+                        queued: str = "", learning_context: str = "") -> ResearchPlan:
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.RESEARCHER],
+            prompt="\n\n".join(part for part in (
+                "Decide whom to listen to this sprint, before AVC reads anything. The choice is yours: any kind of "
+                "people, job, hobby or business, in any field. There is no list and no taking turns. Stay with an "
+                "audience while it gives real leads (several people with the same unsolved problem, or people let "
+                "down by something they pay for) and move on when it does not. Prefer people who already spend money "
+                "on what they do, and whose problem a program, browser tool or plugin could solve. AVC reads the "
+                "recent posts in the subreddits you name and the 1- and 2-star reviews of the WordPress plugins your "
+                "searches find. It also reads Hacker News, GitHub, Stack Exchange and software forums every sprint, "
+                "so you need not aim at software people to hear from them.",
+                "Where you looked before and what came of it, oldest first:\n"
+                + fence_untrusted("earlier audiences and sprint outcomes (model-written)", history or "Nothing yet."),
+                f"Current Portfolio:\n{fence_untrusted('portfolio (model-written titles)', portfolio_summary)}",
+                learning_context, owner_rejected, queued) if part),
+            response_model=ResearchPlan,
+            fast=True,
+        )
+
     def gather_brief(
         self,
         portfolio_summary: str,
@@ -675,7 +761,8 @@ class ResearcherAgent:
             "with the same unmet need. A general question, a survey, an announcement, a promotion or a problem "
             "the author already solved is not a pain. Skip weak or ambiguous posts rather than stretch them; "
             "cite ids only and never invent ids or URLs. "
-            "Step 2: group the candidates by problem, then find 2-3 opportunities. Look first at the "
+            "Step 2: group the candidates by problem, then find 2-3 opportunities. Any audience counts, also one "
+            "you did not set out to listen to: the posts decide. Look first at the "
             "reviews of products that sell a paid version: those people already pay to have the job done. Only a "
             "problem that a separate product can solve (a standalone tool, web app, CLI, plugin/extension, or "
             "automation/workaround) is an opportunity. Drop a request that only the original vendor can fulfill (its "
@@ -1099,6 +1186,7 @@ class BuilderAgent:
         venture_type: VentureType = VentureType.DIGITAL_PRODUCT,
         promised_capabilities: Optional[List[str]] = None,
         supporting_evidence_ids: Optional[List[str]] = None,
+        target_audience: str = "",
     ) -> ProductSpec:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
         caps_list = [c.strip() for c in (promised_capabilities or []) if c and c.strip()]
@@ -1195,7 +1283,8 @@ class BuilderAgent:
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     f"{kind_prompt}"
-                    f"{_model_fields(Title=title, Thesis=thesis)}\nTarget Price (cents): {price_cents}\n"
+                    f"{_model_fields(Title=title, Thesis=thesis, **({'Audience': target_audience} if target_audience else {}))}"
+                    f"\nTarget Price (cents): {price_cents}\n"
                     f"{caps_section}"
                     f"{evidence_section}"
                     f"{playbook_section}"
@@ -1215,7 +1304,8 @@ class BuilderAgent:
                     "every field, value and button in quotes, exactly as the page will show them (e.g. Enter '20' in "
                     "'Hours' and '35' in 'Hourly rate', then click 'Calculate'). Each expected_result must name the "
                     "exact observable text/value in quotes (e.g. shows '700') that only appears after the workflow "
-                    "runs. Work the value out step by step: a wrong expected value rejects a correct product. "
+                    "runs. When that value is a number calculated from what the test types, also give the "
+                    "calculation as plain arithmetic: AVC works it out and corrects the number. "
                     "capability_acceptance_tests must contain one entry per must-have/promised "
                     "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
                     "and verification_method (how it is checked)."
@@ -1223,6 +1313,8 @@ class BuilderAgent:
                 response_model=ProductSpec,
                 fast=False,
             )
+        for test in spec.capability_acceptance_tests:
+            test.expected_result = corrected_expectation(test.expected_result, test.calculation)
         # Surface unknowns explicitly instead of keeping plausible filler, and
         # never let invented evidence ids through.
         for name in ("buyer", "end_user", "problem_workflow", "existing_spending",
@@ -1312,28 +1404,30 @@ class BuilderAgent:
         existing_files: Dict[str, str],
         validation_summary: str,
     ) -> PolishPackage:
-        files_preview = json.dumps(
-            {k: v[:8000] for k, v in existing_files.items()},
-            indent=2,
-        )
+        spec_json = spec.model_dump_json(indent=2)
+        shown = _whole_files(existing_files, 4 * budget_for("repair") - len(spec_json) - len(validation_summary))
         with llm_task_role(self.llm, "builder"):
-            return self.llm.generate_structured(
+            package = self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     "Polish and package this deliverable for release.\n"
                     "1. Write a comprehensive guide_markdown (>= 400 chars, actionable user playbook) and readme_markdown.\n"
                     "2. Carefully audit Existing Files: if data.js has fewer than 8 rich items, or any <select>/filter/button "
-                    "is unwired, or any inline onclick breaks on quotes, return complete upgraded files in `updated_files`.\n"
+                    "is unwired, or any inline onclick breaks on quotes, or the Validation Summary lists errors, return the "
+                    "files you change in `updated_files`, each one complete. AVC tests them again and drops changes that "
+                    "break something.\n"
                     "3. List smoke_checks performed.\n\n"
                     # validator output names model-chosen files and echoes code errors: data
-                    + _model_fields(**{"Validation Summary": validation_summary}, ProductSpec=spec.model_dump_json(indent=2))
+                    + _model_fields(**{"Validation Summary": validation_summary}, ProductSpec=spec_json)
                     # shortcut: code files stay unfenced: the fence rewrites "<<"/">>" and NFKC-folds text, and the
                     # model returns whole files, so fencing would corrupt code. Upgrade with a code-safe fence.
-                    + f"\nExisting Files:\n{files_preview}"
+                    + f"\nExisting Files:\n{json.dumps(shown, indent=2)}{_left_out_note(existing_files, shown)}"
                 ),
                 response_model=PolishPackage,
                 fast=False,
             )
+        package.updated_files = _only_seen(package.updated_files, existing_files, shown)
+        return package
 
     def repair_digital_product(
         self,
@@ -1345,12 +1439,9 @@ class BuilderAgent:
         blocking_issues: List[str],
         spec: Optional[Any] = None,
     ) -> RepairPatch:
-        # Batch 8: repair context is segmented — spec, blocking issues and
-        # failing errors required; files named in errors/feedback first.
+        # files named in errors/feedback first
         _haystack = " ".join(static_errors) + " " + qa_feedback + " " + " ".join(blocking_issues)
-        _relevant = {k: v for k, v in existing_files.items() if k in _haystack}
-        _rest = {k: v for k, v in existing_files.items() if k not in _relevant}
-        _fitted = fit_sections([
+        _sections = [
             ContextSection("instructions",
                 "Repair this product so it passes static, executed capability acceptance tests, and QA. "
                 "The ProductSpec capability_acceptance_tests are executed against real outputs: fix the "
@@ -1367,19 +1458,20 @@ class BuilderAgent:
                     "QA Feedback": qa_feedback,
                     "Blocking Issues": json.dumps(blocking_issues)}),
                 priority=100, required=True),
-            ContextSection("relevant_files",
-                "Current Files (named in errors/feedback):\n" + json.dumps(_relevant, indent=2),
-                priority=90),
-            ContextSection("other_files",
-                "Other Files:\n" + json.dumps(_rest, indent=2), priority=40),
-        ], agent="repair")
+        ]
+        shown = _whole_files(existing_files, 4 * budget_for("repair") - sum(len(s.text) for s in _sections), _haystack)
+        _fitted = fit_sections([*_sections, ContextSection("files", (
+            f"Current Files:\n{json.dumps(shown, indent=2)}{_left_out_note(existing_files, shown)}"), required=True)],
+            agent="repair")
         with llm_task_role(self.llm, "builder"):
-            return self.llm.generate_structured(
+            patch = self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=_fitted.text,
                 response_model=RepairPatch,
                 fast=False,
             )
+        patch.updated_files = _only_seen(patch.updated_files, existing_files, shown)
+        return patch
 
     def build_short_video(
         self,
@@ -1590,9 +1682,27 @@ class GrowthAgent:
             )
 
 
+class VisualCheck(BaseModel):
+    first_impression: str = Field(description="One sentence: what the page shows and whether it looks finished.")
+    defects: List[str] = Field(default_factory=list, description=(
+        "Only faults visible in the screenshots, each with where it is: unreadable, overlapping or cut-off text, "
+        "broken layout, large empty areas, raw code or 'undefined' on the page. Empty when there are none."))
+
+
 class QACriticAgent:
     def __init__(self, llm: LLMProtocol) -> None:
         self.llm = llm
+
+    def look(self, title: str) -> VisualCheck:
+        """What the attached screenshots show. Call inside llm_visual_attachments: only a model that can see answers."""
+        return self.llm.generate_structured(
+            system_instruction=ROLE_INSTRUCTIONS[AgentRole.QA_CRITIC],
+            prompt=("The attached screenshots show a finished product page on a computer and, if there are two, on a "
+                    "phone. Look at them as a customer would. Report only what you can see; do not guess how it works.\n"
+                    + _model_fields(Title=title)),
+            response_model=VisualCheck,
+            fast=True,
+        )
 
     def review_spec(
         self,
@@ -1638,7 +1748,8 @@ class QACriticAgent:
                     "Inspect `metadata.demand_evidence.product_fit.capabilities` and `verdicts`: for every cited capability number, "
                     "return a `capability_checks` entry with `number`, `capability`, `implemented` (true/false), and concrete file/function `evidence`. "
                     "Set approved=false with concrete blocking_issues if any cited capability is not genuinely implemented, "
-                    "or if there are placeholders, broken inline onclick quoting, "
+                    "or if there are placeholders, broken inline onclick quoting, a real fault under `Visual check` (found "
+                    "by a model that saw the page; you cannot see it), "
                     "unwired <select>/<input>/<button> controls, thin/stub datasets (<6 real items), or spam/copyright risks. "
                     "Also set approved=false if a skeptical customer would not pay price_cents for it given free "
                     "alternatives (for a free tool, price_cents 0: would not choose it over them), or if it does not clearly solve the pain in metadata.demand_evidence.\n\n"

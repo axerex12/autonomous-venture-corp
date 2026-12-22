@@ -6,7 +6,7 @@ import hashlib
 import json
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from avc.agents import (
     ProductSpec,
@@ -18,7 +18,9 @@ from avc.agents import (
 from avc.checkout_integrity import is_free_tool
 from avc.llm import BudgetExceededError, SprintDeadlineExceeded
 from avc.models import VentureRecord, VentureType
+from avc.qa_acceptance import run_acceptance_tests
 from avc.research import fence_untrusted
+from avc.sandbox import PREVIEW_DIR_NAME
 
 
 def promised_capabilities_of(venture: VentureRecord) -> List[str]:
@@ -209,6 +211,7 @@ def prepare_gated_spec(
             venture_type=venture.venture_type,
             promised_capabilities=promised,
             supporting_evidence_ids=evidence_ids_of(venture),
+            target_audience=str(venture.metadata.get("target_audience") or ""),
         )
     if promised:
         spec.promised_capabilities = promised
@@ -218,6 +221,35 @@ def prepare_gated_spec(
     # blueprint generation. Then the QA spec review, same as BUILD_CORE.
     gated = enforce_spec_gate(venture, spec, promised)
     return review_gated_spec(venture, gated, builder, promised, qa_critic=qa_critic)
+
+
+def core_failures(plugin: Any, artifact_dir: Path, spec: ProductSpec) -> List[str]:
+    """Everything the built files fail right now, by the tests QA will run."""
+    return list(plugin.validate_core(artifact_dir).errors) + run_acceptance_tests(
+        artifact_dir, spec, venture_type=plugin.venture_type.value,
+        require_browser=bool(plugin.require_playwright),
+        timeout=10)["errors"]  # these files are on this computer: slower than that is broken
+
+
+def keep_if_no_worse(artifact_dir: Path, change: Callable[[], None], failures: Callable[[], List[str]],
+                     had: List[str]) -> List[str]:
+    """Make the change, test again, and put every file back when more checks fail than before. Returns those failures;
+    [] means the change stays."""
+    def files() -> Dict[Path, bytes]:
+        return {p: p.read_bytes() for p in artifact_dir.rglob("*") if p.is_file() and PREVIEW_DIR_NAME not in p.parts}
+
+    before, broken = files(), None
+    try:
+        change()
+        broken = failures()
+    finally:
+        worse = broken is None or len(broken) > len(had)  # None: stopped halfway
+        if worse:
+            for path in files().keys() - before.keys():
+                path.unlink()
+            for path, content in before.items():
+                path.write_bytes(content)
+    return broken if worse else []
 
 
 def build_price(venture: VentureRecord, default: int) -> int:

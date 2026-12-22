@@ -275,6 +275,8 @@ class RateLimiter:
 class GeminiInteractionsClient:
     """Wrapper around google-genai >= 3.5.0 Interactions API with smart/fast routing."""
 
+    can_see = True  # takes screenshots (llm_visual_attachments); the other providers get text only
+
     def __init__(
         self,
         *,
@@ -581,7 +583,7 @@ class GeminiInteractionsClient:
 
         def _invoke(target_model: str) -> T:
             images = list(getattr(self, "_active_images", []) or [])
-            input_payload: Any = prompt
+            input_payload: Any = prompt  # with screenshots: never without them, or it would describe what it never saw
             if images:
                 parts: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
                 for img_path in images[:2]:
@@ -592,36 +594,21 @@ class GeminiInteractionsClient:
                             parts.append({"type": "image", "data": b64, "mime_type": mime})
                     except OSError:
                         continue
-                if len(parts) > 1:
-                    input_payload = parts
-            try:
-                interaction = self._client.interactions.create(
-                    model=target_model,
-                    system_instruction=system_instruction,
-                    input=input_payload,
-                    store=False,
-                    timeout=self.deadline.call_budget(self._call_seconds(target_model)),
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": response_model.model_json_schema(),
-                    },
-                )
-            except Exception:
-                if input_payload is prompt:
-                    raise
-                interaction = self._client.interactions.create(
-                    model=target_model,
-                    system_instruction=system_instruction,
-                    input=prompt,
-                    store=False,
-                    timeout=self.deadline.call_budget(self._call_seconds(target_model)),
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": response_model.model_json_schema(),
-                    },
-                )
+                if len(parts) == 1:
+                    raise ValueError("no screenshot could be attached")
+                input_payload = parts
+            interaction = self._client.interactions.create(
+                model=target_model,
+                system_instruction=system_instruction,
+                input=input_payload,
+                store=False,
+                timeout=self.deadline.call_budget(self._call_seconds(target_model)),
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": response_model.model_json_schema(),
+                },
+            )
             return response_model.model_validate_json(interaction.output_text)
 
         t0 = time.perf_counter()
@@ -1266,6 +1253,11 @@ class MockLLMClient:
     ) -> T:
         self._record_usage(fast=fast)
         name = response_model.__name__
+
+        if name == "ResearchPlan":
+            return response_model.model_validate(
+                {"audiences": ["freelance designers"], "why": "Mock choice (offline run).", "subreddits": ["freelance"],
+                 "plugin_searches": ["invoice"]})
 
         if name == "ResearchBrief":
             if self.preferred_venture_type == "wildcard_experiment":
@@ -2224,12 +2216,16 @@ class OpenAICompatibleProvider:
         except ValidationError as exc:
             if self.schema_repair_retries <= 0 or not self.deadline.can_wait(5.0):
                 raise
+            limit = self.max_prompt_chars or 10**9
             repair_prompt = (
-                "Your previous JSON response failed schema validation.\n"
-                f"Validation error:\n{str(exc)[:600]}\n\n"
-                f"Previous output:\n{cleaned[:2500]}\n\n"
-                "Return ONLY the corrected valid JSON object matching the JSON Schema."
+                f"----- You answered this task before -----\n{cleaned}\n\n"
+                f"----- That answer failed JSON schema validation -----\n{str(exc)[:min(2000, limit // 4)]}\n\n"
+                "Return the whole answer again as ONE valid JSON object matching the JSON Schema, these errors corrected."
             )
+            if len(repair_prompt) > limit:
+                raise  # it would see its own answer with the middle cut out
+            if len(prompt) + len(repair_prompt) + 2 <= limit:
+                repair_prompt = f"{prompt}\n\n{repair_prompt}"
             repaired = self._post_chat(
                 model=target_model,
                 system_instruction=sys_msg,
@@ -2856,6 +2852,10 @@ class MultiProviderLLMClient:
         self._last_provider: Dict[str, str] = {}  # task -> who gave the answer that no check has judged yet
         self._active_images: List[Path] = []
 
+    @property
+    def can_see(self) -> bool:
+        return any(getattr(p, "can_see", False) for p in self._all_unique_providers())
+
     def set_deadline(self, deadline: Deadline) -> None:
         for p in self._all_unique_providers():
             if hasattr(p, "set_deadline"):
@@ -3064,7 +3064,7 @@ class MultiProviderLLMClient:
                     return cloud[:idx] + self_hosted + cloud[idx:]
         return cloud + self_hosted
 
-    def _call_across_pool(self, fn, *, fast: bool = False):
+    def _call_across_pool(self, fn, *, prompt: str = "", fast: bool = False):
         pool = self._ordered_pool(fast=fast)
         # Skip providers in persisted cooldown, but never skip ALL: if every candidate is cooling
         # down, try them earliest-cooldown-expiry first (least-recently-failed in effect).
@@ -3081,6 +3081,11 @@ class MultiProviderLLMClient:
         # cooldown, rest 429), try cooling cloud providers before waking the
         # self_hosted home-PC tunnel (last resort, or ahead of weaker fast models: _place_self_hosted).
         pool = self._place_self_hosted(healthy_cloud + cooling_cloud, self_hosted, fast=fast)
+        if self._active_images:
+            pool = [p for p in pool if getattr(p, "can_see", False)]
+        if self._active_task_role == "builder":
+            # a provider that cuts the prompt loses the middle of the code, and its answer would replace the whole file
+            pool = [p for p in pool if not 0 < (getattr(p, "max_prompt_chars", None) or 0) < len(prompt)] or pool
         last_exc: Optional[Exception] = None
         for idx, provider in enumerate(pool):
             if id(provider) in self._exhausted_ids:
@@ -3137,6 +3142,9 @@ class MultiProviderLLMClient:
                 logger.warning("Provider #%d exhausted budget (%s); trying next provider.", idx + 1, exc)
             except Exception as exc:
                 last_exc = exc
+                if self._active_images and not _is_exhausting_provider_error(exc):
+                    logger.warning("Provider #%d could not look at the screenshots: %s", idx + 1, exc)
+                    continue  # about these images: it says nothing about the provider's text work
                 if self.routing_metrics is not None:
                     self.routing_metrics.record_attempt(
                         task=self._active_task_role or "default",
@@ -3177,6 +3185,7 @@ class MultiProviderLLMClient:
                 response_model=response_model,
                 fast=fast,
             ),
+            prompt=prompt,
             fast=fast,
         )
 
@@ -3195,6 +3204,7 @@ class MultiProviderLLMClient:
                 use_search=use_search,
                 fast=fast,
             ),
+            prompt=prompt,
             fast=fast,
         )
 

@@ -62,7 +62,7 @@ def test_polar_publisher_dry_run_has_zero_network(tmp_path: Path) -> None:
     assert audit["file"]["size"] > 0
     assert audit["benefit"]["type"] == "downloadables"
     assert audit["product"]["prices"][0]["price_amount"] == 1900
-    assert audit["checkout_link"]["success_url"] == "https://tools.example.com/products/dry-polar-kit/"
+    assert audit["checkout_link"]["return_url"] == "https://tools.example.com/products/dry-polar-kit/"
     assert pub.sync_revenue([venture]) == []
 
 
@@ -133,7 +133,8 @@ def test_polar_publisher_live_uploads_bundle_and_syncs_orders(tmp_path: Path) ->
         if request.method == "POST" and request.url.path == "/v1/checkout-links/":
             body = json.loads(request.content.decode("utf-8"))
             assert body["products"] == ["prod_789"]
-            assert body["success_url"] == "https://tools.example.com/products/live-polar-kit/"
+            assert body["return_url"] == "https://tools.example.com/products/live-polar-kit/"
+            assert "success_url" not in body  # the buyer stays on the page that holds the download
             return httpx.Response(201, json={"id": "cl_1", "url": "https://buy.polar.sh/polar_cl_1"})
         if request.method == "GET" and request.url.path == "/v1/orders/":
             return httpx.Response(

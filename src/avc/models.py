@@ -85,6 +85,7 @@ class PublishCheckpoint(BaseModel):
     state: PublishState = PublishState.NOT_STARTED
     dry_run: bool = True
     file_id: str = ""
+    bundle_sha256: str = ""  # of the uploaded file
     benefit_id: str = ""
     benefit_attached: bool = False
     product_id: str = ""
@@ -187,6 +188,8 @@ class BoardroomDecision(BaseModel):
     )
     title: str = ""
     thesis: str = ""
+    target_audience: str = Field(default="", description=(
+        "For launch_venture: the people this product is for, in a few plain words. Your own choice."))
     # the demand gate checks each source's problem against ONLY these; a launch without concrete ones is postponed
     product_capabilities: List[str] = Field(
         default_factory=list,

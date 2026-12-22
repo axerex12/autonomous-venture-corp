@@ -37,7 +37,9 @@ from avc.agents import (
     judge_source_qualification,
 )
 from avc.checkout_integrity import (
+    SHOP_REFUSED,
     CheckoutPriceMismatchError,
+    CheckoutRefusedError,
     checkout_offer_gaps,
     recorded_checkout_price,
     stamp_checkout_offer,
@@ -161,7 +163,6 @@ from avc.research import (
     clean_watch_query,
     complaints_about_cited_products,
     corpus_items,
-    customer_group,
     expand_watch_queries,
     external_evidence_items,
     fence_untrusted,
@@ -339,7 +340,7 @@ _PRIOR_VERDICT_KEYS = ("qa_feedback", "blocking_issues", "static_errors")
 
 def qa_prompt_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
     """A copy of venture metadata for the QA prompt: repair entries keep what changed, not why it was asked."""
-    shown = dict(metadata)
+    shown = {k: v for k, v in metadata.items() if k != "polish_undone"}  # failures of files that were put back
     if shown.get("repair_history"):
         shown["repair_history"] = [
             {k: v for k, v in entry.items() if k not in _PRIOR_VERDICT_KEYS} for entry in shown["repair_history"]
@@ -1251,6 +1252,11 @@ class BoardroomOrchestrator:
             "checkout_url": meta.get("checkout_url"),
             "external_id": venture.external_id,
             "published_url": venture.published_url,
+            # AVC cannot see a fix made in the shop itself, so there the owner's "resolved" is the change
+            **({"resolved_by_owner": sum(
+                r.dedupe_key == f"shop_refused:{venture.venture_id}" and r.status == HumanRequestStatus.RESOLVED
+                for r in self.state_store.load_human_requests())}
+               if str(meta.get("publish_blocked_reason") or "").startswith(SHOP_REFUSED) else {}),
         }, sort_keys=True, default=str)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -1274,13 +1280,11 @@ class BoardroomOrchestrator:
                 restored = VentureStatus(prev) if prev else None
             except ValueError:
                 restored = None
-            if restored not in (VentureStatus.QA_REVIEW, VentureStatus.BUILDING,
-                                VentureStatus.AWAITING_GPU):
-                restored = (VentureStatus.BUILDING
-                            if venture.venture_type in (
-                                VentureType.DIGITAL_PRODUCT,
-                                VentureType.WILDCARD_EXPERIMENT)
-                            else VentureStatus.QA_REVIEW)
+            if venture.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT):
+                restored = VentureStatus.BUILDING  # the only status _find_in_progress_venture picks up
+            elif restored not in (VentureStatus.QA_REVIEW, VentureStatus.BUILDING,
+                                  VentureStatus.AWAITING_GPU):
+                restored = VentureStatus.QA_REVIEW
             venture.status = restored
         qa_gap = self._qa_approval_gap(venture)
         venture.qa_feedback = (
@@ -1308,13 +1312,15 @@ class BoardroomOrchestrator:
         venture.updated_at = utc_now()
         self.state_store.upsert_venture(venture)
         req, created = self.state_store.create_or_get_open_request(
-            dedupe_key=f"publish_blocked:{venture.venture_id}",
+            dedupe_key=f"{'shop_refused' if reason.startswith(SHOP_REFUSED) else 'publish_blocked'}:{venture.venture_id}",
             category=HumanRequestCategory.OTHER,
             title=f"Publish refused: {venture.title} (parked)",
             why_needed=("Publishing was refused and the venture is parked "
                         "(awaiting_human, excluded from sprint selection) so it "
                         f"cannot loop: {reason}"[:700]),
-            instructions=("Fix the blocking billing/QA/ecosystem-verification "
+            instructions=("Fix this in the shop's own dashboard (for Polar: polar.sh), then resolve this request: "
+                          "AVC tries again in the next sprint." if reason.startswith(SHOP_REFUSED) else
+                          "Fix the blocking billing/QA/ecosystem-verification "
                           "inputs, then resolve this request. AVC un-parks "
                           "automatically once those inputs change; resolving "
                           "without changing them leaves it parked."),
@@ -1430,7 +1436,7 @@ class BoardroomOrchestrator:
                       if r.dedupe_key == dedupe_key and r.status == HumanRequestStatus.OPEN), None)
         shown = asked or launch
         why_needed += (f"\n\nIf you approve, I build this: {shown['title']} ({shown['venture_type'].replace('_', ' ')}, "
-                       f"${shown['price_cents'] / 100:.2f}). {shown['thesis'][:600]}\n"
+                       f"${shown['price_cents'] / 100:.2f}). {shown['thesis'][:600]}{self._for_whom(shown)}\n"
                        + "\n".join(f"- {c}" for c in shown["capabilities"]) + self._free_tools_text(evidence))
         metadata = {
             "match_key": key,
@@ -1462,6 +1468,10 @@ class BoardroomOrchestrator:
         if asked is None:  # new, or asked before 2026-12-22 without naming the product
             self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
         return shown == launch
+
+    @staticmethod
+    def _for_whom(launch: Dict[str, Any]) -> str:
+        return f"\nFor: {launch['target_audience'][:200]}" if launch.get("target_audience") else ""
 
     @staticmethod
     def _free_tools_text(evidence: Dict[str, Any]) -> str:
@@ -1501,7 +1511,8 @@ class BoardroomOrchestrator:
             dedupe_key=f"{FREE_TOOL_REQUEST}:{key}",
             category=HumanRequestCategory.APPROVAL,
             title=f"Build this free tool? ({tool['title']})",
-            why_needed=(f"One person has this problem. {tool['thesis'][:600]}\n\nWhat it would do:\n"
+            why_needed=(f"One person has this problem. {tool['thesis'][:600]}{self._for_whom(tool)}"
+                        "\n\nWhat it would do:\n"
                         + "\n".join(f"- {c}" for c in evidence["product_fit"]["capabilities"])
                         + self._free_tools_text(evidence)),
             instructions=("Approve to have it built and, if it passes QA, published for free. It never gets a price. "
@@ -2266,6 +2277,21 @@ class BoardroomOrchestrator:
             logger.warning("Repair failed for %s: %s", venture.venture_id, exc)
             return None
 
+    def _visual_check(self, title: str, screenshots: List[Path]) -> str:
+        """What a model that can see says about the page. The reviewer itself is picked for independence, and most of
+        those models read text only."""
+        unseen = "no model that can see looked at the page, so how it looks is unknown."
+        if not getattr(self.llm, "can_see", False):
+            return unseen
+        try:
+            with llm_visual_attachments(self.llm, screenshots):
+                return self.qa_critic.look(title).model_dump_json()
+        except (LocalLLMUnavailable, SprintDeadlineExceeded):
+            raise
+        except Exception as exc:  # noqa: BLE001 - the look is extra: every other check still decides
+            logger.warning("Visual check of %s failed: %s", title, exc)
+            return unseen
+
     def _try_provider_step(
         self, step: Callable[[], VentureRecord], venture: VentureRecord, label: str
     ) -> Optional[VentureRecord]:
@@ -2432,8 +2458,9 @@ class BoardroomOrchestrator:
                     shot = previews / shot_name
                     if shot.is_file():
                         screenshots.append(shot)
-            with llm_visual_attachments(self.llm, screenshots):
-                qa_result = self.qa_critic.review(qa_payload)
+            if screenshots:
+                qa_payload += f"\n\nVisual check: {self._visual_check(venture.title, screenshots)}"
+            qa_result = self.qa_critic.review(qa_payload)
             dt_qa = int((time.perf_counter() - t_qa) * 1000)
             last_qa = qa_result
             sprint.qa_result = qa_result
@@ -2681,7 +2708,7 @@ class BoardroomOrchestrator:
         t_pub = time.perf_counter()
         try:
             venture = plugin.publish(venture)
-        except (BillingMismatchError, CheckoutPriceMismatchError) as exc:
+        except (BillingMismatchError, CheckoutPriceMismatchError, CheckoutRefusedError) as exc:
             return self._park_publish_refused(venture, str(exc), plugin)
         except ValueError as exc:
             if "displayed price" in str(exc) or "checkout" in str(exc).lower():
@@ -3132,6 +3159,33 @@ class BoardroomOrchestrator:
             + "\n".join(f"- {reply}" for reply in replies)
         ) if replies else ""
 
+    def _choose_audience(self, sprint: SprintMeeting, portfolio_summary: str, learning_context: str) -> str:
+        """The Researcher decides whom to listen to before anything is read (owner's decision, 2026-12-22: no fixed
+        customer groups). Returns the choice in one line. Without one AVC reads a mix of everyone: this never stops a
+        sprint."""
+        self.scraper.subreddits = self.scraper.plugin_searches = ()
+        history = "\n".join(
+            f"- {s.started_at:%m-%d %H:%M} UTC, {s.research_sources['audience']} -> "
+            f"{s.decision.action if s.decision else 'no decision'}: {s.outcome_summary[:200]}"
+            for s in self.state_store.load_recent_sprints(limit=12) if (s.research_sources or {}).get("audience"))
+        try:
+            plan = self.researcher.choose_audience(
+                history=history, portfolio_summary=portfolio_summary, learning_context=learning_context,
+                owner_rejected=self._owner_rejected_text(), queued=self._queued_opportunities_text())
+        except Exception as exc:  # noqa: BLE001 - see above
+            if isinstance(exc, (SprintDeadlineExceeded, BudgetExceededError)) and not isinstance(exc, LocalLLMInvalidOutput):
+                raise  # out of time or budget, or the local model is gone
+            logger.warning("Choosing an audience failed, reading a mix of everyone: %s", exc)
+            return "a mix of everyone (no choice was made)"
+        self.scraper.subreddits, self.scraper.plugin_searches = plan.subreddits, plan.plugin_searches
+        self._emit_event(
+            sprint, actor_role="RESEARCHER", kind="research_signals", bubble_type="thought", room="research_desk",
+            mood="thinking", title="Chose whom to listen to", text=f"{', '.join(plan.audiences)}. {plan.why}".strip(),
+            metadata=plan.model_dump())
+        return (", ".join(plan.audiences)
+                + (f" (r/{', r/'.join(plan.subreddits)})" if plan.subreddits else "")
+                + (f" (plugin reviews: {', '.join(plan.plugin_searches)})" if plan.plugin_searches else ""))
+
     def _queued_opportunities_text(self) -> str:
         requests = self.state_store.load_human_requests()
         # a rejected idea is only in the owner's own list: new quotes must not bring it back
@@ -3469,6 +3523,8 @@ class BoardroomOrchestrator:
                 signals_budget, evidence_budget = researcher_prompt_budgets(self.settings)
                 if self.scraper is not None and self.settings.enable_live_research:
                     t_sig = time.perf_counter()
+                    audience = (self._choose_audience(sprint, portfolio_summary, learning_context)
+                                if self.settings.research_buyer_communities_enabled else "")
                     try:
                         corpus = self.state_store.load_research_corpus() if self.settings.research_corpus_enabled else []
                         self.scraper.read_threads = recently_read_threads(corpus)
@@ -3518,8 +3574,8 @@ class BoardroomOrchestrator:
                         sprint.evidence_records = _stored_records(digest)
                         if ext_note:
                             sprint.research_sources["external_evidence"] = ext_note
-                        if self.settings.research_buyer_communities_enabled:
-                            sprint.research_sources["customer_group"] = customer_group(sprint.started_at)[0]
+                        if audience:
+                            sprint.research_sources["audience"] = audience
                         if getattr(digest, "quality_report", None):
                             # Valid JSON summary, never a truncated dump.
                             sprint.research_sources["source_quality"] = json.dumps(
@@ -5306,10 +5362,12 @@ class BoardroomOrchestrator:
             posts = {q.source_id for q in (brief.pain_quotes if brief is not None else []) if q.source_id}
             existing = find_same_idea(title, posts, self.state_store.load_opportunities())
             # owner's choice, 2026-12-21: a free browser tool may start from one person, with the owner's OK
-            free_tool = ({"title": title, "thesis": decision.thesis or decision.rationale}
+            # left out when unnamed: plans the owner answered before 2026-12-22 have no such key
+            audience = {"target_audience": decision.target_audience} if decision.target_audience else {}
+            free_tool = ({"title": title, "thesis": decision.thesis or decision.rationale, **audience}
                          if vtype == VentureType.DIGITAL_PRODUCT and decision.price_cents == 0 else None)
             launch = {"title": title, "thesis": decision.thesis or decision.rationale, "venture_type": vtype.value,
-                      "price_cents": decision.price_cents}
+                      "price_cents": decision.price_cents, **audience}
             plan, answer = self._plan_answer(existing, "free_tool_plan" if free_tool else "match_plan")
             approved_plan = answer.get("status") == "resolved" and (
                 plan.get("free_tool") == free_tool if free_tool else plan.get("launch") == launch)
@@ -5479,6 +5537,7 @@ class BoardroomOrchestrator:
                 price_cents=decision.price_cents,
                 dry_run=self.settings.dry_run,
             )
+            venture.metadata.update(audience)
             venture.metadata["demand_evidence"] = evidence
             venture.metadata["demand_approval"] = demand_approval_record(venture.venture_id, evidence)
             venture.metadata["allocation_bucket"] = bucket

@@ -57,7 +57,17 @@ from avc.validator import (
     validate_artifact_dir,
     validate_bundle_zip,
 )
-from avc.ventures.base import VenturePlugin, build_price, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
+from avc.ventures.base import (
+    VenturePlugin,
+    build_price,
+    core_failures,
+    enforce_spec_gate,
+    evidence_ids_of,
+    keep_if_no_worse,
+    prepare_gated_spec,
+    record_spec_gaps,
+    spec_review_guidance,
+)
 from avc.ventures.micro_saas_honesty import (
     BillingMismatchError,
     clear_checkout_billing_stamp,
@@ -921,6 +931,7 @@ class DigitalProductPlugin(VenturePlugin):
             playbook_text=playbook_text,
             promised_capabilities=promised_caps,
             supporting_evidence_ids=evidence_ids_of(venture),
+            target_audience=str(venture.metadata.get("target_audience") or ""),
         )
         if promised_caps:
             spec.promised_capabilities = promised_caps
@@ -940,6 +951,14 @@ class DigitalProductPlugin(VenturePlugin):
         venture.phase_sprint_count += 1
         venture.updated_at = utc_now()
         return venture
+
+    def validate_core(self, artifact_dir: Path) -> Any:
+        return validate_artifact_dir(
+            artifact_dir,
+            require_docs=False,
+            enable_playwright=self.enable_playwright,
+            sandbox=self.sandbox,
+        )
 
     def run_build_core_phase(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
@@ -975,12 +994,7 @@ class DigitalProductPlugin(VenturePlugin):
             )
             self._write_files_safely(artifact_dir, code.files)
 
-        validation = validate_artifact_dir(
-            artifact_dir,
-            require_docs=False,
-            enable_playwright=self.enable_playwright,
-            sandbox=self.sandbox,
-        )
+        validation = self.validate_core(artifact_dir)
         venture.metadata["validation_metrics"] = validation.metrics
         venture.metadata["core_validation_errors"] = validation.errors
 
@@ -995,22 +1009,20 @@ class DigitalProductPlugin(VenturePlugin):
         venture.artifact_dir = str(artifact_dir)
         spec = enforce_spec_gate(venture, self._load_spec(venture, artifact_dir))
         existing_files = self._load_artifact_files(artifact_dir)
-        validation_summary = json.dumps(
-            {
-                "metrics": venture.metadata.get("validation_metrics", {}),
-                "errors": venture.metadata.get("core_validation_errors", []),
-            }
-        )
+        failures = core_failures(self, artifact_dir, spec)
+        validation_summary = json.dumps({"metrics": venture.metadata.get("validation_metrics", {}), "errors": failures})
 
         polish = self.builder.polish_and_package(
             spec=spec,
             existing_files=existing_files,
             validation_summary=validation_summary,
         )
+        if polish.updated_files:
+            venture.metadata["polish_undone"] = keep_if_no_worse(
+                artifact_dir, lambda: self._write_files_safely(artifact_dir, polish.updated_files),
+                lambda: core_failures(self, artifact_dir, spec), failures)
         (artifact_dir / "guide.md").write_text(polish.guide_markdown, encoding="utf-8")
         (artifact_dir / "README.md").write_text(polish.readme_markdown, encoding="utf-8")
-        if polish.updated_files:
-            self._write_files_safely(artifact_dir, polish.updated_files)
 
         bundle_path = self._package_bundle(artifact_dir)
         venture.bundle_path = str(bundle_path)

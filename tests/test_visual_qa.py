@@ -20,8 +20,9 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class _ImageCaptureLLM:
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, can_see: bool = True) -> None:
         self.name = name
+        self.can_see = can_see
         self.calls_made_in_run = 0
         self.model_usage: dict[str, int] = {}
         self.seen_images: list[list[Path]] = []
@@ -55,13 +56,14 @@ def test_visual_attachments_propagate_and_restore(tmp_path: Path) -> None:
     img1.write_bytes(b"png1")
     img2.write_bytes(b"png2")
 
-    child = _ImageCaptureLLM("gemini")
-    pool = MultiProviderLLMClient([child])
+    child, blind = _ImageCaptureLLM("gemini"), _ImageCaptureLLM("groq", can_see=False)
+    pool = MultiProviderLLMClient([blind, child])
+    assert pool.can_see and not MultiProviderLLMClient([blind]).can_see
 
     with llm_visual_attachments(pool, [img1, img2, tmp_path / "missing.png"]):
         pool.generate_grounded_text(system_instruction="s", prompt="p")
 
-    assert child.seen_images == [[img1, img2]]
+    assert child.seen_images == [[img1, img2]] and blind.seen_images == []  # a text-only model is never asked to look
     assert getattr(pool, "_active_images", []) == []
     assert not hasattr(child, "_active_images")
 

@@ -4,7 +4,9 @@ import json
 from datetime import datetime, timezone
 
 import httpx
+import pytest
 
+from avc import research
 from avc.research import LiveMarketDigest, MarketResearchScraper, MarketSignalItem
 
 
@@ -534,12 +536,34 @@ def test_records_shown_for_days_give_their_place_to_newer_ones() -> None:
     assert set(picked) >= digest.stale_ids  # still there when nothing newer fills the space
 
 
-def test_every_customer_group_comes_round_once_a_day() -> None:
-    from avc import research
+def test_each_plugin_search_the_researcher_chose_gets_its_share() -> None:
+    searches: list[str] = []
 
-    names = [research.customer_group(datetime(2026, 12, 21, hour, 1, tzinfo=timezone.utc))[0]
-             for hour in (2, 6, 10, 14, 18, 22)]
-    assert sorted(names) == sorted(g[0] for g in research.CUSTOMER_GROUPS)
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.wordpress.org":
+            search = request.url.params["request[search]"]
+            searches.append(search)
+            if search == "broken":
+                return httpx.Response(500)
+            return httpx.Response(200, json={"plugins": [
+                {"name": f"{search} {n}", "slug": f"{search}-{n}", "active_installs": 60000, "ratings": {"1": 90 - n}}
+                for n in range(9)]})
+        reads.append(request.url.path.split("/")[3])
+        return httpx.Response(200, text="<rss><channel/></rss>")
+
+    reads: list[str] = []
+    scraper = MarketResearchScraper(buyer_communities_enabled=True)
+    scraper.plugin_searches = ["choir", "broken", "stable"]
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(RuntimeError, match="search 'broken'"):  # nothing read is never "no complaints"
+            scraper.fetch_plugin_reviews(client)
+        assert searches == ["choir", "broken", "stable"]
+        assert list(dict.fromkeys(reads)) == ["choir-0", "choir-1", "stable-0", "stable-1"]
+        searches.clear()
+        scraper.plugin_searches = ()
+        scraper.fetch_plugin_reviews(client, now=datetime(2026, 12, 22, 2, 1, tzinfo=timezone.utc))
+        scraper.fetch_plugin_reviews(client, now=datetime(2026, 12, 22, 6, 1, tzinfo=timezone.utc))
+    assert len(set(searches)) == 2 and set(searches) <= set(research.STARTER_PLUGIN_SEARCHES)
 
 
 _REVIEW = """<item><title>[Bookly] {title} (1 star)</title><link>{link}</link><pubDate>{date}</pubDate>

@@ -363,7 +363,7 @@ def test_gap_context_includes_sanitised_opportunity_title():
     assert "<<<" not in context and "\nignore" not in context
 
 
-def test_reddit_buyer_subreddit_case_insensitive():
+def test_reddit_posts_are_read_without_a_fixed_buyer_group():
     def handler(request):
         if request.url.path == "/api/v1/access_token":
             return httpx.Response(200, json={"access_token": "tok"})
@@ -381,5 +381,5 @@ def test_reddit_buyer_subreddit_case_insensitive():
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         items = scraper.fetch_reddit_oauth(client)
     assert len(items) == 1
-    assert "buyer_community" in items[0].tags  # canonical case still matches
+    assert "buyer_community" not in items[0].tags  # no subreddit counts as "the buyers": the researcher picks them
     assert items[0].origin == "avc_researcher" and items[0].evidence_id

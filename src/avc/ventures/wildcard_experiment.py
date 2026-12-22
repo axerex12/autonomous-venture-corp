@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from avc.checkout_integrity import (
-    CheckoutPriceMismatchError, assert_no_recorded_price_mismatch)
+    CheckoutPriceMismatchError, CheckoutRefusedError, assert_no_recorded_price_mismatch)
 from avc.ventures.micro_saas_honesty import BillingMismatchError
 from avc.agents import BuilderAgent, GrowthAgent, ProductSpec
 from avc.funnel import PromoPublisher, _compute_experiment_url, deploy_experiment_page
@@ -32,7 +32,16 @@ from avc.validator import (
     validate_artifact_dir,
     validate_bundle_zip,
 )
-from avc.ventures.base import VenturePlugin, enforce_spec_gate, evidence_ids_of, prepare_gated_spec, record_spec_gaps, spec_review_guidance
+from avc.ventures.base import (
+    VenturePlugin,
+    core_failures,
+    enforce_spec_gate,
+    evidence_ids_of,
+    keep_if_no_worse,
+    prepare_gated_spec,
+    record_spec_gaps,
+    spec_review_guidance,
+)
 from avc.ventures.digital_product import (
     LemonSqueezyPublisher,
     StripePublisher,
@@ -267,6 +276,7 @@ class WildcardExperimentPlugin(VenturePlugin):
             venture_type=self.venture_type,
             promised_capabilities=promised_caps,
             supporting_evidence_ids=evidence_ids_of(venture),
+            target_audience=str(venture.metadata.get("target_audience") or ""),
         )
         if promised_caps:
             spec.promised_capabilities = promised_caps
@@ -283,6 +293,17 @@ class WildcardExperimentPlugin(VenturePlugin):
         venture.phase_sprint_count += 1
         venture.updated_at = utc_now()
         return venture
+
+    def validate_core(self, artifact_dir: Path) -> Any:
+        return validate_artifact_dir(
+            artifact_dir,
+            require_persistence=False,
+            require_export=False,
+            min_code_bytes=1800,
+            require_docs=False,
+            enable_playwright=self.enable_playwright,
+            sandbox=self.sandbox,
+        )
 
     def run_build_core_phase(self, venture: VentureRecord, playbook_text: str = "") -> VentureRecord:
         artifact_dir = self.state_store.venture_artifact_dir(venture.venture_id)
@@ -319,15 +340,7 @@ class WildcardExperimentPlugin(VenturePlugin):
             )
             self._write_files_safely(artifact_dir, code.files)
 
-        validation = validate_artifact_dir(
-            artifact_dir,
-            require_persistence=False,
-            require_export=False,
-            min_code_bytes=1800,
-            require_docs=False,
-            enable_playwright=self.enable_playwright,
-            sandbox=self.sandbox,
-        )
+        validation = self.validate_core(artifact_dir)
         venture.metadata["validation_metrics"] = validation.metrics
         venture.metadata["core_validation_errors"] = validation.errors
 
@@ -342,18 +355,18 @@ class WildcardExperimentPlugin(VenturePlugin):
         venture.artifact_dir = str(artifact_dir)
         spec = enforce_spec_gate(venture, self._load_spec(venture, artifact_dir))
         existing_files = self._load_artifact_files(artifact_dir)
-        validation_summary = json.dumps(
-            {
-                "metrics": venture.metadata.get("validation_metrics", {}),
-                "errors": venture.metadata.get("core_validation_errors", []),
-            }
-        )
+        failures = core_failures(self, artifact_dir, spec)
+        validation_summary = json.dumps({"metrics": venture.metadata.get("validation_metrics", {}), "errors": failures})
 
         polish = self.builder.polish_and_package(
             spec=spec,
             existing_files=existing_files,
             validation_summary=validation_summary,
         )
+        if polish.updated_files:
+            venture.metadata["polish_undone"] = keep_if_no_worse(
+                artifact_dir, lambda: self._write_files_safely(artifact_dir, polish.updated_files),
+                lambda: core_failures(self, artifact_dir, spec), failures)
         readme_text = polish.readme_markdown.strip() or f"# {venture.title}\n\n{spec.tagline}\n"
         (artifact_dir / "README.md").write_text(readme_text + "\n", encoding="utf-8")
 
@@ -365,9 +378,6 @@ class WildcardExperimentPlugin(VenturePlugin):
                 readme_markdown=readme_text,
             )
         (artifact_dir / "guide.md").write_text(guide_text + "\n", encoding="utf-8")
-
-        if polish.updated_files:
-            self._write_files_safely(artifact_dir, polish.updated_files)
 
         bundle_path = self._package_bundle(artifact_dir)
         venture.bundle_path = str(bundle_path)
@@ -537,8 +547,8 @@ class WildcardExperimentPlugin(VenturePlugin):
                     )
                 venture.metadata["checkout_url"] = checkout_url
                 venture.metadata["checkout_external_id"] = checkout_ext_id
-            except (CheckoutPriceMismatchError, BillingMismatchError):
-                raise  # integrity refusal parks in boardroom, never publishes
+            except (CheckoutPriceMismatchError, CheckoutRefusedError, BillingMismatchError):
+                raise  # a refusal parks in boardroom, never publishes
             except Exception as exc:
                 logger.warning("Checkout link creation failed for %s: %s", venture.venture_id, exc)
                 checkout_url = ""

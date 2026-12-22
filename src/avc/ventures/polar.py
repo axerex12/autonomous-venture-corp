@@ -11,7 +11,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from avc.checkout_integrity import (
+    SHOP_REFUSED,
     CheckoutPriceMismatchError,
+    CheckoutRefusedError,
     assert_no_recorded_price_mismatch,
     extract_provider_price_cents,
     recorded_checkout_price,
@@ -27,6 +29,25 @@ from avc.ventures.micro_saas_honesty import (
     polar_recurring_fields,
     verify_billing_payload,
 )
+
+
+def _accepted(resp: httpx.Response) -> httpx.Response:
+    """The answer, or Polar's own words on what is wrong: the owner can only fix what they can read."""
+    if 400 <= resp.status_code < 500 and resp.status_code != 429:
+        try:
+            detail = resp.json().get("detail") or resp.json().get("error") or ""
+        except (ValueError, AttributeError):
+            detail = ""
+        if isinstance(detail, list):
+            detail = "; ".join(f"{'.'.join(map(str, d.get('loc') or []))}: {d.get('msg')}" for d in detail if isinstance(d, dict))
+        raise CheckoutRefusedError(
+            f"{SHOP_REFUSED} {resp.request.url.path} ({resp.status_code}): {str(detail)[:400] or 'no reason given'}")
+    return resp.raise_for_status()
+
+
+def _product_name(title: str) -> str:
+    """Polar takes at most 64 characters."""
+    return title if len(title) <= 64 else title[:65].rsplit(" ", 1)[0][:64].rstrip(" ,:;-–—|&(")
 
 
 class PolarPublisher:
@@ -99,7 +120,7 @@ class PolarPublisher:
                 },
             },
         )
-        create_resp.raise_for_status()
+        _accepted(create_resp)
         file_payload = create_resp.json()
         file_id = str(file_payload["id"])
         upload_obj = file_payload.get("upload") or {}
@@ -113,7 +134,8 @@ class PolarPublisher:
             chunk_sha = base64.b64encode(hashlib.sha256(chunk).digest()).decode("ascii")
             put_headers = dict(part.get("headers") or {})
             put_resp = client.put(str(part["url"]), headers=put_headers, content=chunk)
-            put_resp.raise_for_status()
+            if put_resp.is_error:  # its address is a signed key: keep it out of error texts, which reach public records
+                raise RuntimeError(f"Polar's file storage answered {put_resp.status_code}")
             etag = str(put_resp.headers.get("ETag") or put_resp.headers.get("etag") or "").strip('"')
             uploaded_parts.append(
                 {
@@ -134,7 +156,7 @@ class PolarPublisher:
             headers=self._headers(),
             json=complete_body,
         )
-        done_resp.raise_for_status()
+        _accepted(done_resp)
         return file_id
 
     def _create_benefit(
@@ -153,7 +175,7 @@ class PolarPublisher:
                 "properties": {"files": [file_id]},
             },
         )
-        benefit_resp.raise_for_status()
+        _accepted(benefit_resp)
         return str(benefit_resp.json()["id"])
 
     def _detect_existing_product(self, client: httpx.Client, venture_id: str, *, max_pages: int = 20) -> str:
@@ -223,14 +245,17 @@ class PolarPublisher:
             "label": f"Buy {venture.title}"[:100],
         }
         if clean_redirect.startswith("https://"):
-            checkout_payload["success_url"] = clean_redirect
+            # The way back before paying. No success_url: it would send the buyer from Polar's confirmation page, which
+            # holds the download, to a sales page that says "Buy".
+            checkout_payload["return_url"] = clean_redirect
 
         product_payload: Dict[str, Any] = {
-            "name": venture.title,
+            "name": _product_name(venture.title),
             "description": sales_copy[:2000],
             "metadata": {"venture_id": venture.venture_id,
                          **({"billing_interval": billing_interval,
-                             "delivery_model": str(venture.metadata.get("delivery_model") or "")}
+                             **({"delivery_model": str(venture.metadata["delivery_model"])}
+                                if venture.metadata.get("delivery_model") else {})}  # Polar refuses empty values
                             if billing_interval else {})},
             **(polar_recurring_fields(billing_interval) if billing_interval else {}),
             "prices": [
@@ -344,6 +369,11 @@ class PolarPublisher:
                 verified=bool(_verified), source="live_lookup")
             return checkpoint.product_id, checkpoint.checkout_url
 
+        digest = hashlib.sha256(deliverable.read_bytes()).hexdigest() if deliverable is not None else ""
+        if checkpoint.bundle_sha256 not in ("", digest):  # repaired since the last try: sell the file as it is now
+            checkpoint.file_id = checkpoint.benefit_id = ""
+            checkpoint.benefit_attached = False
+
         is_recovery = checkpoint.attempts > 0
         _product_preexisting = bool(checkpoint.product_id)
         checkpoint.attempts += 1
@@ -354,7 +384,8 @@ class PolarPublisher:
             with httpx.Client(timeout=60.0, transport=self.transport) as client:
                 if deliverable is not None and not checkpoint.file_id:
                     file_id = self._upload_file(client, deliverable)
-                    state_store.transition(checkpoint, PublishState.BUNDLE_UPLOADED, file_id=file_id)
+                    state_store.transition(checkpoint, PublishState.BUNDLE_UPLOADED, file_id=file_id,
+                                           bundle_sha256=digest)
 
                 if checkpoint.file_id and not checkpoint.benefit_id:
                     benefit_id = self._create_benefit(client, venture, checkpoint.file_id)
@@ -374,7 +405,7 @@ class PolarPublisher:
                             headers=self._headers(),
                             json=product_payload,
                         )
-                        prod_resp.raise_for_status()
+                        _accepted(prod_resp)
                         created = prod_resp.json()
                         _resp_price = extract_provider_price_cents("polar", created)
                         if _resp_price is not None and _resp_price != unit_amount:
@@ -409,7 +440,7 @@ class PolarPublisher:
                         headers=self._headers(),
                         json={"benefits": [checkpoint.benefit_id]},
                     )
-                    attach_resp.raise_for_status()
+                    _accepted(attach_resp)
                     state_store.transition(
                         checkpoint,
                         PublishState.BENEFIT_ATTACHED,
@@ -424,7 +455,7 @@ class PolarPublisher:
                         headers=self._headers(),
                         json=link_body,
                     )
-                    link_resp.raise_for_status()
+                    _accepted(link_resp)
                     link_data = link_resp.json()
                     checkout_id = str(link_data.get("id") or "")
                     checkout_url = str(link_data["url"])
@@ -543,13 +574,9 @@ class PolarPublisher:
                     prod_id = str(order.get("product_id") or (order.get("product") or {}).get("id") or "")
                     venture_id = str(metadata.get("venture_id") or "")
                     venture = by_ext.get(prod_id) or by_id.get(venture_id)
-                    amount = int(
-                        order.get("net_amount")
-                        or order.get("subtotal_amount")
-                        or order.get("total_amount")
-                        or order.get("amount")
-                        or 0
-                    )
+                    # the first amount given, also when it is 0: a full discount brought in no money
+                    amount = int(next((order[k] for k in ("net_amount", "subtotal_amount", "total_amount", "amount")
+                                       if order.get(k) is not None), 0))
                     if venture and amount > 0:
                         currency = str(order.get("currency") or self.currency or "usd").strip().lower()
                         report.total_amount_by_currency[currency] = (

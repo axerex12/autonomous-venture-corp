@@ -76,23 +76,13 @@ BUYER_PAIN_QUERIES = (
     "workaround spreadsheet",
 )
 BUYER_MAX_RECORDS = 12
-# One customer group per sprint (owner's choice, 2026-12-21), each with its subreddits and the WordPress plugin
-# searches whose low-star reviews to read. Sprints run every 4 hours, so all six groups come round once a day.
-CUSTOMER_GROUPS: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
-    ("content creators", ("NewTubers", "podcasting", "Twitch", "VideoEditing", "Blogging"),
-     ("podcast", "video gallery", "newsletter")),
-    ("local businesses", ("smallbusiness", "sweatystartup", "restaurateur", "Plumbing", "electricians"),
-     ("appointment booking", "restaurant menu", "opening hours")),
-    ("online sellers", ("shopify", "ecommerce", "Etsy", "EtsySellers", "FulfillmentByAmazon"),
-     ("woocommerce invoice", "woocommerce shipping", "product feed")),
-    ("freelancers and agencies", ("freelance", "agency", "Bookkeeping", "consulting"),
-     ("invoice", "client portal", "contact form")),
-    ("software makers", ("SaaS", "n8n", "ObsidianMD", "excel"),
-     ("import export", "backup", "api")),
-    ("education, property and nonprofits", ("Teachers", "nonprofit", "PropertyManagement", "realtors"),
-     ("online course", "real estate", "donation")),
+# Where to look when the Researcher's own choice (ResearchPlan) is missing: a mix of everyone, never one group.
+STARTER_SUBREDDITS = ("smallbusiness", "NewTubers", "Etsy", "freelance", "Teachers", "PropertyManagement", "SaaS",
+                      "excel")
+STARTER_PLUGIN_SEARCHES = (
+    "podcast", "appointment booking", "woocommerce invoice", "client portal", "import export", "online course",
+    "newsletter", "restaurant menu", "product feed", "contact form", "backup", "donation",
 )
-BUYER_SUBREDDITS = {s.casefold() for name, subs, _ in CUSTOMER_GROUPS if name != "software makers" for s in subs}
 REVIEW_PLUGINS_PER_SPRINT = 6
 # its description offers a paid version: the reviewers are in a market where people pay
 _PAID_VERSION_RE = re.compile(r"\b(?:pro|premium|paid)\s+(?:version|features?|plans?|add-?ons?|edition|licen[sc]e|plugin)\b"
@@ -101,10 +91,6 @@ REVIEW_INSTALLS = (1_000, 300_000)  # used enough to matter; above that, Jetpack
 REVIEW_MIN_LOW_RATINGS = 5
 REVIEWS_PER_PLUGIN = 15
 REVIEW_MAX_AGE_DAYS = 365  # an older complaint may be fixed by now
-
-
-def customer_group(now: Optional[datetime] = None) -> Tuple[str, Tuple[str, ...], Tuple[str, ...]]:
-    return CUSTOMER_GROUPS[(now or datetime.now(timezone.utc)).hour // 4 % len(CUSTOMER_GROUPS)]
 # Operator Stack Exchange sites added to the main fetch only (not corroboration,
 # whose per-query budget stays as-is): +3 requests/sprint, far under 300/day/IP.
 BUYER_STACKEXCHANGE_SITES = ("freelancing", "workplace", "money")
@@ -1331,6 +1317,9 @@ class MarketResearchScraper:
         self.partial_errors: Dict[str, List[str]] = {}
         self._fetched_hn_threads: set[str] = set()
         self.read_threads: set[str] = set()  # set by the sprint from the corpus: see recently_read_threads
+        # set by the sprint from the Researcher's ResearchPlan, which has checked them; empty = the starter mix
+        self.subreddits: Sequence[str] = ()
+        self.plugin_searches: Sequence[str] = ()
 
     def fetch_hacker_news(self, client: httpx.Client) -> List[MarketSignalItem]:
         """Fetch high-traction Ask HN and Show HN posts via the HN Algolia API."""
@@ -1675,36 +1664,45 @@ class MarketResearchScraper:
     def fetch_plugin_reviews(
         self, client: httpx.Client, deadline: float | None = None, *, now: Optional[datetime] = None
     ) -> List[MarketSignalItem]:
-        """Recent 1- and 2-star reviews of popular WordPress plugins for this sprint's customer group, those that
-        sell a paid version first: people who chose a product and say what is wrong with it. Public RSS, which wordpress.org's robots.txt allows; Shopify's
+        """Recent 1- and 2-star reviews of popular WordPress plugins, found with the Researcher's own searches, those
+        that sell a paid version first: people who chose a product and say what is wrong with it. Public RSS, which wordpress.org's robots.txt allows; Shopify's
         terms forbid automated reading and G2, Capterra and Trustpilot refuse it (checked 2026-12-21)."""
         if not self.buyer_communities_enabled:
             return []
         now = now or datetime.now(timezone.utc)
-        group, _, searches = customer_group(now)
-        resp = client.get("https://api.wordpress.org/plugins/info/1.2/", params={
-            "action": "query_plugins", "request[search]": searches[now.toordinal() % len(searches)],
-            "request[per_page]": "50", "request[fields][business_model]": "1"})
-        resp.raise_for_status()
+        searches = self.plugin_searches or (
+            STARTER_PLUGIN_SEARCHES[(now.toordinal() * 6 + now.hour // 4) % len(STARTER_PLUGIN_SEARCHES)],)
 
         def low(plugin: Dict[str, Any]) -> int:
             ratings = plugin.get("ratings")
             return sum(_parse_int_score(ratings.get(s)) for s in ("1", "2")) if isinstance(ratings, dict) else 0
 
-        plugins = [p for p in _json_list(resp, "plugins") if isinstance(p, dict)
-                   and re.fullmatch(r"[a-z0-9-]+", str(p.get("slug") or ""))  # it goes into a URL path
-                   and REVIEW_INSTALLS[0] <= _parse_int_score(p.get("active_installs")) <= REVIEW_INSTALLS[1]
-                   and low(p) >= REVIEW_MIN_LOW_RATINGS]
         def sells(plugin: Dict[str, Any]) -> bool:
             return plugin.get("business_model") == "commercial" or bool(
                 _PAID_VERSION_RE.search(_clean_text(plugin.get("description"), max_len=_NO_TRUNCATION)))
 
-        plugins.sort(key=lambda p: (sells(p), low(p)), reverse=True)
         items: List[MarketSignalItem] = []
         errors: List[str] = []
         limited = False
-        for plugin in plugins[:REVIEW_PLUGINS_PER_SPRINT]:
-            slug = plugin["slug"]
+        plugins: Dict[str, Dict[str, Any]] = {}
+        for search in searches:  # each search gets its share, so one audience never crowds out the others
+            try:
+                resp = client.get("https://api.wordpress.org/plugins/info/1.2/", params={
+                    "action": "query_plugins", "request[search]": search,
+                    "request[per_page]": "50", "request[fields][business_model]": "1"})
+                resp.raise_for_status()
+                found_plugins = _json_list(resp, "plugins")
+            except Exception as exc:  # noqa: BLE001 - one search must not drop the rest
+                errors.append(f"search {search!r}: {type(exc).__name__}: {exc}")
+                continue
+            usable = [p for p in found_plugins if isinstance(p, dict)
+                      and re.fullmatch(r"[a-z0-9-]+", str(p.get("slug") or ""))  # it goes into a URL path
+                      and p["slug"] not in plugins
+                      and REVIEW_INSTALLS[0] <= _parse_int_score(p.get("active_installs")) <= REVIEW_INSTALLS[1]
+                      and low(p) >= REVIEW_MIN_LOW_RATINGS]
+            usable.sort(key=lambda p: (sells(p), low(p)), reverse=True)
+            plugins.update((p["slug"], p) for p in usable[:max(1, REVIEW_PLUGINS_PER_SPRINT // len(searches))])
+        for slug, plugin in plugins.items():
             found: Dict[str, MarketSignalItem] = {}
             for stars in ("1", "2"):
                 if limited:  # wordpress.org asked us to slow down: no more requests this sprint
@@ -1741,7 +1739,7 @@ class MarketResearchScraper:
                         summary=f"{headline.rstrip('.')}. {text}" if headline else text,
                         existing_solution=_clean_text(str(plugin.get("name") or slug), max_len=120),
                         tags=["plugin_review", f"query:wpreview {slug}", f"thread:wpreview:{slug}",
-                              f"stars:{stars}", f"customers:{group}", *(["paid_version"] if sells(plugin) else [])])
+                              f"stars:{stars}", *(["paid_version"] if sells(plugin) else [])])
             items += sorted(found.values(), key=lambda i: str(i.created_at), reverse=True)[:REVIEWS_PER_PLUGIN]
         self.partial_errors["pain_reviews"] = errors
         if errors and not items:
@@ -2308,26 +2306,41 @@ class MarketResearchScraper:
 
         # Buyer coverage adds business-owner/operator subreddits and
         # alternative/comparison phrasing to the SAME single search request.
-        subs = "ObsidianMD+n8n+freelance+shopify+SaaS+excel"
+        subs: Sequence[str] = ("ObsidianMD", "n8n", "freelance", "shopify", "SaaS", "excel")
         query = '"is there a tool" OR "looking for a tool" OR "would pay for"'
         if self.buyer_communities_enabled:
-            subs = "+".join(customer_group()[1])
+            subs = self.subreddits or STARTER_SUBREDDITS
             query += ' OR "alternative to" OR "what do you use" OR "recommend a tool"'
-        search_resp = client.get(
-            f"https://oauth.reddit.com/r/{subs}/search",
-            params={
-                "q": query,
-                "restrict_sr": "on",
-                "sort": "new",
-                "t": "month",
-                "limit": "50" if self.buyer_communities_enabled else "25",
-            },
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "User-Agent": self.user_agent,
-            },
-        )
-        search_resp.raise_for_status()
+
+        def search(names: Sequence[str]) -> httpx.Response:
+            resp = client.get(
+                f"https://oauth.reddit.com/r/{'+'.join(names)}/search",
+                params={
+                    "q": query,
+                    "restrict_sr": "on",
+                    "sort": "new",
+                    "t": "month",
+                    "limit": "50" if self.buyer_communities_enabled else "25",
+                },
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "User-Agent": self.user_agent,
+                },
+            )
+            resp.raise_for_status()
+            if not resp.url.path.startswith("/r/"):  # Reddit sends an unknown name to its subreddit search
+                raise httpx.HTTPStatusError("no such subreddit", request=resp.request, response=httpx.Response(404))
+            return resp
+
+        try:
+            search_resp = search(subs)
+        except httpx.HTTPStatusError as exc:
+            # a private or invented subreddit can refuse the whole search; 429 means slow down, so no second try
+            if subs is not self.subreddits or exc.response.status_code not in (400, 403, 404):
+                raise
+            self.partial_errors.setdefault("pain_reddit", []).append(
+                f"r/{'+'.join(subs)}: HTTP {exc.response.status_code}; read the starter subreddits instead")
+            search_resp = search(STARTER_SUBREDDITS)
         children = ((search_resp.json().get("data") or {}).get("children") or [])
         items: List[MarketSignalItem] = []
         for child in children:
@@ -2351,11 +2364,7 @@ class MarketResearchScraper:
                     url=f"https://www.reddit.com{permalink}",
                     summary=summary,
                     score=_parse_int_score(post.get("score")),
-                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"]
-                    + (["buyer_community"]
-                       # Reddit returns canonical case ("SmallBusiness"); compare case-insensitively
-                       if str(post.get("subreddit") or "").casefold()
-                       in BUYER_SUBREDDITS else []),
+                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
                     author=author,
                     created_at=_created_at(post.get("created_utc")),
                 )

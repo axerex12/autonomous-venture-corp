@@ -29,7 +29,10 @@ never counts as an acceptance pass.
 
 from __future__ import annotations
 
+import ast
 import json
+import math
+import operator
 import os
 import re
 from datetime import datetime, timezone
@@ -42,7 +45,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from avc.qa_journey import walk
+from avc.qa_journey import normalise, walk
 
 _STOP = {
     "the", "and", "for", "with", "that", "this", "then", "than", "into",
@@ -94,6 +97,58 @@ def expected_observable(expected: str) -> Dict[str, Any]:
     quoted = [q.strip() for q in _QUOTED.findall(text) if q.strip()]
     numbers = _NUMBER.findall(_plain_numbers(text))
     return {"quoted": quoted, "numbers": numbers, "tokens": _tokens(text)}
+
+
+_ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+               ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+
+
+def work_out(calculation: str) -> Optional[float]:
+    """The value of plain arithmetic a model wrote, or None for anything else. Nothing in it is ever run as code."""
+    def value(node: ast.AST) -> Any:
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -value(node.operand)
+        if isinstance(node, ast.BinOp) and type(node.op) in _ARITHMETIC:
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(left) > 1e6 or abs(right) > 1000):
+                raise ValueError("too large")
+            return _ARITHMETIC[type(node.op)](left, right)
+        raise ValueError("not plain arithmetic")
+
+    if len(calculation) > 200:
+        return None
+    try:
+        result = float(value(ast.parse(calculation.strip(), mode="eval").body))
+    except (SyntaxError, ValueError, TypeError, ArithmeticError, RecursionError):
+        return None
+    return result if math.isfinite(result) else None
+
+
+def corrected_expectation(expected: str, calculation: str) -> str:
+    """The expected result with its one number replaced when the test's own calculation gives another one: a model's
+    arithmetic slip would reject every correct product. Left alone when it is not clear which number is meant."""
+    value = work_out(calculation)
+    text = normalise(expected)  # same length: the apostrophe in "Bob's" is no quote
+    number = re.compile(r"(?<![\w.\-\u2212])\d+(?:,\d{3})*(?:\.\d+)?(?!\.?\w)")  # neither -50 nor the 1.5 of "1.5M"
+    if not value or value < 0:  # a loss can be written as -50, 50 below or (50)
+        return expected
+
+    def right(written: str) -> bool:
+        """The same amount, also when rounded to any side or written as a percentage."""
+        step = 10.0 ** -len(written.partition(".")[2])
+        return any(abs(float(written.replace(",", "")) - v) < step for v in (value, value * 100))
+
+    spans = [(m.start(1) + n.start(), n.group()) for m in list(_QUOTED.finditer(text)) or [re.match(r"(?s)(.*)", text)]
+             for n in number.finditer(m.group(1))]
+    if len(spans) != 1 or any(right(n.group()) for n in number.finditer(text)):
+        return expected
+    start, written = spans[0]
+    if not value / 2 <= float(written.replace(",", "")) <= value * 2:  # no slip but another number, as in "Top 5 clients"
+        return expected
+    digits = max(len(written.partition(".")[2]), 0 if value == int(value) else 2)
+    return expected[:start] + f"{value:{',' if ',' in written else ''}.{digits}f}" + expected[start + len(written):]
 
 
 def assertion_met(expected: str, before: str, after: str) -> Tuple[bool, str]:

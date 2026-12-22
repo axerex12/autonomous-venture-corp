@@ -30,6 +30,13 @@ from typing import Any, Dict, List, Optional
 from avc.models import utc_now
 
 
+SHOP_REFUSED = "The shop refused"
+
+
+class CheckoutRefusedError(RuntimeError):
+    """The shop said no to a request, with its reason: trying again changes nothing until the owner fixes the shop."""
+
+
 class CheckoutPriceMismatchError(RuntimeError):
     """Displayed/proposed price disagrees with the recorded checkout price."""
 

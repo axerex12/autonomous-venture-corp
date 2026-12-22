@@ -333,6 +333,27 @@ def test_research_specialists_work_only_from_fetched_records() -> None:
     assert RESEARCH_SPECIALIST_RULE in prompts[0] and RESEARCH_SPECIALIST_RULE not in prompts[1]
 
 
+def test_a_dry_run_sale_sends_nothing_and_the_purchase_test_cannot_reach_the_real_shop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_network: list[str]
+) -> None:
+    from avc.models import VentureRecord, VentureType
+    from avc.ventures import PolarPublisher
+    from tests.test_purchase import _script
+
+    venture = VentureRecord(venture_id="ven_dry", title="Long name " * 10, venture_type=VentureType.DIGITAL_PRODUCT,
+                            price_cents=900, artifact_dir=str(tmp_path / "art"))
+    shop = PolarPublisher(access_token="real-token", dry_run=True)
+    shop.create_product(venture, "copy", redirect_url="https://tools.example.com/")
+    sent = json.loads((tmp_path / "art" / "polar_dryrun.json").read_text(encoding="utf-8"))
+    assert len(sent["product"]["name"]) <= 64 and "success_url" not in sent["checkout_link"]
+    assert shop.sync_revenue([venture]) == [] and no_network == []
+
+    monkeypatch.setenv("AVC_POLAR_API_BASE_URL", "https://api.polar.sh/v1")  # the real shop
+    with pytest.raises(AssertionError, match="https://sandbox-api.polar.sh/"):
+        _script().purchase_test("t", tmp_path)
+    assert len(no_network) == 1
+
+
 def test_dry_run_with_polar_token_makes_zero_network_calls(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_network: list[str]
 ) -> None:
