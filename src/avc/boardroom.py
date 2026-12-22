@@ -3519,7 +3519,7 @@ class BoardroomOrchestrator:
             else:
                 # 4. Live Research + bounded 5-agent boardroom discussion
                 logger.info("Gathering live market research signals...")
-                market_signals_text = ""
+                market_signals_text = audience = ""
                 signals_budget, evidence_budget = researcher_prompt_budgets(self.settings)
                 if self.scraper is not None and self.settings.enable_live_research:
                     t_sig = time.perf_counter()
@@ -3660,6 +3660,7 @@ class BoardroomOrchestrator:
                     approved_match_note=self._approved_match_note(research),
                     max_evidence_chars=evidence_budget,
                     commercial_gap_context=gap_context,
+                    audience=audience,
                 )
                 if research is not None and research.demand_research_available:
                     raw_notes, brief = self._second_person_search(
@@ -3676,6 +3677,7 @@ class BoardroomOrchestrator:
                             owner_rejected=self._owner_rejected_text(),
                             max_evidence_chars=evidence_budget,
                             commercial_gap_context=gap_context,
+                            audience=audience,
                         ),
                     )
                 dt_res = int((time.perf_counter() - t_res) * 1000)

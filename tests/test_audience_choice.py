@@ -12,7 +12,7 @@ from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.llm import LocalLLMInvalidOutput, MockLLMClient, SprintDeadlineExceeded
 from avc.models import BoardroomDecision, HumanRequestStatus, SprintMeeting, VentureType, utc_now
-from avc.research import STARTER_SUBREDDITS, MarketResearchScraper, MockMarketResearchScraper
+from avc.research import STARTER_SUBREDDITS, MarketResearchScraper, MarketSignalItem, MockMarketResearchScraper
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -89,6 +89,100 @@ def test_a_failed_choice_reads_a_mix_and_never_stops_the_sprint(tmp_path: Path) 
     assert _sprint(tmp_path / "late", llm)[1].status == "deadline"
 
 
+def _reddit_scraper(handler, *subreddits: str) -> MarketResearchScraper:
+    scraper = MarketResearchScraper(reddit_client_id="id", reddit_client_secret="secret", buyer_communities_enabled=True,
+                                    transport=httpx.MockTransport(handler))
+    scraper.subreddits = list(subreddits)
+    return scraper
+
+
+def test_each_chosen_subreddit_is_searched_and_its_posts_reach_the_researcher() -> None:
+    asked: list[tuple[str, str]] = []
+
+    def web(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/access_token":
+            return httpx.Response(200, json={"access_token": "t"})
+        if request.url.host != "oauth.reddit.com":
+            return httpx.Response(503)
+        sub = request.url.path.split("/")[2]
+        asked.append((sub, request.url.params["t"]))
+        if sub == "private":
+            return httpx.Response(403)
+        return httpx.Response(200, json={"data": {"children": [{"data": {
+            "author": f"{sub}{n}", "subreddit": sub.upper(), "title": f"What do you use to plan rehearsals? {sub} {n}",
+            "selftext": "I would pay for a tool. " * (sub == "choir") + "It takes me a whole evening every week. " * 14,
+            "permalink": f"/r/{sub}/comments/{n}/"}} for n in range(20)]}})
+
+    scraper = _reddit_scraper(web, "choir", "private", "Conducting")
+    digest = scraper.gather_digest()
+    assert asked == [("choir", "year"), ("private", "year"), ("Conducting", "year")]
+    assert len(digest.audience_ids) == 40 and digest.source_status["pain_reddit"] == "partial"
+
+    # a thread of many people and old posts used to leave them about 10 places, at the end where the text is cut
+    digest.add_items([MarketSignalItem(
+        source="pain_search", title="" if n else "AI tool forgets", summary="I need a tool that remembers.", author=f"dev{n}",
+        url=f"https://news.ycombinator.com/item?id={n + 1}", tags=["hn", f"thread:hn:{n // 8}"]) for n in range(80)])
+    picked = digest.select_pain_records(48)
+    assert len({r.source_id for r in picked}) == 48 and all(r.source_id in digest.audience_ids for r in picked[:16])
+    assert [("r/CHOIR" in r.tags) for r in picked[:16]] == [True, False] * 8  # in turn, whoever scores higher
+    for limit in (1, 2, 8):
+        assert len(digest.select_pain_records(limit)) == limit
+
+    digest.add_items([MarketSignalItem(source="pain_search", title="Would pay for a tool",
+                                       summary="I would pay for a tool and " * 300,
+                                       author="endless", url="https://www.reddit.com/r/opera/comments/99/", tags=["r/opera"])])
+    [endless] = [i.source_id for i in digest.items if i.author == "endless"]
+    digest.audience_ids.add(endless)
+    assert endless in [r.source_id for r in digest.select_pain_records(48)[:3]]
+    for room in (9216, 36_000):  # the local model's and the cloud's
+        text = digest.to_prompt_text(48, max_chars=room)
+        own, threads = text.index("Posts by the people you chose"), text.index("Thread: ")
+        assert own < threads < room // 3 + 200  # nobody else loses their place to them
+        assert text.count("reply, by its own author") >= 5
+        assert "What do you use" in text[own:threads]
+    assert len(digest.evidence_prompt_text(max_items=48, max_chars=7000)) > 6000  # the endless one is left out, not the rest
+
+    digest.stale_ids = set(digest.audience_ids)  # shown for days already: no places of their own any more
+    assert digest.select_pain_records(48)[0].source_id not in digest.audience_ids
+    assert "Posts by the people you chose" not in digest.to_prompt_text(48)
+
+
+@pytest.mark.parametrize("trouble", [429, 503, httpx.ConnectTimeout("too slow")])
+def test_a_reddit_that_is_down_or_says_slow_down_is_asked_once(trouble) -> None:
+    searches: list[str] = []
+
+    def reddit(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/access_token":
+            return httpx.Response(200, json={"access_token": "t"})
+        searches.append(request.url.path)
+        if isinstance(trouble, Exception):
+            raise trouble
+        return httpx.Response(trouble)
+
+    scraper = _reddit_scraper(reddit, "choir", "Conducting", "ChurchMusic")
+    with httpx.Client(transport=httpx.MockTransport(reddit)) as client, pytest.raises(RuntimeError):
+        scraper.fetch_reddit_oauth(client)
+    assert searches == ["/r/choir/search"]
+
+
+def test_slow_hacker_news_threads_do_not_cost_the_business_forums_their_turn(monkeypatch) -> None:
+    scraper = _reddit_scraper(lambda request: httpx.Response(503))
+    order: list[str] = []
+    for name in ("fetch_plugin_reviews", "fetch_buyer_communities", "fetch_discourse_threads", "fetch_hn_pileon_threads"):
+        monkeypatch.setattr(scraper, name, lambda *a, _name=name, **k: order.append(_name) or [])
+    scraper.gather_digest()
+    assert order[-1] == "fetch_hn_pileon_threads" and "fetch_buyer_communities" in order
+
+
+def test_the_researcher_is_told_whom_it_chose(tmp_path: Path) -> None:
+    llm = _LLM()
+    prompts: list[str] = []
+    real = llm.generate_grounded_text
+    llm.generate_grounded_text = lambda **kw: prompts.append(kw["prompt"]) or real(**kw)
+    _sprint(tmp_path, llm)
+    assert "Whom you chose to listen to this sprint:" in prompts[0] and "choir directors (r/choir)" in prompts[0]
+
+
 def test_an_invented_subreddit_falls_back_to_the_starter_mix() -> None:
     def reddit(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/v1/access_token":
@@ -99,11 +193,11 @@ def test_an_invented_subreddit_falls_back_to_the_starter_mix() -> None:
         return httpx.Response(200, json={"data": {"children": [
             {"data": found if request.url.path == f"/r/{'+'.join(STARTER_SUBREDDITS)}/search" else {"title": "a subreddit"}}]}})
 
-    scraper = MarketResearchScraper(reddit_client_id="id", reddit_client_secret="secret", buyer_communities_enabled=True)
-    scraper.subreddits = ["nosuchplace"]
+    scraper = _reddit_scraper(reddit, "nosuchplace")
     with httpx.Client(transport=httpx.MockTransport(reddit), follow_redirects=True) as client:
         assert [i.author for i in scraper.fetch_reddit_oauth(client)] == ["ann"]
-    assert "r/nosuchplace: HTTP 404" in scraper.partial_errors["pain_reddit"][0]
+    assert scraper.partial_errors["pain_reddit"] == [
+        "'nosuchplace': no such subreddit", "read the starter subreddits instead"]
 
 
 def test_a_plan_keeps_only_names_that_are_safe_in_an_address() -> None:

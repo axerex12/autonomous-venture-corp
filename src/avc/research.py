@@ -11,6 +11,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypedDict
 from urllib.parse import quote
 from xml.etree.ElementTree import Element
@@ -804,6 +805,7 @@ class LiveMarketDigest(BaseModel):
     quality_report: Dict[str, Any] = Field(default_factory=dict)
     source_reliability: Dict[str, Any] = Field(default_factory=dict)
     stale_ids: set[str] = Field(default_factory=set)  # shown for days already: ranked after everything newer
+    audience_ids: set[str] = Field(default_factory=set)  # this sprint's posts by the people the Researcher chose
     _reliability_base: Dict[str, Any] = PrivateAttr(default_factory=dict)
 
     def seed_source_reliability(self, profiles: Dict[str, Any]) -> None:
@@ -951,20 +953,32 @@ class LiveMarketDigest(BaseModel):
         for rec in chosen:
             line = rec.indexed_text(PROMPT_CHARS_PER_RECORD)
             if max_chars > 0 and lines and used_chars + len(line) + 1 > max_chars:
-                break
+                continue  # one long post must not cost the shorter ones after it their place
             lines.append(line)
             used_chars += len(line) + 1
         text = "\n".join(lines)
         return text[:max_chars] if max_chars > 0 else text  # hard cap: corpus size can never grow the prompt
 
     def select_pain_records(self, limit: int = 20) -> List[MarketSignalItem]:
-        """Up to `limit` pain records: multi-author threads ranked by distinct need-stating authors first
-        (mean overall_quality_score breaks ties), then remaining singletons by site-interleaved
-        round-robin on rank score (pre_score + quality bonus)."""
+        """Up to `limit` pain records: up to a third by the chosen audience, then multi-author threads ranked by
+        distinct need-stating authors first (mean overall_quality_score breaks ties), then remaining singletons by
+        site-interleaved round-robin on rank score (pre_score + quality bonus)."""
         if limit <= 0:
             return []
         quality = self._ensure_quality()
         records = list(self.evidence_sources().values())
+        # single posts get about 10 places between all sources: the chosen people would hardly be heard
+        fresh = self.audience_ids - self.stale_ids
+        by_sub: Dict[str, List[MarketSignalItem]] = {}
+        for r in records:
+            if r.source_id in fresh:
+                by_sub.setdefault(next((t for t in r.tags if t.startswith("r/")), ""), []).append(r)
+        ranked = [_round_robin_pain_records(group, limit // 3, quality) for group in by_sub.values()]
+        # in turn: a busy subreddit must not take every place
+        own = [r for turn in zip_longest(*ranked) for r in turn if r is not None][:limit // 3]
+        limit -= len(own)
+        own_ids = {r.source_id for r in own}
+        records = [r for r in records if r.source_id not in own_ids]
         by_thread: Dict[str, List[MarketSignalItem]] = {}
         singletons: List[MarketSignalItem] = []
         for r in records:
@@ -988,7 +1002,7 @@ class LiveMarketDigest(BaseModel):
                 [r for r in pool if r.source_id in self.stale_ids], n - len(fresh), quality)
 
         if not multi_threads:
-            return _newest_first(singletons, limit)
+            return own + _newest_first(singletons, limit)
 
         def _mean_quality(group: List[MarketSignalItem]) -> float:
             scores = [quality[r.source_id] for r in group if r.source_id in quality]
@@ -1042,7 +1056,7 @@ class LiveMarketDigest(BaseModel):
 
         remaining_slots = limit - len(picked_threads)
         singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
-        return picked_threads + _newest_first(singleton_pool, remaining_slots)
+        return own + picked_threads + _newest_first(singleton_pool, remaining_slots)
 
     def funnel_metrics(self) -> Dict[str, Dict[str, int]]:
         """Per-origin deterministic funnel counts: fetched -> verbatim-citable -> need-stating ->
@@ -1144,6 +1158,15 @@ class LiveMarketDigest(BaseModel):
                 ]
                 multi_set = set(multi_tids)
                 rendered_any_thread = False
+                singles = [r for r in source_items if thread_id_of(r) not in multi_set]
+                printed: set[str] = set()
+                for item in singles:  # the chosen people first, in a third of the text: what comes last can be cut
+                    if item.source_id in self.audience_ids - self.stale_ids and (
+                            max_chars <= 0 or used_chars + len(_pain_line(item)) <= max_chars // 3):
+                        if not printed:
+                            _append_block(["Posts by the people you chose to listen to:"])
+                        _append_block([_pain_line(item)])
+                        printed.add(item.source_id)
                 for tid in multi_tids:
                     group = by_thread[tid]
                     stats = thread_summary_stats(group)
@@ -1162,11 +1185,11 @@ class LiveMarketDigest(BaseModel):
                         break
                     rendered_any_thread = True
 
-                singles = [r for r in source_items if thread_id_of(r) not in multi_set]
-                if singles and rendered_any_thread:
+                singles = [r for r in singles if r.source_id not in printed]
+                if singles and (rendered_any_thread or printed):
                     _append_block(["Single posts:"])
                 for idx, item in enumerate(singles):
-                    if not _append_block([_pain_line(item)], force=(not rendered_any_thread and idx == 0)):
+                    if not _append_block([_pain_line(item)], force=(not rendered_any_thread and not printed and idx == 0)):
                         break
                 continue
 
@@ -2309,19 +2332,13 @@ class MarketResearchScraper:
         subs: Sequence[str] = ("ObsidianMD", "n8n", "freelance", "shopify", "SaaS", "excel")
         query = '"is there a tool" OR "looking for a tool" OR "would pay for"'
         if self.buyer_communities_enabled:
-            subs = self.subreddits or STARTER_SUBREDDITS
+            subs = STARTER_SUBREDDITS
             query += ' OR "alternative to" OR "what do you use" OR "recommend a tool"'
 
-        def search(names: Sequence[str]) -> httpx.Response:
+        def posts(names: Sequence[str], since: str, limit: str) -> List[MarketSignalItem]:
             resp = client.get(
                 f"https://oauth.reddit.com/r/{'+'.join(names)}/search",
-                params={
-                    "q": query,
-                    "restrict_sr": "on",
-                    "sort": "new",
-                    "t": "month",
-                    "limit": "50" if self.buyer_communities_enabled else "25",
-                },
+                params={"q": query, "restrict_sr": "on", "sort": "new", "t": since, "limit": limit},
                 headers={
                     "Authorization": f"Bearer {access_token}",
                     "User-Agent": self.user_agent,
@@ -2329,47 +2346,56 @@ class MarketResearchScraper:
             )
             resp.raise_for_status()
             if not resp.url.path.startswith("/r/"):  # Reddit sends an unknown name to its subreddit search
-                raise httpx.HTTPStatusError("no such subreddit", request=resp.request, response=httpx.Response(404))
-            return resp
-
-        try:
-            search_resp = search(subs)
-        except httpx.HTTPStatusError as exc:
-            # a private or invented subreddit can refuse the whole search; 429 means slow down, so no second try
-            if subs is not self.subreddits or exc.response.status_code not in (400, 403, 404):
-                raise
-            self.partial_errors.setdefault("pain_reddit", []).append(
-                f"r/{'+'.join(subs)}: HTTP {exc.response.status_code}; read the starter subreddits instead")
-            search_resp = search(STARTER_SUBREDDITS)
-        children = ((search_resp.json().get("data") or {}).get("children") or [])
-        items: List[MarketSignalItem] = []
-        for child in children:
-            post = (child or {}).get("data") if isinstance(child, dict) else None
-            if not isinstance(post, dict):
-                continue
-            author = _hit_author({"author": post.get("author")})
-            if not author or author.lower() in {"[deleted]", "automoderator"}:
-                continue
-            permalink = str(post.get("permalink") or "")
-            if not permalink.startswith("/"):
-                continue
-            title = _clean_text(post.get("title"), max_len=300)
-            summary = _clean_markdown(post.get("selftext"))
-            if not (title or summary):
-                continue
-            items.append(
-                MarketSignalItem(
-                    source="pain_search",
-                    title=title,
-                    url=f"https://www.reddit.com{permalink}",
-                    summary=summary,
-                    score=_parse_int_score(post.get("score")),
-                    tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
-                    author=author,
-                    created_at=_created_at(post.get("created_utc")),
+                raise RuntimeError("no such subreddit")
+            items: List[MarketSignalItem] = []
+            for child in (resp.json().get("data") or {}).get("children") or []:
+                post = (child or {}).get("data") if isinstance(child, dict) else None
+                if not isinstance(post, dict):
+                    continue
+                author = _hit_author({"author": post.get("author")})
+                if not author or author.lower() in {"[deleted]", "automoderator"}:
+                    continue
+                permalink = str(post.get("permalink") or "")
+                if not permalink.startswith("/"):
+                    continue
+                title = _clean_text(post.get("title"), max_len=300)
+                summary = _clean_markdown(post.get("selftext"))
+                if not (title or summary):
+                    continue
+                items.append(
+                    MarketSignalItem(
+                        source="pain_search",
+                        title=title,
+                        url=f"https://www.reddit.com{permalink}",
+                        summary=summary,
+                        score=_parse_int_score(post.get("score")),
+                        tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
+                        author=author,
+                        created_at=_created_at(post.get("created_utc")),
+                    )
                 )
-            )
-        return items
+            return items
+
+        stop: List[str] = []
+
+        def one(name: str) -> List[MarketSignalItem]:
+            if stop:
+                raise RuntimeError("skipped")
+            try:
+                return posts([name], "year", "25")
+            except httpx.HTTPError as exc:
+                if not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code not in (400, 403, 404):
+                    stop.append(name)  # not about this name: Reddit is down, or 429 asks for fewer requests
+                raise
+
+        if self.buyer_communities_enabled and self.subreddits:
+            try:  # one search each: together, one invented or private name can refuse them all
+                return self._each(tuple(self.subreddits), one, "pain_reddit")
+            except RuntimeError:
+                if stop:
+                    raise
+                self.partial_errors["pain_reddit"].append("read the starter subreddits instead")
+        return posts(subs, "month", "50" if self.buyer_communities_enabled else "25")
 
     def gather_digest(self) -> LiveMarketDigest:
         """Run all scrapers in one HTTP client, isolating per-source failures."""
@@ -2425,8 +2451,8 @@ class MarketResearchScraper:
                 )),
             ]
             if self.buyer_communities_enabled:
-                extra_sources.append(
-                    ("pain_buyer", lambda: self.fetch_buyer_communities(client, deadline=deadline)))
+                extra_sources.insert(  # before the Hacker News threads, which can take all the time there is
+                    1, ("pain_buyer", lambda: self.fetch_buyer_communities(client, deadline=deadline)))
                 # first: it takes about 5 requests and must not lose its turn to slow Hacker News threads
                 extra_sources.insert(0, ("pain_reviews", lambda: self.fetch_plugin_reviews(client, deadline=deadline)))
             for extra_name, extra_fetcher in extra_sources:
@@ -2461,6 +2487,8 @@ class MarketResearchScraper:
             source_status=source_status,
             items=list(deduped.values()),
         )
+        chosen = {f"r/{name}".casefold() for name in self.subreddits}
+        digest.audience_ids = {i.source_id for i in digest.items if chosen & {t.casefold() for t in i.tags}}
         digest.refresh_quality()  # source-quality + reliability on the production path
         return digest
 

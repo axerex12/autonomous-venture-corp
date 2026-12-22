@@ -452,11 +452,13 @@ def test_buyer_stackexchange_and_reddit_expansion():
     with httpx.Client(transport=httpx.MockTransport(reddit_handler)) as client:
         scraper.subreddits = ["choir", "Equestrian"]  # the Researcher's own choice
         items = scraper.fetch_reddit_oauth(client)
-        assert "/r/choir+Equestrian/" in seen["urls"][-1] and scraper.partial_errors == {}
+        assert "/r/choir/" in seen["urls"][0] and "/r/Equestrian/" in seen["urls"][1]
+        assert scraper.partial_errors == {"pain_reddit": []}
+        items = items[:1]
         scraper.subreddits = ["invented_name"]  # refused: read the starter mix, and say so
         assert len(scraper.fetch_reddit_oauth(client)) == 1
         assert f"/r/{'+'.join(research.STARTER_SUBREDDITS)}/" in seen["urls"][-1]
-        assert "r/invented_name: HTTP 404" in scraper.partial_errors["pain_reddit"][0]
+        assert "404" in scraper.partial_errors["pain_reddit"][0]
     assert "alternative to" in seen["q"]
     assert len(items) == 1 and items[0].tags == ["reddit_oauth", "r/smallbusiness"]
     assert items[0].created_at is not None

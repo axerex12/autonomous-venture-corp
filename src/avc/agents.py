@@ -751,6 +751,7 @@ class ResearcherAgent:
         commercial_gap_context: str = "",
         approved_match_note: str = "",
         owner_rejected: str = "",
+        audience: str = "",
     ) -> tuple[str, ResearchBrief]:
         prompt_parts = [
             "Step 1, evidence candidates: list up to 6 sentence ids (e.g. [hn-123#s2]) from the [pain_search] "
@@ -786,6 +787,11 @@ class ResearcherAgent:
             prompt_parts.append(allocation_context)
         if learning_context:  # calibration + outcome lessons: signal, not guarantee
             prompt_parts.append(learning_context)
+        if audience:
+            audience = (
+                "Whom you chose to listen to this sprint:\n" + fence_untrusted("your choice (model-written)", audience)
+                + "\nRead their posts and reviews first. Of two problems with equally good evidence, take theirs.")
+            prompt_parts.append(audience)
         if market_signals_text:
             prompt_parts.append(
                 f"Live Market Signals:\n{fence_untrusted('market signals, queued opportunities and notes', market_signals_text)}"
@@ -808,7 +814,7 @@ class ResearcherAgent:
         for _i, _part in enumerate(prompt_parts[1:], 1):
             _required = _part in (allocation_context, learning_context,
                                   commercial_gap_context, postponed_opportunities, approved_match_note,
-                                  owner_rejected)
+                                  owner_rejected, audience)
             _sections.append(ContextSection(
                 f"part_{_i}", _part, priority=90 if _required else 40,
                 required=bool(_required and _part)))
