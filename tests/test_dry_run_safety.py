@@ -338,7 +338,7 @@ def test_a_dry_run_sale_sends_nothing_and_the_purchase_test_cannot_reach_the_rea
 ) -> None:
     from avc.models import VentureRecord, VentureType
     from avc.ventures import PolarPublisher
-    from tests.test_purchase import _script
+    from test_purchase import _script
 
     venture = VentureRecord(venture_id="ven_dry", title="Long name " * 10, venture_type=VentureType.DIGITAL_PRODUCT,
                             price_cents=900, artifact_dir=str(tmp_path / "art"))

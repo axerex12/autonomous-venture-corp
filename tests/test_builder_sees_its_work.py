@@ -15,8 +15,8 @@ from avc.models import SprintMeeting, VentureRecord, VentureType
 from avc.qa_acceptance import corrected_expectation, work_out
 from avc.ventures import digital_product, wildcard_experiment
 from avc.ventures.base import keep_if_no_worse
-from tests.test_builder_loop import _spec
-from tests.test_free_tool import _orch
+from test_builder_loop import _spec
+from test_free_tool import _orch
 
 
 class _LLM:

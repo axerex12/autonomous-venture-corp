@@ -16,7 +16,7 @@ from avc.research import STARTER_SUBREDDITS, MarketResearchScraper, MockMarketRe
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
-from tests.test_free_tool import C11A, CAPABILITIES, TITLE, _brief, _digest, _orch, _requests
+from test_free_tool import C11A, CAPABILITIES, TITLE, _brief, _digest, _orch, _requests
 
 
 class _Scraper(MockMarketResearchScraper):
