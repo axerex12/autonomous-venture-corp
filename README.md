@@ -175,6 +175,7 @@ A launch passes the demand gate only if every counted author's problem is direct
 1. **Push this repository to GitHub** and enable **GitHub Pages** (`Settings -> Pages -> Source: Deploy from branch -> main /docs`).
 2. **Add Repository Secrets & Variables** (`Settings -> Secrets and variables -> Actions`):
    - **LLM Pool Secrets**: `GEMINI_API_KEY` (required), plus optional free fallbacks `GROQ_API_KEY`, `OPENROUTER_API_KEY` (or `OPEN_ROUTER`), `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`, `HF_API_TOKEN`.
+   - **Private product files**: `AVC_ARTIFACT_KEY`, any random text of 32+ characters (keep a copy: without it the stored files cannot be opened). Paid products' files are committed only encrypted with it (`src/avc/artifact_vault.py`); without it no paid product is started. The public try-out page of a paid browser app still holds the whole app behind a switch.
    - **Storefront & Fulfillment**: `POLAR_ACCESS_TOKEN` (primary Polar.sh Merchant of Record; `STRIPE_SECRET_KEY` / `LEMONSQUEEZY_API_KEY` + `LEMONSQUEEZY_STORE_ID` also supported).
    - **Research & Media**: `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `MODAL_ENDPOINT_URL`, `MODAL_AUTH_TOKEN`, plus optional `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`.
    - **Telegram & Distribution**: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DEVTO_API_KEY`, `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `GOATCOUNTER_API_TOKEN`.

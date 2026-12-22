@@ -79,7 +79,9 @@ def test_run_leaves_no_temp_home(tmp_path):
     assert set(glob.glob(pattern)) == before
 
 
-def test_onclick_appends_and_event_this_binding(tmp_path):
+def test_onclick_appends_and_event_this_binding(tmp_path, monkeypatch):
+    # the Node shim's order (inline handler last); a real browser runs the inline one first
+    monkeypatch.setattr("avc.qa_acceptance._web_journey_playwright", lambda *a, **k: None)
     (tmp_path / "index.html").write_text(
         "<html><body><input id='q'>"
         "<button id='b' onclick=\"document.getElementById('out').textContent+="

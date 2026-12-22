@@ -81,6 +81,10 @@ class Deadline:
         return self.remaining() - seconds >= MIN_CALL_SECONDS
 
 
+# A thinking model needs longer than 30 s for a full CEO or judge prompt: at 30 s it lost 17 of 20 CEO calls.
+SMART_CALL_SECONDS = 90.0
+
+
 class BudgetExceededError(RuntimeError):
     """Raised when the daily Gemini API call budget is exhausted."""
 
@@ -296,7 +300,7 @@ class GeminiInteractionsClient:
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=30000,
+                timeout=int(SMART_CALL_SECONDS * 1000),
                 retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )
@@ -393,6 +397,9 @@ class GeminiInteractionsClient:
         else:
             self.model_usage.pop(failed_model, None)
         self.model_usage[target_model] = self.model_usage.get(target_model, 0) + 1
+
+    def _call_seconds(self, target_model: str) -> float:
+        return SMART_CALL_SECONDS if target_model == self.model != self.fast_model else 30.0
 
     def _run_with_cascade(self, chosen_model: str, invoke_fn):
         try:
@@ -593,7 +600,7 @@ class GeminiInteractionsClient:
                     system_instruction=system_instruction,
                     input=input_payload,
                     store=False,
-                    timeout=self.deadline.call_budget(30.0),
+                    timeout=self.deadline.call_budget(self._call_seconds(target_model)),
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
@@ -608,7 +615,7 @@ class GeminiInteractionsClient:
                     system_instruction=system_instruction,
                     input=prompt,
                     store=False,
-                    timeout=self.deadline.call_budget(30.0),
+                    timeout=self.deadline.call_budget(self._call_seconds(target_model)),
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
@@ -657,7 +664,7 @@ class GeminiInteractionsClient:
                 "system_instruction": system_instruction,
                 "input": prompt,
                 "store": False,
-                "timeout": self.deadline.call_budget(30.0),
+                "timeout": self.deadline.call_budget(self._call_seconds(target_model)),
             }
             if tools:
                 kwargs["tools"] = tools
@@ -2000,6 +2007,7 @@ class OpenAICompatibleProvider:
         self.backoff_seconds = backoff_seconds
         self.timeout_seconds = timeout_seconds
         self.max_prompt_chars = max_prompt_chars
+        self._short_version = ("", "")  # (text, the version to send when the whole text is over the limit)
         self.schema_repair_retries = max(0, int(schema_repair_retries))
         self.fast_extra_body: Dict[str, Any] = dict(fast_extra_body or {})
         self.deadline = Deadline()
@@ -2031,6 +2039,9 @@ class OpenAICompatibleProvider:
             raise RuntimeError(f"{self.name} disabled for remainder of sprint: {self._billing_disabled_reason}")
         self.rate_limiter.wait()
         final_prompt = prompt
+        full, short = self._short_version
+        if full and self.max_prompt_chars and len(final_prompt) > self.max_prompt_chars:
+            final_prompt = final_prompt.replace(full, short)
         if self.max_prompt_chars and len(final_prompt) > self.max_prompt_chars:
             marker = "\n...[trimmed to fit provider request limit]...\n"
             budget = max(200, self.max_prompt_chars - len(marker))
@@ -2107,6 +2118,9 @@ class OpenAICompatibleProvider:
 
     def set_deadline(self, deadline: Deadline) -> None:
         self.deadline = deadline
+
+    def offer_short_version(self, full: str, short: str) -> None:
+        self._short_version = (full, short)
 
     def _post_once(self, payload: Dict[str, Any]) -> httpx.Response:
         """One POST whose TOTAL time is capped (httpx's own timeout is per read, so a slow drip could run on).
@@ -2839,6 +2853,7 @@ class MultiProviderLLMClient:
         self.routing_metrics = routing_metrics
         self.routing_min_samples = max(1, int(routing_min_samples))
         self._last_builder_provider: str = ""
+        self._last_provider: Dict[str, str] = {}  # task -> who gave the answer that no check has judged yet
         self._active_images: List[Path] = []
 
     def set_deadline(self, deadline: Deadline) -> None:
@@ -2855,6 +2870,24 @@ class MultiProviderLLMClient:
                 seen.add(pid)
                 unique.append(p)
         return unique
+
+    @property
+    def max_prompt_chars(self) -> Optional[int]:
+        """The smallest prompt limit among the smart providers: any of them may get the next call."""
+        return min(filter(None, (getattr(p, "max_prompt_chars", None) for p in self.providers)), default=None)
+
+    def offer_short_version(self, full: str, short: str) -> None:
+        """For a prompt part that was shortened with care: a provider with a small limit uses `short` instead of
+        cutting the middle out; the others get it all."""
+        for p in self._all_unique_providers():
+            if hasattr(p, "offer_short_version"):
+                p.offer_short_version(full, short)
+
+    def record_quality(self, task: str, passed: bool) -> None:
+        """The next check accepted or rejected the task's latest answer. Each answer is judged once."""
+        provider = self._last_provider.pop(task, "")
+        if provider and self.routing_metrics is not None:
+            self.routing_metrics.record_quality_outcome(task=task, provider=provider, passed=passed)
 
     def _sync_stats(self) -> None:
         unique = self._all_unique_providers()
@@ -3063,6 +3096,7 @@ class MultiProviderLLMClient:
                 ):
                     result = fn(provider)
                 if self.routing_metrics is not None:
+                    self._last_provider[self._active_task_role or "default"] = self._provider_name(provider)
                     _t = getattr(provider, "telemetry", None)
                     self.routing_metrics.record_attempt(
                         task=self._active_task_role or "default",

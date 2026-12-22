@@ -93,6 +93,44 @@ def test_routing_small_gap_no_reorder():
     assert [p.name for p in metrics.order_providers([_P("a"), _P("b")], task="qa")] == ["a", "b"]
 
 
+def test_routing_forgets_a_bad_week_and_tries_the_provider_again(tmp_path):
+    path = tmp_path / "routing.json"
+    metrics = RoutingMetrics(path)
+    for i in range(30):
+        metrics.record_attempt(task="orchestrator", provider="a", success=i < 3)
+        metrics.record_attempt(task="orchestrator", provider="b", success=True)
+    pool = [_P("a"), _P("b")]
+    assert [p.name for p in metrics.order_providers(pool, task="orchestrator")] == ["b", "a"]
+    data = json.loads(path.read_text())
+    [count] = data["orchestrator"]["a"]["days"].values()
+    data["orchestrator"]["a"]["days"] = {"2026-01-01": count}
+    path.write_text(json.dumps(data))
+    old = RoutingMetrics(path)
+    assert [p.name for p in old.order_providers(pool, task="orchestrator")] == ["a", "b"]
+    old.record_attempt(task="orchestrator", provider="a", success=True)
+    assert "2026-01-01" not in json.loads(path.read_text())["orchestrator"]["a"]["days"]  # the file stays small
+    # the live file from before has totals only: every provider starts again in the configured order
+    path.write_text(json.dumps({"orchestrator": {"a": {"calls": 30, "successes": 3}, "b": {"calls": 30, "successes": 30}}}))
+    assert [p.name for p in RoutingMetrics(path).order_providers(pool, task="orchestrator")] == ["a", "b"]
+
+
+def test_an_answer_the_next_check_rejects_counts_against_its_provider():
+    metrics = RoutingMetrics()
+    fast, careful = MockLLMClient(), MockLLMClient()
+    fast.name, careful.name = "fast", "careful"
+    pool = MultiProviderLLMClient([fast], routing_metrics=metrics)
+    pool._active_task_role = "builder"
+    for _ in range(30):
+        pool.generate_grounded_text(system_instruction="s", prompt="p")
+        pool.record_quality("builder", False)
+        pool.record_quality("builder", False)  # one answer, one verdict
+        metrics.record_attempt(task="builder", provider="careful", success=True)
+    assert metrics.stats("builder", "fast")["quality_outcomes"] == 30
+    assert [p.name for p in metrics.order_providers([fast, careful], task="builder")] == ["careful", "fast"]
+    pool.record_quality("judge", True)  # nothing was asked: nothing is recorded
+    assert metrics.stats("judge", "fast")["quality_outcomes"] == 0
+
+
 def test_smart_cap_pacing_reserve():
     # cap 18, reserve ceil(4.5)=5 -> low-priority stops at 13
     assert smart_cap_allows("growth", used_today=12, cap=18) is True

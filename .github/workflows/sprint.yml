@@ -62,8 +62,16 @@ jobs:
             pip install playwright && playwright install chromium || echo "Playwright setup skipped in dry-run"
           fi
 
+      - name: Restore product files
+        # stored by the previous sprint (src/avc/artifact_vault.py); a wrong or missing key stops the run here
+        env:
+          AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
+        run: python -m avc.artifact_vault unlock
+
       - name: Run Boardroom Sprint
         env:
+          # only whether the key exists: the sprint itself never sees it. Without it no paid product is started.
+          AVC_ARTIFACT_VAULT_READY: ${{ secrets.AVC_ARTIFACT_KEY != '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPEN_ROUTER }}
@@ -154,7 +162,7 @@ jobs:
           AVC_GATE_BANK_EVIDENCE: ${{ vars.AVC_GATE_BANK_EVIDENCE || 'true' }}
           AVC_GATE_INFRA_FAILURES_COUNT: ${{ vars.AVC_GATE_INFRA_FAILURES_COUNT || 'false' }}
           AVC_GATE_COMPETITOR_REQUIRED: ${{ vars.AVC_GATE_COMPETITOR_REQUIRED || 'true' }}
-          AVC_GATE_MAX_DEMAND_POSTPONEMENTS: ${{ vars.AVC_GATE_MAX_DEMAND_POSTPONEMENTS || '5' }}
+          AVC_GATE_MAX_DEMAND_POSTPONEMENTS: ${{ vars.AVC_GATE_MAX_DEMAND_POSTPONEMENTS || '3' }}
           AVC_RESEARCH_CORPUS_ENABLED: ${{ vars.AVC_RESEARCH_CORPUS_ENABLED || 'true' }}
           AVC_RESEARCH_CORPUS_MAX_RECORDS: ${{ vars.AVC_RESEARCH_CORPUS_MAX_RECORDS || '2000' }}
           AVC_RESEARCH_WATCH_DAYS: ${{ vars.AVC_RESEARCH_WATCH_DAYS || '30' }}
@@ -213,6 +221,13 @@ jobs:
         run: |
           echo "DRY-RUN: skipped the commit, the push to main and the GitHub Pages deploy it triggers." | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Production state/ and docs/ were only read; outputs went to .avc-dryrun/ on this runner and are discarded." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Store product files (paid ones encrypted)
+        # this repo is public and git ignores the plain folders, so a paid product can never be committed readable
+        if: ${{ always() && env.AVC_DRY_RUN == 'false' }}
+        env:
+          AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
+        run: python -m avc.artifact_vault lock
 
       - name: Commit & Push Updated State
         # the only step that writes to the repo (and so triggers GitHub Pages): live mode only;

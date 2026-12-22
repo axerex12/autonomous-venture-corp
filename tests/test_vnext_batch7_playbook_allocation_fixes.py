@@ -288,28 +288,30 @@ def test_queue_probe_cap_gated_on_allocation_enabled(tmp_path):
     assert len(opp.postponements) == 1
 
 
-def test_queue_probe_cap_single_postponement_no_duplicate(tmp_path):
+def test_a_full_probe_queue_keeps_the_demand_reason_and_counts_it(tmp_path):
     orch, store = _orch(tmp_path, portfolio_max_probing=1)
-    store.upsert_opportunity(OpportunityRecord(
-        opportunity_id="opp_existing", title="Existing probe",
-        venture_type=VentureType.DIGITAL_PRODUCT, status="probing"))
-    for sprint_id in ("s1", "s2"):
-        opp = orch._queue_opportunity(
-            "Another probe idea", VentureType.DIGITAL_PRODUCT, "thesis", "gap",
-            {"commercial": {"highest_level": "problem"}},
-            SprintMeeting(sprint_id=sprint_id),
-            probe={"eligible": True, "waitlist_target": 5})
-        assert opp.status == "postponed"
-        # one queueing = one postponement; identical re-park adds none
-        assert len(opp.postponements) == 1
-        assert "probing cap" in opp.postponements[-1]["reason"]
-    # identical allocation park re-queued directly also dedupes
+    ask = dict(venture_type=VentureType.DIGITAL_PRODUCT)
+    store.upsert_opportunity(OpportunityRecord(opportunity_id="opp_waiting", title="Waits for the owner", **ask,
+                                               status="probing", evidence={"probe_page": {"status": "waiting_for_owner"}}))
+
+    def queue(title, sprint_id):
+        return orch._queue_opportunity(title, VentureType.DIGITAL_PRODUCT, "thesis", "needs 2+ sources, has 1",
+                                       {"commercial": {"highest_level": "problem"}}, SprintMeeting(sprint_id=sprint_id),
+                                       probe={"eligible": True, "waitlist_target": 5})
+    assert queue("Gets the slot", "s0").status == "probing"  # no page is online yet
+    store.upsert_opportunity(OpportunityRecord(opportunity_id="opp_live", title="Page online", **ask, status="probing",
+                                               evidence={"probe_page": {"status": "live"}}))
+    for n in range(1, 3):
+        opp = queue("Another probe idea", f"s{n}")
+        assert opp.status == "postponed" and len(opp.postponements) == n
+        assert opp.postponements[-1]["reason"].startswith("needs 2+ sources, has 1")
+        assert opp.postponements[-1]["infra"] is False
+    assert queue("Another probe idea", "s3").status == "expired"  # a full queue is no excuse for weak evidence
+    # an identical allocation park re-queued directly still adds no second entry
     for _ in range(2):
-        opp = orch._queue_opportunity(
-            "Blocked idea", VentureType.DIGITAL_PRODUCT, "thesis",
-            "portfolio allocation blocked launch: wildcard share",
-            {"commercial": {"highest_level": "problem"}},
-            SprintMeeting(sprint_id="s3"))
+        opp = orch._queue_opportunity("Blocked idea", VentureType.DIGITAL_PRODUCT, "thesis",
+                                      "portfolio allocation blocked launch: wildcard share",
+                                      {"commercial": {"highest_level": "problem"}}, SprintMeeting(sprint_id="s6"))
     assert len(opp.postponements) == 1
 
 
@@ -323,3 +325,14 @@ def test_learning_context_surfaces_integrity_errors(tmp_path):
     pred_store.path.write_text(json.dumps(raw))
     text = orch._learning_context()
     assert "integrity errors" in text
+
+
+def test_failed_products_do_not_use_up_the_portfolio_limits():
+    def digital(n, status, url=""):
+        return VentureRecord(venture_id=f"ven_{n}", title=f"T{n}", venture_type=VentureType.DIGITAL_PRODUCT,
+                             status=status, published_url=url, metadata={"allocation_bucket": "explore"})
+    failed = [digital(n, VentureStatus.KILLED if n % 2 else VentureStatus.QA_REJECTED) for n in range(6)]
+    launched_then_stopped = [digital(n, VentureStatus.KILLED, "https://example.com/p") for n in range(6)]
+    ask = dict(venture_type="digital_product", evidence_level="none", policy=AllocationPolicy())
+    assert evaluate_allocation(ventures=failed, **ask).allowed
+    assert not evaluate_allocation(ventures=launched_then_stopped, **ask).allowed

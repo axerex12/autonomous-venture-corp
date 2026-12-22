@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import shutil
 from pathlib import Path
 import sys
 from types import ModuleType
@@ -486,3 +487,19 @@ def test_read_only_saving_and_delegated_handlers(tmp_path: Path) -> None:
     app_dir = _write_valid_artifact_dir(tmp_path / "dlg", extra_html='<button id="ghost">Ghost</button>',
                                         extra_js="document.addEventListener('click', (e) => console.log(e.target));")
     assert "has no handler" not in _gate_errors(app_dir)
+
+
+def test_the_word_todo_on_a_page_is_no_unfinished_marker(tmp_path: Path) -> None:
+    todo_app = _write_valid_artifact_dir(tmp_path / "todo_app", extra_html="<h2>My Todo list</h2>",
+                                         extra_js="\nconst todoItems = []; // one entry per todo\n")
+    assert validate_artifact_dir(todo_app, enable_playwright=False).passed
+    for i, marker in enumerate(["// todo: finish this", "// Todo implement export", "/* TODO list export is missing */",
+                                "/**\n * todo: finish\n */", "// step 1\n// todo"]):
+        unfinished = _write_valid_artifact_dir(tmp_path / f"unfinished{i}", extra_js=f"\n{marker}\n")
+        assert not validate_artifact_dir(unfinished, enable_playwright=False).passed, marker
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_a_syntax_error_reaches_the_repair_step_with_line_and_message() -> None:
+    [error] = check_js_syntax({"app.js": "const ok = 1;\nconst x = ;\n"})
+    assert error == "JS syntax error in app.js: line 2: SyntaxError: Unexpected token ';' in `const x = ;`"

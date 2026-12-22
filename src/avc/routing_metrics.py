@@ -18,12 +18,14 @@ import math
 import os
 import tempfile
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 DEFAULT_MIN_SAMPLES = 20
 DEFAULT_MIN_GAP = 0.05
+# Only these days decide the order: a provider that had a bad week is tried again once its bad calls are this old
+ROUTING_WINDOW_DAYS = 5
 
 # Task types whose calls are worth reserving scarce smart-model cap for.
 SMART_RESERVE_TASKS = {"judge", "orchestrator", "qa_adversarial"}
@@ -92,6 +94,14 @@ class RoutingMetrics:
             "last_at": None,
         })
 
+    @staticmethod
+    def _today(rec: Dict[str, Any]) -> Dict[str, int]:
+        """Today's calls and good answers; days outside the routing window are dropped."""
+        today = datetime.now(timezone.utc).date()
+        first = (today - timedelta(days=ROUTING_WINDOW_DAYS - 1)).isoformat()
+        rec["days"] = {day: count for day, count in (rec.get("days") or {}).items() if day >= first}
+        return rec["days"].setdefault(today.isoformat(), {"calls": 0, "good": 0})
+
     def record_attempt(self, *, task: str, provider: str, success: bool,
                        latency_ms: float = 0.0, prompt_tokens: int = 0,
                        completion_tokens: int = 0, cost_usd: float = 0.0) -> None:
@@ -99,6 +109,9 @@ class RoutingMetrics:
             rec = self._record(task, provider)
             rec["calls"] += 1
             rec["successes" if success else "failures"] += 1
+            today = self._today(rec)
+            today["calls"] += 1
+            today["good"] += bool(success)
             rec["total_latency_ms"] += max(0.0, float(latency_ms))
             rec["prompt_tokens"] += max(0, int(prompt_tokens))
             rec["completion_tokens"] += max(0, int(completion_tokens))
@@ -107,12 +120,15 @@ class RoutingMetrics:
             self._save_locked()
 
     def record_quality_outcome(self, *, task: str, provider: str, passed: bool) -> None:
-        """Downstream verdict on work a provider produced (spec gate, QA...)."""
+        """The next check's verdict on work a provider produced. A rejected answer no longer counts as good."""
         with self._lock:
             rec = self._record(task, provider)
             rec["quality_outcomes"] += 1
             if passed:
                 rec["quality_passes"] += 1
+            else:
+                today = self._today(rec)
+                today["good"] = max(0, today["good"] - 1)
             rec["last_at"] = datetime.now(timezone.utc).isoformat()
             self._save_locked()
 
@@ -168,11 +184,12 @@ class RoutingMetrics:
     def order_providers(self, providers: Sequence[Any], *, task: str,
                         min_samples: int = DEFAULT_MIN_SAMPLES,
                         min_gap: float = DEFAULT_MIN_GAP) -> List[Any]:
-        """Reorder only on measured evidence.
+        """Reorder only on measured evidence from the last ROUTING_WINDOW_DAYS days.
 
         A provider may move ahead of the configured leader only when both it
-        and the leader have >= min_samples recorded calls for this task and
-        its Wilson lower bound beats the leader's by >= min_gap. Providers
+        and the leader have >= min_samples recent calls for this task and the
+        Wilson lower bound of its good answers (it answered, and the next check
+        did not reject the answer) beats the leader's by >= min_gap. Providers
         without enough data keep their configured relative order and are
         never demoted below measured-worse ones on speculation.
         """
@@ -183,15 +200,22 @@ class RoutingMetrics:
         def name(p: Any) -> str:
             return getattr(p, "name", type(p).__name__)
 
-        leader = self.stats(task, name(pool[0]))
-        if leader["calls"] < min_samples:
+        first = (datetime.now(timezone.utc).date() - timedelta(days=ROUTING_WINDOW_DAYS - 1)).isoformat()
+
+        def recent(p: Any) -> tuple[int, float]:
+            rec = (self._data.get(task or "default") or {}).get(name(p)) or {}
+            days = [count for day, count in (rec.get("days") or {}).items() if day >= first]
+            calls = sum(d["calls"] for d in days)
+            return calls, _wilson_lower(sum(d["good"] for d in days), calls)
+
+        leader_calls, leader_lb = recent(pool[0])
+        if leader_calls < min_samples:
             return pool
-        leader_lb = leader["wilson_lower"] or 0.0
         challengers, rest = [], []
         for p in pool[1:]:
-            s = self.stats(task, name(p))
-            if s["calls"] >= min_samples and (s["wilson_lower"] or 0.0) >= leader_lb + min_gap:
-                challengers.append((-(s["wilson_lower"] or 0.0), p))
+            calls, lower = recent(p)
+            if calls >= min_samples and lower >= leader_lb + min_gap:
+                challengers.append((-lower, p))
             else:
                 rest.append(p)
         if not challengers:

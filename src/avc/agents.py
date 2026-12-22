@@ -48,6 +48,9 @@ class ResearchBrief(BaseModel):
         description=("Existing paid products in this niche: name, their own pricing page URL, price shown there, ""job (the job it does for the buyer), job_terms (words from that job expected near the price), ""relation (direct/adjacent/free_substitute/manual_workaround), buyer_segment."),
     )
     differentiator: str = Field(default="", description="Why a buyer picks ours over those competitors.")
+    free_tool_query: str = Field(default="", description=(
+        "2-5 plain words someone would type to find a free tool that already does this, the platform first, e.g. "
+        "'obsidian move list lines'. AVC searches public plugin directories and GitHub with them."))
     watch_queries: List[str] = Field(
         default_factory=list,
         description=(
@@ -77,7 +80,7 @@ class DigitalProductBlueprint(BaseModel):
     product_name: str
     tagline: str
     description: str
-    price_cents: int = Field(default=1200, ge=100)
+    price_cents: int = Field(default=1200, ge=0)  # 0 = a free tool
     html_tool: str = Field(description="Complete self-contained HTML5/CSS/JS interactive tool.")
     guide_markdown: str = Field(description="Actionable user playbook in Markdown.")
     readme_markdown: str = Field(description="Package README in Markdown.")
@@ -129,7 +132,7 @@ _UNKNOWN = "Leave empty (\"\") when the evidence does not support a specific ans
 class ProductSpec(BaseModel):
     product_name: str
     tagline: str
-    price_cents: int = Field(default=1200, ge=100)
+    price_cents: int = Field(default=1200, ge=0)  # 0 = a free tool
     target_audience: str
     features: List[str] = Field(default_factory=list)
     file_layout: List[str] = Field(default_factory=list)
@@ -586,6 +589,19 @@ def _model_fields(**fields: object) -> str:
     return fence_untrusted("fields written by a model", "\n".join(f"{k}: {v}" for k, v in fields.items()))
 
 
+def _settled_price(asked: int, answered: int) -> int:
+    """Whether something is free is the owner's decision: the model may adjust a price, never add or drop it."""
+    return 0 if asked == 0 else answered if answered >= 100 else asked
+
+
+def _demo_rule(price_cents: int) -> str:
+    if price_cents == 0:
+        return "this is a free tool, so everything works for everyone: no preview limit, price, checkout or upgrade text"
+    return ("honor `window.AVC_DEMO_MODE`: when truthy, enforce a preview limit (e.g. max 3 sample presets, export "
+            "gated) and show an upgrade CTA linking to `window.AVC_CHECKOUT_URL`; when falsy (paid bundle.zip), unlock "
+            "100% of features and exports")
+
+
 def _spec_prompt_section(spec: Optional[ProductSpec]) -> str:
     """Gated ProductSpec for a fallback blueprint prompt: the builder must
     implement this spec (not invent a product from title/thesis alone),
@@ -659,9 +675,11 @@ class ResearcherAgent:
             "with the same unmet need. A general question, a survey, an announcement, a promotion or a problem "
             "the author already solved is not a pain. Skip weak or ambiguous posts rather than stretch them; "
             "cite ids only and never invent ids or URLs. "
-            "Step 2: group the candidates by problem, then find 2-3 opportunities. Prefer problems a separate "
-            "product can solve (a standalone tool, web app, CLI, plugin/extension, or automation/workaround) over "
-            "requests only the original vendor can fulfill (e.g. changing subscription quotas or pricing). "
+            "Step 2: group the candidates by problem, then find 2-3 opportunities. Look first at the "
+            "reviews of products that sell a paid version: those people already pay to have the job done. Only a "
+            "problem that a separate product can solve (a standalone tool, web app, CLI, plugin/extension, or "
+            "automation/workaround) is an opportunity. Drop a request that only the original vendor can fulfill (its "
+            "prices, quotas, refunds, support, accounts or a bug in its own product). "
             "For each give: (1) the candidate "
             "ids that support it: only sentences about this same problem, each from a different record by a "
             "different author (one author is one person; they never count twice), (2) at least 1 existing product "
@@ -1055,7 +1073,7 @@ class BuilderAgent:
         playbook_section = f"\nCompany Playbook Lessons:\n{playbook_text}\n" if playbook_text else ""
         spec_section = _spec_prompt_section(spec)
         with llm_task_role(self.llm, "builder"):
-            return self.llm.generate_structured(
+            blueprint = self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
                 prompt=(
                     f"Build a complete, high-utility digital product.\n"
@@ -1063,14 +1081,14 @@ class BuilderAgent:
                     f"{spec_section}{playbook_section}"
                     "Requirements: html_tool must be a complete, working, offline-first HTML5+CSS+JS app "
                     "with real interactive functionality, localStorage persistence, and CSV/JSON export "
-                    "(no TODOs or placeholders). Honor `window.AVC_DEMO_MODE`: when truthy, enforce a preview "
-                    "limit (e.g. max 3 sample presets, export gated) and show an upgrade CTA linking to "
-                    "`window.AVC_CHECKOUT_URL`; when falsy (paid bundle.zip), unlock 100% of features and exports. "
+                    f"(no TODOs or placeholders). Rule for the preview: {_demo_rule(price_cents)}. "
                     "Include a thorough guide_markdown and readme_markdown."
                 ),
                 response_model=DigitalProductBlueprint,
                 fast=False,
             )
+        blueprint.price_cents = _settled_price(price_cents, blueprint.price_cents)
+        return blueprint
 
     def create_product_spec(
         self,
@@ -1167,6 +1185,11 @@ class BuilderAgent:
                 "import/export, and real data, not a single-purpose toy.\n",
             ),
         )
+        if price_cents == 0:
+            scope_guidance = (
+                "promised_capabilities (copying the mandatory list above; if none is given, list the must-have "
+                "capabilities yourself), and architecture_notes. This is a FREE tool: price_cents 0, demo_limits [], no "
+                "checkout or upgrade text. Do the promised job well instead of adding features.\n")
         with llm_task_role(self.llm, "builder"):
             spec = self.llm.generate_structured(
                 system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
@@ -1188,10 +1211,11 @@ class BuilderAgent:
                     "field, leave it empty (\"\" or []) as an explicit unknown: NEVER invent a plausible buyer, "
                     "spending figure, channel, or evidence id. Unknown buyer, defensible reason, or measurable "
                     "outcome will block building, which is preferable to filler.\n"
-                    "CAPABILITY TESTS: each acceptance_test must name a concrete known input in quotes "
-                    "(e.g. enter '20') and the action; each expected_result must name the exact observable "
-                    "text/value in quotes (e.g. shows '42') that only appears after the workflow runs, so QA "
-                    "can execute it deterministically. "
+                    "CAPABILITY TESTS: QA carries out each acceptance_test word for word, so write it as steps that name "
+                    "every field, value and button in quotes, exactly as the page will show them (e.g. Enter '20' in "
+                    "'Hours' and '35' in 'Hourly rate', then click 'Calculate'). Each expected_result must name the "
+                    "exact observable text/value in quotes (e.g. shows '700') that only appears after the workflow "
+                    "runs. Work the value out step by step: a wrong expected value rejects a correct product. "
                     "capability_acceptance_tests must contain one entry per must-have/promised "
                     "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
                     "and verification_method (how it is checked)."
@@ -1206,6 +1230,7 @@ class BuilderAgent:
                      "pricing_model", "distribution_channel"):
             if _is_unknown(getattr(spec, name)):
                 setattr(spec, name, "")
+        spec.price_cents = _settled_price(price_cents, spec.price_cents)
         spec.current_alternatives = [a for a in spec.current_alternatives if not _is_unknown(a)]
         spec.supporting_evidence_ids = [e for e in spec.supporting_evidence_ids if e in evidence_ids]
         if caps_list:
@@ -1237,9 +1262,7 @@ class BuilderAgent:
                 "- styles.css (polished responsive dark/light styling)\n"
                 "- data.js (rich pre-built domain templates/presets with 10-15 realistic entries)\n"
                 "- app.js (real interactive logic using addEventListener, localStorage persistence, and CSV/JSON Blob download export; "
-                "every input, select, and button must be wired; honor `window.AVC_DEMO_MODE` by enforcing preview limits and "
-                "showing an upgrade CTA to `window.AVC_CHECKOUT_URL` when truthy, while unlocking 100% of features and exports "
-                "when falsy; target >= 6000 bytes total)\n"
+                f"every input, select, and button must be wired; {_demo_rule(spec.price_cents)}; target >= 6000 bytes total)\n"
             )
         with llm_task_role(self.llm, "builder"):
             return self.llm.generate_structured(
@@ -1249,6 +1272,7 @@ class BuilderAgent:
                     "You MUST implement every item in ProductSpec.promised_capabilities as real interactive functionality, "
                     "satisfying every ProductSpec.capability_acceptance_tests entry (its acceptance_test must produce its "
                     "expected_result under its verification_method) and the acceptance_criteria. "
+                    "Label fields and buttons with exactly the names those tests use. "
                     "Zero external network dependencies, zero TODO/FIXME/placeholder markers.\n\n"
                     f"ProductSpec:\n{_model_fields(ProductSpec=spec.model_dump_json(indent=2), Thesis=thesis)}\n"
                     f"{playbook_section}"

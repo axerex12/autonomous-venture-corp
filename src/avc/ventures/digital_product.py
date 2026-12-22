@@ -21,6 +21,7 @@ from avc.checkout_integrity import (
     stamp_checkout_offer,
 )
 from avc.funnel import (
+    PAGE_ASSET_SUFFIXES,
     PromoPublisher,
     _compute_demo_url,
     deploy_free_tool_page,
@@ -835,7 +836,7 @@ class DigitalProductPlugin(VenturePlugin):
                     continue
                 name = item.name
                 suffix = item.suffix.lower()
-                if suffix in {".html", ".css", ".js", ".md"} or (
+                if suffix in PAGE_ASSET_SUFFIXES or suffix in {".html", ".htm", ".md"} or (
                     suffix == ".json"
                     and name not in EXCLUDED_METADATA_JSONS
                     and not name.endswith("_dryrun.json")

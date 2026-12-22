@@ -28,6 +28,9 @@ _EXCLUDED_ARTIFACT_JSON = frozenset(
         "indexnow_dryrun.json",
     }
 )
+# Files a browser app may load, besides its pages and data; the demo and the buyer's bundle carry the same set.
+PAGE_ASSET_SUFFIXES = frozenset({".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".woff",
+                                 ".woff2", ".csv", ".txt", ".wasm", ".mp3", ".wav", ".ogg"})
 
 
 def slugify_title(title: str, fallback: str = "") -> str:
@@ -154,6 +157,11 @@ def _compute_demo_url(
     return f"./products/{page_key}/"
 
 
+def _has_demo(delivery_model: str) -> bool:
+    """Only a browser app can be tried on the page. The files of a plugin or source kit ARE the paid product."""
+    return (delivery_model or "") in ("", "free_tool")
+
+
 def _copy_demo_assets(
     artifact_dir: Path,
     demo_dir: Path,
@@ -167,12 +175,13 @@ def _copy_demo_assets(
     if not artifact_dir.exists():
         return copied
 
-    for item in sorted(artifact_dir.iterdir()):
-        if not item.is_file():
+    for item in sorted(artifact_dir.rglob("*")):  # the same files, in the same folders, that QA tested
+        name = item.relative_to(artifact_dir).as_posix()
+        if not item.is_file() or name.startswith("."):
             continue
-        name = item.name
         suffix = item.suffix.lower()
-        if name == "index.html":
+        (demo_dir / name).parent.mkdir(parents=True, exist_ok=True)
+        if suffix in {".html", ".htm"}:
             if inject_demo_gate:
                 raw_html = item.read_text(encoding="utf-8", errors="ignore")
                 gated_html = _inject_demo_mode_shim(
@@ -184,11 +193,11 @@ def _copy_demo_assets(
             else:
                 shutil.copy2(item, demo_dir / name)
             copied.append(name)
-        elif suffix in {".css", ".js", ".png", ".gif", ".webp", ".svg"}:
+        elif suffix in PAGE_ASSET_SUFFIXES:
             shutil.copy2(item, demo_dir / name)
             copied.append(name)
         elif suffix == ".json":
-            if name in _EXCLUDED_ARTIFACT_JSON or name.endswith("_dryrun.json"):
+            if item.name in _EXCLUDED_ARTIFACT_JSON or name.endswith("_dryrun.json"):
                 continue
             shutil.copy2(item, demo_dir / name)
             copied.append(name)
@@ -330,6 +339,20 @@ def _render_product_landing_html(
                         "<p><strong>Zero subscriptions:</strong> Pay once, run locally offline forever "
                         "with no account or recurring fees.</p>")
         about_heading = "About This Toolkit"
+    demo_button = demo_section = ""
+    if _has_demo(delivery_model):
+        demo_link = ('<a class="btn btn-secondary" href="./demo/index.html" target="_blank" '
+                     f'rel="noopener noreferrer">{preview_btn_label}</a>')
+        demo_button = f"        {demo_link}\n"
+        demo_section = f"""    <section class="demo-section">
+      <div class="demo-header">
+        <h2>Interactive Preview</h2>
+        {demo_link}
+      </div>
+      <iframe class="demo-frame" src="./demo/index.html" title="{esc_title} Interactive Demo" loading="lazy"></iframe>
+    </section>
+
+"""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -531,21 +554,12 @@ def _render_product_landing_html(
       <p class="tagline">{esc_tagline}</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="{esc_checkout}" target="_blank" rel="noopener noreferrer" data-goatcounter-click="checkout-{esc_venture_id}">{buy_label}</a>
-        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">{preview_btn_label}</a>
-      </div>
+{demo_button}      </div>
     </header>
 
-    <section class="demo-section">
-      <div class="demo-header">
-        <h2>Interactive Preview</h2>
-        <a class="btn btn-secondary" href="./demo/index.html" target="_blank" rel="noopener noreferrer">{preview_btn_label}</a>
-      </div>
-      <iframe class="demo-frame" src="./demo/index.html" title="{esc_title} Interactive Demo" loading="lazy"></iframe>
-    </section>
-
-    <div class="grid">
+{demo_section}    <div class="grid">
 {disclosure_block}{features_block}      <section class="card">
-        <h2>Free Preview vs. Full Kit</h2>
+        <h2>{"Free Preview vs. Full Kit" if demo_section else "What You Get"}</h2>
         <ul class="feature-list">
           <li class="feature-item"><span class="check">&#10003;</span> {full_kit_line}</li>
 {limits_items}        </ul>
@@ -781,13 +795,18 @@ def deploy_product_landing_page(
     product_dir = products_dir / page_key
     demo_dir = product_dir / "demo"
 
-    _copy_demo_assets(
-        artifact_root,
-        demo_dir,
-        checkout_url=checkout_url,
-        demo_limits=demo_limits,
-        inject_demo_gate=True,
-    )
+    has_demo = _has_demo(delivery_model)
+    if has_demo:
+        _copy_demo_assets(
+            artifact_root,
+            demo_dir,
+            checkout_url=checkout_url,
+            demo_limits=demo_limits,
+            inject_demo_gate=True,
+        )
+    else:
+        shutil.rmtree(demo_dir, ignore_errors=True)  # an earlier version published the product's source here
+        product_dir.mkdir(parents=True, exist_ok=True)
 
     meta = {
         "venture_id": venture_id,
@@ -797,7 +816,7 @@ def deploy_product_landing_page(
         "price_cents": price_cents,
         "checkout_price_cents": checkout_price_cents,
         "checkout_url": checkout_url,
-        "demo_path": "./demo/index.html",
+        "demo_path": "./demo/index.html" if has_demo else "",
         "preview_image": preview_image,
         "billing_interval": billing_interval,
         "offer_label": offer_label,
@@ -1055,7 +1074,9 @@ def _copy_experiment_assets(artifact_dir: Path, app_dir: Path) -> List[str]:
         name = item.name
         suffix = item.suffix.lower()
         include = False
-        if name == "index.html" or suffix in {".css", ".js", ".svg", ".txt", ".md"}:
+        if item.relative_to(artifact_dir).as_posix().startswith("."):
+            continue
+        if suffix in PAGE_ASSET_SUFFIXES or suffix in {".html", ".htm", ".md"}:
             include = True
         elif suffix == ".json":
             if name not in _EXCLUDED_ARTIFACT_JSON and not name.endswith("_dryrun.json"):
@@ -1107,7 +1128,7 @@ def _render_experiment_showcase_html(
     if esc_checkout:
         cta_html = (
             f'<a class="btn btn-secondary" href="{esc_checkout}" data-goatcounter-click="checkout-{esc_vid}" '
-            f'target="_blank" rel="noopener noreferrer">Support / Unlock Pro</a>'
+            f'target="_blank" rel="noopener noreferrer">Support this project</a>'
         )
 
     hook_html = ""

@@ -137,9 +137,10 @@ try:
                 itype = (inp.get_attribute("type") or "text").lower()
                 if itype in ("text", "search", "email", "url", ""):
                     if idx == 0:
+                        typed_in = inp.element_handle()  # `inp` would find a recreated field again
                         inp.focus()
                         inp.fill("test", timeout=1200)
-                        connected = inp.evaluate("el => el.isConnected")
+                        connected = typed_in.evaluate("el => el.isConnected")
                         if not connected:
                             report["metrics"]["focus_retained"] = False
                             report["errors"].append("Input element detached/recreated during typing (focus loss bug).")

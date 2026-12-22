@@ -40,7 +40,9 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from avc.qa_journey import walk
 
 _STOP = {
     "the", "and", "for", "with", "that", "this", "then", "than", "into",
@@ -57,6 +59,12 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").lower()).strip()
+
+
+def _plain_numbers(text: str) -> str:
+    """'$2,000.50' and '$2000.5' are the same amount: how a page writes a number is not a defect."""
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", _norm(text))
+    return re.sub(r"(?<![\d.])(\d+)\.(\d*?)0+(?![\d.]*\d)", lambda m: m[1] + (f".{m[2]}" if m[2] else ""), text)
 
 
 def _tokens(text: str) -> List[str]:
@@ -80,38 +88,30 @@ def extract_inputs(test_text: str) -> List[str]:
     return inputs[:4]
 
 
-def extract_labeled_inputs(test_text: str) -> List[Dict[str, str]]:
-    """'bank balance 12000 and monthly expenses 3000' -> labelled known inputs
-    so journeys fill the right fields instead of positional guesses."""
-    out: List[Dict[str, str]] = []
-    for m in re.finditer(r"([a-z][a-z ]{2,40}?)\s+(?:of\s+|is\s+|=\s*)?['\"]?(-?\d+(?:\.\d+)?)['\"]?", (test_text or "").lower()):
-        label = " ".join(w for w in m.group(1).split() if w not in ("enter", "input", "set", "and", "with", "the"))
-        if label and not any(o["label"] == label for o in out):
-            out.append({"label": label, "value": m.group(2)})
-    return out[:6]
-
-
 def expected_observable(expected: str) -> Dict[str, Any]:
-    quoted = [q.strip() for q in _QUOTED.findall(expected or "") if q.strip()]
-    numbers = _NUMBER.findall(expected or "")
-    return {"quoted": quoted, "numbers": numbers, "tokens": _tokens(expected)}
+    # "shows '42', not 'NaN'": the text after "not" is no result to wait for
+    text = re.sub(r"\b(?:not|never|instead of|no longer)\s+['\"`][^'\"`]*['\"`]", " ", expected or "")
+    quoted = [q.strip() for q in _QUOTED.findall(text) if q.strip()]
+    numbers = _NUMBER.findall(_plain_numbers(text))
+    return {"quoted": quoted, "numbers": numbers, "tokens": _tokens(text)}
 
 
 def assertion_met(expected: str, before: str, after: str) -> Tuple[bool, str]:
-    """Expected result must be observable in executed output, and (for
-    input-driven workflows) must not merely be static text already present
-    before the workflow ran."""
+    """Every expected text or value must be observable in executed output, and
+    at least one must be new: static text already present before the workflow
+    ran proves nothing."""
     obs = expected_observable(expected)
-    after_n, before_n = _norm(after), _norm(before)
+    after_n, before_n = _plain_numbers(after), _plain_numbers(before)
     if obs["quoted"]:
         def _phrase(text: str, q: str) -> bool:
-            return re.search(r"(?<![a-z0-9])" + re.escape(_norm(q)) + r"(?![a-z0-9])", text) is not None
-        hit = [q for q in obs["quoted"] if _phrase(after_n, q)]
-        if hit and any(not _phrase(before_n, q) for q in hit):
-            return True, f"expected text observed after workflow: {hit[0]!r}"
-        if hit:
-            return False, "expected text was already present before the workflow ran (static text, not a result)"
-        return False, f"expected text not observed in output: {obs['quoted']}"
+            return re.search(r"(?<![a-z0-9])" + re.escape(_plain_numbers(q)) + r"(?![a-z0-9]|\.\d)", text) is not None
+        missing = [q for q in obs["quoted"] if not _phrase(after_n, q)]
+        if missing:
+            return False, f"expected text not observed in output: {missing}"
+        new = [q for q in obs["quoted"] if not _phrase(before_n, q)]
+        if new:
+            return True, f"expected text observed after workflow: {new[0]!r}"
+        return False, "expected text was already present before the workflow ran (static text, not a result)"
     if obs["numbers"]:
         def _has(text: str, n: str) -> bool:
             return re.search(r"(?<![\d.])" + re.escape(n) + r"(?!\d|\.\d)", text) is not None
@@ -309,8 +309,8 @@ def _run(cmd: List[str], *, cwd: Path, timeout: int, stdin: str = "") -> Tuple[i
 
 _NODE_WEB_HARNESS = r"""
 const fs=require('fs'),path=require('path'),vm=require('vm');
-const root=process.argv[2], inputs=JSON.parse(process.argv[3]||'[]'),
-      invalid=process.argv[4]==='1', boundary=path.resolve(process.argv[5]||root);
+const root=process.argv[2], steps=JSON.parse(process.argv[3]||'[]'),
+      boundary=path.resolve(process.argv[4]||root);
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 // Element/label parsing must never see script/style source: a literal
 // innerHTML='<span>..</span>' inside a script is not a DOM element and
@@ -430,58 +430,67 @@ const flush=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))}
 (async()=>{
 loadScripts();await flush();
 const before=snapshot();
-const fields=elements.filter(e=>['INPUT','TEXTAREA','SELECT'].includes(e.tagName)
- &&!['button','submit','hidden','checkbox','radio','file'].includes((e.type||'').toLowerCase()));
 const labels={};for(const m of cleanedHtml.matchAll(/<label[^>]*for=["']([^"']+)["'][^>]*>([^<]*)<\/label>/g))labels[m[1]]=m[2];
-for(const m of cleanedHtml.matchAll(/<label[^>]*>([^<]*)<input[^>]*\bid=["']([^"']+)["']/g))labels[m[2]]=m[1];
-for(const m of cleanedHtml.matchAll(/<label[^>]*>([^<]*)<input[^>]*\bname=["']([^"']+)["']/g))labels[m[2]]=m[1];
-let plainIdx=0;
-function fieldValue(f,i){if(invalid)return '';
- const plain=inputs.filter(x=>typeof x==='string');
- const labelled=inputs.filter(x=>x&&typeof x==='object');
- const hay=[f.id,f.name,f._attrs.placeholder,labels[f.id]||'',labels[f.name]||''].join(' ').toLowerCase();
- for(const li of labelled){const words=li.label.split(/\s+/).filter(w=>w.length>2);
-  if(words.some(w=>hay.includes(w)))return li.value}
- if(plainIdx<plain.length)return plain[plainIdx++];
- return f.value?f.value:(plain.length&&!labelled.length?plain[0]:'test')}
-fields.forEach((f,i)=>{let v=fieldValue(f,i);
- if(f.tagName==='SELECT'){const opts=elements.filter(e=>e.tagName==='OPTION')
-   .map(e=>e.value||e.textContent.trim());
-  if(opts.length&&!opts.includes(v))v=opts.find(o=>o.toLowerCase().includes(String(v).toLowerCase()))||f.value||opts[0]}
- f.value=v;fire(f,'input');fire(f,'change')});
-const buttons=elements.filter(e=>e.tagName==='BUTTON'||(e.tagName==='INPUT'&&['submit','button'].includes((e.type||'').toLowerCase())));
-for(const b of buttons.slice(0,6)){fire(b,'click')}
-for(const f of elements.filter(e=>e.tagName==='FORM')){fire(f,'submit')}
+for(const m of cleanedHtml.matchAll(/<label[^>]*>([^<]*)<(?:input|select|textarea)[^>]*\bid=["']([^"']+)["']/g))labels[m[2]]=m[1];
+for(const m of cleanedHtml.matchAll(/<label[^>]*>([^<]*)<(?:input|select|textarea)[^>]*\bname=["']([^"']+)["']/g))labels[m[2]]=m[1];
+const kindOf=e=>(e.type||'').toLowerCase();
+const fields=()=>elements.filter(e=>['INPUT','TEXTAREA','SELECT'].includes(e.tagName)
+ &&!['button','submit','hidden','checkbox','radio','file','image','reset'].includes(kindOf(e)));
+const buttons=()=>elements.filter(e=>['BUTTON','A'].includes(e.tagName)
+ ||(e.tagName==='INPUT'&&['submit','button','checkbox','radio'].includes(kindOf(e))));
+// shortcut: every option on the page is offered to every select; the shim has no tree to tell them apart
+const options=()=>elements.filter(e=>e.tagName==='OPTION').map(e=>[e.value||e.textContent.trim(),e.textContent.trim()]);
+const nameOf=e=>labels[e.id]||labels[e.name]||'';
+const describe=()=>({fields:fields().map(f=>({names:[nameOf(f),f._attrs['aria-label']||'',f._attrs.placeholder||'',
+  f.id+' '+f.name],kind:f.tagName==='SELECT'?'select':kindOf(f)==='number'?'number':'text',
+  options:f.tagName==='SELECT'?options():[]})),
+ buttons:buttons().map(b=>({name:b.textContent.trim()||(kindOf(b)==='checkbox'||kindOf(b)==='radio'?nameOf(b):b.value)
+  ||b._attrs['aria-label']||b.id,
+  kind:b.tagName==='A'?'link':['checkbox','radio'].includes(kindOf(b))?'toggle':'button'}))});
+for(const step of steps){
+ for(const [i,v] of step.fill||[]){const f=fields()[i];if(f){f.value=v;fire(f,'input');fire(f,'change')}}
+ const targets=buttons();
+ for(const i of step.click||[]){const b=targets[i];if(!b)continue;
+  if(['checkbox','radio'].includes(kindOf(b))){b.checked=!b.checked;fire(b,'click');fire(b,'change')}else fire(b,'click')}
+ if(step.click||step.key)for(const f of elements.filter(e=>e.tagName==='FORM'))fire(f,'submit');
+ await flush()}
 await flush();
-const after=snapshot();
+const after=snapshot(), page=describe();
 // reload: scripts re-run, localStorage persists
 loadScripts();await flush();
 const afterReload=snapshot();
-console.log(JSON.stringify({before,after,afterReload,errors,storage:storageData,
- fields:fields.length,buttons:buttons.length}));
+console.log(JSON.stringify({before,after,afterReload,errors,storage:storageData,page}));
 })().catch(e=>{console.log(JSON.stringify({before:'',after:'',afterReload:'',
- errors:[String(e&&e.message||e)],storage:storageData,fields:0,buttons:0}))});
+ errors:[String(e&&e.message||e)],storage:storageData,page:{fields:[],buttons:[]}}))});
 """
 
 
-def _web_journey_node(root: Path, inputs: List[Union[str, Dict[str, str]]],
-                      invalid: bool, timeout: int,
+def _web_journey_node(root: Path, test_text: str, blank_all: bool, timeout: int,
                       *, script_boundary: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     node = shutil.which("node")
     if not node or not (root / "index.html").is_file():
         return None
+    steps: List[Dict[str, Any]] = []
     with tempfile.TemporaryDirectory() as tmp:
         harness = Path(tmp) / "harness.js"
         harness.write_text(_NODE_WEB_HARNESS, encoding="utf-8")
-        rc, out, err = _run([node, str(harness), str(root), json.dumps(inputs),
-                             "1" if invalid else "0",
-                             str(script_boundary or root)], cwd=root, timeout=timeout)
-    if rc != 0:
-        return {"error": f"node journey failed rc={rc}: {(err or out)[:300]}"}
-    try:
-        return json.loads(out.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        return {"error": f"node journey produced no result: {out[:300]}"}
+
+        def replay() -> Dict[str, Any]:
+            """The shim page does not outlive its process, so each look at it repeats the steps so far."""
+            rc, out, err = _run([node, str(harness), str(root), json.dumps(steps), str(script_boundary or root)],
+                                cwd=root, timeout=timeout)
+            if rc != 0:
+                raise RuntimeError(f"node journey failed rc={rc}: {(err or out)[:300]}")
+            try:
+                return json.loads(out.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                raise RuntimeError(f"node journey produced no result: {out[:300]}") from None
+
+        try:
+            notes = walk(test_text, lambda: replay()["page"], steps.append, blank_all=blank_all)
+            return {**replay(), "notes": notes}
+        except RuntimeError as exc:
+            return {"error": str(exc)}
 
 
 def _resolve_served_path(serve_root: Path, url_path: str) -> Optional[Path]:
@@ -553,8 +562,38 @@ def _serve_directory(serve_root: Path):  # noqa: ANN202 - context manager
     return _ctx()
 
 
-def _web_journey_playwright(root: Path, inputs: List[Union[str, Dict[str, str]]],
-                            invalid: bool,
+# Marks every visible field and button, and reports them the way qa_journey.py reads a page.
+_DESCRIBE_JS = r"""() => {
+ const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const own=l=>{const c=l.cloneNode(true);c.querySelectorAll('input,select,textarea,button').forEach(x=>x.remove());
+  return c.textContent.trim()};
+ const label=e=>[...(e.labels||[])].map(own).join(' ');
+ const all=s=>[...document.querySelectorAll(s)].filter(visible);
+ document.querySelectorAll('[data-avc-qa]').forEach(e=>e.removeAttribute('data-avc-qa'));
+ const skip=['button','submit','hidden','checkbox','radio','file','image','reset','color'];
+ const fields=all('input,textarea,select').filter(e=>!skip.includes(e.type)&&!e.readOnly&&!e.disabled);
+ const buttons=all('button,a,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],'
+  +'[role=button],[role=tab]');
+ return {fields:fields.map((e,i)=>{e.setAttribute('data-avc-qa','f'+i);const p=e.previousElementSibling;
+   return {names:[label(e),e.getAttribute('aria-label')||'',e.placeholder||'',(e.id||'')+' '+(e.name||''),
+     p&&!label(e)&&p.textContent.length<60?p.textContent:''],
+    kind:e.tagName==='SELECT'?'select':['number','range'].includes(e.type)?'number':'text',
+    options:e.tagName==='SELECT'?[...e.options].map(o=>[o.value,o.text]):[]}}),
+  buttons:buttons.map((e,i)=>{e.setAttribute('data-avc-qa','b'+i);const t=['checkbox','radio'].includes(e.type);
+   return {name:(t?label(e):e.innerText||e.value||'').trim()||e.getAttribute('aria-label')||e.title||e.id||'',
+    kind:t?'toggle':e.tagName==='A'?'link':'button'}})}}"""
+# Read-only boxes count as output; a box the runner typed in does not, or every echo of the input would pass.
+# innerText runs neighbours together ("Quote42"), so each visible piece of text is listed on its own as well.
+_VISIBLE_TEXT_JS = r"""() => (document.body?document.body.innerText:'')+'\n'
+ +[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE'].includes(e.tagName)&&e.getClientRects().length
+   &&getComputedStyle(e).visibility!=='hidden').map(e=>[...e.childNodes].filter(n=>n.nodeType===3)
+   .map(n=>n.data.trim()).filter(Boolean).join(' ')).filter(Boolean).join('\n')+'\n'
+ +[...document.querySelectorAll('input[readonly],input[disabled],textarea:not([data-avc-typed])')]
+  .filter(e=>e.getClientRects().length>0).map(e=>e.value).join('\n')
+ +'\nSTORAGE:'+JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('__qa_'))))"""
+
+
+def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                             timeout: int, *, serve_root: Optional[Path] = None,
                             entry_name: str = "index.html") -> Optional[Dict[str, Any]]:
     """Real browser journey; None when Playwright/browser unavailable."""
@@ -580,71 +619,56 @@ def _web_journey_playwright(root: Path, inputs: List[Union[str, Dict[str, str]]]
                 page.set_default_timeout(min(timeout, 30) * 1000)
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 downloads: List[str] = []
+                alerts: List[str] = []
+                failed: List[str] = []
                 page.on("download", lambda d: downloads.append(d.suggested_filename))
+
+                def on_dialog(dialog: Any) -> None:
+                    alerts.append(dialog.message)
+                    dialog.accept()
+
+                page.on("dialog", on_dialog)
                 page.add_init_script(
                     "window.__qaDownloads=[];const _B=window.Blob;"
                     "window.Blob=function(parts,opts){window.__qaDownloads.push((parts||[]).join(' '));"
                     "return new _B(parts,opts)};")
                 page.goto(f"http://127.0.0.1:{port}{entry_url}", wait_until="load")
-                before = page.evaluate("() => document.body ? document.body.innerText : ''")
-                fields = page.locator("input:visible, textarea:visible, select:visible")
-                plain = [x for x in inputs if isinstance(x, str)]
-                labelled = [x for x in inputs if isinstance(x, dict)]
-                plain_idx = 0
-                for i in range(min(fields.count(), 8)):
-                    try:
-                        ftype = (fields.nth(i).get_attribute("type") or "text").lower()
-                        if ftype in ("button", "submit", "hidden", "checkbox",
-                                     "radio", "file", "image", "reset"):
-                            continue  # non-fillable
-                        label_text = fields.nth(i).evaluate(
-                            "el => { const ls = el.labels ? [...el.labels].map(l=>l.innerText) : [];"
-                            " const wrap = el.closest('label'); if (wrap) ls.push(wrap.innerText);"
-                            " return ls.join(' '); }")
-                        hay = " ".join([str(fields.nth(i).get_attribute(a) or "")
-                                        for a in ("id", "name", "placeholder", "aria-label")]
-                                       + [str(label_text or "")]).lower()
-                        matched = next((li["value"] for li in labelled
-                                        if any(w in hay for w in li["label"].split() if len(w) > 2)), None)
-                        tag = fields.nth(i).evaluate("el => el.tagName")
-                        if tag == "SELECT":
-                            # fill() throws on <select>; select_option is the
-                            # real user action (by value, then label).
-                            if not invalid:
-                                want = matched
-                                if want is None and plain_idx < len(plain):
-                                    want = plain[plain_idx]; plain_idx += 1
-                                if want is not None:
-                                    try:
-                                        fields.nth(i).select_option(want)
-                                    except Exception:
-                                        fields.nth(i).select_option(label=want)
-                        elif invalid:
-                            fields.nth(i).fill("")
-                        elif matched is not None:
-                            fields.nth(i).fill(matched)
-                        elif plain_idx < len(plain):
-                            fields.nth(i).fill(plain[plain_idx]); plain_idx += 1
-                        # else: unmatched -> preserve field default, never labelled[0]
-                    except Exception:
-                        pass
-                buttons = page.locator("button:visible, input[type=submit]:visible")
-                for i in range(min(buttons.count(), 6)):
-                    try:
-                        buttons.nth(i).click(timeout=2000)
-                    except Exception as exc:
-                        errors.append(f"click failed: {exc}")
+                before = page.evaluate(_VISIBLE_TEXT_JS)
+
+                def element(mark: str) -> Any:
+                    found = page.locator(f'[data-avc-qa="{mark}"]')
+                    if not found.count():  # the page redrew itself: mark it again, same order
+                        page.evaluate(_DESCRIBE_JS)
+                    return found
+
+                def act(step: Dict[str, Any]) -> None:
+                    for i, value in step.get("fill") or []:
+                        try:
+                            box = element(f"f{i}")
+                            if box.evaluate("e => e.tagName") == "SELECT":
+                                box.select_option(value, timeout=2000)
+                            else:
+                                box.evaluate("e => e.setAttribute('data-avc-typed','1')")
+                                box.fill(value, timeout=2000)
+                        except Exception as exc:  # noqa: BLE001 - the expected result decides
+                            failed.append(f"could not fill field {i + 1} with {value!r}: {str(exc).splitlines()[0]}")
+                    for i in step.get("click") or []:
+                        try:
+                            element(f"b{i}").click(timeout=2000)
+                        except Exception as exc:  # noqa: BLE001 - e.g. covered by a dialog; the result decides
+                            failed.append(f"could not click button {i + 1}: {str(exc).splitlines()[0]}")
+                    if step.get("key"):
+                        page.keyboard.press(step["key"])
+                    page.wait_for_timeout(100)
+
+                notes = walk(test_text, lambda: page.evaluate(_DESCRIBE_JS), act, blank_all=blank_all)
                 page.wait_for_timeout(200)
-                after = page.evaluate(
-                    "() => (document.body ? document.body.innerText : '') + '\\nSTORAGE:'"
-                    " + JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => !k.startsWith('__qa_')))) + '\\nDOWNLOADS:'"
-                    " + (window.__qaDownloads || []).join(' ')") + " " + " ".join(downloads)
+                after = (page.evaluate(_VISIBLE_TEXT_JS) + "\nALERTS:" + " ".join(alerts) + "\nDOWNLOADS:"
+                         + str(page.evaluate("() => (window.__qaDownloads || []).join(' ')")) + " " + " ".join(downloads))
                 page.reload(wait_until="load")
                 page.wait_for_timeout(200)
-                after_reload = page.evaluate(
-                    "() => (document.body ? document.body.innerText : '') + '\\nSTORAGE:' + JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => !k.startsWith('__qa_'))))")
-                return {"before": before, "after": after, "afterReload": after_reload,
-                        "errors": errors, "engine": "playwright"}
+                return {"before": before, "after": after, "afterReload": page.evaluate(_VISIBLE_TEXT_JS),
+                        "errors": errors, "notes": notes + failed, "engine": "playwright"}
             finally:
                 browser.close()
     except Exception as exc:  # noqa: BLE001
@@ -656,23 +680,21 @@ def _web_journey_playwright(root: Path, inputs: List[Union[str, Dict[str, str]]]
 def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
                timeout: int, meta: Dict[str, Any],
                serve_root: Optional[Path] = None) -> Dict[str, Any]:
-    test_text = f"{entry.get('acceptance_test','')} {entry.get('capability','')}"
-    invalid = bool(re.search(r"\b(invalid|empty|blank|missing|error|reject)", test_text, re.I))
-    persist = bool(re.search(r"\b(persist|reload|refresh|saved|storage|remember)", test_text, re.I))
-    labelled = extract_labeled_inputs(entry.get("acceptance_test", ""))
-    plain = [x for x in extract_inputs(entry.get("acceptance_test", ""))
-             if not any(x == li["value"] for li in labelled)]
-    inputs = labelled + plain  # mixed string+number inputs both reach the journey
-    journey = _web_journey_playwright(root, inputs, invalid, timeout,
-                                      serve_root=serve_root or root)
+    steps = entry.get("acceptance_test", "")
+    test_text = f"{steps} {entry.get('capability','')}"
+    # used only when the test gives no value to type: "submit empty input", "rejects missing fields"
+    blank_all = bool(re.search(r"\b(invalid|empty|blank|missing|error|reject)", test_text, re.I))
+    persist = bool(re.search(r"\b(persist|reload|refresh|reopen|(?:local|session)?storage|remember|(?:is|are|stays?) saved"
+                             r"|(?:keep|stor|restor)\w* saved|between (?:visits|sessions)|next (?:time|visit))",
+                             test_text, re.I))
+    journey = _web_journey_playwright(root, steps, blank_all, timeout, serve_root=serve_root or root)
     engine = "playwright_journey"
     if journey is None:
         meta["browser_unavailable"] = True
         if require_browser:
             return _entry(entry["capability"], "failed", "playwright_journey",
                           "mandatory browser journey could not run: Playwright/browser unavailable")
-        journey = _web_journey_node(root, inputs, invalid, timeout,
-                                    script_boundary=serve_root or root)
+        journey = _web_journey_node(root, steps, blank_all, timeout, script_boundary=serve_root or root)
         engine = "node_dom_journey"
     if not journey:
         return _entry(entry["capability"], "failed", engine,
@@ -687,6 +709,8 @@ def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
     ok, detail = assertion_met(entry.get("expected_result", ""), journey.get("before", ""), after or "")
     if ok and persist:
         detail += " (verified after reload)"
+    if not ok and journey.get("notes"):
+        detail += "; " + "; ".join(journey["notes"][:3])
     return _entry(entry["capability"], "passed" if ok else "failed", engine, detail, after or "")
 
 

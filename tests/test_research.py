@@ -546,7 +546,7 @@ _REVIEW = """<item><title>[Bookly] {title} (1 star)</title><link>{link}</link><p
 <dc:creator>{author}</dc:creator><description><![CDATA[<p>Replies: 2</p><p>Rating: 1 star</p><p>{text}</p>]]></description></item>"""
 
 
-def _review_handler(gets: list[str]):
+def _review_handler(gets: list[str], extra: list[dict] = []):
     topic = "https://wordpress.org/support/topic/"
     rows = [
         dict(title="Paid but broken", link=topic + "a/", date="Mon, 14 Dec 2026 08:00:00 +0000", author="ann",
@@ -569,7 +569,7 @@ def _review_handler(gets: list[str]):
                 {**plugin, "slug": "bookly"}, {**plugin, "slug": "../admin"},
                 {**plugin, "slug": "tiny", "active_installs": 10},
                 {**plugin, "slug": "giant", "active_installs": 5_000_000},
-                {**plugin, "slug": "loved", "ratings": {"1": 0, "2": 1}}]})
+                {**plugin, "slug": "loved", "ratings": {"1": 0, "2": 1}}] + extra})
         return httpx.Response(200, text=feed if request.url.params["filter"] == "1" else "<rss><channel/></rss>")
     return handler
 
@@ -592,6 +592,50 @@ def test_recent_signed_low_star_reviews_become_evidence_about_a_named_product() 
     assert complaints == [{"product": "Bookly", "complaint": item.summary, "url": item.url}]
     assert research.complaints_about_cited_products(digest, [{"source_id": "hn-1"}]) == []
     assert research.complaints_about_cited_products(None, [{"source_id": item.source_id}]) == []
+
+
+def test_reviews_of_products_with_a_paid_version_come_first() -> None:
+    gets: list[str] = []
+    paid = {"name": "PayPlug", "slug": "payplug", "active_installs": 60000, "ratings": {"1": 5, "2": 5},
+            "description": "<p>Book rooms.</p><h3>Pro version</h3>"}
+    with httpx.Client(transport=httpx.MockTransport(_review_handler(gets, [paid]))) as client:
+        items = MarketResearchScraper(buyer_communities_enabled=True).fetch_plugin_reviews(
+            client, now=datetime(2026, 12, 21, 6, 1, tzinfo=timezone.utc))
+    assert [i.existing_solution for i in items] == ["PayPlug", "Bookly"]  # Bookly has ten times the complaints
+    assert ["paid_version" in i.tags for i in items] == [True, False]
+
+    def review(n: int, slug: str, *extra: str) -> MarketSignalItem:
+        return MarketSignalItem(source="pain_search", title="", author=f"p{n}", summary=f"I still can't export list {n}.",
+                                url=f"https://wordpress.org/support/topic/{n}/", existing_solution=slug,
+                                tags=["plugin_review", f"thread:wpreview:{slug}", *extra])
+    text = LiveMarketDigest(source_status={"pain_search": "ok"}, items=[review(n, "freebie") for n in range(6)] + [
+        review(10 + n, "payplug", "paid_version") for n in range(2)]).to_prompt_text()
+    assert "reviews of the product payplug (it sells a paid version)" in text
+    assert text.index("payplug") < text.index("freebie")
+
+
+def test_the_free_tool_search_finds_plugins_and_survives_a_dead_directory() -> None:
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        gets.append(str(request.url))
+        if request.url.host == "raw.githubusercontent.com":
+            return httpx.Response(200, json=[
+                {"name": "Smart List Tweaks", "description": "Turn single list behaviors on or off", "repo": "a/tweaks"},
+                {"name": "Pretty Calendar", "description": "A calendar", "repo": "b/cal"}])
+        if "disable" in request.url.params["q"]:  # GitHub wants every word: ask again with fewer
+            return httpx.Response(200, json={"items": []})
+        return httpx.Response(200, json={"items": [{"full_name": "c/lists", "description": "lists", "stargazers_count": 40,
+                                                    "html_url": "https://github.com/c/lists"}]})
+    scraper = MarketResearchScraper(transport=httpx.MockTransport(handler))
+    tools = scraper.find_free_tools("Obsidian smart lists disable")
+    assert [(t["name"], t["users"]) for t in tools] == [("Smart List Tweaks", "Obsidian plugin"),
+                                                        ("c/lists", "40 GitHub stars")]
+    down = MarketResearchScraper(transport=httpx.MockTransport(
+        lambda r: httpx.Response(500) if r.url.host.startswith("raw") else handler(r)))
+    assert [t["name"] for t in down.find_free_tools("obsidian smart lists disable")] == ["c/lists"]
+    gets.clear()
+    assert scraper.find_free_tools("lists") == [] and gets == []  # one word finds everything and nothing
 
 
 def test_plugin_reviews_stop_when_the_site_says_slow_down() -> None:

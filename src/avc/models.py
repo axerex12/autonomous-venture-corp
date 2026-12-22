@@ -193,7 +193,9 @@ class BoardroomDecision(BaseModel):
         description=(
             "For launch_venture: 2-6 concrete things the product itself does, each one action on one thing "
             "(e.g. 'finds the escalation email of a named manager at a company'). Vague claims such as "
-            "'helps users solve problems' do not count, and the product is judged on these alone."
+            "'helps users solve problems' do not count, and the product is judged on these alone. A digital_product "
+            "or wildcard_experiment is files that run in the buyer's browser: it has no server, so it cannot send "
+            "emails or alerts, watch a site, run in the background, or have accounts."
         ),
     )
     price_cents: int = Field(default=900, ge=0)

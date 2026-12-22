@@ -110,3 +110,56 @@ def test_an_over_long_ceo_prompt_drops_the_raw_signals_on_the_local_model() -> N
     trimmed = fit_ceo_context(long, signals, local)
     assert "SIGNALS" not in trimmed and "Raw market signals left out" in trimmed and trimmed.endswith("last")
     assert fit_ceo_context(long, signals, Settings(AVC_LLM_BACKEND="cloud")) == long  # cloud: no local limit
+
+
+def test_every_debate_turn_reaches_the_ceo_also_through_a_small_prompt_limit(tmp_path: Path, monkeypatch) -> None:
+    """In the live sprints of 2026-12-21/22 the CEO read 26 to 28% of its prompt: Groq takes 18,000 characters and the
+    raw posts pushed the debate out."""
+    import json
+
+    import httpx
+
+    from avc.agents import DebateParticipant
+    from avc.llm import MultiProviderLLMClient, OpenAICompatibleProvider
+    from avc.models import BoardroomMessage
+
+    turns, sent = [], []
+
+    def speak(self, round_number, context):
+        turns.append(f"ACTION-{len(turns) + 1} hold")
+        return BoardroomMessage(role="QA_CRITIC", round_number=round_number, summary="s", recommended_action=turns[-1],
+                                proposal_or_critique="argument " * (320 if len(turns) % 3 else 20) + f"END-{len(turns)}.")
+    monkeypatch.setattr(DebateParticipant, "speak", speak)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["messages"][1]["content"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(
+            {"action": "hold_and_monitor", "rationale": "r"})}}]})
+
+    for limit in (18000, None):
+        turns.clear(), sent.clear()
+        store, orch = _orch(tmp_path / str(limit), MockLLMClient())
+        orch.settings.max_debate_rounds = 3
+        orch.llm = orch.ceo.llm = MultiProviderLLMClient([OpenAICompatibleProvider(
+            name="groq", endpoint_url="https://api.groq.com/openai/v1/chat/completions", api_key="k", smart_model="m",
+            fast_model="m", rpm_limit=0, max_prompt_chars=limit, transport=httpx.MockTransport(answer))])
+        orch.run_sprint()
+        [prompt] = [p for p in sent if p.startswith("Make the final binding sprint decision")]
+        assert len(turns) == 12 and all(turn in prompt for turn in turns)
+        assert "AVC action check" in prompt and "market signals" not in prompt and "trimmed to fit" not in prompt
+        whole = [f"END-{n}." in prompt for n in range(1, 13)]
+        assert (len(prompt) <= 18000 and not all(whole)) if limit else all(whole)
+
+
+def test_a_launch_against_the_note_counts_as_a_bad_answer(tmp_path: Path, monkeypatch) -> None:
+    gather, verdicts = ResearcherAgent.gather_brief, []
+
+    def one_person(self, *args, **kwargs):
+        notes, brief = gather(self, *args, **kwargs)
+        return notes, brief.model_copy(update={"pain_quotes": brief.pain_quotes[:1]})
+    for name in ("two people", "one person"):
+        store, orch = _orch(tmp_path / name, MockLLMClient())
+        orch.llm.record_quality = lambda task, passed: verdicts.append((task, passed)) if task == "orchestrator" else None
+        orch.run_sprint()
+        monkeypatch.setattr(ResearcherAgent, "gather_brief", one_person)
+    assert verdicts == [("orchestrator", True), ("orchestrator", False)]

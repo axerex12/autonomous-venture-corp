@@ -22,7 +22,7 @@ from avc.models import (
     utc_now,
 )
 from avc.checkout_integrity import is_free_tool
-from avc.contracts import commercial_assessment
+from avc.contracts import commercial_assessment, has_unnegated_match
 from avc.research import (
     MIN_QUOTE_CHARS,
     QUALIFYING_DEMAND_TYPES,
@@ -520,6 +520,30 @@ def concrete_capabilities(capabilities: Any) -> List[str]:
     return kept
 
 
+# Work that needs a server, an account system or another party's inbox. shortcut: English phrases only; a promise worded
+# another way still reaches the product-fit judge, the spec gate and QA.
+_NEEDS_A_SERVER = re.compile(
+    r"\b(?:alert|notif|remind|deliver|sen[dt])\w*\b[^.;]*\b(?:via|by|through|over|to your)\s+(?:an?\s+)?"
+    r"(?:e-?mail|sms|slack|discord|telegram|webhook|push|text message)"
+    r"|\bsend(?:s|ing)?\s+(?:(?:an?|the|out|you|automatic|automated|daily|weekly|instant)\s+)*"
+    r"(?:e-?mails?|sms|push|alerts?|notifications?|reminders?)\b"
+    r"|\bmonitor(?:s|ing)?\b[^.;]*\b(?:endpoints?|servers?|sites?|websites?|uptime|apis?|inbox|accounts?|feeds?)\b"
+    r"|\bruns?\s+(?:on a schedule|in the background|24/7|every (?:hour|day|night|minute))\b|\b24/7\b"
+    r"|\buser accounts?\b|\bmulti-?user\b|\blog(?:s|ging)? in (?:to|with|and)\b|\blogins?\b"
+    r"|\bsign(?:s|ing)? ?(?:in|up)\b"
+    r"|\bsync\w*\b[^.;]*\b(?:across|between)\s+(?:\w+\s+)?(?:devices|computers|phones|browsers|accounts)\b"
+    r"|\bcloud (?:sync|backup|storage)\b",
+    re.IGNORECASE)
+
+
+def undeliverable_capability(venture_type: VentureType, capabilities: Any) -> str:
+    """The first promise a product made of browser files cannot keep, or "". On 2026-12-21 the owner was asked to
+    approve a one-page tool that "generates alerts via email"."""
+    if venture_type not in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT):
+        return ""
+    return next((c for c in concrete_capabilities(capabilities) if has_unnegated_match(_NEEDS_A_SERVER, c)), "")
+
+
 # Filler in a citation's explanation: words that tie it to no capability and no problem. shortcut: English only,
 # and words are matched on their first 5 letters (runner/runners, match/matches/matching), so a rare inflection
 # can miss (a false postpone, never a false pass).
@@ -633,7 +657,8 @@ _INFRA_REASON_MARKERS = (
     # evidence; they must never expire an opportunity.
     "portfolio allocation",
     "prediction recording failed",
-    "free tool awaits the owner",  # waiting for an answer says nothing about demand
+    "awaits the owner's approval",  # waiting for an answer says nothing about demand
+    "cannot be kept private",  # the owner has not added the key for paid files yet
 )
 
 

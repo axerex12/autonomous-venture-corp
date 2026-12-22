@@ -131,3 +131,15 @@ def test_key_requests_point_at_env_on_this_pc_and_at_github_in_the_cloud(tmp_pat
                                      telegram=tg)._secrets_url()
     assert where("local").startswith("the .env file") and "github.com" not in where("local")
     assert where("cloud") == "https://github.com/o/r/settings/secrets/actions"
+
+
+def test_every_sprint_update_lists_the_open_questions(tmp_path: Path, monkeypatch) -> None:
+    sent: list = []
+    tg = _controller(tmp_path, monkeypatch, sent)
+    for n in range(7):
+        tg.state_store.create_or_get_open_request(dedupe_key=f"q{n}", category=HumanRequestCategory.APPROVAL,
+                                                  title=f"Question {n}?", why_needed="w", instructions="i")
+    first = tg.state_store.load_human_requests()[0].request_id
+    tg.send_sprint_digest(SprintMeeting(sprint_id="s1", status="completed", outcome_summary=POSTPONED), dry_run=True)
+    assert "Waiting for your answer (7):" in sent[0] and sent[0].count("/resolve") == 5
+    assert f"Question 0?\n  Yes: /resolve {first}  No: /decline {first}" in sent[0]

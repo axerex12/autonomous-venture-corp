@@ -202,7 +202,7 @@ def test_loosening_settings_defaults() -> None:
     assert settings.gate_bank_evidence is True
     assert settings.gate_infra_failures_count is False
     assert settings.gate_competitor_required is True  # opt-in advisory; see config comment
-    assert settings.gate_max_demand_postponements == 5
+    assert settings.gate_max_demand_postponements == 3
 
 
 def test_probing_status_round_trips() -> None:

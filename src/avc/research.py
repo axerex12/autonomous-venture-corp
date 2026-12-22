@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import logging
 import re
 import time
 import unicodedata
@@ -19,6 +20,8 @@ from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from avc.contracts import stable_evidence_id
 from avc.models import CompetitorClaim, utc_now
+
+logger = logging.getLogger(__name__)
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -90,7 +93,10 @@ CUSTOMER_GROUPS: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
      ("online course", "real estate", "donation")),
 )
 BUYER_SUBREDDITS = {s.casefold() for name, subs, _ in CUSTOMER_GROUPS if name != "software makers" for s in subs}
-REVIEW_PLUGINS_PER_SPRINT = 3
+REVIEW_PLUGINS_PER_SPRINT = 6
+# its description offers a paid version: the reviewers are in a market where people pay
+_PAID_VERSION_RE = re.compile(r"\b(?:pro|premium|paid)\s+(?:version|features?|plans?|add-?ons?|edition|licen[sc]e|plugin)\b"
+                              r"|\bupgrade to\b|\bgo pro\b", re.IGNORECASE)
 REVIEW_INSTALLS = (1_000, 300_000)  # used enough to matter; above that, Jetpack and Yoast answer every search
 REVIEW_MIN_LOW_RATINGS = 5
 REVIEWS_PER_PLUGIN = 15
@@ -1005,8 +1011,10 @@ class LiveMarketDigest(BaseModel):
         multi_threads.sort(
             key=lambda pair: (
                 all(r.source_id in self.stale_ids for r in pair[1] if not r.title),
-                # today's reviews of a product first (3 products at most): long threads always outrank them otherwise
-                not any("plugin_review" in r.tags and "corpus" not in r.tags for r in pair[1]),
+                # today's reviews of a product first, those of one people pay for before the rest: long threads always
+                # outrank them otherwise
+                -max(("plugin_review" in r.tags) + ("paid_version" in r.tags) if "corpus" not in r.tags else 0
+                     for r in pair[1]),
                 -int(pair[0]["need_authors"] >= 2),
                 -pair[0]["need_authors"],
                 -_mean_quality(pair[1]),
@@ -1156,6 +1164,9 @@ class LiveMarketDigest(BaseModel):
                     ordered = sorted(group, key=lambda r: (not bool(r.title), not record_states_need(r), -r.score))
                     ids = ", ".join(r.source_id for r in ordered)
                     title = stats["title"] or tid
+                    if "plugin_review" in group[0].tags:
+                        title = f"1- and 2-star reviews of the product {group[0].existing_solution}" + (
+                            " (it sells a paid version)" if "paid_version" in group[0].tags else "")
                     header = (
                         f"Thread: {title}, {stats['distinct_authors']} people "
                         f"({stats['need_authors']} stating a need): [{ids}]"
@@ -1664,8 +1675,8 @@ class MarketResearchScraper:
     def fetch_plugin_reviews(
         self, client: httpx.Client, deadline: float | None = None, *, now: Optional[datetime] = None
     ) -> List[MarketSignalItem]:
-        """Recent 1- and 2-star reviews of popular WordPress plugins for this sprint's customer group: people who
-        chose a product and say what is wrong with it. Public RSS, which wordpress.org's robots.txt allows; Shopify's
+        """Recent 1- and 2-star reviews of popular WordPress plugins for this sprint's customer group, those that
+        sell a paid version first: people who chose a product and say what is wrong with it. Public RSS, which wordpress.org's robots.txt allows; Shopify's
         terms forbid automated reading and G2, Capterra and Trustpilot refuse it (checked 2026-12-21)."""
         if not self.buyer_communities_enabled:
             return []
@@ -1673,7 +1684,7 @@ class MarketResearchScraper:
         group, _, searches = customer_group(now)
         resp = client.get("https://api.wordpress.org/plugins/info/1.2/", params={
             "action": "query_plugins", "request[search]": searches[now.toordinal() % len(searches)],
-            "request[per_page]": "24"})
+            "request[per_page]": "50", "request[fields][business_model]": "1"})
         resp.raise_for_status()
 
         def low(plugin: Dict[str, Any]) -> int:
@@ -1684,7 +1695,11 @@ class MarketResearchScraper:
                    and re.fullmatch(r"[a-z0-9-]+", str(p.get("slug") or ""))  # it goes into a URL path
                    and REVIEW_INSTALLS[0] <= _parse_int_score(p.get("active_installs")) <= REVIEW_INSTALLS[1]
                    and low(p) >= REVIEW_MIN_LOW_RATINGS]
-        plugins.sort(key=low, reverse=True)
+        def sells(plugin: Dict[str, Any]) -> bool:
+            return plugin.get("business_model") == "commercial" or bool(
+                _PAID_VERSION_RE.search(_clean_text(plugin.get("description"), max_len=_NO_TRUNCATION)))
+
+        plugins.sort(key=lambda p: (sells(p), low(p)), reverse=True)
         items: List[MarketSignalItem] = []
         errors: List[str] = []
         limited = False
@@ -1726,12 +1741,82 @@ class MarketResearchScraper:
                         summary=f"{headline.rstrip('.')}. {text}" if headline else text,
                         existing_solution=_clean_text(str(plugin.get("name") or slug), max_len=120),
                         tags=["plugin_review", f"query:wpreview {slug}", f"thread:wpreview:{slug}",
-                              f"stars:{stars}", f"customers:{group}"])
+                              f"stars:{stars}", f"customers:{group}", *(["paid_version"] if sells(plugin) else [])])
             items += sorted(found.values(), key=lambda i: str(i.created_at), reverse=True)[:REVIEWS_PER_PLUGIN]
         self.partial_errors["pain_reviews"] = errors
         if errors and not items:
             raise RuntimeError("no plugin review could be read: " + "; ".join(errors))
         return items
+
+    def find_free_tools(self, query: str) -> List[Dict[str, str]]:
+        """Free tools that may already do the job: public plugin directories and GitHub, best match first. The
+        company tried one Obsidian wish 21 times in 2026-12 while two free plugins solved it."""
+        words = list(dict.fromkeys(re.findall(r"[a-z0-9]{2,}", query.casefold())))[:6]
+        if len(words) < 2:
+            return []
+        found: List[Dict[str, str]] = []
+
+        def add(name: Any, about: Any, url: str, users: str) -> None:
+            found.append({"name": _clean_text(str(name or ""), max_len=80), "url": url, "users": users,
+                          "about": _clean_text(str(about or ""), max_len=160)})
+
+        def obsidian(client: httpx.Client) -> None:
+            resp = client.get("https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugins.json")
+            resp.raise_for_status()
+            wanted = {w[:4] for w in words if w != "obsidian"}  # lists / list
+
+            def fit(plugin: Dict[str, Any]) -> int:
+                text = f"{plugin.get('name')} {plugin.get('description')}".casefold()
+                return len(wanted & {w[:4] for w in re.findall(r"[a-z0-9]{2,}", text)})
+            plugins = [p for p in resp.json() if isinstance(p, dict) and fit(p) >= min(2, len(wanted))]
+            for p in sorted(plugins, key=fit, reverse=True)[:8]:
+                add(p.get("name"), p.get("description"), f"https://github.com/{p.get('repo')}", "Obsidian plugin")
+
+        def wordpress(client: httpx.Client) -> None:
+            resp = client.get("https://api.wordpress.org/plugins/info/1.2/", params={
+                "action": "query_plugins", "request[per_page]": "4",
+                "request[search]": " ".join(w for w in words if w != "wordpress")})
+            resp.raise_for_status()
+            for p in _json_list(resp, "plugins"):
+                add(p.get("name"), p.get("short_description"), f"https://wordpress.org/plugins/{p.get('slug')}/",
+                    f"{p.get('active_installs')} WordPress sites")
+
+        def firefox(client: httpx.Client) -> None:
+            resp = client.get("https://addons.mozilla.org/api/v5/addons/search/", params={
+                "page_size": "4", "type": "extension",
+                "q": " ".join(w for w in words if w not in ("chrome", "firefox", "browser", "extension"))})
+            resp.raise_for_status()
+            for a in _json_list(resp, "results"):
+                name, about = ((t.get("en-US") or next(iter(t.values()), "")) if isinstance(t, dict) else t
+                               for t in (a.get("name"), a.get("summary")))
+                add(name or a.get("slug"), about,
+                    f"https://addons.mozilla.org/addon/{a.get('slug')}/", f"{a.get('average_daily_users')} daily users")
+
+        def github(client: httpx.Client) -> None:
+            for n in sorted({len(words), max(2, len(words) - 2), 2}, reverse=True):  # it must match every word
+                resp = client.get("https://api.github.com/search/repositories", params={
+                    "q": " ".join(words[:n]) + " stars:>20", "sort": "stars", "per_page": "4"})
+                resp.raise_for_status()
+                repos = _json_list(resp, "items")
+                for r in repos:
+                    add(r.get("full_name"), r.get("description"), str(r.get("html_url") or ""),
+                        f"{r.get('stargazers_count')} GitHub stars")
+                if repos:
+                    return
+
+        places = [github]
+        for names, place in (({"obsidian"}, obsidian), ({"wordpress", "woocommerce"}, wordpress),
+                             ({"browser", "chrome", "firefox", "extension", "tab", "tabs"}, firefox)):
+            if names & set(words):
+                places.insert(0, place)
+        with httpx.Client(timeout=self.timeout, transport=self.transport, headers={"User-Agent": self.user_agent},
+                          follow_redirects=True) as client:
+            for place in places:
+                try:
+                    place(client)
+                except Exception as exc:  # noqa: BLE001 - one directory must not drop the rest
+                    logger.warning("Free-tool search (%s) failed: %s", place.__name__, exc)
+        return [tool for tool in found if tool["name"]][:12]
 
     def fetch_discourse_threads(
         self, client: httpx.Client, deadline: float | None = None
@@ -2388,6 +2473,9 @@ MOCK_PAIN_TEXTS = {
 
 class MockMarketResearchScraper(MarketResearchScraper):
     """Offline digest for --mock-llm runs. Every record is marked synthetic and labelled in its text."""
+
+    def find_free_tools(self, query: str) -> List[Dict[str, str]]:
+        return []
 
     def corroborate(self, queries: List[str], hn_ids: Sequence[str] = (),
                     **_kwargs: Any) -> Tuple[List[MarketSignalItem], List[str]]:

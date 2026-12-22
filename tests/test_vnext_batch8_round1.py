@@ -108,10 +108,10 @@ def test_ceo_decision_fit_preserves_structured_and_transcript():
         sections, turns, "CLOSING-NOTE", budget_tokens=1500)
     assert "STRUCTURED-FACTS" in fitted.text
     for i in range(3):
-        assert f"turn-{i}" in fitted.text  # whole transcript, incl. tail
+        assert f"turn-{i}" in fitted.text  # every turn; only its tail may be shortened
     assert "CLOSING-NOTE" in fitted.text
-    assert set(fitted.dropped) >= {"market_signals"}
-    assert "S" * 5000 not in fitted.text
+    assert "SSSS" not in fitted.text  # the raw posts never reach the final decision
+    assert fitted.estimated_tokens <= 1510
 
 
 def test_truncation_closes_untrusted_fence():

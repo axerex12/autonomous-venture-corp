@@ -260,12 +260,11 @@ def test_disconnect_triggers_retry_and_smart_fallback(tmp_path: Path) -> None:
     )
     assert res.answer == "recovered"
     assert client._smart_exhausted is True
-    assert [c["model"] for c in fake.calls] == [
-        "gemini-4-hydrogen",
-        "gemini-3.1-flash-lite",
-        "gemini-3.1-flash-lite",
+    assert [(c["model"], c["timeout"]) for c in fake.calls] == [
+        ("gemini-4-hydrogen", 90.0),  # a thinking model gets longer
+        ("gemini-3.1-flash-lite", 30.0),
+        ("gemini-3.1-flash-lite", 30.0),
     ]
-    assert all(c["timeout"] == 30.0 for c in fake.calls)
 
 
 @pytest.mark.parametrize(
@@ -290,8 +289,8 @@ def test_read_timeout_and_remote_protocol_fallback(tmp_path: Path, err_msg: str)
     )
     assert out == "recovered text"
     assert client._smart_exhausted is True
-    assert [c["model"] for c in fake.calls] == ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
-    assert all(c["timeout"] == 30.0 for c in fake.calls)
+    assert [(c["model"], c["timeout"]) for c in fake.calls] == [("gemini-4-hydrogen", 90.0),
+                                                                ("gemini-3.1-flash-lite", 30.0)]
 
 
 def test_gemini_client_disables_sdk_retries_and_caps_fast_retries(tmp_path: Path) -> None:
@@ -306,7 +305,7 @@ def test_gemini_client_disables_sdk_retries_and_caps_fast_retries(tmp_path: Path
         state_store=store,
     )
     http_opts = real_client._client._api_client._http_options
-    assert http_opts.timeout == 30000
+    assert http_opts.timeout == 90000
     assert http_opts.retry_options is not None
     assert http_opts.retry_options.attempts == 1
 

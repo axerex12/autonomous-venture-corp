@@ -70,6 +70,7 @@ from avc.intelligence.predictions import (
 from avc.portfolio import (
     AllocationPolicy,
     allocation_context_text,
+    online_probes,
     bucket_for,
     evaluate_allocation,
 )
@@ -200,7 +201,9 @@ from avc.ventures.micro_saas_honesty import (
 logger = logging.getLogger(__name__)
 
 # An opportunity postponed this many times stops being re-researched (kept as "expired").
-MAX_POSTPONEMENTS = 5
+MAX_POSTPONEMENTS = 3
+_NO_VAULT = "the product's files cannot be kept private yet"
+_OWN_TITLE = {"probe_page", "match_plan", "free_tool_plan"}  # a page or a question to the owner names one product
 from avc.checkout_integrity import is_free_tool
 from avc.orchestration.demand_gate import (
     FREE_TOOL_REQUEST,
@@ -230,6 +233,7 @@ from avc.orchestration.demand_gate import (
     _words,
     banked_qualified_quotes,
     concrete_capabilities,
+    undeliverable_capability,
     demand_approval_gap,
     demand_approval_record,
     demand_postponement_count,
@@ -412,6 +416,21 @@ def find_opportunity(title: str, opps: List[OpportunityRecord]) -> Optional[Oppo
             or find_duplicate_venture(title, [o for o in opps if o.status == "expired"]))
 
 
+def tried_posts(evidence: Optional[Dict[str, Any]]) -> set[str]:
+    """The posts an idea was tried with; records from before 2026-12-22 keep only those that qualified."""
+    evidence = evidence or {}
+    quotes = list((evidence.get("verified") or {}).get("pain_quotes") or []) + list(evidence.get("banked_pain_quotes") or [])
+    return set(evidence.get("tried_posts") or []) | {q["source_id"] for q in quotes if q.get("source_id")}
+
+
+def find_same_idea(title: str, posts: set[str], opps: List[OpportunityRecord]) -> Optional[OpportunityRecord]:
+    """The saved idea with this title, or with another title on the same topic for one of the same posts: one Obsidian
+    wish was tried 21 times under 8 names."""
+    return find_opportunity(title, opps) or next(
+        (o for o in reversed(opps) if o.status in ("postponed", "probing", "expired")
+         and posts & tried_posts(o.evidence) and _topic_stems(title) & _topic_stems(o.title)), None)
+
+
 # product-form words say nothing about which problem an idea solves
 _FORM_WORDS = frozenset("""
     plugin plugins extension tool tools toolkit app apps saas micro platform service pack ecosystem kit pro
@@ -481,6 +500,7 @@ class BoardroomOrchestrator:
         # Injectable HTTP transport for probe read-back/verification (tests use
         # httpx.MockTransport; production leaves this None for real HTTPS).
         self.probe_http_transport = probe_http_transport
+        self._free_tools: List[Dict[str, str]] = []  # what this sprint's free-tool search found
         # Dry-run guard: nothing leaves the machine; skipped actions are reported per sprint. Watch mode (local
         # backend only) lets the owner's Telegram messages and commands through; everything else stays a dry-run.
         self._dry_run_actions: List[str] = []
@@ -1390,9 +1410,10 @@ class BoardroomOrchestrator:
                         "ids and no others; any other set needs a new owner approval first.")
         return ""
 
-    def _request_match_review(self, title: str, evidence: Dict[str, Any]) -> None:
-        """Ask the owner whether these exact sentences state one specific need. Public post text and URLs only; the
-        model's readings are labelled unverified."""
+    def _request_match_review(self, title: str, evidence: Dict[str, Any], launch: Dict[str, Any]) -> bool:
+        """Ask the owner whether these exact sentences state one specific need, and show the product a yes starts. The
+        model's readings are labelled unverified. An open question keeps the product it was asked about; returns
+        whether that is this one."""
         match = evidence["problem_match"]
         key = match["owner_review"]["match_key"]
         quotes = evidence["verified"]["pain_quotes"]
@@ -1403,9 +1424,18 @@ class BoardroomOrchestrator:
         why_needed = ("Every automatic check passed, but I'm not reliable enough to judge this alone."
                       + (" Read closely: I checked it twice, and only one of the two checks said yes"
                          + (f" (where they differ: {split})." if split else ".") if lone else ""))
+        dedupe_key = f"{SAME_PROBLEM_REQUEST}:{key}"
+        launch = {**launch, "capabilities": evidence["product_fit"]["capabilities"]}
+        asked = next((r.metadata.get("launch") for r in self.state_store.load_human_requests()
+                      if r.dedupe_key == dedupe_key and r.status == HumanRequestStatus.OPEN), None)
+        shown = asked or launch
+        why_needed += (f"\n\nIf you approve, I build this: {shown['title']} ({shown['venture_type'].replace('_', ' ')}, "
+                       f"${shown['price_cents'] / 100:.2f}). {shown['thesis'][:600]}\n"
+                       + "\n".join(f"- {c}" for c in shown["capabilities"]) + self._free_tools_text(evidence))
         metadata = {
             "match_key": key,
-            "opportunity": title,
+            "opportunity": shown["title"],
+            "launch": shown,
             # exported with the dashboard: public post text and URLs only, no author handles
             "sentences": [{k: q.get(k) for k in ("source_id", "sentence_id", "url", "title", "quote")}
                           for q in evidence["verified"]["pain_quotes"]],
@@ -1416,20 +1446,48 @@ class BoardroomOrchestrator:
                 for order, j in zip(match["orders"], match["judgements_unverified"])],
         }
         req, created = self.state_store.create_or_get_open_request(
-            dedupe_key=f"{SAME_PROBLEM_REQUEST}:{key}",
+            dedupe_key=dedupe_key,
             category=HumanRequestCategory.APPROVAL,
             title=f"Do these people have the same problem? ({title})",
             why_needed=why_needed,
-            instructions=("Read what each person wrote. Approve only if they are trying to do the same thing and "
-                          "want the same result. My own readings (in the request details) may be wrong."),
+            instructions=("Read what each person wrote. Approve only if they are trying to do the same thing, want the "
+                          "same result, and you want this product. My own readings (in the request details) may be "
+                          "wrong."),
             metadata=metadata,
         )
         if not created and (req.why_needed, req.metadata) != (why_needed, metadata):
             # the judge is asked again every sprint: the open request shows the latest readings, not the first ones
             req.why_needed, req.metadata = why_needed, metadata
             self.state_store.upsert_human_request(req)
-        if created:
+        if asked is None:  # new, or asked before 2026-12-22 without naming the product
             self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return shown == launch
+
+    @staticmethod
+    def _free_tools_text(evidence: Dict[str, Any]) -> str:
+        tools = evidence.get("free_tools") or []
+        return ("\n\nFree tools that may already do this:\n"
+                + "\n".join(f"- {t['name']} ({t['users']}): {t['url']}" for t in tools[:4])) if tools else ""
+
+    def _look_for_free_tools(self, sprint: SprintMeeting, brief: ResearchBrief) -> str:
+        """AVC's own note on free tools that may already solve the researched problem. It informs the boardroom and
+        the owner; it never approves or rejects an idea."""
+        search = getattr(self.scraper, "find_free_tools", None)
+        query = brief.free_tool_query.strip() or brief.top_opportunity
+        if search is None or not self.settings.enable_live_research or not query:
+            return ""
+        try:
+            self._free_tools = search(query)
+        except Exception as exc:  # noqa: BLE001 - this search must never stop a sprint
+            logger.warning("Free-tool search failed (continuing): %s", exc)
+            return ""
+        sprint.research_sources["free_tools"] = f"{len(self._free_tools)} found"
+        if not self._free_tools:
+            return ""
+        return ("AVC free-tool check (written by AVC, not a model): a search of public plugin directories and GitHub "
+                "found the free tools below. If one of them already does the job, do not launch the idea; if not, say "
+                "in the rationale what they leave open.\n" + fence_untrusted("free tools found", "\n".join(
+                    f"- {t['name']} ({t['users']}): {t['about']} {t['url']}" for t in self._free_tools)))
 
     def _open_free_tool_request(self) -> Optional[HumanRequest]:
         return next((r for r in self.state_store.load_human_requests() if r.status == HumanRequestStatus.OPEN
@@ -1444,7 +1502,8 @@ class BoardroomOrchestrator:
             category=HumanRequestCategory.APPROVAL,
             title=f"Build this free tool? ({tool['title']})",
             why_needed=(f"One person has this problem. {tool['thesis'][:600]}\n\nWhat it would do:\n"
-                        + "\n".join(f"- {c}" for c in evidence["product_fit"]["capabilities"])),
+                        + "\n".join(f"- {c}" for c in evidence["product_fit"]["capabilities"])
+                        + self._free_tools_text(evidence)),
             instructions=("Approve to have it built and, if it passes QA, published for free. It never gets a price. "
                           "Decline to drop the idea."),
             metadata={"match_key": key, "opportunity": tool["title"], "sentences": [
@@ -1454,44 +1513,78 @@ class BoardroomOrchestrator:
         if created:
             self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
 
-    def _free_tool_answer(self, opp: Optional[OpportunityRecord]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        """(the stored free-tool plan, the owner's answer to exactly that plan); empty when there is none."""
-        plan = (opp.evidence or {}).get("free_tool_plan") if opp is not None else None
+    def _plan_answer(self, opp: Optional[OpportunityRecord], kind: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """(the stored "free_tool_plan" or "match_plan", the owner's answer to exactly that plan); empty when there
+        is none. A match plan is a paid idea that passed every other check and waited for the owner."""
+        plan = (opp.evidence or {}).get(kind) if opp is not None else None
         if not isinstance(plan, dict):
             return {}, {}
         try:
-            return plan, self._owner_match_review(free_tool_key(plan)) or {}
-        except (KeyError, TypeError, ValueError):  # a damaged plan was never approved
+            key = free_tool_key(plan) if kind == "free_tool_plan" else match_key(plan["verified"]["pain_quotes"])
+            answer = self._owner_match_review(key)
+            if answer and kind == "match_plan" and {**plan["launch"], "capabilities": plan["product_fit"]["capabilities"]} \
+                    != next(r.metadata.get("launch") for r in self.state_store.load_human_requests()
+                            if r.request_id == answer["request_id"]):
+                return {}, {}  # the owner answered about another product for the same sentences
+            return plan, {**answer, "match_key": key} if answer else {}
+        except (KeyError, TypeError, ValueError, AttributeError):  # a damaged plan was never approved
             return {}, {}
 
     @staticmethod
-    def _approved_free_evidence(plan: Dict[str, Any], answer: Dict[str, Any]) -> Dict[str, Any]:
+    def _approved_evidence(plan: Dict[str, Any], answer: Dict[str, Any]) -> Dict[str, Any]:
         """The plan as it passed every check, now carrying the owner's yes."""
-        evidence = copy.deepcopy(plan)
+        evidence = {k: v for k, v in copy.deepcopy(plan).items() if k != "launch"}
         evidence["problem_match"]["owner_review"] = {
-            "status": "approved", "match_key": free_tool_key(plan), "request_id": answer["request_id"],
-            "resolved_at": answer["resolved_at"]}
+            "status": "approved", **{k: answer[k] for k in ("match_key", "request_id", "resolved_at")}}
         return evidence
 
-    def _find_approved_free_tool(self) -> Optional[BoardroomDecision]:
-        """Launch what the owner approved exactly as they saw it: the CEO would rewrite the title and capabilities,
-        and the approval would no longer cover it. Anything the launch path would refuse is passed over, so it cannot
-        use up every sprint. shortcut: a launch parked by the allocation caps is not retried here (the CEO can
-        relaunch it by title); retry it when those caps ever bind."""
+    def _find_approved_idea(self) -> Optional[BoardroomDecision]:
+        """Launch what the owner approved exactly as they saw it, before any new research: the CEO would rewrite the
+        title and capabilities, or cite other sentences, and the approval would no longer cover it (both approvals of
+        2026-12-17/18 were lost that way). Anything the launch path would refuse is passed over, and one idea is tried
+        once a day, so an idea that cannot start yet never uses up every sprint."""
         ventures, requests = self.state_store.load_ventures(), self.state_store.load_human_requests()
         for opp in self.state_store.load_opportunities():
-            plan, answer = self._free_tool_answer(opp)
-            last = str(opp.postponements[-1].get("reason") or "") if opp.postponements else ""
-            if (opp.status not in ("postponed", "probing", "expired") or answer.get("status") != "resolved"
-                    or last.startswith(("portfolio allocation blocked", "prediction recording failed"))
+            if (opp.status not in ("postponed", "probing", "expired") or self._tried_today(opp)
                     or owner_rejection(opp.title, requests) or find_duplicate_venture(opp.title, ventures)):
                 continue
-            return BoardroomDecision(
-                action="launch_venture", venture_type=VentureType.DIGITAL_PRODUCT, price_cents=0,
-                title=plan["free_tool"]["title"], thesis=plan["free_tool"]["thesis"],
-                product_capabilities=plan["product_fit"]["capabilities"],
-                rationale=f"The owner approved this free tool ({answer['request_id']}).")
+            for kind in ("match_plan", "free_tool_plan"):
+                plan, answer = self._plan_answer(opp, kind)
+                if answer.get("status") != "resolved":
+                    continue
+                if undeliverable_capability(VentureType(plan["launch"]["venture_type"]) if plan.get("launch")
+                                            else VentureType.DIGITAL_PRODUCT, plan["product_fit"]["capabilities"]):
+                    continue
+                launch = plan.get("launch") or {**plan["free_tool"], "price_cents": 0,
+                                                "venture_type": VentureType.DIGITAL_PRODUCT}
+                opp.evidence["approved_try_at"] = utc_now().isoformat()
+                self.state_store.upsert_opportunity(opp)
+                return BoardroomDecision(
+                    action="launch_venture", **launch, product_capabilities=plan["product_fit"]["capabilities"],
+                    rationale=f"The owner approved this ({answer['request_id']}).")
         return None
+
+    @staticmethod
+    def _tried_today(opp: OpportunityRecord) -> bool:
+        try:
+            return utc_now() - datetime.fromisoformat((opp.evidence or {})["approved_try_at"]) < timedelta(days=1)
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    def _reopen_rejected_products(self) -> None:
+        """A product that failed QA gets one more try before any new idea starts: it goes back into the build line,
+        whose checks hand the repair step the concrete failures. All 13 products rejected before 2026-12 were dropped,
+        some over a fault in the test environment."""
+        requests = self.state_store.load_human_requests()
+        for venture in self.state_store.load_ventures():
+            if (venture.status != VentureStatus.QA_REJECTED or venture.metadata.get("qa_second_try_at")
+                    or venture.metadata.get("spec_blocked_paused") or not self._has_built_artifacts(venture)
+                    or self._approval_gap(venture) or owner_rejection(venture.title, requests)):
+                continue
+            venture.metadata["qa_second_try_at"] = utc_now().isoformat()
+            venture.status, venture.updated_at = VentureStatus.BUILDING, utc_now()
+            self.state_store.upsert_venture(venture)
+            logger.info("Second try for %s after: %s", venture.venture_id, venture.qa_feedback[:300])
 
     def _find_ready_human_venture(self) -> Optional[VentureRecord]:
         for v in self.state_store.load_ventures():
@@ -1637,6 +1730,7 @@ class BoardroomOrchestrator:
             if v.metadata.get("prediction_blocked_paused") and self._prediction_gap(v):
                 continue
             if v.phase not in (
+                VenturePhase.SPEC,  # the provider failed during the launch
                 VenturePhase.BUILD_CORE,
                 VenturePhase.BUILD_POLISH,
                 VenturePhase.LAUNCH_PAGE,
@@ -1707,24 +1801,32 @@ class BoardroomOrchestrator:
 
     @staticmethod
     def _fit_ceo_decision_context(sections, debate_turns, closing, budget_tokens):
-        """Final CEO fit: structured sections + debate transcript preserved.
+        """Final CEO fit: structured sections + every debate turn preserved.
 
         The original sections are re-fitted as sections (never one blob, so
         required/structured facts cannot be prefix-truncated away) and the
-        debate transcript rides as its own required, highest-priority
-        section; optional sections (signals, playbook, roster...) are
-        dropped/truncated first. Over-budget required context is reported
-        honestly by fit_sections instead of silently losing the debate.
+        debate transcript rides as its own required section. The raw market
+        signals stay out: the brief digests them and the debaters read them,
+        and their 35,000 characters pushed most of the debate past the
+        provider's limit. When the turns do not fit, the longest are
+        shortened; optional sections share what is left.
         """
         fitted_sections = [
             ContextSection(sec.name, sec.text, priority=sec.priority,
                            required=sec.required or sec.name == "structured_portfolio")
-            for sec in sections
+            for sec in sections if sec.name != "market_signals"
         ]
-        transcript = "\n".join(debate_turns)
-        if transcript.strip():
+        if debate_turns:
+            left = 4 * budget_tokens - len(closing) - 620 - sum(  # 620: the fence around the transcript
+                len(s.text) + 2 for s in fitted_sections if s.required)
+            room = max(left * 2 // 3, left - sum(len(s.text) + 2 for s in fitted_sections if not s.required))
+            cap = max(len(turn) for turn in debate_turns)
+            while cap > 200 and sum(min(len(turn), cap) + 1 for turn in debate_turns) > room:
+                cap = cap * 9 // 10
             fitted_sections.append(ContextSection(
-                "debate_transcript", "Boardroom debate transcript:\n" + transcript,
+                "debate_transcript", "Boardroom debate transcript:\n" + fence_untrusted(
+                    "debate turns (model-written)", "\n".join(
+                        turn if len(turn) <= cap else turn[:cap - 2].rstrip() + " …" for turn in debate_turns)),
                 priority=100, required=True))
         if closing.strip():
             fitted_sections.append(ContextSection(
@@ -1937,6 +2039,23 @@ class BoardroomOrchestrator:
             self.state_store.save_human_requests(requests)
         logger.info("Prediction-parked venture %s un-parked: prediction present",
                     venture.venture_id)
+
+    def _park_without_vault(self, title: str, vtype: VentureType, thesis: str, evidence: Dict[str, Any],
+                            sprint: Optional[SprintMeeting]) -> str:
+        """A paid product's files would be stored in the public repo, where anyone can download them."""
+        reason = f"{_NO_VAULT}: the secret AVC_ARTIFACT_KEY is not set"
+        opp = self._queue_opportunity(title, vtype, thesis, reason, evidence, sprint)
+        req, created = self.state_store.create_or_get_open_request(
+            dedupe_key="missing_secrets:artifact_vault", category=HumanRequestCategory.API_KEY,
+            title="Add AVC_ARTIFACT_KEY so paid products stay private",
+            why_needed=(f"{title} is ready to be built and sold, but this repo is public: without the key anyone could "
+                        "download the paid files."),
+            instructions=("Add a random text of 32 characters or more as the GitHub Repository Secret AVC_ARTIFACT_KEY, "
+                          "keep a copy in your password manager, then approve this request."),
+            required_secrets=["AVC_ARTIFACT_KEY"])
+        if created:
+            self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return f"Parked launch of '{title}': {reason}. Queued as {opp.opportunity_id}."
 
     def _auto_resolve_secret_request(self, venture_type: VentureType) -> None:
         dedupe_key = f"missing_secrets:{venture_type.value}"
@@ -2159,6 +2278,11 @@ class BoardroomOrchestrator:
             logger.warning("%s failed for %s: %s: %s", label, venture.venture_id, type(exc).__name__, exc)
             return None
 
+    def _judge_answer(self, task: str, passed: bool) -> None:
+        """Routing learns which model does good work, not only which one answers."""
+        if record := getattr(self.llm, "record_quality", None):
+            record(task, passed)
+
     def _validate_and_qa_with_repairs(
         self,
         plugin: VenturePlugin,
@@ -2212,6 +2336,7 @@ class BoardroomOrchestrator:
                                 reason="owner policy AVC_QA_ACCEPTANCE_REQUIRED=false "
                                        "disables mandatory acceptance/target-"
                                        "environment verification")
+            self._judge_answer("builder", valid)
             if not valid:
                 self._emit_event(
                     sprint,
@@ -2619,7 +2744,12 @@ class BoardroomOrchestrator:
         probe-eligible opportunity is marked "probing" (validation landing page stage) instead of
         plain "postponed" — it still may not build or charge until the build gate passes."""
         opps = self.state_store.load_opportunities()
-        opp = find_opportunity(title, opps)
+        opp = find_same_idea(title, tried_posts(evidence), opps)
+        if opp is not None and find_opportunity(title, [opp]) is None:
+            if _OWN_TITLE & set(opp.evidence or {}):
+                opp = None
+            else:
+                opp.title = title  # later lookups are by title
         if opp is None:
             opp = OpportunityRecord(
                 opportunity_id=f"opp_{uuid.uuid4().hex[:8]}", title=title, venture_type=vtype, thesis=thesis
@@ -2653,9 +2783,10 @@ class BoardroomOrchestrator:
                     evidence = {**evidence, "banked_pain_quotes": merged}
             if probe is not None:
                 evidence = {**evidence, "probe": probe}
+            evidence = {**evidence, "tried_posts": sorted(tried_posts(evidence) | tried_posts(opp.evidence))}
             # vNext Batch 2 + Part 2: probe page/events/decision/read-back/
             # verification/summary survive evidence replacement on re-queue
-            for key in ("free_tool_plan", "probe_page", "probe_events", "probe_decision", "probe_decision_history",
+            for key in ("free_tool_plan", "match_plan", "approved_try_at", "probe_page", "probe_events", "probe_decision", "probe_decision_history",
                         "probe_lifecycle", "probe_readback", "probe_verification", "probe_summary"):
                 if key not in evidence and isinstance(opp.evidence, dict) and key in opp.evidence:
                     evidence = {**evidence, key: opp.evidence[key]}
@@ -2671,27 +2802,18 @@ class BoardroomOrchestrator:
             opp.status = transition["recommended_opportunity_status"]
         elif counted >= max_postponements:
             opp.status = "expired"  # stop re-researching; the record and its reasons stay
-        elif probe and probe.get("eligible") and self._allocation_policy().enabled and sum(
-                1 for o in opps if o.status == "probing"
-                and o.opportunity_id != opp.opportunity_id) >= (
-                self._allocation_policy().max_probing):
+        elif probe and probe.get("eligible") and self._allocation_policy().enabled and online_probes(
+                o for o in opps if o.opportunity_id != opp.opportunity_id) >= self._allocation_policy().max_probing:
             # Batch 7 allocation: probe cap reached; park as postponed (the
-            # probe evidence is kept and it re-enters when a slot frees).
-            # Gated on the allocation policy being enabled: an owner who
-            # disabled allocation must not still be probe-capped. One
-            # queueing = one postponement: fold the cap into the entry just
-            # appended instead of appending a duplicate second entry (the
-            # merged reason is an infra/policy park, so it does not count
-            # toward demand expiry while waiting for a probe slot).
+            # probe evidence is kept and it re-enters when a slot frees). Only
+            # a page that is online takes a slot, not an idea that waits for
+            # the owner's OK. Gated on the allocation policy being enabled: an
+            # owner who disabled allocation must not still be probe-capped.
+            # The gate's own reason stays and counts as what it is: a slot is
+            # no excuse for missing evidence.
             opp.status = "postponed"
-            merged_reason = f"{reason}; portfolio allocation: probing cap reached"
-            if (appended_postponement and len(opp.postponements) >= 2
-                    and isinstance(opp.postponements[-2], dict)
-                    and opp.postponements[-2].get("reason") == merged_reason):
-                opp.postponements.pop()  # identical park already recorded
-            elif appended_postponement and opp.postponements:
-                opp.postponements[-1]["reason"] = merged_reason
-                opp.postponements[-1]["infra"] = True
+            if appended_postponement:
+                opp.postponements[-1]["reason"] = f"{reason} (and all waitlist-page slots are taken)"
         elif probe and probe.get("eligible"):
             opp.status = "probing"
         else:
@@ -2995,7 +3117,7 @@ class BoardroomOrchestrator:
         for opp in self.state_store.load_opportunities():
             if opp.status not in ("postponed", "probing"):
                 continue
-            req, answer = owner_rejection(opp.title, requests), self._free_tool_answer(opp)[1]
+            req, answer = owner_rejection(opp.title, requests), self._plan_answer(opp, "free_tool_plan")[1]
             if req or answer.get("status") == "declined":
                 logger.info("Opportunity %s expired: the owner rejected it (%s)", opp.opportunity_id,
                             req.request_id if req else answer["request_id"])
@@ -3214,6 +3336,7 @@ class BoardroomOrchestrator:
             return sprint
 
         self._expire_owner_rejected()  # before the probe stage, so a rejected idea gets no new page
+        self._reopen_rejected_products()
 
         # 1b. Probe pages for opportunities already probing (cheap, deterministic, no LLM)
         try:
@@ -3255,6 +3378,8 @@ class BoardroomOrchestrator:
         )
         treasury_summary = json.dumps(self.treasury.summary())
         brief: Optional[ResearchBrief] = None
+        launch_note = ""
+        self._free_tools = []
         research: Optional[LiveMarketDigest] = None
 
         try:
@@ -3335,8 +3460,8 @@ class BoardroomOrchestrator:
                     rationale=f"Advancing multi-sprint project from phase {in_progress_venture.phase.value}.",
                 )
                 sprint.decision = decision
-            elif approved_free_tool := self._find_approved_free_tool():
-                decision = sprint.decision = approved_free_tool
+            elif approved_idea := self._find_approved_idea():
+                decision = sprint.decision = approved_idea
             else:
                 # 4. Live Research + bounded 5-agent boardroom discussion
                 logger.info("Gathering live market research signals...")
@@ -3596,6 +3721,7 @@ class BoardroomOrchestrator:
                         if self.settings.llm_backend == "local" else "", priority=70),
                     ContextSection("launch_note", launch_note,
                                    priority=100, required=bool(launch_note)),
+                    ContextSection("free_tools", self._look_for_free_tools(sprint, brief), priority=92),
                     ContextSection("deep_think",
                         "Colab Deep-Think Burst Insights:\n" + fence_untrusted(
                             "deep-think output", deep_think_notes) if deep_think_notes else "",
@@ -3628,7 +3754,9 @@ class BoardroomOrchestrator:
                             _turn = fence_untrusted(
                                 "debate turn", f"[{msg.speaker_label} R{rnd}]: {msg.proposal_or_critique}"
                             )
-                            _debate_turns.append(_turn)
+                            # the recommendation and summary first: they must survive when a long turn is shortened
+                            _debate_turns.append(f"[{msg.speaker_label} R{rnd}] recommends: {msg.recommended_action}\n"
+                                                 f"In short: {msg.summary}\n{msg.proposal_or_critique}")
                             debate_context += "\n" + _turn
                             self._emit_event(
                                 sprint,
@@ -3656,6 +3784,9 @@ class BoardroomOrchestrator:
                 closing = "\n\n".join(n for n in (practice_note, launch_note) if n)  # launch note stays last
                 _ceo_fitted = self._fit_ceo_decision_context(
                     _ceo_sections, _debate_turns, closing, _ceo_budget)
+                if _limit := getattr(self.llm, "max_prompt_chars", None):  # 400: the CEO's own first line
+                    self.llm.offer_short_version(_ceo_fitted.text, self._fit_ceo_decision_context(
+                        _ceo_sections, _debate_turns, closing, (_limit - 400) // 4).text)
                 logger.info("%s", _ceo_fitted.log_line())
                 decision = self.ceo.decide(_ceo_fitted.text)
                 dt_dec = int((time.perf_counter() - t_dec) * 1000)
@@ -3695,6 +3826,10 @@ class BoardroomOrchestrator:
                     brief=brief,
                     research=research,
                 )
+                self._judge_answer("orchestrator", not (
+                    sprint.outcome_summary.startswith("Refused")
+                    or launch_note and sprint.outcome_summary.startswith("Postponed launch")  # it was told so
+                    and not is_infra_postponement(sprint.outcome_summary)))
                 if roster_notes:
                     sprint.outcome_summary += f" | Roster: {'; '.join(roster_notes)}"
 
@@ -3994,6 +4129,35 @@ class BoardroomOrchestrator:
             blocking_reasons=blocking_reasons,
         )
 
+    def _run_spec(self, plugin: DigitalProductPlugin | WildcardExperimentPlugin, venture: VentureRecord,
+                  sprint: SprintMeeting, playbook_text: str) -> Tuple[VentureRecord, str]:
+        build_notes, build_names = self._run_stage_specialists(
+            SpecialtyStage.BUILD,
+            f"Spec & architecture for {venture.title}: {venture.thesis}",
+            sprint=sprint,
+        )
+        self._record_venture_contributors(venture, build_names)
+        eff_pb = _with_specialist_notes(playbook_text, build_notes)
+        eff_pb += _evidence_note(venture)
+        t_sp = time.perf_counter()
+        venture = plugin.run_spec_phase(venture, playbook_text=eff_pb)
+        self._emit_event(
+            sprint,
+            actor_role="BUILDER",
+            kind="plan_spec",
+            bubble_type="thought",
+            room="whiteboard",
+            mood="thinking",
+            title=f"Architecture Spec: {venture.title}",
+            text=f"Designed spec & acceptance criteria for {venture.title}.",
+            detail=json.dumps(venture.spec, indent=2),
+            duration_ms=int((time.perf_counter() - t_sp) * 1000),
+            venture_id=venture.venture_id,
+            metadata={"spec": venture.spec},
+        )
+        self.state_store.upsert_venture(venture)
+        return venture, f"Created spec for {venture.title}; advancing to {venture.phase.value}."
+
     def _advance_single_phase(
         self,
         plugin: DigitalProductPlugin | WildcardExperimentPlugin,
@@ -4001,6 +4165,9 @@ class BoardroomOrchestrator:
         sprint: SprintMeeting,
         playbook_text: str,
     ) -> Tuple[bool, VentureRecord, str]:
+        if venture.phase == VenturePhase.SPEC:
+            return True, *self._run_spec(plugin, venture, sprint, playbook_text)
+
         if venture.phase == VenturePhase.BUILD_CORE:
             # Gemini review: spec gate FIRST — specialists (LLM calls) run only after
             # the gate passes, so a blocked venture burns no specialist calls per sprint.
@@ -5036,6 +5203,7 @@ class BoardroomOrchestrator:
                 last_msg = f"Venture {venture.venture_id} is in phase {venture.phase.value}; nothing to advance."
                 for step_idx in range(max_phases):
                     if venture.status != VentureStatus.BUILDING or venture.phase not in (
+                        VenturePhase.SPEC,
                         VenturePhase.BUILD_CORE,
                         VenturePhase.BUILD_POLISH,
                         VenturePhase.LAUNCH_PAGE,
@@ -5126,21 +5294,32 @@ class BoardroomOrchestrator:
             if (off_brief := off_brief_gap(title, brief)) \
                     and find_opportunity(title, self.state_store.load_opportunities()) is None:
                 return f"Skipped launch of '{title}': {off_brief}."
+            if promise := undeliverable_capability(vtype, decision.product_capabilities):
+                return (f"Skipped launch of '{title}': a {vtype.value} is files in the buyer's browser, without a server, "
+                        f"so it cannot keep this promise: '{promise}'.")
             # every venture type passes the demand gate (short_video was exempt before Stage 7G)
             opportunity = f"{title}: {decision.thesis or decision.rationale}"
             # Banked qualified quotes from this opportunity's earlier sprints count toward the build
             # gate, so evidence accumulates instead of being re-derived every sprint.
             banked = []
             # expired ideas included: their banked quotes plus a quote from a new person can still pass
-            existing = find_opportunity(title, self.state_store.load_opportunities())
+            posts = {q.source_id for q in (brief.pain_quotes if brief is not None else []) if q.source_id}
+            existing = find_same_idea(title, posts, self.state_store.load_opportunities())
             # owner's choice, 2026-12-21: a free browser tool may start from one person, with the owner's OK
             free_tool = ({"title": title, "thesis": decision.thesis or decision.rationale}
                          if vtype == VentureType.DIGITAL_PRODUCT and decision.price_cents == 0 else None)
-            plan, answer = self._free_tool_answer(existing) if free_tool else ({}, {})
-            approved_plan = answer.get("status") == "resolved" and plan.get("free_tool") == free_tool
+            launch = {"title": title, "thesis": decision.thesis or decision.rationale, "venture_type": vtype.value,
+                      "price_cents": decision.price_cents}
+            plan, answer = self._plan_answer(existing, "free_tool_plan" if free_tool else "match_plan")
+            approved_plan = answer.get("status") == "resolved" and (
+                plan.get("free_tool") == free_tool if free_tool else plan.get("launch") == launch)
             if free_tool and not approved_plan and (waiting := self._open_free_tool_request()):
                 return (f"Skipped launch of '{title}': the owner has not answered the last free tool yet "
                         f"({waiting.request_id}).")
+            if existing is not None and existing.status == "expired" and not approved_plan and posts \
+                    and posts <= tried_posts(existing.evidence):
+                return (f"Skipped launch of '{title}': it was tried {len(existing.postponements)} times as "
+                        f"'{existing.title}' ({existing.opportunity_id}, expired) and no new person is quoted.")
             if existing is not None and getattr(self.settings, "gate_bank_evidence", True):
                 banked = banked_qualified_quotes(
                     existing.evidence, allow_synthetic=isinstance(self.llm, MockLLMClient))
@@ -5158,7 +5337,7 @@ class BoardroomOrchestrator:
                 local_provider = find_local_provider(self.llm)
                 if local_provider is not None and local_provider is not self.llm:
                     prescreen = LocalPrescreenJudge(local_provider, self.llm)
-            evidence, gap = (self._approved_free_evidence(plan, answer), "") if approved_plan else verify_demand_evidence(
+            evidence, gap = (self._approved_evidence(plan, answer), "") if approved_plan else verify_demand_evidence(
                 brief, research, self.competitor_verifier.verify,
                 judge_problem=(prescreen.judge_problem if prescreen
                                else lambda quotes: judge_shared_problem(self.llm, quotes)),
@@ -5184,6 +5363,10 @@ class BoardroomOrchestrator:
             if (not self.settings.dry_run or self.settings.dry_run_sandbox is not None) \
                     and getattr(research, "source_reliability", None):
                 self.state_store.save_source_reliability(research.source_reliability)
+            if posts:
+                evidence["tried_posts"] = sorted(posts)
+            if self._free_tools:
+                evidence["free_tools"] = self._free_tools
             if complaints := complaints_about_cited_products(research, evidence["verified"]["pain_quotes"]):
                 evidence["competitor_complaints"] = complaints
             if prescreen is not None and prescreen.audit:
@@ -5193,8 +5376,11 @@ class BoardroomOrchestrator:
                 if free_tool:
                     self._request_free_tool(evidence)
                     evidence = {**evidence, "free_tool_plan": copy.deepcopy(evidence)}
-                else:
-                    self._request_match_review(title, evidence)
+                elif (not plan or answer.get("status") == "declined"  # one question at a time for one idea
+                      or plan["problem_match"]["owner_review"]["match_key"]
+                      == evidence["problem_match"]["owner_review"]["match_key"]):
+                    if self._request_match_review(title, evidence, launch):
+                        evidence = {**evidence, "match_plan": {**copy.deepcopy(evidence), "launch": launch}}
             if gap:
                 # postponed, not rejected: missing evidence is not proof nobody wants it. The probe
                 # gate may still pass it to the validation-landing-page stage (never a build/charge).
@@ -5221,6 +5407,8 @@ class BoardroomOrchestrator:
                     f"Postponed launch of '{title}': {gap}. Queued as {opp.opportunity_id} "
                     f"(postponement {counted}/{max_postponements}).{probe_note}{expired_note}"
                 )
+            if not free_tool and not self.settings.dry_run and not self.settings.artifact_vault_ready:
+                return self._park_without_vault(title, vtype, launch["thesis"], evidence, sprint)
             # Batch 7 (§13.1/13.5): allocation is enforced and the pre-build
             # prediction is recorded immutably BEFORE the venture exists.
             # A cap violation parks the opportunity with a reason; a missing/
@@ -5286,6 +5474,7 @@ class BoardroomOrchestrator:
                 title=title,
                 venture_type=vtype,
                 phase=VenturePhase.SPEC,
+                status=VentureStatus.BUILDING,  # so a launch that breaks off is picked up by the next sprint
                 thesis=decision.thesis or decision.rationale,
                 price_cents=decision.price_cents,
                 dry_run=self.settings.dry_run,
@@ -5326,32 +5515,7 @@ class BoardroomOrchestrator:
             and isinstance(plugin, (DigitalProductPlugin, WildcardExperimentPlugin))
             and decision.action == "launch_venture"
         ):
-            build_notes, build_names = self._run_stage_specialists(
-                SpecialtyStage.BUILD,
-                f"Spec & architecture for {venture.title}: {venture.thesis}",
-                sprint=sprint,
-            )
-            self._record_venture_contributors(venture, build_names)
-            eff_pb = _with_specialist_notes(playbook_text, build_notes)
-            eff_pb += _evidence_note(venture)
-            t_sp = time.perf_counter()
-            venture = plugin.run_spec_phase(venture, playbook_text=eff_pb)
-            self._emit_event(
-                sprint,
-                actor_role="BUILDER",
-                kind="plan_spec",
-                bubble_type="thought",
-                room="whiteboard",
-                mood="thinking",
-                title=f"Architecture Spec: {venture.title}",
-                text=f"Designed spec & acceptance criteria for {venture.title}.",
-                detail=json.dumps(venture.spec, indent=2),
-                duration_ms=int((time.perf_counter() - t_sp) * 1000),
-                venture_id=venture.venture_id,
-                metadata={"spec": venture.spec},
-            )
-            self.state_store.upsert_venture(venture)
-            return f"Created spec for {venture.title}; advancing to {venture.phase.value}."
+            return self._run_spec(plugin, venture, sprint, playbook_text)[1]
 
         # Round-2 single-shot/GPU-resume pre-gate: when a spec is already
         # persisted (resume, retry, GPU poll), gate BEFORE specialists burn

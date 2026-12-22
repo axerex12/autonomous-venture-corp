@@ -209,7 +209,7 @@ def test_wildcard_experiment_live_stripe_checkout_and_sync(tmp_path: Path) -> No
         assert published.metadata["checkout_url"] == "https://buy.stripe.com/wc_live_1"
         showcase_html = (store.docs_dir / "experiments" / "ven_wc_live" / "index.html").read_text(encoding="utf-8")
         assert "https://buy.stripe.com/wc_live_1" in showcase_html
-        assert "Support / Unlock Pro" in showcase_html
+        assert "Support this project" in showcase_html
 
         rev = plugin.sync_metrics([published])
         assert rev == [

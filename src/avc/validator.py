@@ -39,7 +39,8 @@ EXCLUDED_METADATA_JSONS = frozenset(
 )
 
 UNFINISHED_MARKER_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
-    ("TODO", re.compile(r"\bTODO\b", re.IGNORECASE)),
+    # the word "Todo" on a page is normal English; the marker is in capitals or starts a comment
+    ("TODO", re.compile(r"\bTODO\b(?! list| app)|(?im:(?:(?<!:)//|/\*|<!--|^\s*\*\s)\s*todo\b)")),
     ("FIXME", re.compile(r"\bFIXME\b", re.IGNORECASE)),
     ("TBD", re.compile(r"\bTBD\b", re.IGNORECASE)),
     ("lorem ipsum", re.compile(r"lorem\s+ipsum", re.IGNORECASE)),
@@ -317,8 +318,13 @@ def check_js_syntax(js_sources: Dict[str, str]) -> List[str]:
                     )
                     if proc.returncode != 0:
                         detail = (proc.stderr or proc.stdout or "syntax error").strip()
-                        first_line = detail.splitlines()[0] if detail else "syntax error"
-                        errors.append(f"JS syntax error in {name}: {first_line}")
+                        # node prints "file:line", the source line, a marker line, then the message
+                        lines = detail.splitlines() or ["syntax error"]
+                        at = re.search(r":(\d+)$", lines[0])
+                        message = next((x for x in lines if "Error:" in x), lines[0])
+                        errors.append(f"JS syntax error in {name}: " + (
+                            f"line {at.group(1)}: {message} in `{lines[1].strip()[:160]}`"
+                            if at and len(lines) > 1 else message))
                 except subprocess.TimeoutExpired:
                     errors.append(f"JS syntax check timed out for {name}.")
                 except OSError:
@@ -469,9 +475,10 @@ def check_playwright_render(
                         itype = (inp.get_attribute("type") or "text").lower()
                         if itype in ("text", "search", "email", "url", ""):
                             if idx == 0:
+                                typed_in = inp.element_handle()  # `inp` would find a recreated field again
                                 inp.focus()
                                 inp.fill("test", timeout=1200)
-                                connected = inp.evaluate("el => el.isConnected")
+                                connected = typed_in.evaluate("el => el.isConnected")
                                 if not connected:
                                     metrics["focus_retained"] = False
                                     errors.append("Input element detached/recreated during typing (focus loss bug).")

@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     # a missing verified competitor as corrupted evidence, so flipping the default is a policy change
     # the owner should make explicitly via AVC_GATE_COMPETITOR_REQUIRED=false.
     gate_competitor_required: bool = Field(default=True, validation_alias="AVC_GATE_COMPETITOR_REQUIRED")
-    gate_max_demand_postponements: int = Field(default=5, ge=1, validation_alias="AVC_GATE_MAX_DEMAND_POSTPONEMENTS")
+    gate_max_demand_postponements: int = Field(default=3, ge=1, validation_alias="AVC_GATE_MAX_DEMAND_POSTPONEMENTS")
     # vNext Batch 1: commercial-intent level recorded on every gate record; hard-requiring an
     # active-search/spend/commitment signal for a BUILD (probe still allowed) is owner policy,
     # off by default like the competitor flip, enabled via AVC_GATE_COMMERCIAL_REQUIRED=true.
@@ -354,6 +354,8 @@ class Settings(BaseSettings):
         default=None, ge=0, validation_alias="AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS")
     portfolio_max_build_hours: float = Field(
         default=40.0, gt=0.0, validation_alias="AVC_PORTFOLIO_MAX_BUILD_HOURS")
+    # False when the cloud has no AVC_ARTIFACT_KEY: a paid product's files would be public (artifact_vault.py)
+    artifact_vault_ready: bool = Field(default=True, validation_alias="AVC_ARTIFACT_VAULT_READY")
     # Batch 8 context budgets + measured routing (§14). Budgets bound optional
     # prompt sections per agent; required gate/spec/QA sections are never
     # dropped. Routing reorders providers only on measured task outcomes with

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from avc.models import OpportunityRecord, VentureRecord, VentureStatus, VentureType
 
@@ -174,6 +174,19 @@ def _shares(buckets: Sequence[str]) -> Dict[str, float]:
     return {b: round(buckets.count(b) / total, 3) if total else 0.0 for b in BUCKETS}
 
 
+def online_probes(opportunities: Iterable[OpportunityRecord]) -> int:
+    """Waitlist pages that are online. An idea that still waits for the owner's OK takes no slot."""
+    return sum(1 for o in opportunities if o.status == "probing"
+               and ((o.evidence or {}).get("probe_page") or {}).get("status") == "live")
+
+
+def _recent_window(ventures: Sequence[VentureRecord], policy: AllocationPolicy) -> List[VentureRecord]:
+    """The newest ventures that are in progress or reached the public: a failed one takes up no room."""
+    alive = [v for v in ventures if v.published_url
+             or v.status not in (VentureStatus.KILLED, VentureStatus.QA_REJECTED)]
+    return alive[-max(1, policy.window):]
+
+
 def evaluate_allocation(
     *,
     venture_type: str,
@@ -190,7 +203,7 @@ def evaluate_allocation(
     policy = policy or AllocationPolicy()
     bucket = bucket_for(venture_type=venture_type, evidence_level=evidence_level,
                         probe_validated=probe_validated)
-    recent = list(ventures)[-max(1, policy.window):]
+    recent = _recent_window(ventures, policy)
     buckets_before = [bucket_of_venture(v) for v in recent]
     shares_before = _shares(buckets_before)
     shares_after = _shares(buckets_before + [bucket])
@@ -274,9 +287,9 @@ def allocation_context_text(
     the enforced policy state; it is not a hint the model may ignore — the
     launch path blocks violations in code."""
     policy = policy or AllocationPolicy()
-    recent = list(ventures)[-max(1, policy.window):]
+    recent = _recent_window(ventures, policy)
     shares = _shares([bucket_of_venture(v) for v in recent])
-    probing = sum(1 for o in opportunities if o.status == "probing")
+    probing = online_probes(opportunities)
     active = sum(1 for v in ventures if v.status in (
         VentureStatus.PROPOSED, VentureStatus.BUILDING, VentureStatus.AWAITING_GPU,
         VentureStatus.AWAITING_HUMAN, VentureStatus.QA_REVIEW))

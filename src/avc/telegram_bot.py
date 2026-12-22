@@ -265,6 +265,11 @@ class TelegramController:
         lines = [head + ("." if dry_run else ", live.")]
         lines += plain_outcome(sprint.outcome_summary) or ["Nothing changed this time."]
         lines.append(f"Balance: ${bal:.2f}.")
+        waiting = [r for r in self.state_store.load_human_requests() if r.status == HumanRequestStatus.OPEN]
+        if waiting:  # the alert is sent once; an unanswered question can hold up every sprint after it
+            lines.append(f"\nWaiting for your answer ({len(waiting)}):")
+            lines += [f"- {r.title[:120]}\n  Yes: /resolve {r.request_id}  No: /decline {r.request_id}" for r in waiting[:5]]
+            lines.append("")
         if self.site_url:
             lines.append(f"Watch it: {self.site_url}")
         return self.send_message("\n\n".join([lines[0], "\n".join(lines[1:])]))

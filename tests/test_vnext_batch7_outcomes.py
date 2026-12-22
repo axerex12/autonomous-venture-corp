@@ -500,14 +500,15 @@ def test_probe_cap_parks_additional_probing(tmp_path):
     orch, store = _orch(tmp_path, portfolio_max_probing=1)
     store.upsert_opportunity(OpportunityRecord(
         opportunity_id="opp_existing", title="Existing probe",
-        venture_type=VentureType.DIGITAL_PRODUCT, status="probing"))
+        venture_type=VentureType.DIGITAL_PRODUCT, status="probing",
+        evidence={"probe_page": {"status": "live"}}))
     opp = orch._queue_opportunity(
         "Another probe idea", VentureType.DIGITAL_PRODUCT, "thesis", "gap",
         {"commercial": {"highest_level": "problem"}},
         SprintMeeting(sprint_id="s1"),
         probe={"eligible": True, "waitlist_target": 5})
     assert opp.status == "postponed"
-    assert "probing cap" in opp.postponements[-1]["reason"]
+    assert opp.postponements[-1]["reason"] == "gap (and all waitlist-page slots are taken)"
     assert len(opp.postponements) == 1  # one queueing = one postponement
 
 

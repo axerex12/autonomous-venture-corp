@@ -22,7 +22,7 @@ from avc.config import Settings
 from avc.llm import LocalLLMInvalidOutput, MockLLMClient
 from avc.models import (
     BoardroomDecision, CompetitorClaim, HumanRequestCategory, HumanRequestStatus, ProblemMatchJudgement, SprintMeeting,
-    VentureRecord, VentureType, utc_now,
+    VenturePhase, VentureRecord, VentureType, utc_now,
 )
 from avc.research import CompetitorEvidence, LiveMarketDigest, MarketSignalItem
 from avc.state import StateStore
@@ -400,22 +400,22 @@ def test_an_edited_stored_match_fails_the_recheck(edit, why) -> None:
 
 # --- the orchestrator: a request to the owner, looked up again on every route ------------------------------------
 
-def _orch(tmp_path: Path):
+def _orch(tmp_path: Path, llm=None):
     settings = Settings(AVC_DRY_RUN=True, AVC_MULTI_SPRINT_MODE=True, AVC_ROOT_DIR=tmp_path,
                         AVC_STATE_DIR=tmp_path / "state", AVC_DOCS_DIR=tmp_path / "docs", AVC_DRY_RUN_SANDBOX=tmp_path)
     store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
     treasury = TreasuryManager(store, settings.allowed_vendors)
     telegram = TelegramController(bot_token="", chat_id="", state_store=store, treasury=treasury, dry_run=True)
-    orch = BoardroomOrchestrator(settings=settings, state_store=store, llm=MockLLMClient(), treasury=treasury,
-                                 telegram=telegram)
+    orch = BoardroomOrchestrator(settings=settings, state_store=store, llm=llm or MockLLMClient(),
+                                 treasury=treasury, telegram=telegram)
     orch.competitor_verifier.verify = _verified
     return store, orch
 
 
-def _launch(orch) -> str:
-    decision = BoardroomDecision(action="launch_venture", venture_type=VentureType.DIGITAL_PRODUCT,
-                                 title="Second-factor lockout recovery", thesis="Recover accounts",
-                                 product_capabilities=CAPABILITIES)
+def _launch(orch, **changes) -> str:
+    decision = BoardroomDecision(**{
+        "action": "launch_venture", "venture_type": VentureType.DIGITAL_PRODUCT, "title": "Second-factor lockout recovery",
+        "thesis": "Recover accounts", "product_capabilities": CAPABILITIES, **changes})
     return orch._execute_decision(decision, SprintMeeting(sprint_id="spr_owner", company_status="ok"),
                                   brief=_brief(C11A, C11B), research=_digest())
 
@@ -454,7 +454,7 @@ def test_a_match_only_one_author_order_passed_tells_the_owner(tmp_path: Path, mo
     store, orch = _orch(tmp_path)
     assert _launch(orch).startswith("Postponed launch") and store.load_ventures() == []
     [req] = _match_requests(store)
-    assert req.why_needed.endswith(note)
+    assert note + "\n" in req.why_needed
 
 
 def test_the_open_owner_request_shows_the_latest_readings(tmp_path: Path, monkeypatch) -> None:
@@ -590,3 +590,189 @@ def test_an_approved_launch_survives_a_model_that_changes_its_mind(tmp_path: Pat
     monkeypatch.setattr("avc.boardroom.judge_shared_problem", lambda llm, quotes: pytest.fail("asked again"))
     assert _launch(orch).startswith("Created spec for ")
     assert orch._approval_gap(store.load_ventures()[0]) == ""
+
+
+def _approve(store) -> None:
+    [req] = _match_requests(store)
+    req.status, req.resolved_at = HumanRequestStatus.RESOLVED, utc_now()
+    store.upsert_human_request(req)
+
+
+def test_an_approved_paid_idea_is_built_next_without_new_research(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    for _ in range(7):  # waiting for the owner is no reason to expire
+        _launch(orch)
+    assert store.load_opportunities()[0].status != "expired" and orch._find_approved_idea() is None
+    _approve(store)
+    monkeypatch.setattr(orch.researcher, "gather_brief", lambda *a, **k: pytest.fail("researched again"))
+    monkeypatch.setattr("avc.boardroom.judge_shared_problem", lambda *a: pytest.fail("judged again"))
+    orch.run_sprint()
+    [venture] = store.load_ventures()
+    assert venture.title and venture.metadata["demand_evidence"]["problem_match"]["owner_review"]["status"] == "approved"
+    assert "launch" not in venture.metadata["demand_evidence"] and orch._approval_gap(venture) == ""
+    assert orch._find_approved_idea() is None  # once
+
+
+def test_the_approval_does_not_carry_over_to_other_sentences(tmp_path: Path) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    _approve(store)
+    [opp] = store.load_opportunities()
+    opp.evidence["match_plan"]["verified"]["pain_quotes"][0]["quote"] = "Something the owner never read"
+    store.upsert_opportunity(opp)
+    assert orch._find_approved_idea() is None
+
+
+def test_a_paid_product_waits_until_its_files_can_be_kept_private(tmp_path: Path) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    _approve(store)
+    orch.settings.dry_run, orch.settings.artifact_vault_ready = False, False
+    decision = orch._find_approved_idea()
+    sprint = SprintMeeting(sprint_id="spr_live", company_status="ok")
+    assert "AVC_ARTIFACT_KEY is not set" in orch._execute_decision(decision, sprint)
+    assert store.load_ventures() == []
+    assert [r.required_secrets for r in store.load_human_requests() if r.required_secrets] == [["AVC_ARTIFACT_KEY"]]
+    for _ in range(2):  # tried again tomorrow, not in every sprint, however often it is blocked
+        assert orch._find_approved_idea() is None
+        [opp] = store.load_opportunities()
+        opp.evidence["approved_try_at"] = "2026-12-01T00:00:00+00:00"
+        store.upsert_opportunity(opp)
+        assert orch._find_approved_idea() == decision
+
+
+def test_a_yes_starts_only_the_product_the_question_showed(tmp_path: Path) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    _launch(orch, title="Account rescue vault", price_cents=9900)  # the same sentences under another name and price
+    [req] = _match_requests(store)
+    assert "Second-factor lockout recovery (digital product, $" in req.why_needed and CAPABILITIES[0] in req.why_needed
+    assert "Account rescue vault (" not in req.why_needed
+    _approve(store)
+    found = []
+    while decision := orch._find_approved_idea():
+        found.append(decision.title)
+    assert found == ["Second-factor lockout recovery"]
+
+
+def test_a_second_question_never_replaces_the_one_the_owner_is_reading(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    monkeypatch.setattr("avc.orchestration.demand_gate.match_key", lambda quotes: "other-sentences")
+    _launch(orch)
+    monkeypatch.undo()
+    assert len(_match_requests(store)) == 1
+    _approve(store)
+    assert orch._find_approved_idea().title == "Second-factor lockout recovery"
+
+
+def test_an_open_question_from_before_the_product_was_shown_is_sent_again(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    alerts = []
+    monkeypatch.setattr(orch.telegram, "send_human_request_alert", lambda req, **k: alerts.append(req.why_needed))
+    _launch(orch)
+    [req] = _match_requests(store)
+    del req.metadata["launch"]
+    store.upsert_human_request(req)
+    _launch(orch)
+    _launch(orch)
+    assert len(alerts) == 2 and "If you approve, I build this" in alerts[1]
+
+
+def test_a_launch_the_provider_broke_off_continues_in_the_next_sprint(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    _approve(store)
+    with monkeypatch.context() as m:
+        m.setattr(orch.registry.get(VentureType.DIGITAL_PRODUCT), "run_spec_phase",
+                  lambda *a, **k: (_ for _ in ()).throw(RuntimeError("provider down")))
+        orch.run_sprint()
+    [venture] = store.load_ventures()
+    assert not venture.spec
+    orch.run_sprint()
+    [venture] = store.load_ventures()
+    assert venture.spec and venture.phase != VenturePhase.SPEC
+
+
+# --- An idea is tried 3 times at most, also under a new name; and only promises a page can keep -----------------------
+
+
+def test_the_same_posts_under_a_new_name_are_the_same_idea(tmp_path: Path) -> None:
+    from avc.boardroom import find_same_idea
+
+    store, orch = _orch(tmp_path)
+
+    def queue(title: str, *posts: str):
+        return orch._queue_opportunity(title, VentureType.ECOSYSTEM_PACK, "t", "needs 2+ sources, has 1",
+                                       {"tried_posts": list(posts)}, None)
+    first = queue("Obsidian Smart Lists Toggle", "hn-1", "hn-2")
+    assert queue("Obsidian Legacy Move Lines", "hn-2").opportunity_id == first.opportunity_id
+    assert queue("Obsidian Canvas Export", "hn-9").opportunity_id != first.opportunity_id  # another person's wish
+    assert queue("Invoice Matcher", "hn-1").opportunity_id != first.opportunity_id  # another topic
+    third = queue("Obsidian List Edit", "hn-1")
+    assert (third.opportunity_id, third.title, third.status) == (first.opportunity_id, "Obsidian List Edit", "expired")
+    assert third.evidence["tried_posts"] == ["hn-1", "hn-2"]
+    opps = store.load_opportunities()
+    page = next(o for o in opps if o.opportunity_id == first.opportunity_id)
+    page.evidence["probe_page"] = {"status": "live"}
+    store.upsert_opportunity(page)
+    assert find_same_idea("Obsidian Smart Move", {"hn-1"}, opps) is page  # so the expired check sees it
+    renamed = queue("Obsidian Smart Move", "hn-1", "hn-7")
+    assert renamed.opportunity_id != first.opportunity_id  # the page keeps its own title
+
+
+def test_an_expired_idea_needs_a_new_person_before_any_model_is_asked(tmp_path: Path, monkeypatch) -> None:
+    store, orch = _orch(tmp_path)
+    _launch(orch)
+    [opp] = store.load_opportunities()
+    opp.status, opp.evidence = "expired", {"tried_posts": opp.evidence["tried_posts"]}
+    store.upsert_opportunity(opp)
+    with monkeypatch.context() as m:
+        m.setattr("avc.boardroom.verify_demand_evidence", lambda *a, **k: pytest.fail("judged again"))
+        assert "expired) and no new person is quoted" in _launch(orch)
+    opp.evidence = {"tried_posts": opp.evidence["tried_posts"][:1]}
+    store.upsert_opportunity(opp)
+    assert _launch(orch).startswith("Postponed launch")  # one of the two people is new: the gate decides
+
+
+@pytest.mark.parametrize("promise, ok", [
+    ("Generates alerts via email/webhook when regression exceeds threshold", False),
+    ("Monitors selected AI assistant endpoints for response quality changes", False),
+    ("Sends you a weekly reminder about unpaid invoices", False),
+    ("Syncs your notes across devices automatically", False),
+    ("Runs in the background and checks prices", False),
+    ("Lets clients log in to see their invoices", False),
+    ("Drafts a polite reminder email from the invoice details", True),
+    ("Finds duplicate contacts by email address", True),
+    ("Keeps a log in CSV format", True),
+    ("Works offline without user accounts or cloud sync", True),
+    ("Compares two monitors by size and pixel density", True),
+    ("Exports the schedule as a CSV file for later use", True),
+])
+def test_a_browser_product_cannot_promise_what_needs_a_server(promise: str, ok: bool) -> None:
+    from avc.orchestration import undeliverable_capability
+
+    fine = "Calculates the runway in months from balance and spend"
+    assert undeliverable_capability(VentureType.DIGITAL_PRODUCT, [fine, promise]) == ("" if ok else promise)
+    assert undeliverable_capability(VentureType.MICRO_SAAS, [promise]) == ""  # that one has a server
+
+
+def test_the_boardroom_and_the_owner_see_free_tools_that_already_exist(tmp_path: Path) -> None:
+    store, orch = _orch(tmp_path)
+    tool = {"name": "Smart List Tweaks", "url": "https://github.com/a/tweaks", "users": "Obsidian plugin", "about": "x"}
+    asked = []
+
+    class Scraper:
+        def find_free_tools(self, query):
+            asked.append(query)
+            return [tool]
+    orch.scraper, orch.settings.enable_live_research = Scraper(), True
+    sprint = SprintMeeting(sprint_id="s", company_status="ok")
+    note = orch._look_for_free_tools(sprint, ResearchBrief(
+        summary="s", top_opportunity="Lists", recommended_venture_type="digital_product", target_audience="a",
+        free_tool_query="obsidian lists"))
+    assert asked == ["obsidian lists"] and "AVC free-tool check" in note and tool["url"] in note
+    assert sprint.research_sources["free_tools"] == "1 found"
+    _launch(orch)
+    [req] = _match_requests(store)
+    assert "Free tools that may already do this:\n- Smart List Tweaks (Obsidian plugin): " + tool["url"] in req.why_needed

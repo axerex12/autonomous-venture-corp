@@ -40,8 +40,8 @@ def _answer(store, status=HumanRequestStatus.RESOLVED, reply: str = "") -> None:
     store.upsert_human_request(req)
 
 
-def _approved(tmp_path: Path, capabilities=CAPABILITIES):
-    store, orch = _orch(tmp_path)
+def _approved(tmp_path: Path, capabilities=CAPABILITIES, llm=None):
+    store, orch = _orch(tmp_path, llm)
     _launch(orch, C11A, capabilities=capabilities)
     _answer(store)
     orch.run_sprint()
@@ -55,7 +55,7 @@ def test_one_person_asks_the_owner_once_and_builds_nothing_yet(tmp_path: Path) -
     [req] = _requests(store)
     assert TITLE in req.title and CAPABILITIES[0] in req.why_needed and len(req.metadata["sentences"]) == 1
     assert store.load_ventures() == []
-    assert orch._find_approved_free_tool() is None
+    assert orch._find_approved_idea() is None
     [opp] = store.load_opportunities()
     assert opp.status == "postponed"  # no waitlist page: the free tool is the test
     # one open question at a time, whatever the CEO proposes next
@@ -76,7 +76,7 @@ def test_the_approved_tool_is_launched_as_the_owner_saw_it(tmp_path: Path) -> No
     evidence = venture.metadata["demand_evidence"]
     assert evidence["free_tool"]["title"] == TITLE and evidence["product_fit"]["capabilities"] == CAPABILITIES
     assert venture.price_cents == 0 and orch._approval_gap(venture) == ""
-    assert orch._find_approved_free_tool() is None  # launched once, not every sprint
+    assert orch._find_approved_idea() is None  # launched once, not every sprint
     _answer(store, HumanRequestStatus.DECLINED)  # the owner changes their mind
     assert "not on record" in orch._approval_gap(venture)
 
@@ -86,14 +86,16 @@ def test_a_declined_tool_expires_and_is_never_built(tmp_path: Path) -> None:
     _launch(orch, C11A)
     _answer(store, HumanRequestStatus.DECLINED)
     orch._expire_owner_rejected()
-    assert store.load_opportunities()[0].status == "expired" and orch._find_approved_free_tool() is None
+    assert store.load_opportunities()[0].status == "expired" and orch._find_approved_idea() is None
+    renamed = _launch(orch, C11A, title=TITLE.split()[0] + " Organizer Deluxe")
+    assert "no new person is quoted" in renamed and len(_requests(store)) == 1  # never asked again under a new name
 
 
 def test_an_approval_with_a_kill_note_does_not_launch_or_block_later_sprints(tmp_path: Path) -> None:
     store, orch = _orch(tmp_path)
     _launch(orch, C11A)
     _answer(store, reply="kill the invoice matcher")
-    assert orch._find_approved_free_tool() is None
+    assert orch._find_approved_idea() is None
 
 
 @pytest.mark.parametrize("edit", [

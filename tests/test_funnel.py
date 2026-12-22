@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from avc.funnel import PromoPublisher, deploy_product_landing_page
+from avc.funnel import PromoPublisher, _copy_experiment_assets, deploy_product_landing_page
 
 
 def test_deploy_product_landing_page_and_catalog(tmp_path: Path) -> None:
@@ -257,3 +257,27 @@ def test_live_missing_credentials_raise(tmp_path: Path) -> None:
             link_url="",
             artifact_dir=tmp_path,
         )
+
+
+def test_a_plugin_page_offers_no_demo_and_gives_no_code_away(tmp_path: Path) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "main.js").write_text("module.exports = 'the paid product';", encoding="utf-8")
+    old_demo = tmp_path / "docs" / "products" / "pack" / "demo"
+    old_demo.mkdir(parents=True)
+    (old_demo / "main.js").write_text("published by an earlier version", encoding="utf-8")
+    page, _ = deploy_product_landing_page(
+        docs_dir=tmp_path / "docs", venture_id="ven_pack", slug="pack", title="Pack", tagline="T", sales_copy="S",
+        seo_title="Pack", keywords=[], price_cents=1900, checkout_url="https://example.com/buy", artifact_dir=pack,
+        offer_label="Obsidian plugin", delivery_model="ecosystem_pack")
+    assert not old_demo.exists() and not list((tmp_path / "docs").rglob("main.js"))
+    html = page.read_text(encoding="utf-8")
+    assert "./demo/" not in html and "https://example.com/buy" in html
+
+
+def test_an_experiment_goes_online_with_every_file_its_page_uses(tmp_path: Path) -> None:
+    app = tmp_path / "app"
+    for name in ("index.html", "help.html", "js/app.mjs", "img/logo.png", "spec.json", ".avc_previews/desktop.png"):
+        (app / name).parent.mkdir(parents=True, exist_ok=True)
+        (app / name).write_text("x", encoding="utf-8")
+    assert set(_copy_experiment_assets(app, tmp_path / "out")) == {"index.html", "help.html", "js/app.mjs", "img/logo.png"}

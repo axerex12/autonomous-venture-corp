@@ -182,3 +182,15 @@ def test_the_job_outlives_the_sprints_own_time_limit() -> None:
     # AVC stops itself and saves; if GitHub kills the job first, that sprint's state is never committed
     job_minutes = _workflow()["jobs"]["run-sprint"]["timeout-minutes"]
     assert job_minutes * 60 - Settings.model_fields["sprint_deadline_seconds"].default >= 8 * 60
+
+
+def test_product_files_are_locked_before_the_commit_and_the_sprint_never_sees_the_key() -> None:
+    steps = _workflow()["jobs"]["run-sprint"]["steps"]
+    names = [s.get("name", "") for s in steps]
+    restore, run, store, commit = (next(i for i, n in enumerate(names) if n.startswith(start)) for start in (
+        "Restore product", "Run Boardroom", "Store product", "Commit & Push"))
+    assert restore < run < store < commit
+    assert steps[store]["if"] == steps[commit]["if"] and "AVC_DRY_RUN == 'false'" in steps[store]["if"]
+    assert [i for i, s in enumerate(steps) if "AVC_ARTIFACT_KEY" in (s.get("env") or {})] == [restore, store]
+    assert steps[run]["env"]["AVC_ARTIFACT_VAULT_READY"] == "${{ secrets.AVC_ARTIFACT_KEY != '' }}"
+    assert Settings(AVC_ARTIFACT_VAULT_READY="false").artifact_vault_ready is False

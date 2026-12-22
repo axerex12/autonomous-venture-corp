@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel
 
-from avc.agents import ROLE_INSTRUCTIONS, ProductSpec
+from avc.agents import ROLE_INSTRUCTIONS, ProductSpec, _demo_rule
 from avc.context_budget import ContextSection, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
 from avc.models import AgentRole
@@ -153,7 +153,8 @@ class IterativeBuilderLoop:
                         "- Implement ALL promised_capabilities in ProductSpec, satisfying every "
                         "capability_acceptance_tests entry (acceptance_test -> expected_result, checked via "
                         "verification_method) and the acceptance_criteria.\n"
-                        "- Honor `window.AVC_DEMO_MODE` for preview gating while keeping paid bundle unlocked.\n"
+                        "- Label fields and buttons with exactly the names the acceptance tests use.\n"
+                        f"- Preview: {_demo_rule(spec.price_cents)}.\n"
                         "- Always call `run_checks` and verify passed=true before calling `finish`.",
                         priority=100, required=True),
                     ContextSection("spec", f"ProductSpec:\n{spec.model_dump_json(indent=2)}",
