@@ -58,7 +58,6 @@ def test_stray_tags_do_not_end_up_in_a_plan():
 
 def test_a_blind_agent_hears_what_looks_wrong(tmp_path):
     from avc.browser import use_page
-
     (tmp_path / "bad.html").write_text('<body style="background:#111"><p style="color:#222">secret</p><p style="color:#eee;font-size:8px">small print</p>'
                                        '<div style="position:relative;color:#fff;height:80px"><b style="position:absolute">One word</b><i style="position:absolute">Two word</i></div>')
     said = use_page(tmp_path, "bad.html", "")[0]
@@ -69,7 +68,6 @@ def test_a_blind_agent_hears_what_looks_wrong(tmp_path):
 
 def test_a_page_that_wants_a_file_can_be_tried(tmp_path):
     from avc.browser import use_page
-
     (tmp_path / "a.html").write_text('<input type=file hidden id=f><p id=o></p><script>f.onchange = async () => o.textContent = f.files[0].name + " " '
                                      '+ (f.files[0].type == "image/png" ? (await createImageBitmap(f.files[0])).width : (await f.files[0].text()).slice(0, 4))</script>')
     assert "test.png 1200" in use_page(tmp_path, "a.html", "upload png")[0]
@@ -80,7 +78,6 @@ def test_a_page_that_wants_a_file_can_be_tried(tmp_path):
 
 def test_a_control_can_be_clicked_with_the_name_from_the_list(tmp_path):
     from avc.browser import use_page
-
     (tmp_path / "p").mkdir()
     (tmp_path / "p" / "index.html").write_text("<p>arrived</p>")
     (tmp_path / "a.html").write_text('<a href="p/"><b>Patternpress</b><p>Type a phrase, get a visual pattern. Shapes, rotations and colors.</p></a>'
@@ -107,7 +104,6 @@ def test_the_tool_format_a_model_was_trained_on_is_understood():
 
 def test_a_link_that_is_only_a_picture_has_a_name(tmp_path):
     from avc.browser import use_page
-
     png = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
     (tmp_path / "a.html").write_text(f'<a href="b.html"><img src="{png}" alt="Lamp" width=50 height=50></a> <a href="c.html"><img src="{png}" width=50 height=50></a>')
     (tmp_path / "b.html").write_text("<p>arrived</p>")
@@ -133,13 +129,13 @@ def test_a_file_is_what_its_name_says(settings):
 
 def test_a_share_picture_needs_its_whole_address(tmp_path):
     from avc.browser import use_page
-
     for address, wrong in (("og.png", True), ("https://noll.pages.dev/og.png", False)):
         (tmp_path / "a.html").write_text(f'<title>x</title><meta name=description content=y><meta property="og:image" content="{address}"><p>x</p>')
         assert ("needs the whole address" in use_page(tmp_path, "a.html", "")[0]) is wrong
 
 
 def test_the_only_field_is_found_under_a_wrong_name_and_that_is_said(tmp_path):
+    from avc.browser import use_page
     """2026-12-23: buyers wrote "type hello world: Hello World", and called a tool that worked broken."""
     (tmp_path / "one.html").write_text("<input placeholder='a phrase' oninput='o.textContent = `got ${value}`'><p id=o></p>")
     (tmp_path / "two.html").write_text("<input placeholder='a phrase'><input placeholder='a name'>")
