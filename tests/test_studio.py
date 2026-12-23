@@ -183,3 +183,14 @@ def test_everybody_named_in_a_loose_plan_gets_work(settings):
     assert [a.name for a, _ in jobs] == ["Jules", "Mira", "Tove"]
     _, jobs = s._settle("I just make it.", "Okko")
     assert [(a.name, job) for a, job in jobs] == [("Okko", "I just make it.")]
+
+
+def test_a_buyer_without_a_verdict_blocks_nothing(settings):
+    book = Book(settings.state)
+    answers = [{"by": "Tove", "passed": False, "says": ""}, {"by": "Okko", "passed": True, "works": True, "honest": True, "allowed": True, "says": "It works."}]
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
+                have_checked=lambda p, who: answers.pop(0), tell_owner=lambda *a: "")
+    for a in (Action("project", "Lamp"), Action("write", '<!doctype html><meta name="viewport" content="width=device-width"><p>Light</p>', {"file": "product/index.html"}), Action("listing", "A lamp.", {"price": "0"})):
+        desk.do(a)
+    assert "no verdict" in desk.do(Action("ready")) and not book.projects[0].check
+    assert "PASSED" in desk.do(Action("ready")) and "is out" in desk.do(Action("publish"))

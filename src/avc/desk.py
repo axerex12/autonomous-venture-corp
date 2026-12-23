@@ -318,6 +318,8 @@ class Desk:
         if found:
             return "Not ready for a buyer yet:\n- " + "\n- ".join(found[:12])
         result = self.have_checked(p, self.who)
+        if not result["says"]:
+            return f"{result['by']} came to no verdict. That says nothing about it: ask again with <ready/>."
         p.check = {**result, "digest": self.book.digest(p)}
         passed = result["passed"]
         p.status = p.status if p.status == "listed" else "checked" if passed else "making"

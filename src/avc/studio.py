@@ -454,7 +454,7 @@ class Sprint:
                 picture = b""
                 _, actions = parse(reply)
                 verdict = next((a for a in actions if a.name == "verdict"), None)
-                if verdict and (used or not got.count(".html")):
+                if verdict and (used or not got.count(".html") or turn >= 7):
                     yes = {k: verdict.args.get(k, "no").strip().lower().startswith("y") for k in ("works", "honest", "allowed")}
                     says = verdict.body.strip() or "(no reason given)"
                     self._add(agent.name, f'(as a buyer of "{project.title}") {_short(says, 1500)}\n[works: {_yn(yes["works"])}, honest: {_yn(yes["honest"])}, allowed: {_yn(yes["allowed"])}]', "check", project=project.title)
@@ -474,14 +474,14 @@ class Sprint:
                         answers.append(path.read_text(encoding="utf-8", errors="replace")[:12000])
                     else:
                         said, picture, errors = use_page(root, path.relative_to(root.resolve()).as_posix(), a.body)
-                        used += bool(a.body.strip())
+                        used += 1
                         answers.append(said)
                 messages.append({"role": "user", "content": "\n\n".join(answers) or (
                     "Use it first, then give your verdict." if verdict else "Nothing happened. Use <try>, <view> or <verdict>.")
                     + ("\n\nThat was the last look. Write your <verdict works=\"...\" honest=\"...\" allowed=\"...\">...</verdict> now, from what you saw." if turn >= 6 else "")})
         finally:
             shutil.rmtree(shown, ignore_errors=True)
-        return {"by": agent.name, "works": False, "honest": False, "allowed": True, "passed": False, "says": "I ran out of time before I could judge it; ask for another check.", "at": now().isoformat(timespec="seconds")}
+        return {"by": agent.name, "passed": False, "says": ""}  # no verdict
 
     # -- the owner and the end ----------------------------------------------------------------------------------
     def _to_owner(self, who: str, title: str, text: str) -> str:
