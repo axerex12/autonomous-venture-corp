@@ -368,8 +368,11 @@ class Sprint:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
                     have_checked=self._buyer, tell_owner=self._to_owner, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
+        # the project they talked about lies open on the desk; another one is a <project> away
+        desk.project = next((p for words in ([plan] if job.startswith("what the plan says") else [job]) for p in self.book.projects if p.title.lower() in words.lower() or p.slug == WEBSITE and "website" in words.lower()), None)
+        opened = f"This project is open (something new needs its own <project>Title</project> first): {desk.about()}\n\n" if desk.project else ""
         ask = (f"{self.board}\n\nWHAT WAS SAID:\n\n{self._transcript(24)}\n\n----\n{self._me(agent)}\n\nThe studio agreed on this:\n{plan}\n\nYour part: {job}\n\n"
-               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '')}\n\n{FILES}\n\n"
+               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '')}\n\n{FILES}\n\n{opened}"
                "Work in small steps: one or two actions in a message, then see what came of it. Write complete, finished files, never placeholders. "
                "Use what you make yourself with <try>, the way somebody would who has never seen it: do the main thing from start to end, do it "
                "wrong once, look on a phone. Fix what bothers you. Be as good as what people already use. Start.")
