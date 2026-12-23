@@ -195,7 +195,7 @@ class Sprint:
                 sold, back, fights = (sum(1 for s in rows if test(s)) for test in (lambda s: s["cents"] > 0, lambda s: s["cents"] < 0, lambda s: s["key"].startswith("dispute:")))
                 facts = [price(p.price_cents), "made by " + ", ".join(p.made_by)]
                 if p.status == "listed":
-                    facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors"]
+                    facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self.shop.counts_visitors else "nobody counts the visitors yet"]
                     facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
                     facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
                 lines.append(f'- "{p.title}" ({"; ".join(facts)}): {_short(p.text or "no listing yet", 260)}')
@@ -624,7 +624,7 @@ class Sprint:
         p = self.book.find(about)
         if p and p.status in ("listed", "retired"):
             sold = sum(s["cents"] > 0 for s in self.book.sales if s["project"] == p.slug)
-            seen = "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
+            seen = "uncounted" if not self.shop.counts_visitors else "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
             return f'"{p.title}": {p.status}, {"works" if p.works else "does not work"}, {seen} visitors, {sold} sold, last check {"passed" if p.check.get("passed") else "not passed"}'
         if p and p.check:
             return f'"{p.title}": checked by {p.check["by"]}, {"passed" if p.check.get("passed") else "not passed"}'

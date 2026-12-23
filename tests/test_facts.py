@@ -119,3 +119,12 @@ def test_a_sheet_says_where_the_key_goes(settings):
     _, sheet = places.want("Mira", "example.com", "x", link="https://example.com/join", rules="https://example.com/bots",
                            connect='<connect url="https://api.example.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>')
     assert "avc keys add AVC_PLACE_1_KEY --site api.example.com" in sheet and "GitHub" not in sheet
+
+
+def test_no_counter_is_not_the_same_as_no_visitors(settings):
+    s = sprint(settings, lambda f, l: "")
+    s.book.start("Lamp", "Mira").status = "listed"
+    s.shop = Shop(settings, Outside(dry_run=False))
+    assert "nobody counts the visitors yet" in s._board() and "0 visitors" not in s._board().replace("after 20 visitors", "") and "uncounted" in s._facts("Lamp")
+    s.shop = Shop(settings.model_copy(update={"goatcounter_code": "noll", "goatcounter_api_token": "x"}), Outside(dry_run=False))
+    assert "0 visitors" in s._board()

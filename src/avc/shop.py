@@ -146,10 +146,14 @@ class Shop:
         return new
 
     # -- what came of it ----------------------------------------------------------------------------------------
+    @property
+    def counts_visitors(self) -> bool:
+        return self.out.dry_run or bool(re.fullmatch(r"[a-z0-9-]{2,50}", self.s.goatcounter_code.strip().lower()) and self.s.goatcounter_api_token)
+
     def count_visits(self, book: Book) -> None:
         """Visitors of each product page in the last year, when the counter is set up."""
         code = self.s.goatcounter_code.strip().lower()
-        if self.out.dry_run or not re.fullmatch(r"[a-z0-9-]{2,50}", code) or not self.s.goatcounter_api_token:
+        if self.out.dry_run or not self.counts_visitors:
             return
         start = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%dT%H:00:00Z")
         got = self.out.ask("read the visitor counts", "GET", f"https://{code}.goatcounter.com/api/v0/stats/hits",
