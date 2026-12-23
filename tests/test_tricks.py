@@ -164,6 +164,7 @@ def test_a_takedown_or_new_price_has_to_be_in_the_plan(settings):
     p.status, p.works, p.price_cents, p.sold_at, p.text, p.check = "listed", True, 100, 1200, "Dice that tell a story.", {"passed": True}
     (book.folder(p) / "product").mkdir(parents=True)
     (book.folder(p) / "product" / "index.html").write_text("<!doctype html><p>dice</p>")
+    __import__("avc.pages").pages.licence(book, p)
     p.check["digest"] = book.digest(p)
     desk = Desk(book, Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="https://noll.pages.dev", have_checked=None, tell_owner=None)
     desk.project, desk.decided = p, "Mira makes Lampwise."

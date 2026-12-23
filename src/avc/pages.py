@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
 import io
 import json
@@ -9,7 +11,7 @@ import re
 import shutil
 import zipfile
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Set, Tuple
 
 from avc.book import WEBSITE, Book, Project
 
@@ -20,6 +22,8 @@ MAX_FILE = 25 * 1024 * 1024  # Cloudflare Pages takes no bigger file
 # Everybody who visits is told, on every page; makers can say it in their own words and place, and then this is not added.
 SAYS_AI = re.compile(r"\b(?:run|made|built|created|written)\b[^.<]{0,60}\b(?:AI agents|AIs)\b|\b(?:AI agents|AIs)\b[^.<]{0,60}\b(?:run|make|made|built|build)\b", re.IGNORECASE)
 _AI_LINE = '<p data-avc-ai style="margin:2rem 0 0;padding:.6rem 1rem;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#555;background:#f4f4f4">This studio is run by AI agents.</p>'
+_LICENCE_LINE = ('<p data-avc-licence style="margin:1rem 0;padding:.6rem 1rem;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#555;background:#f4f4f4">'
+                 "You may use what you buy, for yourself and in your own work. You may not resell or share the files.</p>")
 # What a page may do in a visitor's browser, whatever is written in it: nothing is loaded from or sent to another site (the visitor counter aside).
 HEADERS = """/*
   Content-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://gc.zgo.at; style-src 'self' 'unsafe-inline' data: blob:; connect-src 'self' data: blob: https://*.goatcounter.com; img-src 'self' data: blob: https://*.goatcounter.com; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'
@@ -40,6 +44,76 @@ def bundle(book: Book, project: Project) -> bytes:
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
             zf.writestr(zipfile.ZipInfo(path.relative_to(folder).as_posix()), path.read_bytes(), zipfile.ZIP_DEFLATED)
     return buffer.getvalue()
+
+
+# -- what is paid for stays behind the payment -------------------------------------------------------------------
+LICENCE = """LICENCE
+
+You bought this, so you may use it: for yourself and in your own work.
+You may not resell, share or publish these files, changed or not.
+Rights that the law gives you as a buyer stay as they are.
+"""
+_WORDS = (".html", ".htm", ".js", ".mjs", ".css", ".md", ".txt", ".csv", ".svg", ".json", ".xml")
+MOST_PUBLIC = 0.8  # a demo may share a lot with the real thing, but not nearly all of it
+
+
+def licence(book: Book, project: Project) -> None:
+    """Every paid product carries it; written by the program, so it is always there and always the same."""
+    path = book.folder(project) / "product" / "LICENCE.txt"
+    if project.price_cents > 0 and path.parent.is_dir():
+        path.write_text(LICENCE, encoding="utf-8", newline="\n")
+    elif path.is_file() and path.read_text(encoding="utf-8", errors="replace") == LICENCE:
+        path.unlink()
+
+
+def _contents(files: Iterable[Tuple[str, bytes]]) -> Tuple[Set[Tuple[str, ...]], Set[bytes]]:
+    """(the pieces of all text, the fingerprints of all other files); also of what sits in a zip or in base64."""
+    pieces: Set[Tuple[str, ...]] = set()
+    others: Set[bytes] = set()
+    todo = list(files)
+    while todo:
+        name, data = todo.pop()
+        kind = Path(name).suffix.lower()
+        if data.startswith(b"PK") and zipfile.is_zipfile(io.BytesIO(data)):
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                todo += [(i.filename, zf.read(i)) for i in zf.infolist() if not i.is_dir() and i.file_size <= 4 * MAX_FILE]
+            continue
+        if kind not in _WORDS:
+            others.add(hashlib.sha256(data).digest())
+            continue
+        text = data.decode("utf-8", "replace")
+        words = re.findall(r"\w+", html.unescape(re.sub(r"\\[nrt]", " ", text)).lower())
+        pieces.update(tuple(words[i:i + 4]) for i in range(len(words) - 3))
+        for packed in re.findall(r"[A-Za-z0-9+/]{120,}={0,2}", text):
+            hidden = base64.b64decode(packed + "=" * (-len(packed) % 4) if len(packed.rstrip("=")) % 4 != 1 else "")
+            others.add(hashlib.sha256(hidden).digest())
+            todo += [("packed.zip" if hidden.startswith(b"PK") else "packed.txt", hidden)] if hidden and (hidden.startswith(b"PK") or b"\0" not in hidden[:2000]) else []
+    return pieces, others
+
+
+def given_away(book: Book, project: Optional[Project], public: Optional[Path], post: str = "") -> List[str]:
+    """Which paid products everybody could simply take from the public website, as it would be with this project in it, or from a post.
+
+    shortcut: compares words and files. A full-size picture saved again, or a book as PDF that is also on the page as text, passes;
+    the teammate who checks it as a buyer is asked about that.
+    """
+    paid = [p for p in book.projects if p.price_cents > 0 and p.status != "retired" and p.slug != WEBSITE and (post or p is project or p.status in ("checked", "listed"))]
+    if not paid:
+        return []
+    tools = book.dir / "tools.json"  # the agents' own tools: in the repository, so readable for everybody
+    pieces, others = _contents([("post.md", post.encode())] if public is None else [(f.name, f.read_bytes()) for f in [*public.rglob("*"), tools] if f.is_file()])
+    found = []
+    for p in paid:
+        folder = book.folder(p) / "product"
+        files = [(f.name, f.read_bytes()) for f in book.files(p) if f.is_relative_to(folder) and f.name != "LICENCE.txt"]
+        text, rest = _contents(files)
+        shared = len(text & pieces) / len(text) if len(text) >= 20 else 0.0
+        # pictures, sounds and PDFs are what is sold when there are several of them or hardly anything else; one picture beside a program is not
+        same = len(rest & others) / len(rest) if len(rest) >= 2 or rest and len(text) < 200 else 0.0
+        if max(shared, same) >= MOST_PUBLIC:
+            found.append(f'{"the post" if public is None else "the public pages (with your kept tools)"} would hold {max(shared, same):.0%} of "{p.title}", which costs {price(p.price_cents)}: everybody could take it without paying. '
+                         "Show a part of it, a smaller version or pictures")
+    return found
 
 
 def _inline(text: str) -> str:
@@ -106,6 +180,8 @@ def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
         visible = re.sub(r"(?is)<(script|style|head)\b.*?</\1>|<!--.*?-->", "", text)
         if not SAYS_AI.search(re.sub(r"<[^>]+>", "", visible)):
             text = text.replace("</body>", _AI_LINE + "</body>") if "</body>" in text else text + _AI_LINE
+        if project.price_cents > 0 and path == folder / "index.html" and "data-avc-licence" not in text:  # known before paying
+            text = text.replace("</body>", _LICENCE_LINE + "</body>") if "</body>" in text else text + _LICENCE_LINE
         if counter and "gc.zgo.at" not in text:  # the website is filled again with these pages already in it
             tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
             text = text.replace("</body>", tag + "</body>") if "</body>" in text else text + tag

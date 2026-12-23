@@ -45,6 +45,8 @@ Anything that is made of files: texts and tables of every kind, pages, programs 
 PDF and PNG files made from a page. It goes online on the studio's own website,
 free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
 Something free is simply on the website; only something with a price gets a page in the shop.
+What is published for free stays public for ever, also when it later gets a price or is taken offline: the website's whole history is public and anybody may have
+kept a copy. Something paid is only for buyers, who may use it but not resell or share the files.
 Publishing, selling, posting and answering in public, getting accounts, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
 Each project is separate and has its own page; the website can link to all of them."""
 
@@ -552,7 +554,7 @@ class Sprint:
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
                    "works: the main thing can really be done from start to end. honest: everything the listing says is there. allowed: nothing breaks the "
-                   "studio's limits. You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it.")
+                   "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it.")
             messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
             used, proved = 0, False
             for turn in range(9):

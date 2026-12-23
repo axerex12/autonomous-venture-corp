@@ -39,7 +39,9 @@ HOW = """\
 {look}{machines}<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
-<publish/>  put the checked version online, and on sale if it has a price
+<publish/>  put the checked version online, and on sale if it has a price. What was once out for free stays public for ever, also after it gets a price or is
+   retired. The public pages (page/, a free demo, the website) can show a part of something paid, never nearly all of it; the program checks that. Each paid
+   product gets LICENCE.txt from the program: the buyer may use it, not resell or share the files.
 <retire>why</retire>  take it offline (buyers keep what they bought)
 <post where="bluesky" picture="post/card.png" alt="what the picture shows">what you say in public</post>  about anything: a thing, your work, the website. {{link}}
    in it becomes the address of the open project (or else the website), and the program counts who comes through it. title="..." for an article. A picture is
@@ -408,7 +410,8 @@ class Desk:
         p.text, p.price_cents = a.body.strip()[:5000] or p.text, cents
         self._changed()
         self.touched.append(f'listing: "{p.title}", {pages.price(cents)}')
-        return f'Listing saved: "{p.title}", {pages.price(cents)}, {len(p.text.split())} words.'
+        out = " A version of it was already out for free; that one stays public." if cents and p.status == "listed" and p.sold_at == 0 else ""
+        return f'Listing saved: "{p.title}", {pages.price(cents)}, {len(p.text.split())} words.{out}'
 
     def problems(self) -> List[str]:
         """What the program can see by itself, before it takes a teammate's time."""
@@ -440,10 +443,25 @@ class Desk:
         page = folder / "page" / "index.html"
         if p.price_cents > 0 and page.is_file() and "{{buy}}" not in page.read_text(encoding="utf-8", errors="replace"):
             found.append('page/index.html has no buy link: put <a href="{{buy}}"> in it')
-        return found
+        return found + self._given_away()
+
+    def _given_away(self) -> List[str]:
+        """Builds the public website with this project in it, aside, and looks what of the paid products is in there."""
+        p = self._open()
+        aside = self.book.folder(p).parent / f".{p.slug}-public"
+        try:
+            shutil.rmtree(aside, ignore_errors=True)
+            if self.docs.is_dir():
+                shutil.copytree(self.docs, aside, ignore=shutil.ignore_patterns("office"))
+            if (self.book.folder(p) / "product").is_dir():
+                pages.build(self.book, p, aside)
+            return pages.given_away(self.book, p, aside)
+        finally:
+            shutil.rmtree(aside, ignore_errors=True)
 
     def _ready(self, a: Action) -> str:
         p = self._open()
+        pages.licence(self.book, p)
         if p.check.get("digest") == self.book.digest(p):
             return f"This version was already checked: {self.about()}"
         found = self.problems()
@@ -462,16 +480,20 @@ class Desk:
 
     def _publish(self, a: Action) -> str:
         p, dry = self._open(), self.shop.out.dry_run
+        pages.licence(self.book, p)
         if not p.check.get("passed") or p.check.get("digest") != self.book.digest(p):
             return "This version has not passed a check yet: use <ready/> first."
         if p.price_cents > 0 and not self.shop.can_sell:
             return "The shop is not connected, so nothing can be sold right now. It could go out free, or wait. The owner can connect it."
+        if taken := self._given_away():  # again: other things may have gone online since the check
+            return "Not published:\n- " + "\n- ".join(taken)
         away = sorted({h for f in self.book.files(p) if f.suffix in (".html", ".js", ".md", ".txt", ".svg") for h in links_away(f.read_text(encoding="utf-8", errors="replace"), self.public_url, code=True)})
         dearer = p.status == "listed" and p.sold_at not in (-1, p.price_cents)
         if dearer:
             self._was_decided(p, "a new price for")
         self._go_out("new version" if p.status == "listed" else "new thing", f'put {"a new version of " if p.status == "listed" else ""}"{p.title}" online, {pages.price(p.price_cents)}'
-                     + (f" (it was {pages.price(p.sold_at)})" if dearer else "") + f". What people read about it: {p.text[:900]}" + (f"\nIt names other websites: {', '.join(away[:12])}" if away else ""),
+                     + (f" (it was {pages.price(p.sold_at)})" if dearer else "") + ("; it then stays public for ever and can never be sold as something only buyers have" if p.price_cents <= 0 and p.status != "listed" and p.slug != WEBSITE else "")
+                     + f". What people read about it: {p.text[:900]}" + (f"\nIt names other websites: {', '.join(away[:12])}" if away else ""),
                      *(["price"] if dearer else []))
         where = "" if p.slug == WEBSITE else f"p/{p.slug}/"
         url = f"{self.public_url}/{where}"
@@ -524,6 +546,8 @@ class Desk:
         self.places.fits(place, a.body)
         if place != "dev.to":  # an article may name its sources; the teammate hears which
             self._only_own_links(a.body)
+        if taken := pages.given_away(self.book, None, None, a.body):
+            return "Not posted: " + "; ".join(taken)
         away = links_away(a.body, self.public_url)
         self._go_out("post", f"post on {place}: {a.args.get('title', '')}\n{a.body.strip()[:4000]}" + (f"\nIt links to other websites: {', '.join(away)}" if away else ""))
         where = self.places.post(self.who, place, a.body, title=a.args.get("title", ""), project=p, url=url, picture=self._picture(a), alt=a.args.get("alt", ""))

@@ -58,6 +58,13 @@ What is left: notes can still be wrong, and a second yes comes from a model too.
 GitHub's terms allow Actions only for work on the software itself, and GitHub Pages no online shop. So `avc live` runs here every 4 hours, the website is in `site/` for
 Cloudflare Pages, `docs/` becomes redirects to it, and buyers' files stay at Polar. GitHub's machines only run the tests, also for the agents' own proposals.
 
+## Paid things stay paid
+
+- Before publishing (and before a post) the program compares everything public with every paid product: its own page and demo, the website, free projects, the agents' kept
+  tools; also inside zips and base64. From 80% it stops (`pages.given_away`). It compares words and files, so a full-size picture saved again passes; the buyer check asks about that.
+- The agents know that what was free once stays public for ever: the repository and its history can be read by anybody.
+- `LICENCE.txt` in every paid zip, and one line on the page before paying: use it, do not resell or share the files.
+
 ## Lessons
 
 In the study the owner found, agents that saved everything did worse than agents that saved nothing. So a lesson needs a project or post that shows it; the
