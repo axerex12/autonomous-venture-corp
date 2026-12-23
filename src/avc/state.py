@@ -519,7 +519,7 @@ class StateStore:
         gpu_queue = self.load_gpu_queue()
         human_requests = self.load_human_requests()
         ledger = self.load_ledger()
-        recent_sprints = self.load_recent_sprints(limit=6)
+        recent_sprints = self.load_recent_sprints(limit=60)  # the snapshot shows 6; the rest feed the worker log
         playbook = self.load_playbook()
         company_config = self.load_company_config()
 

@@ -619,11 +619,11 @@ def test_dashboard_scripts_never_build_markup_from_data() -> None:
     assert re.search(r"node\.textContent = String\(text\);", app)  # el() sets text, not markup
     # every link goes through safeHttpsUrl (2026-12-14 site revamp: https only), and only these URL fields become
     # links (set by AVC code, publishers or settings), never model-written metadata
-    assert sorted(set(re.findall(r"\.href\s*=\s*([^;]+);", app))) == ["url", "validColab"]
-    assert "const url = safeHttpsUrl(rawUrl);" in app and "const validColab = safeHttpsUrl(data && data.colab_notebook_url);" in app
+    assert sorted(set(re.findall(r"\.href\s*=\s*([^;]+);", app))) == ["url"]
+    assert "const url = safeHttpsUrl(rawUrl);" in app
     assert sorted(set(re.findall(r"externalLink\([^,]+,\s*([^,)]+)", app))) == [
-        "rawUrl", "s && s.url", "v.demo_url", "v.metadata.checkout_url", "v.published_url"]
-    # s.url: a verified sentence's fetched post, and only on the demand gate's own match requests
+        "p.page_url", "rawUrl", "s && s.url", "v.demo_url", "v.metadata.checkout_url", "v.published_url"]
+    # p.page_url: a trial page AVC put online itself. s.url: a verified sentence's fetched post, and only on the demand gate's own match requests
     assert 'const gateMatch = String(r.dedupe_key || "").startsWith("same_problem_match:");' in app
     assert "const sentences = gateMatch && r.metadata" in app
     assert "fetch(\"./data/dashboard.json\"" in app  # loaded as JSON data, never inlined into the page

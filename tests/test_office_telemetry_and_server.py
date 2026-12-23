@@ -3,7 +3,9 @@ from pathlib import Path
 
 from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
+from avc.dashboard_public import _sanitize_venture, _worker_log
 from avc.llm import MockLLMClient
+from avc.models import AgentEvent, SprintMeeting, VentureRecord, VentureType
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -100,3 +102,37 @@ def test_export_dashboard_includes_recent_sprints(tmp_path: Path) -> None:
     ids = [sp["sprint_id"] for sp in data["recent_sprints"]]
     assert set(ids) == {s1.sprint_id, s2.sprint_id}
     assert data["latest_sprint"]["sprint_id"] == ids[-1]
+
+
+def test_worker_log_keeps_each_workers_last_steps_newest_first() -> None:
+    def ev(n: int, role: str, kind: str, text: str, **extra) -> AgentEvent:
+        return AgentEvent(event_id=f"e{n}", seq=n, sprint_id="s", actor_role=role, kind=kind, title=kind, text=text, **extra)
+
+    sprints = [SprintMeeting(sprint_id="s", events=[
+        ev(1, "CEO", "sprint_start", "Kicking off"),
+        *[ev(n, "BUILDER", "debate_turn", f"turn {n}") for n in range(2, 22)],
+        ev(22, "RESEARCHER", "research_brief", "AVC launch check (written by AVC, not a model): 1 quote"),
+        ev(23, "SPECIALIST", "specialist_work", "long text", specialist_name="WpDev",
+           metadata={"summary": "short, see C:\\Users\\someone\\file.txt"}),
+        ev(24, "GROWTH", "debate_turn", "The owner said 'Start building something, already!' so we launch"),
+        ev(25, "QA_CRITIC", "debate_turn", "There is no willingness to pay evidence here"),
+    ])]
+    log = _worker_log(sprints, ["start building something already", "ok", "Find quotes with willingness to pay evidence first"])
+
+    assert set(log) == {"BUILDER", "WpDev", "GROWTH", "QA_CRITIC"}  # a sprint start and AVC's own notes are nobody's work
+    assert log["BUILDER"]["counts"] == {"debate_turn": 20}
+    assert [e["text"] for e in log["BUILDER"]["entries"]] == [f"turn {n}" for n in range(21, 5, -1)]
+    assert log["WpDev"]["entries"][0]["text"] == "short, see [REDACTED_PATH]"
+    assert log["GROWTH"]["entries"][0]["text"] == ""  # the owner's own words stay private
+    assert log["QA_CRITIC"]["entries"][0]["text"]  # a common phrase is not a quote
+
+
+def test_public_venture_says_what_it_started_from() -> None:
+    def started(evidence: dict) -> str:
+        venture = VentureRecord(venture_id="v", title="T", venture_type=VentureType.DIGITAL_PRODUCT, thesis="x",
+                                metadata={"demand_evidence": evidence})
+        return _sanitize_venture(venture).metadata["started_from"]
+
+    assert started({"free_choice": {}, "free_tool": {}}) == "free_choice"
+    assert started({"free_tool": {}}) == "one_person"
+    assert started({"verified": {}}) == "two_people"

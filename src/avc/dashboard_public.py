@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
+from avc.checkout_integrity import is_free_choice, is_free_tool
 from avc.models import (
     AgentEvent,
     BoardroomDecision,
@@ -191,6 +193,9 @@ def _sanitize_venture(v: VentureRecord) -> VentureRecord:
     if isinstance(v.metadata.get("marketing_status"), str):
         public_meta["marketing_status"] = v.metadata["marketing_status"]
     de = v.metadata.get("demand_evidence")
+    if isinstance(de, dict):
+        public_meta["started_from"] = ("free_choice" if is_free_choice(v.metadata)
+                                       else "one_person" if is_free_tool(v.metadata) else "two_people")
     if isinstance(de, dict) and isinstance(de.get("product_fit"), dict):
         public_meta["demand_evidence"] = {"product_fit": _sanitize_nested(de["product_fit"])}
     return v.model_copy(
@@ -289,6 +294,47 @@ def _sanitize_event(ev: AgentEvent) -> AgentEvent:
             "metadata": safe_meta,
         }
     )
+
+
+_WORKER_LOG_ENTRIES = 16
+# notes AVC's own code files under a worker's name: not that worker's doing
+_SYSTEM_NOTES = ("AVC launch check", "AVC action check", "AVC model check", "AVC practice-run check")
+
+
+def _quotes(said: str, reply: str) -> bool:
+    """True when a text repeats 6 words in a row of a reply, or a whole reply of 4 or 5 words; shorter ones say nothing
+    private, and shorter runs match by chance."""
+    words, own = (re.findall(r"\w+", text.lower()) for text in (said, reply))
+    size = min(6, len(own))
+    runs = {tuple(own[i:i + size]) for i in range(len(own) - size + 1)}
+    return size >= 4 and any(tuple(words[i:i + size]) in runs for i in range(len(words) - size + 1))
+
+
+def _worker_log(sprints: List[SprintMeeting], owner_replies: List[str]) -> Dict[str, Dict[str, Any]]:
+    """What each worker (core role or specialist name) did in these sprints: a count per kind of work and the last
+    steps, newest first. A step that quotes the owner's private reply is listed without its text."""
+    steps: Dict[str, List[AgentEvent]] = {}
+    for sprint in sprints:
+        for ev in sprint.events:
+            if ev.kind != "sprint_start" and not ev.text.startswith(_SYSTEM_NOTES):
+                steps.setdefault(ev.specialist_name or ev.actor_role, []).append(ev)
+    return {
+        worker: {
+            "since": events[0].timestamp.isoformat(),
+            "counts": dict(Counter(ev.kind for ev in events)),
+            "entries": [
+                {
+                    "at": ev.timestamp.isoformat(),
+                    "kind": ev.kind,
+                    "title": sanitize_public_text(ev.title, max_len=120),
+                    "text": "" if any(_quotes(said, r) for r in owner_replies) else sanitize_public_text(said, max_len=300),
+                }
+                for ev in reversed(events[-_WORKER_LOG_ENTRIES:])
+                for said in [str(ev.metadata.get("summary") or ev.text)]
+            ],
+        }
+        for worker, events in steps.items()
+    }
 
 
 def _sanitize_sprint(sprint: SprintMeeting, *, is_latest: bool) -> SprintMeeting:
@@ -451,6 +497,7 @@ def build_public_dashboard_snapshot(
         playbook=_sanitize_playbook(playbook),
         company_config=_sanitize_company_config(company_config),
         colab_notebook_url=colab_notebook_url,
+        worker_log=_worker_log(recent_sprints, [r.human_reply for r in human_requests if r.human_reply]),
         probe_summaries=_sanitize_probe_summaries(
             opportunities or [],
             probe_thresholds or {"waitlist_target": 5, "commitment_target": 1,

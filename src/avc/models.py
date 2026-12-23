@@ -764,6 +764,8 @@ class DashboardSnapshot(BaseModel):
     playbook: Optional[CompanyPlaybook] = None
     company_config: Optional[CompanyConfig] = None
     colab_notebook_url: str = ""
+    # what each worker did lately, for the site's "click a worker" panel: see dashboard_public._worker_log
+    worker_log: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
     # vNext Part 2: allowlisted probe summaries (state, page, verification,
     # visits/signups/commitments, verdict readiness); [] on legacy snapshots.
     probe_summaries: List[Dict[str, Any]] = Field(default_factory=list)

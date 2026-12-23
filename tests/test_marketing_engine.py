@@ -104,6 +104,7 @@ def test_deploy_seo_guides_and_sitemap_inclusion(tmp_path: Path) -> None:
     sitemap_text = sitemap.read_text(encoding="utf-8")
     assert "/products/invoiceflow-offline/guides/how-to-guide.html" in sitemap_text
     assert "/products/invoiceflow-offline/guides/free-vs-full-kit.html" in sitemap_text
+    assert "/experiments/" not in sitemap_text  # that page does not exist here: never list a dead link
 
     md = build_technical_tutorial_markdown(
         title="InvoiceFlow Offline",

@@ -1039,11 +1039,8 @@ def rebuild_seo_sitemap(
         if not owner or not repo:
             return None
         base_url = f"https://{owner}.github.io/{repo}"
-    urls: List[str] = [
-        f"{base_url}/",
-        f"{base_url}/products/",
-        f"{base_url}/experiments/",
-    ]
+    urls: List[str] = [f"{base_url}/"]
+    urls += [f"{base_url}/{sub}/" for sub in ("products", "experiments") if (docs_dir / sub / "index.html").is_file()]
     for sub, folder in (("products", docs_dir / "products"), ("experiments", docs_dir / "experiments"),
                         ("probes", docs_dir / "probes")):
         if folder.exists():
