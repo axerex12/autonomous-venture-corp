@@ -109,7 +109,7 @@ def test_jobs_are_found_also_when_a_plan_is_one_paragraph(settings):
 def test_no_agreement_ends_when_time_does(settings):
     s = sprint(settings, lambda f, l: "I am not sure." if "For it" not in f else "<disagree/>", seconds=700)
     assert s.run() == "done" and s.decisions == 0
-    assert "Nothing was agreed" in " ".join(m["text"] for m in s.talk)
+    assert "conversation ends here" in " ".join(m["text"] for m in s.talk)
 
 
 def test_prompts_do_not_say_what_to_make():
@@ -331,3 +331,29 @@ def test_the_right_project_lies_open(settings):
     from avc.desk import Desk
     desk = Desk(Book(settings.state.parent / "other"), s.shop, None, s.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
     assert "needs a name of its own" in desk.do(Action("project", "Title")) and desk.book.projects == []
+
+
+def test_a_talk_in_circles_starts_anew_once_and_then_ends(settings):
+    """2026-12-23: twenty-five messages about whether to stop talking."""
+    seen = []
+
+    def play(first, last):
+        seen.append(last)
+        return "<read>https://a.example/</read>" if len(seen) % 2 and "What you found" not in last else "We go round and round."
+
+    s = sprint(settings, play)
+    s.board = s._board()
+    s._add("Mira", "OLD TALK", looked=["read: https://a.example/"])
+    assert s._converse() is None
+    facts = [m["text"] for m in s.talk if m["kind"] == "fact"]
+    assert len(facts) == 2 and "walk alone" in facts[0] and "ends here" in facts[1]
+    assert "OLD TALK" in seen[0] and "OLD TALK" not in seen[-1] and "OLD TALK" in s._transcript(400, whole=True)
+    assert len(s.talk) < 45
+
+
+def test_thinking_aloud_is_no_message():
+    from avc.actions import parse_talk
+    assert parse_talk("**Thinking Process:**\n\nThe user wants me to write as Okko.") == ("", [])
+    said, actions = parse_talk("Thinking Process: hm, a lamp. <propose>Make a lamp.</propose>")
+    assert said == "" and actions[0].body == "Make a lamp."
+    assert parse_talk("My thinking process: slow.")[0] == "My thinking process: slow."

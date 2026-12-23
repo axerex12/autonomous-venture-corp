@@ -88,6 +88,7 @@ class Sprint:
         self.talk: List[Dict[str, Any]] = []
         self.total = max(1.0, chat.seconds_left())
         self.board = ""
+        self.anew = 0  # where the talk began again after it had run dry
         self.decisions = 0
         self.published: List[str] = []
         self.coming = ""  # what the next sprint is for, when they say so
@@ -242,8 +243,8 @@ class Sprint:
         notes = "\nYour own newest notes:\n" + "\n".join(f"- {n}" for n in own) if own else ""
         return f"You are {a.name}. How you describe yourself: {a.about}{notes}"
 
-    def _transcript(self, last: int = 60) -> str:
-        shown = self.talk[-last:]
+    def _transcript(self, last: int = 60, whole: bool = False) -> str:
+        shown = self.talk[0 if whole else self.anew:][-last:]
         return "\n\n".join(f"{m['who']}: {m['text']}" for m in shown) or "(nobody has said anything yet)"
 
     def _add(self, who: str, text: str, kind: str = "talk", **more: Any) -> None:
@@ -349,7 +350,7 @@ class Sprint:
         plan: Optional[Dict[str, Any]] = None
         spoke = {m["who"]: i for i, m in enumerate(self.talk) if m["kind"] == "talk"}
         start = len(self.talk)
-        silent = 0
+        silent, news, known, dry = 0, start, {x for m in self.talk for x in m.get("looked", [])}, False
         while len(self.talk) - start + silent < self.book.studio.settings["messages"] and self._time_for(180):
             agent = self._next(plan, spoke)
             if plan:
@@ -378,6 +379,9 @@ class Sprint:
                 elif "agree" in kinds:
                     plan["yes"].add(agent.name), plan["no"].discard(agent.name)
                     told += "\n[agrees to the plan]"
+            if proposal or set(looked) - known:
+                news = len(self.talk) + silent
+                known.update(looked)
             if told.strip():
                 self._add(agent.name, told.strip(), looked=looked)
             else:  # nothing to say: somebody else goes on; it still counts, so that silence ends too
@@ -388,6 +392,17 @@ class Sprint:
                 self.decisions += 1
                 self._add("program", f"Everybody agreed to {plan['by']}'s plan.", "fact")
                 return self._settle(plan["text"], plan["by"])
+            if len(self.talk) + silent - news > 2.5 * len(self.team):  # no plan and nothing looked up for so long: they go in circles
+                if dry or not self._time_for(300):
+                    self._add("program", "Nothing new came up again, so this conversation ends here. It can go on next sprint.", "fact")
+                    return None
+                dry, plan = True, None
+                self._add("program", "Nobody proposed or found out anything new for a while. Everybody goes for a walk alone and comes back with a thought of their own.", "fact")
+                self.anew = len(self.talk)
+                self._first_thoughts()
+                spoke = {m["who"]: i for i, m in enumerate(self.talk) if m["kind"] == "talk"}
+                news = len(self.talk) + silent
+                continue
             if plan and not plan["no"] and 2 * len(plan["yes"]) > len(self.team) and len(self.talk) + silent - plan["since"] > 2 * len(self.team):
                 self.decisions += 1  # two rounds, most are for it and nobody is against it: waiting for the last word helps nobody
                 self._add("program", f"{', '.join(sorted(plan['yes']))} are for {plan['by']}'s plan and nobody is against it, so it starts.", "fact")
@@ -642,7 +657,7 @@ class Sprint:
                + ("\n\nAfter it: the facts behind these lessons have changed since they were written:\n" + "\n".join(shaky) + '\nFor each one add <forget id="L.."/> if it is not true any more, or '
                   '<lesson id="L..">the lesson as it is true now</lesson>. One that nobody confirms is removed after three sprints.' if shaky else ""))
         text, actions = parse(self.chat.say([{"role": "system", "content": self._system()}, {"role": "user", "content":
-                              f"{self.board}\n\nTHIS SPRINT:\n\n{self._transcript(40)}\n\n----\n{self._me(writer)}\n{ask}"}], max_tokens=600, temperature=0.5))
+                              f"{self.board}\n\nTHIS SPRINT:\n\n{self._transcript(40, whole=True)}\n\n----\n{self._me(writer)}\n{ask}"}], max_tokens=600, temperature=0.5))
         self._small_things(writer, [a for a in actions if a.name in ("forget", "lesson")])
         self.book.studio.diary = [*self.book.studio.diary, f"{now():%d %b} ({writer.name}): {_short(self._own_words(writer, text), 900)}"][-60:]
         for gone in self.book.memory.age(self._facts):
