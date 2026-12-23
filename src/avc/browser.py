@@ -463,6 +463,8 @@ def field_and_value(line: str) -> Tuple[str, str]:
     bare = lambda s: s.strip().strip("\"'").strip()  # noqa: E731
     if m := re.match(r"""(["'])(.+)\1\s+(?:into|in)\s+(?:the\s+)?(.+)$""", line):
         what, value = m.group(3), m.group(2)
+    elif m := re.match(r"(.+?)\s+(?:into|in)\s+(?:the\s+)?(?:only\s+)?(?:text ?area|text ?box|text ?field|input|field|box)(?:\s+(?:field|box))?$", line, re.IGNORECASE):
+        return "", bare(m.group(1))
     elif m := re.match(r"""((?:[\w ]*\s)?(["']).+?\2|(?:\[[^\]]*\]|[^:=[])+?)(?:\s*[:=]\s*|\s+(?:with|to|as)\s+)(.*)$""", line):
         what, value = m.group(1), m.group(3)
     else:

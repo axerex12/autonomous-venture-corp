@@ -43,7 +43,7 @@ def test_a_field_can_be_filled_in_the_ways_people_write_it(tmp_path):
 
     for line, wanted in {'Email: a@b.c': ("Email", "a@b.c"), '"feeling: x" with Hello world': ("feeling: x", "Hello world"),
                          'text box "Your name" = Ann': ("Your name", "Ann"), '"Hello" into Name': ("Name", "Hello"),
-                         "input[type=text]: hi": ("input[type=text]", "hi"), "Hello world": ("", "Hello world")}.items():
+                         "input[type=text]: hi": ("input[type=text]", "hi"), "Hello world": ("", "Hello world"), "Hi! in the textarea": ("", "Hi!"), "A cat in the hat": ("", "A cat in the hat")}.items():
         assert field_and_value(line) == wanted
     (tmp_path / "a.html").write_text('<textarea id="theBox" placeholder="anything"></textarea><p id=o></p><script>'
                                      'theBox.oninput = () => o.textContent = "got " + theBox.value</script>')

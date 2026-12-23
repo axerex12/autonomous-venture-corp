@@ -211,3 +211,21 @@ def test_a_buyer_that_keeps_trying_is_asked_for_its_verdict(settings):
     (s.book.folder(p) / "product").mkdir(parents=True)
     (s.book.folder(p) / "product" / "index.html").write_text("<p>Light</p>")
     assert s._buyer(p, "Mira")["passed"]
+
+
+def test_a_yes_has_to_be_shown_once_and_can_still_become_a_no(settings):
+    """On 2026-12-23 a buyer passed four text styles, and one of them did nothing."""
+    def play(first, last):
+        if "You say yes to all three" in last:
+            return '<try file="index.html">click Glitch</try>'
+        if "Glitch did nothing" in last:
+            return '<verdict works="yes" honest="no" allowed="yes">Glitch gives the text back unchanged.</verdict>'
+        return '<verdict works="yes" honest="yes" allowed="yes">All styles work.</verdict>' if "A style page" in last else '<try file="index.html">look</try>'
+
+    s = sprint(settings, play)
+    p = s.book.start("Styles", "Mira")
+    p.text = "Two styles: Banner and Glitch."
+    (s.book.folder(p) / "product").mkdir(parents=True)
+    (s.book.folder(p) / "product" / "index.html").write_text("<p id=o>A style page</p><button onclick=\"o.textContent='Glitch did nothing'\">Glitch</button>")
+    check = s._buyer(p, "Mira")
+    assert not check["passed"] and check["works"] and "unchanged" in check["says"]

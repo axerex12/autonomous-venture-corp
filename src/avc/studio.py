@@ -42,6 +42,7 @@ something or start something completely different.
 WHAT IS POSSIBLE
 Anything that is made of files you can write as text, plus PDF and PNG files made from a page. It goes online on the studio's own website,
 free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
+Something free is simply on the website; only something with a price gets a page in the shop.
 Publishing, selling, posting and answering in public, getting accounts, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
 Each project is separate and has its own page; the website can link to all of them."""
 
@@ -510,7 +511,7 @@ class Sprint:
                    "works: the main thing can really be done from start to end. honest: everything the listing says is there. allowed: nothing breaks the "
                    "studio's limits. You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it.")
             messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
-            used = 0
+            used, proved = 0, False
             for turn in range(9):
                 reply = self.chat.say(messages, max_tokens=1500, temperature=0.5, images=[picture] if picture and self.chat.sees else None, job="check", avoid=project.built_with)
                 picture = b""
@@ -519,6 +520,13 @@ class Sprint:
                 if verdict and (used or not got.count(".html") or turn >= 7):
                     yes = {k: verdict.args.get(k, "no").strip().lower().startswith("y") for k in ("works", "honest", "allowed")}
                     says = verdict.body.strip() or "(no reason given)"
+                    if all(yes.values()) and not proved and used and turn < 6 and self.chat.seconds_left() > WRAP_SECONDS:
+                        proved = True  # a yes is easy to say: it has to be shown once
+                        messages += [{"role": "assistant", "content": reply}, {"role": "user", "content":
+                                     "You say yes to all three. Show it before it goes out. Go through the listing promise by promise: quote the promise, then quote exactly what was on "
+                                     "the screen that proves it (what really came out, not that it worked), and say whether a stranger would find that good. <try> now whatever you "
+                                     "did not see with your own eyes, every choice and style by itself. After that, give your verdict again; change it if you were too quick."}]
+                        continue
                     self._add(agent.name, f'(as a buyer of "{project.title}") {_short(says, 1500)}\n[works: {_yn(yes["works"])}, honest: {_yn(yes["honest"])}, allowed: {_yn(yes["allowed"])}]', "check", project=project.title)
                     return {"by": agent.name, **yes, "passed": all(yes.values()), "says": says[:2000], "at": now().isoformat(timespec="seconds")}
                 messages.append({"role": "assistant", "content": reply})
