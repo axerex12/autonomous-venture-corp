@@ -112,6 +112,48 @@ def test_the_failure_names_the_button_the_page_lacks(tmp_path: Path, browser: bo
     assert "'Export CSV'" in res["detail"] and "Calculate" in res["detail"], res
 
 
+_LIFT = """<!doctype html><html><body><p id="floor">Floor 0</p><button id="go">Descend</button><div id="x"></div><script>
+let n=0;const $=i=>document.getElementById(i);$('go').addEventListener('click',()=>setTimeout(()=>{n++;
+$('floor').textContent='Floor '+n;if(n===2){const b=document.createElement('button');b.id='s';b.textContent='Souvenir';
+$('x').appendChild(b);b.addEventListener('click',()=>{$('floor').textContent='Souvenir saved'})}},600))</script></body></html>"""
+
+
+@pytest.mark.parametrize("steps, expected, passes", [
+    ("Click the button labeled 'Descend'", "Shows 'Floor 1'", True),
+    ("Press the big red button that says \"Descend\" once", "Shows 'Floor 1'", True),
+    ("Click the 'Descend' button three times", "Shows 'Floor 3'", True),
+    ("Click the button labeled 'Descend' 4 times.", "Shows 'Floor 4'", True),
+    ("Click 'Descend' twice, then click the button named 'Souvenir'", "Shows 'Souvenir saved'", True),
+    ("Click 'Descend' three times", "Shows 'Floor 4'", False),
+    ("Click 'Descend' and then click 'Descend' twice", "Shows 'Floor 4'", False),
+    ("Click 'Descend 5 times' once", "Shows 'Floor 5'", False),
+    ("Click the button labeled 'Ascend'", "Shows 'Floor -1'", False)])
+def test_a_game_with_animations_is_played_as_written(tmp_path: Path, browser: bool, steps: str, expected: str,
+                                                     passes: bool) -> None:
+    (tmp_path / "index.html").write_text(_LIFT, encoding="utf-8")
+    entry = {"capability": "Ride the lift", "acceptance_test": steps, "expected_result": expected}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=browser)["entries"]
+    assert (res["status"] == "passed") is passes, res
+
+
+def test_repeated_clicks_follow_the_button_when_the_page_moves_it(tmp_path: Path, browser: bool) -> None:
+    (tmp_path / "index.html").write_text("""<!doctype html><html><body><p id="page">Page 1</p><div id="x"></div>
+<button id="next">Next</button><script>let n=1;const $=i=>document.getElementById(i);$('next').addEventListener('click',()=>{
+n++;$('page').textContent='Page '+n;if(n===2)$('x').innerHTML='<button id="back">Back</button>'})</script></body></html>""",
+                                         encoding="utf-8")
+    entry = {"capability": "Turn pages", "acceptance_test": "Click 'Next' three times", "expected_result": "Shows 'Page 4'"}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=browser)["entries"]
+    assert res["status"] == "passed", res
+
+
+def test_text_that_comes_up_by_itself_does_not_pass(tmp_path: Path, browser: bool) -> None:
+    (tmp_path / "index.html").write_text("""<!doctype html><html><body><p id="p"></p><button>Start</button><script>
+setTimeout(()=>{document.getElementById('p').textContent='Ready to play'},600)</script></body></html>""", encoding="utf-8")
+    entry = {"capability": "Start a game", "acceptance_test": "Click 'Start'", "expected_result": "Shows 'Ready to play'"}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=browser)["entries"]
+    assert res["status"] == "failed", res
+
+
 def test_steps_after_a_click_use_what_that_click_brought_up(tmp_path: Path, browser: bool) -> None:
     (tmp_path / "index.html").write_text("""<!doctype html><html><body><h1>Tasks</h1><button id="new">New task</button>
 <div id="form"></div><ul id="list"></ul><script>document.getElementById('new').addEventListener('click',()=>{

@@ -11,8 +11,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from avc.agents import BuilderAgent, GrowthAgent, GrowthKit, ProductSpec
+from avc.agents import BuilderAgent, GrowthAgent, GrowthKit, ProductSpec, _capability_matches
 from avc.checkout_integrity import (
+    is_free_choice,
     is_free_tool,
     CheckoutPriceMismatchError,
     assert_no_recorded_price_mismatch,
@@ -63,6 +64,7 @@ from avc.ventures.base import (
     core_failures,
     enforce_spec_gate,
     evidence_ids_of,
+    final_price,
     keep_if_no_worse,
     prepare_gated_spec,
     record_spec_gaps,
@@ -906,7 +908,7 @@ class DigitalProductPlugin(VenturePlugin):
         bundle_path = self._package_bundle(artifact_dir)
 
         venture.title = blueprint.product_name
-        venture.price_cents = 0 if is_free_tool(venture.metadata) else blueprint.price_cents
+        venture.price_cents = final_price(venture, blueprint.price_cents)
         venture.bundle_path = str(bundle_path)
         venture.status = VentureStatus.QA_REVIEW
         venture.metadata["tagline"] = blueprint.tagline
@@ -929,12 +931,20 @@ class DigitalProductPlugin(VenturePlugin):
             thesis=venture.thesis,
             price_cents=build_price(venture, 1200),
             playbook_text=playbook_text,
+            # the "toolkit" instructions would turn every free choice into an office tool
+            venture_type=VentureType.WILDCARD_EXPERIMENT if is_free_choice(venture.metadata) else self.venture_type,
             promised_capabilities=promised_caps,
             supporting_evidence_ids=evidence_ids_of(venture),
             target_audience=str(venture.metadata.get("target_audience") or ""),
         )
         if promised_caps:
             spec.promised_capabilities = promised_caps
+        spec.price_cents = final_price(venture, spec.price_cents)
+        if is_free_choice(venture.metadata):  # the pick already says who it is for and what it does
+            spec.buyer = spec.buyer or str(venture.metadata.get("target_audience") or "")
+            spec.features += [c for c in promised_caps if not any(_capability_matches(c, f) for f in spec.features)]
+            spec.acceptance_criteria = spec.acceptance_criteria or [
+                t.expected_result for t in spec.capability_acceptance_tests]
         (artifact_dir / "spec.json").write_text(spec.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
         venture.spec = spec.model_dump(mode="json")
@@ -942,7 +952,7 @@ class DigitalProductPlugin(VenturePlugin):
         venture.title = spec.product_name
         if not venture.slug:
             venture.slug = slugify_title(spec.product_name, venture.venture_id)
-        venture.price_cents = 0 if is_free_tool(venture.metadata) else spec.price_cents
+        venture.price_cents = spec.price_cents
         venture.metadata["tagline"] = spec.tagline
         venture.metadata["features"] = list(spec.features)
         venture.metadata["demo_limits"] = list(spec.demo_limits)

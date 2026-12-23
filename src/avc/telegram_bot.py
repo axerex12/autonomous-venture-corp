@@ -151,6 +151,16 @@ class TelegramController:
         body = {"chat_id": self.chat_id, "text": f"{self.label}{text}"[:4096], "disable_web_page_preview": True}
         return self._call("POST", "sendMessage", json=body) is not None
 
+    def send_page(self, filename: str, page: str, caption: str) -> bool:
+        """An HTML file for the owner to open and try."""
+        if self.dry_run:
+            self.suppressed.append(f"{caption} (file {filename})")
+            return False
+        if not self.enabled:
+            return False
+        return self._call("POST", "sendDocument", files={"document": (filename, page.encode("utf-8"), "text/html")},
+                          data={"chat_id": self.chat_id, "caption": f"{self.label}{caption}"[:1024]}) is not None
+
     def process_updates(self, updates: Optional[List[dict]] = None) -> List[str]:
         """Process incoming Telegram commands; fetches from API if updates is None."""
         company = self.state_store.load_company_state()

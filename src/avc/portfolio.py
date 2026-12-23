@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
+from avc.checkout_integrity import is_free_choice
 from avc.models import OpportunityRecord, VentureRecord, VentureStatus, VentureType
 
 BUCKETS = ("exploit", "explore", "wildcard")
@@ -181,9 +182,10 @@ def online_probes(opportunities: Iterable[OpportunityRecord]) -> int:
 
 
 def _recent_window(ventures: Sequence[VentureRecord], policy: AllocationPolicy) -> List[VentureRecord]:
-    """The newest ventures that are in progress or reached the public: a failed one takes up no room."""
-    alive = [v for v in ventures if v.published_url
-             or v.status not in (VentureStatus.KILLED, VentureStatus.QA_REJECTED)]
+    """The newest ventures that are in progress or reached the public: a failed one takes up no room. Free choices have
+    their own slot, so they never use up the share of ideas with evidence."""
+    alive = [v for v in ventures if not is_free_choice(v.metadata) and (
+        v.published_url or v.status not in (VentureStatus.KILLED, VentureStatus.QA_REJECTED))]
     return alive[-max(1, policy.window):]
 
 
@@ -229,7 +231,7 @@ def evaluate_allocation(
             f"expected build time {expected_build_hours}h exceeds cap "
             f"{policy.max_build_hours}h")
     # Build cap: concurrent in-flight builds (published/killed/qa_rejected free).
-    active = [v for v in ventures if v.status in (
+    active = [v for v in ventures if not is_free_choice(v.metadata) and v.status in (  # those have a slot of their own
         VentureStatus.PROPOSED, VentureStatus.BUILDING, VentureStatus.AWAITING_GPU,
         VentureStatus.AWAITING_HUMAN, VentureStatus.QA_REVIEW)]
     if len(active) >= policy.max_concurrent_builds:
@@ -290,7 +292,7 @@ def allocation_context_text(
     recent = _recent_window(ventures, policy)
     shares = _shares([bucket_of_venture(v) for v in recent])
     probing = online_probes(opportunities)
-    active = sum(1 for v in ventures if v.status in (
+    active = sum(1 for v in ventures if not is_free_choice(v.metadata) and v.status in (
         VentureStatus.PROPOSED, VentureStatus.BUILDING, VentureStatus.AWAITING_GPU,
         VentureStatus.AWAITING_HUMAN, VentureStatus.QA_REVIEW))
     return (

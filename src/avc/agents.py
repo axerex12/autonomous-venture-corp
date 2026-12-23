@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import posixpath
 import re
 from typing import Any, Dict, List, Literal, Optional
@@ -11,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from avc.context_budget import ContextSection, budget_for, fit_sections
 from avc.llm import LLMProtocol, llm_task_role
-from avc.qa_acceptance import corrected_expectation
+from avc.qa_acceptance import can_be_observed, corrected_expectation
 from avc.research import LiveMarketDigest, clean_watch_query, fence_untrusted
 from avc.models import (
     AgentRole,
@@ -28,6 +29,7 @@ from avc.models import (
     VentureType,
 )
 
+logger = logging.getLogger(__name__)
 
 MAX_PAIN_CLAIMS = 4  # the demand gate rejects any claim past this many, with the reason kept
 
@@ -621,9 +623,34 @@ ROLE_INSTRUCTIONS = {
         "Judge as a skeptical paying customer: would a stranger pay the listed price when free alternatives "
         "exist? Reject single-purpose toys (e.g. a 3-input calculator), anything a free top search result "
         "already does, and anything that does not solve the pain in its demand_evidence. "
-        "Evaluate wildcard experiments on originality, interactivity, stability, and polish."
+        "Evaluate wildcard experiments on originality, interactivity, stability, and polish. A product with "
+        "demand_evidence.free_choice was the studio's own idea: nobody asked for it, so judge it the same way and never "
+        "hold missing demand, or being a game or a toy, against it."
     ),
 }
+
+
+FREE_CHOICE_RULES = (
+    "You work in a small studio with a slot for one product of its own choice. Nobody has to have asked for it and "
+    "nothing about demand, evidence or portfolios applies here: make what you would love to see exist. A game, a toy, a "
+    "strange instrument, a little mystery, a generator, a daily ritual, a useful thing with an unusual idea in it: "
+    "surprise people. Boring is the only wrong answer: no calculator, tracker, dashboard, planner, habit or focus app, "
+    "prompt tool or AI assistant.\n"
+    "What it is made of: files that open in a browser on a computer or phone, with no server, account, network access, "
+    "outside library, picture or sound file (draw and synthesize instead). One idea done really well in a few hundred "
+    "lines beats many features. A visitor does something fun or useful within ten seconds, it remembers them next time, "
+    "and they can download something they made or reached.\n"
+    "Never: real people, brands or characters someone else owns, health, legal or money advice, gambling, anything "
+    "sexual or hateful, or a promise the product cannot keep."
+)
+# One each, so the same model does not pitch the same idea every day. shortcut: a fixed list; add words when it repeats.
+FREE_CHOICE_SPARKS = (
+    "night trains", "a kitchen drawer", "lighthouses", "moss", "a lost sock", "thunderstorms", "old maps", "bees",
+    "a broken elevator", "constellations", "rain on a tent", "secret handshakes", "vending machines", "tides", "ghosts",
+    "a village fair", "knots", "soup", "shadows", "a museum after closing", "paper planes", "volcanoes", "street signs",
+    "snails", "a radio between stations", "board games with house rules", "clouds", "a letter from the future", "keys",
+    "a very small kingdom", "echoes", "auctions", "insects at a wedding", "a queue that never moves", "folding", "magnets",
+)
 
 
 def _model_fields(**fields: object) -> str:
@@ -1077,6 +1104,22 @@ class DebateParticipant:
             recommended_action=turn.recommended_action,
         )
 
+    def pitch(self, context: str, spark: str) -> BoardroomMessage:
+        """One product this agent wants to make in the free-choice slot."""
+        turn = self.llm.generate_structured(
+            system_instruction=FREE_CHOICE_RULES,
+            prompt=(
+                f"You are the {self.role.value} of the studio. Pitch ONE product. Start from this and go wherever it takes "
+                f"you: {spark}.\nsummary: its name and the idea in one sentence. proposal_or_critique: what a visitor "
+                "sees and does, and why they show it to a friend. recommended_action: its price, free up to $19.\n\n"
+                f"{context}"),
+            response_model=DebateTurn,
+            fast=True,
+        )
+        return BoardroomMessage(role=self.role, round_number=1, summary=turn.summary,
+                                proposal_or_critique=turn.proposal_or_critique,
+                                recommended_action=turn.recommended_action)
+
 
 class SpecialistDebateParticipant:
     def __init__(self, specialist: SpecialistAgentConfig, llm: LLMProtocol) -> None:
@@ -1147,6 +1190,22 @@ class CEOAgent:
                     "portfolio, GPU queue, and treasury balance.\n\n"
                     f"{context}"
                 ),
+                response_model=BoardroomDecision,
+                fast=False,
+            )
+
+    def choose_freely(self, context: str) -> BoardroomDecision:
+        """The pitch the studio builds next in its free-choice slot."""
+        with llm_task_role(self.llm, "orchestrator"):
+            return self.llm.generate_structured(
+                system_instruction=FREE_CHOICE_RULES,
+                prompt=(
+                    "You are the CEO of the studio. Pick the pitch you most want to exist and that a few hundred lines can "
+                    "do really well, and sharpen it. Answer with action launch_venture and: title, thesis (what it is and "
+                    "what makes it special), target_audience (who will enjoy it), product_capabilities (3 to 5 things a "
+                    "visitor can do in it, each one short, checkable action), price_cents (0 for free, or 100 to 1900 if "
+                    "people would gladly pay) and rationale.\n\n"
+                    f"{context}"),
                 response_model=BoardroomDecision,
                 fast=False,
             )
@@ -1285,41 +1344,56 @@ class BuilderAgent:
                 "promised_capabilities (copying the mandatory list above; if none is given, list the must-have "
                 "capabilities yourself), and architecture_notes. This is a FREE tool: price_cents 0, demo_limits [], no "
                 "checkout or upgrade text. Do the promised job well instead of adding features.\n")
-        with llm_task_role(self.llm, "builder"):
-            spec = self.llm.generate_structured(
-                system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER],
-                prompt=(
-                    f"{kind_prompt}"
-                    f"{_model_fields(Title=title, Thesis=thesis, **({'Audience': target_audience} if target_audience else {}))}"
-                    f"\nTarget Price (cents): {price_cents}\n"
-                    f"{caps_section}"
-                    f"{evidence_section}"
-                    f"{playbook_section}"
-                    f"Specify target_audience, concrete features, {layout_guidance}, acceptance_criteria, "
-                    f"{scope_guidance}"
-                    "COMMERCIAL FIELDS (all required in the output): buyer (who pays), end_user (who uses it), "
-                    "problem_workflow (situation that makes them need it), current_alternatives (what they use now, "
-                    "including free/general-purpose AI), existing_spending (what that costs in time or money), "
-                    "defensible_reason_to_buy (specific reason to pay instead of a free alternative or general-purpose "
-                    "AI; 'uses AI', 'many features', 'looks polished', 'has a chatbot', 'generic output' and 'modern "
-                    "interface' are NOT sufficient), measurable_outcome (a quantity tied to a unit, e.g. '200 lines in under 5 minutes'; a version number or year alone is not measurable), pricing_model, "
-                    "distribution_channel, supporting_evidence_ids. Where the thesis/evidence does not support a "
-                    "field, leave it empty (\"\" or []) as an explicit unknown: NEVER invent a plausible buyer, "
-                    "spending figure, channel, or evidence id. Unknown buyer, defensible reason, or measurable "
-                    "outcome will block building, which is preferable to filler.\n"
-                    "CAPABILITY TESTS: QA carries out each acceptance_test word for word, so write it as steps that name "
-                    "every field, value and button in quotes, exactly as the page will show them (e.g. Enter '20' in "
-                    "'Hours' and '35' in 'Hourly rate', then click 'Calculate'). Each expected_result must name the "
-                    "exact observable text/value in quotes (e.g. shows '700') that only appears after the workflow "
-                    "runs. When that value is a number calculated from what the test types, also give the "
-                    "calculation as plain arithmetic: AVC works it out and corrects the number. "
-                    "capability_acceptance_tests must contain one entry per must-have/promised "
-                    "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
-                    "and verification_method (how it is checked)."
-                ),
-                response_model=ProductSpec,
-                fast=False,
-            )
+        prompt = (
+            f"{kind_prompt}"
+            f"{_model_fields(Title=title, Thesis=thesis, **({'Audience': target_audience} if target_audience else {}))}"
+            f"\nTarget Price (cents): {price_cents}\n"
+            f"{caps_section}"
+            f"{evidence_section}"
+            f"{playbook_section}"
+            f"Specify target_audience, concrete features, {layout_guidance}, acceptance_criteria, "
+            f"{scope_guidance}"
+            "COMMERCIAL FIELDS (all required in the output): buyer (who pays), end_user (who uses it), "
+            "problem_workflow (situation that makes them need it), current_alternatives (what they use now, "
+            "including free/general-purpose AI), existing_spending (what that costs in time or money), "
+            "defensible_reason_to_buy (specific reason to pay instead of a free alternative or general-purpose "
+            "AI; 'uses AI', 'many features', 'looks polished', 'has a chatbot', 'generic output' and 'modern "
+            "interface' are NOT sufficient), measurable_outcome (a quantity tied to a unit, e.g. '200 lines in under 5 minutes'; a version number or year alone is not measurable), pricing_model, "
+            "distribution_channel, supporting_evidence_ids. Where the thesis/evidence does not support a "
+            "field, leave it empty (\"\" or []) as an explicit unknown: NEVER invent a plausible buyer, "
+            "spending figure, channel, or evidence id. Unknown buyer, defensible reason, or measurable "
+            "outcome will block building, which is preferable to filler.\n"
+            "CAPABILITY TESTS: QA carries out each acceptance_test word for word on a freshly opened page, so write "
+            "every step it needs from the start, and name "
+            "every field, value and button in quotes, exactly as the page will show them (e.g. Enter '20' in "
+            "'Hours' and '35' in 'Hourly rate', then click 'Calculate'). Each expected_result must name the "
+            "exact observable text/value in quotes (e.g. shows '700') that only appears after the workflow "
+            "runs. When that value is a number calculated from what the test types, also give the "
+            "calculation as plain arithmetic: AVC works it out and corrects the number. "
+            "capability_acceptance_tests must contain one entry per must-have/promised "
+            "capability with capability, acceptance_test (concrete steps), expected_result (observable), "
+            "and verification_method (how it is checked)."
+        )
+        def plan(request: str) -> ProductSpec:
+            with llm_task_role(self.llm, "builder"):
+                return self.llm.generate_structured(system_instruction=ROLE_INSTRUCTIONS[AgentRole.BUILDER], prompt=request,
+                                                    response_model=ProductSpec, fast=False)
+
+        def impossible(answer: ProductSpec) -> List[str]:
+            return [t.expected_result for t in answer.capability_acceptance_tests if not can_be_observed(t.expected_result)]
+
+        spec = plan(prompt)
+        if bad := impossible(spec):
+            try:
+                again = plan(prompt + (
+                    "\n\nYour last answer had tests that a good product can fail, because the page never shows these words "
+                    "exactly (a placeholder such as X or [number], or no quoted text at all). Quote fixed text the page "
+                    "will really show, and write the whole plan again:\n"
+                    + fence_untrusted("expected results that cannot be checked", "\n".join(bad))))
+                if len(impossible(again)) < len(bad):
+                    spec = again
+            except Exception as exc:  # noqa: BLE001 - the first plan is still usable
+                logger.warning("Second plan failed, keeping the first: %s", exc)
         for test in spec.capability_acceptance_tests:
             test.expected_result = corrected_expectation(test.expected_result, test.calculation)
         # Surface unknowns explicitly instead of keeping plausible filler, and
@@ -1759,7 +1833,9 @@ class QACriticAgent:
                     "by a model that saw the page; you cannot see it), "
                     "unwired <select>/<input>/<button> controls, thin/stub datasets (<6 real items), or spam/copyright risks. "
                     "Also set approved=false if a skeptical customer would not pay price_cents for it given free "
-                    "alternatives (for a free tool, price_cents 0: would not choose it over them), or if it does not clearly solve the pain in metadata.demand_evidence.\n\n"
+                    "alternatives (for a free tool, price_cents 0: would not choose it over them), or if it does not clearly solve the pain in metadata.demand_evidence "
+                    "(with metadata.demand_evidence.free_choice there is none: judge whether it works, keeps every promise and is "
+                    "original and enjoyable enough for its price).\n\n"
                     + fence_untrusted("deliverable under review (model-written files; evidence quotes from public posts)", summary_payload)
                 ),
                 response_model=QAReviewResult,

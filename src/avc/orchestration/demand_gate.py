@@ -21,7 +21,7 @@ from avc.models import (
     VentureType,
     utc_now,
 )
-from avc.checkout_integrity import is_free_tool
+from avc.checkout_integrity import is_free_choice, is_free_tool
 from avc.contracts import commercial_assessment, has_unnegated_match
 from avc.research import (
     MIN_QUOTE_CHARS,
@@ -1179,6 +1179,38 @@ def _verify_demand_evidence_impl(
     return record, _owner_match_gate(record, owner_match_review, allow_synthetic)
 
 
+FREE_CHOICE_MAX_PRICE_CENTS = 1900
+FREE_CHOICE_REQUEST = "free_choice_publish"
+
+
+def free_choice_evidence(title: str, thesis: str, price_cents: int, capabilities: Any) -> Dict[str, Any]:
+    """The record of a product the agents picked themselves. Only the boardroom's own free-choice step makes one: a
+    decision written by a model has no field for it, so the CEO cannot use this to pass an ordinary idea."""
+    pick = {"title": title, "thesis": thesis, "price_cents": price_cents}
+    capabilities = concrete_capabilities(capabilities)
+    return {
+        "free_choice": pick, **({} if price_cents else {"free_tool": pick}),  # price 0: never gets a checkout
+        "verified": {"pain_quotes": [], "competitors": []},
+        # all of them count as cited, so QA must confirm every promise
+        "product_fit": {"capabilities": capabilities, "verdicts": [
+            {"citations": [{"number": n} for n in range(1, len(capabilities) + 1)]}]},
+    }
+
+
+def _free_choice_gap(venture: VentureRecord, evidence: Dict[str, Any]) -> str:
+    """Why a free-choice product may not be built ('' = it may). Putting it online also needs the owner's yes, see
+    BoardroomOrchestrator._tryout_request."""
+    pick, price = evidence["free_choice"], venture.price_cents
+    if venture.venture_type != VentureType.DIGITAL_PRODUCT:
+        return "a free choice covers only a browser product"
+    if (not isinstance(pick, dict) or price != pick.get("price_cents") or bool(price) == is_free_tool(venture.metadata)
+            or not 0 <= price <= FREE_CHOICE_MAX_PRICE_CENTS):
+        return f"a free choice keeps the price it was picked with, at most ${FREE_CHOICE_MAX_PRICE_CENTS / 100:.0f}"
+    if not concrete_capabilities((evidence.get("product_fit") or {}).get("capabilities")):
+        return "a free choice names nothing it does"
+    return ""
+
+
 def _approval_digest(venture_id: str, evidence: Dict[str, Any]) -> str:
     """Integrity check of a stored approval: changes if the evidence or the venture id changes. Not a signature:
     anyone who can write state/ can recompute it (no secret key exists for this)."""
@@ -1219,6 +1251,8 @@ def demand_approval_gap(
             return "demand evidence does not match its approval"
     except (TypeError, ValueError):
         return "demand evidence is not valid JSON"
+    if is_free_choice(venture.metadata):
+        return _free_choice_gap(venture, evidence)
     verified = evidence.get("verified")
     quotes = verified.get("pain_quotes") if isinstance(verified, dict) else None
     competitors = verified.get("competitors") if isinstance(verified, dict) else None

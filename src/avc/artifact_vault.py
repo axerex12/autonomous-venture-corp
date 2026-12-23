@@ -19,7 +19,7 @@ from typing import List, Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from avc.checkout_integrity import is_free_tool
+from avc.checkout_integrity import is_free_choice, is_free_tool
 from avc.config import Settings
 from avc.state import StateStore
 
@@ -47,7 +47,8 @@ def _zip(folder: Path) -> bytes:
 def lock(store: StateStore, secret: str) -> List[str]:
     """Store every product folder; returns the ventures that could not be stored because the key is missing."""
     cipher, unsaved = _cipher(secret), []
-    free = {v.venture_id for v in store.load_ventures() if is_free_tool(v.metadata)}
+    # a free choice stays private, also at price 0: the owner has not agreed to publish it yet
+    free = {v.venture_id for v in store.load_ventures() if is_free_tool(v.metadata) and not is_free_choice(v.metadata)}
     for folder in sorted(p for p in store.artifacts_dir.iterdir() if p.is_dir() and any(p.iterdir())):
         data = _zip(folder)
         plain, locked = (store.artifacts_dir / f"{folder.name}{end}" for end in (".zip", ".zip.enc"))

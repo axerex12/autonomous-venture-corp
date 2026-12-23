@@ -23,6 +23,8 @@ _SECONDARY = re.compile(
 _CLICK = re.compile(
     r"(?<![\w'])(click|press|tap|hit|push|check|tick|untick|uncheck|toggle|enable|disable|select|choose|open|submit|"
     r"switch to)(?:s|es|ing)?\b(?! that\b)\s*(?:on\s+)?(?:the\s+|a\s+)?"
+    r"(?:(?:[\w-]+\s+){0,3}?(?:button|tab|link|checkbox|option)\s+(?:(?:label+ed|named|called|marked|titled|saying|reading|"
+    r"(?:that|which)\s+(?:says|reads)|with\s+(?:the\s+)?(?:text|label|name))\s+)?(?='))?"  # the button labeled 'Go'
     r"(?:'([^']{1,60})'|([A-Za-z0-9][\w&+/ -]{0,50}?)"
     r"(?=\s*\b(?:button|tab|link|checkbox|option|and|then|to|with|after|again|twice|once|for|in)\b|\s*[.,;:()']|\s*$))?",
     re.I)
@@ -32,6 +34,9 @@ _TOGGLES = {"check", "tick", "untick", "uncheck", "toggle", "enable", "disable"}
 _OBSERVE = re.compile(
     r"(?<!')\b(?:verify|expect|observe|assert|ensure|make sure|should|shows|displays|appears|"
     r"(?:confirm|check|see) (?:that|the|whether))\b[^.;\n]*", re.I)
+_TIMES = re.compile(r"(?:'[^']*'|(?!\b(?:and|then)\b)[^.;,']){0,90}?\b(?:twice|(\d\d?|two|three|four|five|six|seven|eight|nine|ten)"
+                    r"\s+(?:more\s+)?times)\b", re.I)
+_COUNT = {w: n for n, w in enumerate("two three four five six seven eight nine ten".split(), 2)}
 _VALUE = re.compile(r"([\w.+-]+@[\w-]+\.[\w.]*\w)|'([^']{1,200})'|(?<![\w.])(-?\d[\d,]*(?:\.\d+)?)(?![\w])")
 _INTO = re.compile(r"\s*(?:%|usd|eur|dollars?|euros?)?\s*(?:in|into|as|for|under)\s+([^.;]*)", re.I)
 _TYPING = re.compile(r"\b(?:enter|type|paste|input|fill|write|put|add|set|search|provide|use)(?:s|ing)?\b", re.I)
@@ -67,6 +72,7 @@ def _find_button(phrase: str, buttons: Sequence[Dict[str, Any]], kinds: Sequence
 class Step:
     fills: List[Tuple[int, str]] = field(default_factory=list)
     click: Optional[int] = None  # the button the test names
+    times: int = 1  # "click 'Next' three times"
     any_button: bool = False  # the test says "click" without naming a button that exists
     enter_key: bool = False
     missing: str = ""  # a button the test names and the page lacks
@@ -89,6 +95,9 @@ def next_step(text: str, fields: Sequence[Dict[str, Any]], buttons: Sequence[Dic
         else:
             step.any_button, step.missing = True, phrase if _words(phrase) else ""
         start, end = m.start(), m.end()
+        if step.click is not None and (often := _TIMES.match(text, start)):
+            count = (often.group(1) or "two").lower()
+            step.times, end = min(int(_COUNT.get(count, count)), 30), max(end, often.end())
         break
     clicks = step.click is not None or step.any_button or step.enter_key
     before, rest = text[:start], text[end:]
@@ -175,14 +184,21 @@ def main_buttons(buttons: Sequence[Dict[str, Any]]) -> List[int]:
 
 
 def walk(text: str, observe: Callable[[], Dict[str, Any]], act: Callable[[Dict[str, Any]], None],
-         *, blank_all: bool = False) -> List[str]:
+         *, blank_all: bool = False, patience: int = 0) -> List[str]:
     """Carry out the test on the page. `observe` returns the page's current fields and buttons, `act` performs one
     {"fill": [[index, value]]}, {"click": [index]} or {"key": "Enter"}. Returns notes for the failure message.
-    `blank_all`: the test wants empty input and gives no value, so every text field is emptied."""
+    `blank_all`: the test wants empty input and gives no value, so every text field is emptied.
+    `patience`: how often to look again for a named button that a running animation has yet to show."""
     rest, notes, clicked = normalise(text), [], False
     for turn in range(8):
         page = observe()
         step = next_step(rest, page["fields"], page["buttons"])
+        for _ in range(patience if clicked else 0):
+            if not step.missing:
+                break
+            act({})
+            page = observe()
+            step = next_step(rest, page["fields"], page["buttons"])
         if not turn and blank_all and not step.fills:
             step.fills = [(i, "") for i, f in enumerate(page["fields"]) if f["kind"] != "select"]
         if step.fills:
@@ -192,8 +208,12 @@ def walk(text: str, observe: Callable[[], Dict[str, Any]], act: Callable[[Dict[s
             notes.append(f"the test names a button {step.missing!r} that the page does not have "
                          f"(it has: {names[:8]})")
         if step.click is not None:
-            act({"click": [step.click]})
+            name = names[step.click]
             clicked = clicked or page["buttons"][step.click]["kind"] != "toggle"
+            for n in range(step.times):
+                if n:  # the first click may have moved the buttons around
+                    step.click = next((i for i, b in enumerate(observe()["buttons"]) if b["name"] == name), step.click)
+                act({"click": [step.click]})
         elif step.enter_key:
             act({"key": "Enter"})
             clicked = True

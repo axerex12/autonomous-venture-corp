@@ -354,6 +354,8 @@ class Settings(BaseSettings):
         default=None, ge=0, validation_alias="AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS")
     portfolio_max_build_hours: float = Field(
         default=40.0, gt=0.0, validation_alias="AVC_PORTFOLIO_MAX_BUILD_HOURS")
+    # one product at a time that the agents pick themselves, without demand evidence (owner's decision, 2026-12-23)
+    free_choice_enabled: bool = Field(default=False, validation_alias="AVC_FREE_CHOICE_ENABLED")
     # False when the cloud has no AVC_ARTIFACT_KEY: a paid product's files would be public (artifact_vault.py)
     artifact_vault_ready: bool = Field(default=True, validation_alias="AVC_ARTIFACT_VAULT_READY")
     # Batch 8 context budgets + measured routing (§14). Budgets bound optional

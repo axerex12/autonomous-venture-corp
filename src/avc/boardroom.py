@@ -7,6 +7,7 @@ import hashlib
 import inspect
 import json
 import logging
+import random
 import re
 import time
 import uuid
@@ -19,6 +20,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ValidationError
 
 from avc.agents import (
+    FREE_CHOICE_SPARKS,
     MAX_PAIN_CLAIMS,
     SpecGateBlocked,
     spec_blocking_gaps,
@@ -81,6 +83,7 @@ from avc.funnel import (
     deploy_product_landing_page,
     fetch_goatcounter_visits,
     inject_analytics,
+    single_file_page,
     slugify_title,
 )
 from avc.marketing import (
@@ -205,8 +208,10 @@ logger = logging.getLogger(__name__)
 MAX_POSTPONEMENTS = 3
 _NO_VAULT = "the product's files cannot be kept private yet"
 _OWN_TITLE = {"probe_page", "match_plan", "free_tool_plan"}  # a page or a question to the owner names one product
-from avc.checkout_integrity import is_free_tool
+from avc.checkout_integrity import is_free_choice, is_free_tool
 from avc.orchestration.demand_gate import (
+    FREE_CHOICE_MAX_PRICE_CENTS,
+    FREE_CHOICE_REQUEST,
     FREE_TOOL_REQUEST,
     free_tool_key,
     DEMAND_APPROVAL_POLICY,
@@ -235,6 +240,7 @@ from avc.orchestration.demand_gate import (
     banked_qualified_quotes,
     concrete_capabilities,
     undeliverable_capability,
+    free_choice_evidence,
     demand_approval_gap,
     demand_approval_record,
     demand_postponement_count,
@@ -323,6 +329,21 @@ def _evidence_note(venture: VentureRecord) -> str:
         "\n\nThis is a FREE tool: price 0, no checkout, no upgrade prompts and no preview limits; ignore any paid-kit "
         "instructions. In the spec, buyer means who uses it, and defensible_reason_to_buy means why they would use it "
         "instead of the alternatives.") if is_free_tool(venture.metadata) else ""
+    if is_free_choice(venture.metadata):
+        refused = venture.metadata.get("spec_blocking_gaps")
+        return free_note + (
+            "\n\nThis product is the team's own free choice: nobody asked for it, so there is no pain to solve and no "
+            "evidence to cite. Where the instructions speak of the pain in the thesis, read what makes the idea special. "
+            "It opens in a browser from index.html, styles.css, data.js and app.js: no extension, server, network, library, "
+            "picture or sound file. In the spec, buyer names who will enjoy it, defensible_reason_to_buy says what it does "
+            "that nothing else does, and measurable_outcome counts something a visitor reaches (for example 'a round takes "
+            "3 minutes' or '12 levels'). QA's tests see only text on the page and the names of downloaded files: let every "
+            "capability put a fixed line of text on the page when it worked (for example 'Floor 2' or 'Souvenir saved'), "
+            "quote that line in its expected_result, and never quote something random. QA also requires that it "
+            "saves something in localStorage (for example the best score) and offers one download (for example a picture). "
+            "Keep it playful and do the one idea really well."
+        ) + ("\n\nThe last plan was refused for this, so fix it:\n" + fence_untrusted(
+            "why the last plan was refused", "\n".join(refused)) if refused else "")
     return (
         free_note + (
             "\n\ncompetitor_complaints below are low-star reviews of the existing product. A complaint several people "
@@ -1187,6 +1208,12 @@ class BoardroomOrchestrator:
         venture.metadata["spec_blocked_count"] = count
         venture.metadata["spec_blocked"] = True
         venture.metadata["spec_blocking_gaps"] = gaps
+        if is_free_choice(venture.metadata):  # never homework for the owner: plan it again, then drop it
+            if venture.phase == VenturePhase.BUILD_CORE and count < self.SPEC_BLOCKED_RETRY_CAP:
+                venture.phase = VenturePhase.SPEC
+            else:
+                self._drop(venture, "no usable plan: " + "; ".join(gaps))
+            return
         if not immediate and count < self.SPEC_BLOCKED_RETRY_CAP:
             return
         if venture.status != VentureStatus.AWAITING_HUMAN:
@@ -1581,12 +1608,128 @@ class BoardroomOrchestrator:
         except (KeyError, TypeError, ValueError):
             return False
 
+    def _free_choice_slot_open(self) -> bool:
+        """One free choice at a time and at most one new one a day, so the other sprints keep looking for ideas with
+        evidence. A product waiting for the owner keeps the slot; one that is finished, dropped or stuck does not."""
+        st = self.settings
+        if not st.free_choice_enabled or not (st.dry_run or st.artifact_vault_ready):  # its files must stay private
+            return False
+        asked = {r.venture_id for r in self.state_store.load_human_requests() if r.status == HumanRequestStatus.OPEN}
+        mine = [v for v in self.state_store.load_ventures() if is_free_choice(v.metadata)]
+        return not any(
+            utc_now() - v.created_at < timedelta(days=1)
+            or v.status not in (VentureStatus.PUBLISHED, VentureStatus.KILLED) and (
+                v.venture_id in asked or v.metadata.get("tryout_unsent_at"))
+            or v.status in (VentureStatus.BUILDING, VentureStatus.QA_REVIEW) and not self._approval_gap(v) for v in mine)
+
+    def _free_choice_idea(self, sprint: SprintMeeting) -> Optional[BoardroomDecision]:
+        """The team's own idea when its slot is free, or None: then this is an ordinary research sprint."""
+        if not self._free_choice_slot_open():
+            return None
+        ventures, requests = self.state_store.load_ventures(), self.state_store.load_human_requests()
+        made = [f"- {v.title}: {v.status.value}. {v.qa_feedback[:200]}" for v in ventures[-12:]]
+        context = ("Made before, never again under any name; learn from how it went:\n" + fence_untrusted(
+            "earlier products", "\n".join(made))) if made else "This is the studio's first free choice."
+        try:
+            for participant, spark in zip(self.debaters, random.sample(FREE_CHOICE_SPARKS, len(self.debaters))):
+                msg = participant.pitch(context, spark)
+                sprint.messages.append(msg)
+                self._emit_event(sprint, actor_role=msg.role.value, kind="debate_turn", bubble_type="speech",
+                                 mood="excited", title=f"Free choice: {msg.speaker_label}", text=msg.summary,
+                                 detail=msg.proposal_or_critique, metadata={"round": 1, "summary": msg.summary})
+            context += "\n\nThe pitches:\n" + fence_untrusted("pitches", "\n\n".join(
+                f"{m.speaker_label}: {m.summary}\n{m.proposal_or_critique}\nPrice: {m.recommended_action}"
+                for m in sprint.messages))
+            for _ in range(2):
+                pick = self.ceo.choose_freely(context)
+                capabilities = concrete_capabilities(pick.product_capabilities)
+                promise = undeliverable_capability(VentureType.DIGITAL_PRODUCT, capabilities)
+                problem = (
+                    "it has no title or idea" if not pick.title.strip() or not pick.thesis.strip()
+                    else "product_capabilities names fewer than 2 things a visitor can do" if len(capabilities) < 2
+                    else f"files in a browser cannot do this: {promise}" if promise
+                    else "it was made before" if find_duplicate_venture(pick.title, ventures)
+                    else "the owner rejected this idea" if owner_rejection(pick.title, requests) else "")
+                if not problem:
+                    # only the idea itself: a hire, a payment or another action in the answer goes nowhere
+                    return BoardroomDecision(
+                        action="launch_venture", venture_type=VentureType.DIGITAL_PRODUCT, title=pick.title.strip(),
+                        thesis=pick.thesis, target_audience=pick.target_audience, product_capabilities=capabilities,
+                        price_cents=pick.price_cents and min(max(pick.price_cents, 100), FREE_CHOICE_MAX_PRICE_CENTS),
+                        rationale=f"The team's own free choice. {pick.rationale}".strip())
+                context += f"\n\nYour last pick ({pick.title!r}) is not possible: {problem}. Pick again."
+                logger.info("Free choice %r refused: %s", pick.title, problem)
+        except (BudgetExceededError, SprintDeadlineExceeded, LocalLLMUnavailable):
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed pick must never cost the sprint
+            logger.warning("Free choice failed (an ordinary sprint instead): %s", exc)
+        return None
+
+    def _tryout_request(self, venture: VentureRecord) -> Optional[HumanRequest]:
+        """The question whether exactly this free-choice product may go online; None when it was never asked."""
+        key = f"{FREE_CHOICE_REQUEST}:{venture.venture_id}:{product_fingerprint(venture, self.state_store.artifacts_dir)}"
+        return next((r for r in reversed(self.state_store.load_human_requests()) if r.dedupe_key == key), None)
+
+    def _ask_to_try(self, venture: VentureRecord) -> str:
+        """Send the owner the finished free-choice product and ask before it goes online. '' = the owner said yes to
+        exactly this product; any change to it is a new question."""
+        req = self._tryout_request(venture)
+        if req is not None and req.status == HumanRequestStatus.RESOLVED and not owner_rejections([req]):
+            return ""
+        venture.status, venture.updated_at = VentureStatus.AWAITING_HUMAN, utc_now()
+        self.state_store.upsert_venture(venture)
+        if req is not None:
+            return f"{venture.title} waits for the owner's answer ({req.request_id})."
+        price = f"${venture.price_cents / 100:.2f}" if venture.price_cents else "free"
+        sent = self.telegram.send_page(
+            f"{venture.slug or venture.venture_id}.html",
+            single_file_page(self.state_store.venture_artifact_dir(venture.venture_id)),
+            f"Try it: {venture.title} ({price}). Open this file in a browser, best on a computer.")
+        if not self.settings.dry_run and not sent:  # never a question about something the owner has not seen
+            venture.metadata["tryout_unsent_at"] = utc_now().isoformat()
+            self.state_store.upsert_venture(venture)
+            return f"{venture.title} is finished, but I could not send it to you; I try again tomorrow."
+        venture.metadata.pop("tryout_unsent_at", None)
+        self.state_store.upsert_venture(venture)
+        req, _ = self.state_store.create_or_get_open_request(
+            dedupe_key=f"{FREE_CHOICE_REQUEST}:{venture.venture_id}:"
+                       f"{product_fingerprint(venture, self.state_store.artifacts_dir)}",
+            category=HumanRequestCategory.APPROVAL,
+            title=f"Put this online? ({venture.title})",
+            why_needed=(f"The team made this on its own idea, so there is no proof that people want it. {venture.thesis[:600]}"
+                        f"{self._for_whom(venture.metadata)}\n\nWhat you can do in it:\n"
+                        + "\n".join(f"- {c}" for c in venture.metadata["demand_evidence"]["product_fit"]["capabilities"])),
+            instructions=("Open the file I just sent and try it. Yes puts it online for free." if not venture.price_cents else
+                          f"Open the file I just sent and try it. Yes puts it online, sells it for {price} in your shop "
+                          "and posts about it.") + " No drops it for good, and your note helps the team choose the next one.",
+            venture_id=venture.venture_id,
+        )
+        self.telegram.send_human_request_alert(req, secrets_url=self._secrets_url())
+        return f"{venture.title} is finished and passed QA. I sent it to you to try ({req.request_id})."
+
+    def _drop(self, venture: VentureRecord, reason: str) -> None:
+        venture.status, venture.qa_feedback, venture.updated_at = VentureStatus.KILLED, reason, utc_now()
+        self.state_store.upsert_venture(venture)
+        self.playbook.record_kill(venture, reason)
+
+    def _drop_declined_products(self) -> None:
+        for venture in self.state_store.load_ventures():
+            if is_free_choice(venture.metadata) and venture.status == VentureStatus.AWAITING_HUMAN:
+                req = self._tryout_request(venture)
+                if req is not None and (req.status == HumanRequestStatus.DECLINED or owner_rejections([req])):
+                    self._drop(venture, f"The owner tried it and said no: {req.human_reply}")
+
     def _reopen_rejected_products(self) -> None:
         """A product that failed QA gets one more try before any new idea starts: it goes back into the build line,
         whose checks hand the repair step the concrete failures. All 13 products rejected before 2026-12 were dropped,
         some over a fault in the test environment."""
         requests = self.state_store.load_human_requests()
         for venture in self.state_store.load_ventures():
+            if (venture.status == VentureStatus.QA_REVIEW and venture.phase == VenturePhase.LAUNCH_PAGE
+                    and venture.venture_type in (VentureType.DIGITAL_PRODUCT, VentureType.WILDCARD_EXPERIMENT)):
+                venture.status = VentureStatus.BUILDING  # the last sprint stopped during its QA: no finder looks there
+                self.state_store.upsert_venture(venture)
+                continue
             if (venture.status != VentureStatus.QA_REJECTED or venture.metadata.get("qa_second_try_at")
                     or venture.metadata.get("spec_blocked_paused") or not self._has_built_artifacts(venture)
                     or self._approval_gap(venture) or owner_rejection(venture.title, requests)):
@@ -1612,8 +1755,13 @@ class BoardroomOrchestrator:
                     or v.status == VentureStatus.AWAITING_HUMAN) \
                     and self._prediction_gap(v):
                 continue
+            if is_free_choice(v.metadata) and (req := self._tryout_request(v)) and req.status == HumanRequestStatus.OPEN:
+                continue  # the owner is still trying it
+            if (unsent := v.metadata.get("tryout_unsent_at")) and utc_now() - datetime.fromisoformat(unsent) < timedelta(days=1):
+                continue  # Telegram did not take the file: once a day is enough, the other sprints go on
             if v.status == VentureStatus.AWAITING_HUMAN and not self._approval_gap(v) and not self._qa_approval_gap(v):
-                if self.settings.dry_run or not self._missing_publish_secrets(v.venture_type):
+                if (self.settings.dry_run or is_free_tool(v.metadata)  # needs no payment key
+                        or not self._missing_publish_secrets(v.venture_type)):
                     return v
         return None
 
@@ -2656,6 +2804,8 @@ class BoardroomOrchestrator:
             return f"Refused to publish {venture.title}: {gap}."
         if gap := self._qa_approval_gap(venture):
             return self._park_publish_refused(venture, gap, plugin)
+        if is_free_choice(venture.metadata) and (waiting := self._ask_to_try(venture)):
+            return waiting
         qa_score = venture.metadata["qa_approval"]["score"]
         if not self.settings.dry_run and not is_free_tool(venture.metadata):  # a free tool needs no payment key
             missing = self._missing_publish_secrets(venture.venture_type)
@@ -3389,6 +3539,7 @@ class BoardroomOrchestrator:
             return sprint
 
         self._expire_owner_rejected()  # before the probe stage, so a rejected idea gets no new page
+        self._drop_declined_products()
         self._reopen_rejected_products()
 
         # 1b. Probe pages for opportunities already probing (cheap, deterministic, no LLM)
@@ -3432,6 +3583,7 @@ class BoardroomOrchestrator:
         treasury_summary = json.dumps(self.treasury.summary())
         brief: Optional[ResearchBrief] = None
         launch_note = ""
+        own_pick: Optional[BoardroomDecision] = None
         self._free_tools = []
         research: Optional[LiveMarketDigest] = None
 
@@ -3515,6 +3667,8 @@ class BoardroomOrchestrator:
                 sprint.decision = decision
             elif approved_idea := self._find_approved_idea():
                 decision = sprint.decision = approved_idea
+            elif own_pick := self._free_choice_idea(sprint):
+                decision = sprint.decision = own_pick
             else:
                 # 4. Live Research + bounded 5-agent boardroom discussion
                 logger.info("Gathering live market research signals...")
@@ -3798,7 +3952,8 @@ class BoardroomOrchestrator:
                 ]
                 messages: List[BoardroomMessage] = []
                 _debate_turns: List[str] = []
-                skip_debate = bool(self.settings.skip_debate_when_unlaunchable and launch_note and not active_ventures)
+                skip_debate = bool(self.settings.skip_debate_when_unlaunchable and launch_note and not [
+                    v for v in active_ventures if not is_free_choice(v.metadata)])  # those are not the CEO's to steer
                 if not skip_debate:
                     for rnd in range(1, self.settings.max_debate_rounds + 1):
                         for participant in participants:
@@ -3882,6 +4037,7 @@ class BoardroomOrchestrator:
                     playbook_text=playbook_text,
                     brief=brief,
                     research=research,
+                    free_choice=own_pick is not None,
                 )
                 self._judge_answer("orchestrator", not (
                     sprint.outcome_summary.startswith("Refused")
@@ -4287,6 +4443,10 @@ class BoardroomOrchestrator:
                                 "cross-model spec review",
                                 json.dumps(note.model_dump(), indent=1, ensure_ascii=False),
                             )
+            if blocking and not deterministic_blocking and is_free_choice(venture.metadata):
+                # here the review is advice: QA tests the finished product and the owner tries it
+                eff_pb += "\n\n" + fence_untrusted("spec review advice", "\n".join(blocking))
+                blocking = []
             venture.metadata["spec_blocking_gaps"] = blocking
             if blocking:
                 venture.qa_feedback = "Spec gate blocked build: " + "; ".join(blocking)
@@ -4630,6 +4790,8 @@ class BoardroomOrchestrator:
         """
         if is_free_tool(target_v.metadata):
             return f"CRO refused for {target_v.title}: it is a free tool and never gets a price."
+        if is_free_choice(target_v.metadata):
+            return f"CRO refused for {target_v.title}: the owner said yes to exactly this page and price."
         _exp_store = PricingExperimentStore(self.state_store.state_dir)
         _running = next((e for e in _exp_store.for_venture(target_v.venture_id)
                          if e.status == "running"), None)
@@ -5031,7 +5193,10 @@ class BoardroomOrchestrator:
         playbook_text: str = "",
         brief: Optional[ResearchBrief] = None,
         research: Optional[LiveMarketDigest] = None,
+        free_choice: bool = False,
     ) -> str:
+        """free_choice: the launch comes from _free_choice_idea, so it needs no demand evidence. Never set from a
+        model's answer."""
         guard = self._probe_failure_guard(decision)
         if guard:
             logger.warning(guard)
@@ -5052,6 +5217,8 @@ class BoardroomOrchestrator:
             ventures = self.state_store.load_ventures()
             for v in ventures:
                 if v.venture_id == decision.target_venture_id:
+                    if is_free_choice(v.metadata) and v.status == VentureStatus.AWAITING_HUMAN:
+                        return f"Refused to kill {v.venture_id}: the owner is trying it and decides."
                     v.status = VentureStatus.KILLED
                     v.updated_at = utc_now()
                     self.state_store.save_ventures(ventures)
@@ -5372,10 +5539,10 @@ class BoardroomOrchestrator:
             plan, answer = self._plan_answer(existing, "free_tool_plan" if free_tool else "match_plan")
             approved_plan = answer.get("status") == "resolved" and (
                 plan.get("free_tool") == free_tool if free_tool else plan.get("launch") == launch)
-            if free_tool and not approved_plan and (waiting := self._open_free_tool_request()):
+            if free_tool and not approved_plan and not free_choice and (waiting := self._open_free_tool_request()):
                 return (f"Skipped launch of '{title}': the owner has not answered the last free tool yet "
                         f"({waiting.request_id}).")
-            if existing is not None and existing.status == "expired" and not approved_plan and posts \
+            if existing is not None and existing.status == "expired" and not approved_plan and not free_choice and posts \
                     and posts <= tried_posts(existing.evidence):
                 return (f"Skipped launch of '{title}': it was tried {len(existing.postponements)} times as "
                         f"'{existing.title}' ({existing.opportunity_id}, expired) and no new person is quoted.")
@@ -5396,7 +5563,9 @@ class BoardroomOrchestrator:
                 local_provider = find_local_provider(self.llm)
                 if local_provider is not None and local_provider is not self.llm:
                     prescreen = LocalPrescreenJudge(local_provider, self.llm)
-            evidence, gap = (self._approved_evidence(plan, answer), "") if approved_plan else verify_demand_evidence(
+            evidence, gap = (free_choice_evidence(
+                title, decision.thesis, decision.price_cents, decision.product_capabilities), "") if free_choice else (
+                self._approved_evidence(plan, answer), "") if approved_plan else verify_demand_evidence(
                 brief, research, self.competitor_verifier.verify,
                 judge_problem=(prescreen.judge_problem if prescreen
                                else lambda quotes: judge_shared_problem(self.llm, quotes)),
@@ -5466,7 +5635,7 @@ class BoardroomOrchestrator:
                     f"Postponed launch of '{title}': {gap}. Queued as {opp.opportunity_id} "
                     f"(postponement {counted}/{max_postponements}).{probe_note}{expired_note}"
                 )
-            if not free_tool and not self.settings.dry_run and not self.settings.artifact_vault_ready:
+            if (not free_tool or free_choice) and not self.settings.dry_run and not self.settings.artifact_vault_ready:
                 return self._park_without_vault(title, vtype, launch["thesis"], evidence, sprint)
             # Batch 7 (§13.1/13.5): allocation is enforced and the pre-build
             # prediction is recorded immutably BEFORE the venture exists.
@@ -5478,7 +5647,7 @@ class BoardroomOrchestrator:
             evidence_level = str(commercial.get("highest_level") or "none")
             bucket = bucket_for(
                 venture_type=vtype.value, evidence_level=evidence_level,
-                probe_validated=probe_satisfied)
+                probe_validated=probe_satisfied) if not free_choice else "wildcard"
             prediction = prediction_from_gate(
                 venture_id=venture_id, title=title, venture_type=vtype.value,
                 price_cents=decision.price_cents, evidence=evidence,
@@ -5505,7 +5674,7 @@ class BoardroomOrchestrator:
                 ventures=self.state_store.load_ventures(),
                 opportunities=self.state_store.load_opportunities(),
                 policy=self._allocation_policy())
-            if not allocation.allowed:
+            if not allocation.allowed and not free_choice:  # its slot is its own limit (_free_choice_slot_open)
                 reason = ("portfolio allocation blocked launch: "
                           + "; ".join(allocation.reasons))
                 opp = self._queue_opportunity(

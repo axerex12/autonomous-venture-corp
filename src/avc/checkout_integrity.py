@@ -54,6 +54,13 @@ def is_free_tool(metadata: Any) -> bool:
     return isinstance(evidence, dict) and evidence.get("free_tool") is not None
 
 
+def is_free_choice(metadata: Any) -> bool:
+    """True for a product the agents picked themselves (owner's decision, 2026-12-23): no demand evidence, at most $19,
+    and public only after the owner tried it and said yes."""
+    evidence = metadata.get("demand_evidence") if isinstance(metadata, dict) else None
+    return isinstance(evidence, dict) and evidence.get("free_choice") is not None
+
+
 def clear_checkout_price_stamp(metadata: Dict[str, Any]) -> None:
     for key in _STAMP_KEYS:
         metadata.pop(key, None)

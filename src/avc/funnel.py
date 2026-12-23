@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import json
+import mimetypes
 import re
 import shutil
 import time
@@ -202,6 +204,25 @@ def _copy_demo_assets(
             shutil.copy2(item, demo_dir / name)
             copied.append(name)
     return copied
+
+
+_LOADED_FILE_RE = re.compile(r"""(<(?!a\b)[a-z]+\b[^>]*?\b(?:src|href)\s*=\s*["'])([^"':?#]+)[^"']*""", re.IGNORECASE)
+
+
+def single_file_page(artifact_dir: Path) -> str:
+    """index.html with the files it loads packed inside, so a whole product opens from one attachment.
+    shortcut: a file named only inside the CSS or JavaScript stays out; send a zip once a product needs one."""
+    root = Path(artifact_dir).resolve()
+
+    def pack(match: re.Match[str]) -> str:
+        path = (root / match[2].strip()).resolve()
+        if not path.is_relative_to(root) or not path.is_file():  # the name was written by a model
+            return match[0]
+        kind = {".js": "text/javascript", ".mjs": "text/javascript"}.get(
+            path.suffix.lower()) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        return f"{match[1]}data:{kind};base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+    return _LOADED_FILE_RE.sub(pack, (root / "index.html").read_text(encoding="utf-8", errors="replace"))
 
 
 def _render_product_landing_html(

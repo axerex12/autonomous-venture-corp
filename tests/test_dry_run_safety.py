@@ -126,7 +126,8 @@ def test_telegram_is_silenced_and_commands_are_not_consumed(tmp_path: Path, no_n
     store, _, telegram, _ = _dry_orch(tmp_path, MockLLMClient())
     assert telegram.dry_run is True
     assert telegram.send_message("hello owner") is False
-    assert telegram.suppressed == ["hello owner"]
+    assert telegram.send_page("moss.html", "<p>moss</p>", "Try it") is False
+    assert telegram.suppressed == ["hello owner", "Try it (file moss.html)"]
     assert telegram.process_updates() == []  # no getUpdates call, offsets untouched
     assert no_network == []
 

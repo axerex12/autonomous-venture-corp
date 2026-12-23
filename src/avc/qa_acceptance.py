@@ -99,6 +99,16 @@ def expected_observable(expected: str) -> Dict[str, Any]:
     return {"quoted": quoted, "numbers": numbers, "tokens": _tokens(text)}
 
 
+_PLACEHOLDER = re.compile(r"[\[{<][A-Za-z][A-Za-z _#-]+[\]}>]|:\s*(?:\.\.\.|\u2026)|(?:[$#:]\s?|\b(?i:floor|level|score|round|day|step|"
+                          r"wave|stage|room|turn|total|count|points?|streak)\s+)[XYN]\b")
+
+
+def can_be_observed(expected: str) -> bool:
+    """False when no product can pass this: a placeholder in the quoted text ('Floor X'), or nothing quoted or counted."""
+    obs = expected_observable(expected)
+    return bool(obs["quoted"] or obs["numbers"]) and not any(_PLACEHOLDER.search(q) for q in obs["quoted"])
+
+
 _ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
                ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
 
@@ -650,7 +660,7 @@ _VISIBLE_TEXT_JS = r"""() => (document.body?document.body.innerText:'')+'\n'
 
 def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                             timeout: int, *, serve_root: Optional[Path] = None,
-                            entry_name: str = "index.html") -> Optional[Dict[str, Any]]:
+                            entry_name: str = "index.html", expected: str = "") -> Optional[Dict[str, Any]]:
     """Real browser journey; None when Playwright/browser unavailable."""
     try:
         from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
@@ -688,6 +698,7 @@ def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                     "window.Blob=function(parts,opts){window.__qaDownloads.push((parts||[]).join(' '));"
                     "return new _B(parts,opts)};")
                 page.goto(f"http://127.0.0.1:{port}{entry_url}", wait_until="load")
+                page.wait_for_timeout(1000)  # text that comes up by itself is no result of the steps
                 before = page.evaluate(_VISIBLE_TEXT_JS)
 
                 def element(mark: str) -> Any:
@@ -716,10 +727,14 @@ def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                         page.keyboard.press(step["key"])
                     page.wait_for_timeout(100)
 
-                notes = walk(test_text, lambda: page.evaluate(_DESCRIBE_JS), act, blank_all=blank_all)
-                page.wait_for_timeout(200)
-                after = (page.evaluate(_VISIBLE_TEXT_JS) + "\nALERTS:" + " ".join(alerts) + "\nDOWNLOADS:"
-                         + str(page.evaluate("() => (window.__qaDownloads || []).join(' ')")) + " " + " ".join(downloads))
+                notes = walk(test_text, lambda: page.evaluate(_DESCRIBE_JS), act, blank_all=blank_all, patience=20)
+                for _ in range(15):  # an animation may take a moment before the result shows
+                    page.wait_for_timeout(200)
+                    after = (page.evaluate(_VISIBLE_TEXT_JS) + "\nALERTS:" + " ".join(alerts) + "\nDOWNLOADS:"
+                             + str(page.evaluate("() => (window.__qaDownloads || []).join(' ')")) + " "
+                             + " ".join(downloads))
+                    if assertion_met(expected, before, after)[0]:
+                        break
                 page.reload(wait_until="load")
                 page.wait_for_timeout(200)
                 return {"before": before, "after": after, "afterReload": page.evaluate(_VISIBLE_TEXT_JS),
@@ -742,7 +757,8 @@ def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
     persist = bool(re.search(r"\b(persist|reload|refresh|reopen|(?:local|session)?storage|remember|(?:is|are|stays?) saved"
                              r"|(?:keep|stor|restor)\w* saved|between (?:visits|sessions)|next (?:time|visit))",
                              test_text, re.I))
-    journey = _web_journey_playwright(root, steps, blank_all, timeout, serve_root=serve_root or root)
+    journey = _web_journey_playwright(root, steps, blank_all, timeout, serve_root=serve_root or root,
+                                      expected=entry.get("expected_result", ""))
     engine = "playwright_journey"
     if journey is None:
         meta["browser_unavailable"] = True

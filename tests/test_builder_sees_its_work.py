@@ -12,7 +12,7 @@ from avc.boardroom import qa_prompt_metadata
 from avc.builder_loop import IterativeBuilderLoop
 from avc.llm import MockLLMClient, MultiProviderLLMClient, llm_task_role, llm_visual_attachments
 from avc.models import SprintMeeting, VentureRecord, VentureType
-from avc.qa_acceptance import corrected_expectation, work_out
+from avc.qa_acceptance import can_be_observed, corrected_expectation, work_out
 from avc.ventures import digital_product, wildcard_experiment
 from avc.ventures.base import keep_if_no_worse
 from test_builder_loop import _spec
@@ -128,6 +128,28 @@ def test_a_calculation_is_arithmetic_and_nothing_else(calculation: str, value) -
 ])
 def test_a_wrong_expected_value_is_corrected(expected: str, calculation: str, corrected: str) -> None:
     assert corrected_expectation(expected, calculation) == corrected
+
+
+@pytest.mark.parametrize("expected, possible", [
+    ("shows 'Floor 2'", True), ("the total is 7", True), ("shows 'Saved', not 'Floor X'", True),
+    ("shows 'Floor X'", False), ("shows 'Floor [Number]'", False), ("the `<canvas>` shows new colors", False),
+    ("shows 'Player X wins'", True), ("shows 'Loading...'", True), ("shows '[1, 2, 3]'", True), ("shows '[x] Buy milk'", True),
+    ("shows 'Score: ...'", False), ("shows '$X'", False), ("a new landscape appears", False), ("", False)])
+def test_a_result_no_page_can_show_is_recognised(expected: str, possible: bool) -> None:
+    assert can_be_observed(expected) is possible
+
+
+def test_a_plan_with_a_test_nobody_can_pass_is_written_again_once() -> None:
+    good, bad = _spec().model_dump(), _spec().model_dump()
+    bad["capability_acceptance_tests"][0]["expected_result"] = "shows 'Floor X'"
+    for answers, kept in (([bad, good, good], good), ([bad, bad, good], bad), ([good, bad], good)):
+        llm = _LLM(*answers)
+        spec = BuilderAgent(llm).create_product_spec("T", "Thesis", 900)
+        assert spec.capability_acceptance_tests[0].expected_result == kept["capability_acceptance_tests"][0][
+            "expected_result"]
+        assert len(llm.answers) == 1 and ("Floor X" in llm.prompts[-1]) is (answers[0] is bad)
+    llm = _LLM(bad)  # the second call fails: no answer left
+    assert BuilderAgent(llm).create_product_spec("T", "Thesis", 900).product_name and len(llm.prompts) == 2
 
 
 def test_a_new_spec_carries_the_corrected_value() -> None:

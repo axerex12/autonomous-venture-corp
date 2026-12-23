@@ -194,3 +194,10 @@ def test_product_files_are_locked_before_the_commit_and_the_sprint_never_sees_th
     assert [i for i, s in enumerate(steps) if "AVC_ARTIFACT_KEY" in (s.get("env") or {})] == [restore, store]
     assert steps[run]["env"]["AVC_ARTIFACT_VAULT_READY"] == "${{ secrets.AVC_ARTIFACT_KEY != '' }}"
     assert Settings(AVC_ARTIFACT_VAULT_READY="false").artifact_vault_ready is False
+
+
+def test_the_owner_can_turn_the_free_choice_slot_off_in_the_repository_settings() -> None:
+    run = next(s for s in _workflow()["jobs"]["run-sprint"]["steps"] if s.get("name", "").startswith("Run Boardroom"))
+    assert run["env"]["AVC_FREE_CHOICE_ENABLED"] == "${{ vars.AVC_FREE_CHOICE_ENABLED || 'true' }}"
+    assert Settings(_env_file=None).free_choice_enabled is False
+    assert Settings(_env_file=None, AVC_FREE_CHOICE_ENABLED="true").free_choice_enabled is True
