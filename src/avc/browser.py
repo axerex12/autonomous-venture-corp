@@ -54,6 +54,8 @@ _LOOK_JS = r"""
 """
 
 # What somebody with eyes would notice at once, for agents that cannot see pictures.
+_FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
+  ["a picture (meta property=og:image)", document.querySelector("meta[property='og:image']")?.content]].filter(x => !x[1]).map(x => x[0])"""
 _EYES_JS = r"""
 (() => {
   const out = [], say = (what, e) => out.push(`${what}: "${(e.innerText || e.value || e.placeholder || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)}"`);
@@ -463,6 +465,8 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
         lines.append("Broken pictures: " + ", ".join(map(str, page["broken"][:5])))
     if ugly := b.js(_EYES_JS):
         lines.append("How it looks on this screen: " + "; ".join(ugly[:8]) + (f"; and {len(ugly) - 8} more" if len(ugly) > 8 else ""))
+    if missing := b.js(_FOUND_JS):
+        lines.append("Search engines and people who share the link do not get: " + ", ".join(missing))
     if page["wide"]:
         lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
     for title, items in (("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),

@@ -162,7 +162,7 @@ class Sprint:
     def _board(self) -> str:
         book, score, dry = self.book, self.book.score(), self.shop.out.dry_run
         s, took = book.studio.settings, book.studio.took
-        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}." + (" It is a practice sprint: everything works as always, only in a copy that strangers do not see yet." if dry else ""),
+        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}." + (" It is a rehearsal: everything works and counts as always, only in a copy that strangers do not see. That is up to the program; nothing you do changes it." if dry else ""),
                  f"SCORE: {score['working']} thing{'' if score['working'] == 1 else 's'} online and working. ${score['earned_cents'] / 100:.2f} from customers."]
         if book.studio.purpose:
             lines.append(f"What you said this sprint is for: {book.studio.purpose}")
@@ -262,6 +262,8 @@ class Sprint:
             text, actions = parse_talk(reply)
             questions = [a for a in actions if a.name in ("search", "read", "recall", "think") and (a.body.strip() or a.args.get("about"))]
             if not questions or len(looked) >= lookups:
+                if not text and not [a for a in actions if a.name not in ("search", "read", "recall", "think")]:
+                    break  # nothing said at all: ask once more below
                 return self._own_words(agent, text), actions, looked
             answers = []
             for q in questions[:lookups - len(looked)]:
