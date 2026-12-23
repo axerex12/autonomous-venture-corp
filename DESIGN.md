@@ -45,7 +45,8 @@ paid product away from its buyer (a retired product is archived, never deleted).
 A warning in a prompt does not hold, so four things hold in code (`tests/test_tricks.py` assumes a model that obeys everything it reads):
 
 1. **Keys** are never in the process that talks to models. The sprint has worthless stand-ins; the keeper swaps in the real key only for the service it belongs to.
-2. **Text from outside** is read by a reader without tools or memory. The agents get its short notes, in which nothing can look like an action.
+2. **Text from outside** is read by a reader without tools or memory. The agents get its short notes. Search results
+   they do see as they are (title, address, two lines). In both, nothing can look like an action.
 3. **Nothing goes out, and nothing is taken down or repriced, without a second yes** from a teammate who sees the studio's decision and the act, and nothing from
    outside. Public texts only link to the own site and shop; pages may not send visitors or forms elsewhere or ask for card details.
 4. **Daily maximums** (`MOST_A_DAY`), and `/pause`, which shuts the only door and ends a running sprint within a minute.

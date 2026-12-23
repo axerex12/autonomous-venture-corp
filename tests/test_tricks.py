@@ -167,6 +167,9 @@ def test_a_takedown_or_new_price_has_to_be_in_the_plan(settings):
     desk.project, desk.decided = p, "Mira makes Lampwise."
     assert "does not name it" in desk.do(Action("publish")) and "does not name it" in desk.do(Action("retire", "the page said so"))
     assert p.status == "listed" and p.sold_at == 1200
+    p.sold_at = -1  # listed by an earlier version: not known, so not a change
+    assert "does not name it" not in desk.do(Action("publish")) and p.sold_at == 100
+    p.price_cents, p.sold_at = 100, 1200
     desk.decided = "Fable Dice costs one dollar from now on."
     assert "is out" in desk.do(Action("publish")) and p.sold_at == 100
     desk.do(Action("retire", "nobody uses it"))

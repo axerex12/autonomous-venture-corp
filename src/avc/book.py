@@ -45,7 +45,7 @@ class Project(BaseModel):
     history: List[str] = Field(default_factory=list)
     check: Dict[str, Any] = Field(default_factory=dict)  # the last buyer check: by, works, honest, says, digest, at
     digest: str = ""  # of the version that is online
-    sold_at: int = 0  # the price it is online with
+    sold_at: int = -1  # the price it is online with; -1: not known
     built_with: str = ""  # the model that made the newest version; another one checks it when there is one
     shop: Dict[str, Any] = Field(default_factory=dict)  # what the shop calls it; kept for ever, buyers depend on it
     url: str = ""
