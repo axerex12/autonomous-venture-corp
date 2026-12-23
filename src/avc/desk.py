@@ -425,7 +425,7 @@ class Desk:
         p.listed = p.listed or self.book.studio.last_sprint[:8]
         pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
         pages.write_product_list(self.book, self.docs)
-        p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}" + (" (practice)" if dry else ""))
+        p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}")
         self.book.save()
         self.touched.append(f'PUBLISHED "{p.title}" for {pages.price(p.price_cents)}')
         return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). You can post about it on: {", ".join(self.places.open) or "nowhere yet"}.'

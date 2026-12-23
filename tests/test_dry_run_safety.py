@@ -36,7 +36,7 @@ def test_every_way_out_is_shut(settings):
     shop.take_off_sale(p)
     places = Places(s, out, book)
     for place in ("bluesky", "dev.to"):
-        assert "practice" in places.post("Mira", place, "text", title="t", url="https://x")
+        assert places.post("Mira", place, "text", title="t", url="https://x") == place
     places.news()
     shop.count_visits(book)
     assert shop.book_sales(book) == 0 and book.sales == []

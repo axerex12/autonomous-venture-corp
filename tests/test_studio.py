@@ -53,7 +53,7 @@ def test_talk_goes_on_until_everybody_agrees(settings):
     """Two change their mind only after a better plan; there is no fixed number or order of messages."""
     def play(first, last):
         who = me(first)
-        if "The others are not here yet" in first:
+        if "What is on your mind" in first:
             return f"{who} thinks alone."
         if "no plan on the table" in first:
             return "Let us. <propose>A big thing\nMira: all of it</propose>"
@@ -68,10 +68,11 @@ def test_talk_goes_on_until_everybody_agrees(settings):
     assert s.talk[-1]["text"] == "Everybody agreed to Tove's plan."
 
 
-def test_first_thoughts_are_written_without_seeing_the_others(settings):
+def test_first_thoughts_add_to_what_was_said_instead_of_repeating_it(settings):
     s = sprint(settings, lambda first, last: f"UNIQUE-{me(first)}")
     s._first_thoughts()
-    assert len(s.talk) == 4 and not any("UNIQUE" in m[1]["content"] for m in s.chat.prompts)
+    assert len(s.talk) == 4 and [m[1]["content"].count("UNIQUE") for m in s.chat.prompts] == [0, 1, 2, 3]
+    assert "Say something else that is on your mind" in s.chat.prompts[1][1]["content"]
 
 
 def test_what_was_looked_up_is_there_before_the_agent_speaks(settings):

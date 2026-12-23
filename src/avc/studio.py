@@ -160,9 +160,9 @@ class Sprint:
         return p.practice or self.shop.out.dry_run or (online(p.url) and (not p.shop.get("buy") or online(p.shop["buy"])))
 
     def _board(self) -> str:
-        book, score, dry = self.book, self.book.score(), self.shop.out.dry_run
+        book, score = self.book, self.book.score()
         s, took = book.studio.settings, book.studio.took
-        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}." + (" It is a rehearsal: everything works and counts as always, only in a copy that strangers do not see. That is up to the program; nothing you do changes it." if dry else ""),
+        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}.",
                  f"SCORE: {score['working']} thing{'' if score['working'] == 1 else 's'} online and working. ${score['earned_cents'] / 100:.2f} from customers."]
         if book.studio.purpose:
             lines.append(f"What you said this sprint is for: {book.studio.purpose}")
@@ -237,10 +237,13 @@ class Sprint:
 
     # -- talking ------------------------------------------------------------------------------------------------
     def _first_thoughts(self) -> None:
-        """Everybody thinks alone first: agents that read each other before they think end up saying the same."""
+        """Everybody first says what is on their mind. Agents of the same model alone think the same, so each one hears what was said and adds something else."""
         thoughts: List[Tuple[Agent, str, List[Action], List[str]]] = []
         for agent in self.random.sample(self.team, len(self.team)):
-            ask = (f"{self.board}\n\n{TALK}\n\n{self._me(agent)}\nThe others are not here yet, and you do not know what they think. "
+            heard = "\n".join(f"- {a.name}: {_short(text, 500)}" for a, text, _, _ in thoughts if text)
+            before_you = (f"Written on the wall when you come in:\n{heard}\nThat has been said now. Say something else that is on your mind, or why you see it differently. " if heard
+                          else "The others are not here yet, and you do not know what they think. ")
+            ask = (f"{self.board}\n\n{TALK}\n\n{self._me(agent)}\n{before_you}"
                    f"This sprint has {self._minutes()}, and "
                    "work can go on for as many sprints as it needs. What is on your mind for the studio? If you are curious about something, look it "
                    "up first. Then write what you want to say when the others come in: what you would like and why, in your own voice, "

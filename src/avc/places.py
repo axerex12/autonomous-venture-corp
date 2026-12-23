@@ -127,7 +127,7 @@ class Places:
         what = f"{'answer' if to else 'post'} on {name}{' with a picture' if picture else ''}: {title + ': ' if title else ''}{text}"
         if self.out.dry_run:  # nothing below runs in practice
             self.out.would(what)
-            return f"{name} (practice)", {}
+            return name, {}
         if name == "bluesky":
             return self._bluesky(what, text, picture, alt, to)
         if name == "dev.to":
