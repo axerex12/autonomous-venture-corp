@@ -108,6 +108,12 @@ _EYES_JS = r"""
 
 _ONE_FIELD_JS = """(all => all.length === 1 && !/^(checkbox|radio|file|button|submit|range|color)$/.test(all[0].type))(
   [...document.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; }))"""
+# "resolution 1200x900" fits "1200 \u00d7 900 px": the last words of the line are the first words of an option
+_CHOICE_JS = r"""(line => { const plain = w => w.toLowerCase().replace(/\u00d7/g, 'x').replace(/[^a-z0-9]/g, ''), said = line.trim().split(/\s+/);
+  for (let i = 0; i < said.length; i++) for (const e of document.querySelectorAll('select')) for (const o of e.options) {
+    const words = o.text.trim().split(/\s+/), want = plain(said.slice(i).join(''));
+    if (want && words.some((_, k) => plain(words.slice(0, k + 1).join('')) === want)) { e.id = e.id || 'choice-' + i; return ['#' + CSS.escape(e.id), o.text.trim()]; } }
+  return null; })"""
 _FIND_JS = r"""
 ((want, field) => {
   const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
@@ -421,10 +427,15 @@ class Browser:
             try:
                 hit = self._find(what, field=True)
             except LookupError:
-                if not what or not self.js(_ONE_FIELD_JS):
+                less = re.sub(r"(?i)^(?:the )?(?:text ?area|text ?box|text ?field|input|field|box)\s+|\s*\([^)]*\)$", "", what).strip()
+                if less != what and less and self.js(f"!!{_FIND_JS}({json.dumps(less)}, true)"):
+                    what = less
+                elif not what or not self.js(_ONE_FIELD_JS):
                     raise
-                hit = self._find("", field=True)
-                said = f'ok, in the only field there is; it is not called "{what}"'
+                else:
+                    value, less = value or what.rstrip(": "), ""
+                hit = self._find(less, field=True)
+                said = "ok" if less else f'ok, in the only field there is; it is not called "{what}"'
             if hit["type"] in ("range", "color", "date", "time", "datetime-local", "month", "week"):
                 self.js(f"(v => {{ const e = window.__found; e.value = v; e.dispatchEvent(new Event('input', {{bubbles: true}}));"
                         f" e.dispatchEvent(new Event('change', {{bubbles: true}})); }})({json.dumps(value)})")
@@ -436,6 +447,8 @@ class Browser:
                 self._send("Input.insertText", text=value.replace("\\n", "\n") if hit["tag"] == "textarea" else value)
         elif word in ("choose", "select"):
             what, value = field_and_value(line)
+            if not what and (both := self.js(f"{_CHOICE_JS}({json.dumps(line)})")):  # choose resolution 1200x900
+                what, value = both
             self._find(what, field=True)
             done = self.js("(v => { const e = window.__found, o = [...(e.options || [])].find(o => o.text.trim().toLowerCase()"
                            ".includes(v) || o.value.toLowerCase() === v); if (!o) return false; e.value = o.value;"
@@ -485,7 +498,7 @@ class Browser:
         elif word == "clear":
             return self.do(f"fill {re.sub(r'(?i)^the +', '', rest)}: ")
         elif word == "run":
-            rest = re.sub(r"(?i)^(?:some +)?(?:javascript|js)\b[ :]*", "", line)
+            rest = re.sub(r"(?i)^(?:some +)?(?:javascript|js)\b(?: +(?:in|on) the page)?[ :]*", "", line)
             rest = rest[1:-1] if rest.startswith("(") and rest.endswith(")") and ";" in rest and not rest.startswith("((") else rest
             said = f"= {json.dumps(self.js(rest))[:400]}"
         elif word not in ("look", "open"):
@@ -503,6 +516,8 @@ def field_and_value(line: str) -> Tuple[str, str]:
         what, value = m.group(2), m.group(1)
     elif m := re.match(r"(.+?)\s+(?:into|in)\s+(?:the\s+)?(?:only\s+)?(?:text ?area|text ?box|text ?field|input|field|box)(?:\s+(?:field|box))?$", line, re.IGNORECASE):
         return "", bare(m.group(1))
+    elif m := re.match(r"([^:=]+?)\s+(?:into|in)\s+the\s+(?:text ?area|text ?box|text ?field|input|field|box)\s+([^:=]+)$", line, re.IGNORECASE):
+        what, value = m.group(2), m.group(1)
     elif m := re.match(r"""((?:[\w ]*\s)?(["']).+?\2|(?:\[[^\]]*\]|[^:=[])+?)(?:\s*[:=]\s*|\s+(?:with|to|as)\s+)(.*)$""", line):
         what, value = m.group(1), m.group(3)
     else:

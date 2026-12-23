@@ -446,3 +446,19 @@ def test_a_plan_most_are_against_is_off_the_table(settings):
     plan, _ = s._converse()
     facts = [m["text"] for m in s.talk if m["kind"] == "fact"]
     assert "off the table" in facts[0] and "Make a lamp" in plan and len(said) <= 8
+
+
+def test_who_judges_does_not_use_old_notes(settings):
+    seen = []
+    s = sprint(settings, lambda f, l: seen.append(l) or "<agree/>")
+    for a in s.team:
+        s.book.memory.add(a.name, f"OLD NOTE of {a.name}: the lamp is broken.")
+    p = lamp(s)
+    p.check = {"passed": True, "by": "Tove", "says": "The lamp glows now."}
+    assert "OLD NOTE" in s._me(s.team[1])
+    assert s._agreed(s.team[0], "Tell people.", "posts", "post: the lamp glows", p) == "" and "OLD NOTE" not in seen[0] and "The lamp glows now." in seen[0]
+
+
+def test_leftover_tags_and_the_same_words_again_are_silence():
+    from avc.actions import parse_talk
+    assert parse_talk("</parameter>") == ("", []) and parse_talk("Yes.</function>")[0] == "Yes."

@@ -144,3 +144,20 @@ def test_links_to_the_own_address_work_in_the_test_browser(settings):
     stage(book, site, settings.docs, settings.docs.parent / "web", public_url="https://noll.pages.dev")
     text = (settings.docs.parent / "web" / "index.html").read_text()
     assert 'href="/p/lamp/"' in text and 'href="https://other.example/"' in text
+
+
+def test_the_program_sees_what_the_front_page_does_not_lead_to(settings):
+    """2026-12-24: a studio's first paid product stood on its front page without a link."""
+    import json
+
+    from avc.book import Book
+    from avc.pages import not_linked
+    book, web = Book(settings.state), settings.docs
+    for title in ("Our website", "Lamp", "Clock"):
+        book.start(title, "Mira").status = "listed"
+    (web / "index.html").parent.mkdir(parents=True, exist_ok=True)
+    (web / "l.json").write_text(json.dumps(["lamp"]))
+    (web / "index.html").write_text("<div>Clock, $5</div><p id=o></p><script>fetch('l.json').then(r => r.json()).then(l => { o.innerHTML = `<a href='p/${l[0]}/'>Lamp</a>` })</script>")
+    assert not_linked(book, web) == ["Clock"]
+    book.find("Our website").status = "making"
+    assert not_linked(book, web) == []

@@ -50,7 +50,7 @@ def _own_format(text: str) -> str:
     or hide a note in an HTML comment."""
     text = re.sub(r"<!--\s*note\b([^>]*)>(.*?)(?:</note>\s*)?(?:-->|\Z)", r"<note\1>\2</note>", text, flags=re.DOTALL | re.IGNORECASE)
     if "<tool_call>" not in text and "<function=" not in text:
-        return text
+        return re.sub(r"</?(?:parameter|function|tool_call)\b[^>]*>", "", text)
 
     def one(m: "re.Match[str]") -> str:
         inside = m[3]

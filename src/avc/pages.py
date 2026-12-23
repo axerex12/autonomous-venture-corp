@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Iterable, List, Optional, Set, Tuple
 from urllib.parse import urljoin
 
+from websockets.exceptions import ConnectionClosed
+
 from avc.book import WEBSITE, Book, Project
+from avc.browser import Browser, NoBrowser
 
 OWN = ("p", "data", "office", "pictures", "products.json", "_headers", "404.html", "robots.txt", "sitemap.xml")  # names in the web folder that a website version never replaces
 
@@ -262,6 +265,20 @@ def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#
         text = path.read_text(encoding="utf-8", errors="replace")
         path.write_text(re.sub(rf"""(<a\b[^>]*?\bhref=["']){re.escape(public_url.rstrip('/'))}/?""", r"\1/", text), encoding="utf-8", newline="\n")
     return "index.html" if project.slug == WEBSITE else f"p/{project.slug}/index.html"
+
+
+def not_linked(book: Book, web: Path) -> List[str]:
+    """What is online but cannot be reached by clicking on the front page the agents designed. The program's own front page links everything."""
+    site, out = book.find(WEBSITE), [p for p in book.projects if p.status == "listed" and p.slug != WEBSITE]
+    if not site or site.status != "listed" or not out or not (web / "index.html").is_file():
+        return []
+    try:
+        with Browser(web) as b:  # links can be made by a script
+            b.open("index.html")
+            links = b.js("[...document.querySelectorAll('a[href]')].map(a => a.href)") or []
+    except (NoBrowser, TimeoutError, ConnectionClosed, OSError, RuntimeError):
+        return []
+    return [p.title for p in out if not any(f"/p/{p.slug}" in link for link in links)]
 
 
 def product_list(book: Book, web: Path) -> List[dict]:

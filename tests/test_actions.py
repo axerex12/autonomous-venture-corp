@@ -170,3 +170,14 @@ def test_steps_the_way_agents_really_write_them(tmp_path):
                         "click the Palette Pattern link": "went", "run some javascript (document.title = 'x'; document.querySelector('#o').textContent = 'ran')": "ran"}.items():
         said = use_page(tmp_path, "a.html", steps)[0]
         assert seen in said and "FAILED" not in said, (steps, said)
+
+
+def test_more_steps_from_real_sprints(tmp_path):
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<label>Words (one per line)<textarea oninput='o.textContent = value'></textarea></label><label>Resolution<select onchange='o.textContent = value'><option value=1>3000 \u00d7 2250 px"
+                                     "<option value=12>1200 \u00d7 900 px</select></label><label>Frames<select onchange='o.textContent = value'><option value=600>600 (rich)<option value=300>300 (balanced)</select></label><p id=o></p>")
+    (tmp_path / "b.html").write_text("<input placeholder='Hex colors' oninput='o.textContent = value'><p id=o></p>")
+    for page, step, seen in (("a", "choose resolution 1200\u00d7900", "12"), ("a", "choose frames 300", "300"), ("a", "choose Frames: 300 (balanced)", "300"), ("a", "type ocean in the text box Words (one per line)", "ocean"),
+                             ("a", "type words (all of them): moss", "moss"), ("b", "type #E63946, #F1FAEE:", "#E63946, #F1FAEE"), ("a", "run javascript in the page: o.textContent = 'ran'", "ran")):
+        said = use_page(tmp_path, f"{page}.html", step)[0]
+        assert "FAILED" not in said and seen in said.split("Text on the page:")[1].split("Things to press")[0].splitlines(), (step, said)

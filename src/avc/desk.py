@@ -520,7 +520,8 @@ class Desk:
         p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}")
         self.book.save()
         self.touched.append(f'PUBLISHED "{p.title}" for {pages.price(p.price_cents)}')
-        return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). You can post about it on: {", ".join(self.places.open) or "nowhere yet"}.'
+        return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). You can post about it on: {", ".join(self.places.open) or "nowhere yet"}.' \
+               + (f" Your website has no link that a visitor can click to: {', '.join(lost)}." if (lost := pages.not_linked(self.book, self.docs)) else "")
 
     def _retire(self, a: Action) -> str:
         p = self._open()
