@@ -140,6 +140,17 @@ _STANDALONE_TOOL_RE = re.compile(
     r"template|dashboard|tracker|automat\w*|integrat\w*|alternative|standalone|self-hosted|offline)\b",
     re.IGNORECASE,
 )
+# a title that asks for a tool, or names work that one could take over; not "I built one". Ranking only, never evidence.
+_TITLE_ASKS_RE = re.compile(
+    r"^(?!.*\b(?:i|we)(?:['\u2019]ve| have)?(?: \w+)? (?:built|made|created|launched|released|wrote|shared)\b)"
+    r"(?!(?:just )?(?:built|made|created|launched|released|open[- ]sourced)\b).*(?:"
+    r"\b(?:tools?|software|apps?|plugins?|crm|spreadsheets?|sheets|excel|templates?|dashboards?|trackers?|calculators?|"
+    r"automat\w*|integrat\w*|sync\w*|alternatives?)\b"
+    r"|\b(?:what|which)\b.*\b(?:use|using|recommend)\b|\bhow (?:do|are) (?:i|you|people|others)\b|\bis there an?\b"
+    r"|\banyone us(?:e|ing)\b|\brecommendations?\b"
+    r"|\b(?:struggl\w*|tired of|manual(?:ly)?|by hand|keep(?:ing)? track|organi[sz](?:e|ing)|spend(?:s|ing)?|hours)\b)",
+    re.IGNORECASE,
+)
 _VENDOR_INTERNAL_RE = re.compile(
     r"\b(?:pricing|subscription|billing|usage limits?|rate limits?|max plan|ultra plan|account ban|refund|"
     r"downgrade|outage|server down|bring back)\b",
@@ -969,13 +980,18 @@ class LiveMarketDigest(BaseModel):
         records = list(self.evidence_sources().values())
         # single posts get about 10 places between all sources: the chosen people would hardly be heard
         fresh = self.audience_ids - self.stale_ids
-        by_sub: Dict[str, List[MarketSignalItem]] = {}
+        by_sub: Dict[Tuple[bool, str], List[MarketSignalItem]] = {}
         for r in records:
-            if r.source_id in fresh:
-                by_sub.setdefault(next((t for t in r.tags if t.startswith("r/")), ""), []).append(r)
-        ranked = [_round_robin_pain_records(group, limit // 3, quality) for group in by_sub.values()]
-        # in turn: a busy subreddit must not take every place
-        own = [r for turn in zip_longest(*ranked) for r in turn if r is not None][:limit // 3]
+            if r.source_id in fresh and not record_disqualifier(r):  # an advert never counts as demand
+                sub = next((t for t in r.tags if t.startswith("r/")), "")
+                by_sub.setdefault((not _TITLE_ASKS_RE.search(r.title), sub), []).append(r)
+        own: List[MarketSignalItem] = []
+        for rest in (False, True):  # a long news roundup says "would pay for" somewhere: go by the title first
+            ranked = [_round_robin_pain_records(group, limit // 3, quality)
+                      for (other, _), group in by_sub.items() if other is rest]
+            # in turn: a busy subreddit must not take every place
+            own += [r for turn in zip_longest(*ranked) for r in turn if r is not None]
+        own = own[:limit // 3]
         limit -= len(own)
         own_ids = {r.source_id for r in own}
         records = [r for r in records if r.source_id not in own_ids]

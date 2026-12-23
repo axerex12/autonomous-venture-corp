@@ -12,7 +12,9 @@ from avc.boardroom import BoardroomOrchestrator
 from avc.config import Settings
 from avc.llm import LocalLLMInvalidOutput, MockLLMClient, SprintDeadlineExceeded
 from avc.models import BoardroomDecision, HumanRequestStatus, SprintMeeting, VentureType, utc_now
-from avc.research import STARTER_SUBREDDITS, MarketResearchScraper, MarketSignalItem, MockMarketResearchScraper
+from avc.research import (
+    _TITLE_ASKS_RE, STARTER_SUBREDDITS, LiveMarketDigest, MarketResearchScraper, MarketSignalItem,
+    MockMarketResearchScraper)
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -145,6 +147,45 @@ def test_each_chosen_subreddit_is_searched_and_its_posts_reach_the_researcher() 
     digest.stale_ids = set(digest.audience_ids)  # shown for days already: no places of their own any more
     assert digest.select_pain_records(48)[0].source_id not in digest.audience_ids
     assert "Posts by the people you chose" not in digest.to_prompt_text(48)
+
+
+@pytest.mark.parametrize("title, asks", [
+    ("Is there an open source alternative to Calendly?", True), ("How do I invoice repeat clients?", True),
+    ("What software do you use to track building maintenance?", True), ("What app do you use for a shared calendar?", True),
+    ("Does anyone use a scheduling system?", True), ("Recommendations for a booking system", True),
+    ("I created a free inventory spreadsheet for Etsy sellers", False), ("Launched: the easiest CRM", False),
+    ("We\u2019ve just released a dashboard for shops", False), ("My cousin and I built a tool for choirs", False),
+    ("News recap, week of 2 November", False), ("How much did your wedding cost?", False)])
+def test_a_title_that_asks_is_told_from_an_advert(title: str, asks: bool) -> None:
+    assert bool(_TITLE_ASKS_RE.search(title)) is asks
+
+
+def test_posts_whose_title_asks_for_a_tool_come_before_news_and_adverts() -> None:
+    def post(number: int, sub: str, title: str, text: str) -> MarketSignalItem:
+        return MarketSignalItem(source="pain_search", title=title, summary=text, author=f"person{number}",
+                                url=f"https://www.reddit.com/r/{sub}/comments/{number}/", tags=["reddit_oauth", f"r/{sub}"])
+
+    asks = [post(1, "choir", "What do you use to keep attendance?", "Paper so far."),
+            post(2, "choir", "Alternatives to spreadsheets for the seating plan?", "It is slow."),
+            post(3, "bands", "I spend whole evenings sorting sheet music", "There must be a better way.")]
+    # high scores: they say "would pay for" and "every week" somewhere
+    others = [post(4, "choir", "Choir news recap, week of 2 November", "I would pay for this. We need it every week. " * 9),
+              post(5, "opera", "Someone is suing my neighbour", "I would pay for a lawyer. I need help every day.")]
+    adverts = [post(6, "opera", "I built an alternative to every choir app", "I would pay for it myself, we need it every week."),
+               post(7, "opera", "The best tool for choirs", "Use code CHOIR for a discount. We need it every week.")]
+    digest = LiveMarketDigest(items=adverts + others + asks)
+    digest.audience_ids = {i.source_id for i in digest.items}
+    digest.add_items([MarketSignalItem(  # popular posts by people nobody chose
+        source="pain_search", title="I would pay for a sync tool", summary="We need it every week.", author=f"dev{n}",
+        url=f"https://news.ycombinator.com/item?id={n}", score=50, tags=["hn"]) for n in range(1, 31)])
+
+    def picked(places: int) -> list[str]:
+        return [i.author for i in digest.select_pain_records(places * 3)[:places]]
+
+    assert set(picked(3)) == {"person1", "person2", "person3"}
+    # the rest still fills empty places, but not what record_disqualifier calls an advert
+    assert set(picked(6)) == {f"person{n}" for n in range(1, 7)} and "person7" not in picked(7)
+    assert len(digest.select_pain_records(48)) == 37  # nothing is lost: the adverts are among the ordinary posts
 
 
 @pytest.mark.parametrize("trouble", [429, 503, httpx.ConnectTimeout("too slow")])

@@ -40,7 +40,8 @@ class ResearchPlan(BaseModel):
         "One to three kinds of people to listen to this sprint, in plain words, e.g. 'wedding photographers'."))
     why: str = Field(default="", description="One sentence: why these people, now.")
     subreddits: List[str] = Field(default_factory=list, description=(
-        "Up to 8 existing public subreddits where these people talk about their own work, names only, no 'r/'."))
+        "Up to 8 existing public subreddits where these people talk about their own work, not where makers show what "
+        "they built. Names only, no 'r/'."))
     plugin_searches: List[str] = Field(default_factory=list, description=(
         "Up to 3 searches of the WordPress plugin directory, 1-3 plain words each, for plugins these people pay "
         "for, e.g. 'appointment booking'. Empty if they have no use for a website."))
