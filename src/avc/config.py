@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # -- how it runs
     dry_run: bool = Field(default=True, validation_alias="AVC_DRY_RUN")  # practice; live only with an explicit "false"
     sprint_seconds: int = Field(default=2700, ge=60, validation_alias="AVC_SPRINT_SECONDS")
-    sprint_calls: int = Field(default=300, ge=1, validation_alias="AVC_SPRINT_CALLS")
+    sprint_calls: int = Field(default=2000, ge=1, validation_alias="AVC_SPRINT_CALLS")  # only against a loop that never ends; time is the real limit
     root_dir: Path = Field(default_factory=Path.cwd, validation_alias="AVC_ROOT_DIR")
     state_dir: Optional[Path] = Field(default=None, validation_alias="AVC_STATE_DIR")
     docs_dir: Optional[Path] = Field(default=None, validation_alias="AVC_DOCS_DIR")

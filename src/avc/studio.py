@@ -301,7 +301,7 @@ class Sprint:
 
     def _own_words(self, agent: Agent, text: str) -> str:
         """Without its own name in front, and cut off where it starts to speak for somebody else."""
-        text = re.sub(rf"^\W*{re.escape(agent.name)}\W*:\s*", "", text.strip())
+        text = re.sub(rf"^\W*{re.escape(agent.name)}\W*:\s*", "", re.sub(r"(?i)<br\s*/?>|</?p>", "\n", text).strip())
         others = "|".join(re.escape(a.name) for a in self.team if a is not agent)
         return re.split(rf"\n\s*\**(?:{others})\**\s*:\s", text)[0].strip() if others else text
 

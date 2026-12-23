@@ -229,3 +229,8 @@ def test_a_yes_has_to_be_shown_once_and_can_still_become_a_no(settings):
     (s.book.folder(p) / "product" / "index.html").write_text("<p id=o>A style page</p><button onclick=\"o.textContent='Glitch did nothing'\">Glitch</button>")
     check = s._buyer(p, "Mira")
     assert not check["passed"] and check["works"] and "unchanged" in check["says"]
+
+
+def test_stray_line_breaks_are_no_message(settings):
+    s = sprint(settings, lambda f, l: "")
+    assert s._own_words(s.team[0], "<br>") == "" and s._own_words(s.team[0], "One.<br/>Two.") == "One.\nTwo."
