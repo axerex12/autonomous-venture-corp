@@ -623,14 +623,15 @@ class Sprint:
     def _facts(self, about: str) -> str:
         """What the program itself has seen about a project or a post, as the evidence for a lesson; "" when there is no such thing."""
         about = about.strip().strip('"')
-        p = self.book.find(about)
+        named = [q for q in self.book.projects if q.title.lower() in about.lower()]  # also inside a sentence; the longest title fits best
+        p = self.book.find(about) or max(named, key=lambda q: len(q.title), default=None)
         if p and p.status in ("listed", "retired"):
             sold = sum(s["cents"] > 0 for s in self.book.sales if s["project"] == p.slug)
             seen = "uncounted" if not self.shop.counts_visitors else "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
             return f'"{p.title}": {p.status}, {"works" if p.works else "does not work"}, {seen} visitors, {sold} sold, last check {"passed" if p.check.get("passed") else "not passed"}'
         if p and p.check:
             return f'"{p.title}": checked by {p.check["by"]}, {"passed" if p.check.get("passed") else "not passed"}'
-        post = next((x for x in self.places.data["posts"] if x["id"] == about.lower()), None)
+        post = next((x for x in self.places.data["posts"] if re.search(rf"\b{x['id']}\b", about.lower())), None)
         return f'post {post["id"]} on {post["place"]}: {"liked" if post["likes"] else "no likes"}, {sum(a["post"] == post["id"] for a in self.places.data["answers"])} answers' if post else ""
 
 

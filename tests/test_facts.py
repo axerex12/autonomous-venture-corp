@@ -59,7 +59,7 @@ def test_a_lesson_needs_something_that_shows_it(settings):
     for nothing in ("", "I feel it", "Song"):
         learn("People love lamps.", nothing)
     assert s.book.memory.lessons == [] and "needs something that shows it" in s.talk[-1]["text"]
-    learn("A lamp page works on a phone.", "Lamp")
+    learn("A lamp page works on a phone.", "Tove's check of Lamp went well on a phone")
     assert 'L1 lesson: A lamp page works on a phone. (because of "Lamp": listed, works, no visitors, 0 sold, last check passed)' in s._board()
     assert s.book.memory.shaky(s._facts) == []
     p.visits = 12  # nothing new
