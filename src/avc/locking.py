@@ -6,13 +6,12 @@ import json
 import os
 import sys
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
 
 from pydantic import BaseModel
 
-from avc.models import utc_now
+from datetime import datetime, timezone
 
 if sys.platform == "win32":
     import msvcrt
@@ -101,7 +100,7 @@ class SprintProcessLock:
                 tlock.release()
                 return False
 
-            meta = json.dumps({"pid": os.getpid(), "acquired_at": utc_now().isoformat()}) + "\n"
+            meta = json.dumps({"pid": os.getpid(), "acquired_at": datetime.now(timezone.utc).isoformat()}) + "\n"
             # Write metadata after byte 0 or overwrite safely without releasing lock.
             if sys.platform == "win32":
                 os.lseek(fd, 1, os.SEEK_SET)
@@ -188,7 +187,7 @@ class SprintProcessLock:
                 ts = datetime.fromisoformat(acquired_at)
                 if ts.tzinfo is None:
                     ts = ts.replace(tzinfo=timezone.utc)
-                stale = (utc_now() - ts).total_seconds() > stale_after_seconds
+                stale = (datetime.now(timezone.utc) - ts).total_seconds() > stale_after_seconds
             except ValueError:
                 stale = False
         return SprintLockStatus(locked=True, lock_path=str(lock_path), pid=pid, acquired_at=acquired_at, stale=stale)

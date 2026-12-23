@@ -1,0 +1,346 @@
+"""The desk: what an agent can do while working on a project. Each action answers in words the agent can act on."""
+
+from __future__ import annotations
+
+import logging
+import re
+from pathlib import Path
+from typing import Callable, Dict, List, Optional
+
+from avc import pages
+from avc.actions import Action, file_body
+from avc.book import WEBSITE, Book, Project
+from avc.browser import NoBrowser, print_page, quick_check, use_page
+from avc.outside import Refused
+from avc.shop import Shop
+from avc.web import Web
+
+logger = logging.getLogger(__name__)
+
+MAX_FILE = 400_000
+HOW = """\
+<project>Title</project>  open a project, or start one when the title is new. "Our website" is the studio's own website.
+<write file="product/index.html">the whole file</write>  make or replace a file. A long file goes in parts: write the first part, then
+<append file="product/index.html">the next part</append>
+<edit file="product/app.js"><find>exact old text, once in the file</find><with>new text</with></edit>
+<view file="product/app.js"/>  read a file (lines="40-120" for a part)      <delete file="product/old.js"/>
+<try file="product/index.html">steps, one per line</try>  open it in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
+   type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / wait 2 / phone (small screen) / look
+   (tells what is on the page now) / run some javascript (tells its value). You get the text, the controls and every error.
+<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
+<listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
+<ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
+<publish/>  put the checked version online, and on sale if it has a price
+<post where="...">a public post about it</post>      <retire>why</retire>  take it offline (buyers keep what they bought)
+<search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search the studio's old talks
+<note>something you want to remember next time</note>
+<ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
+<done>what you did and what is left, for the others</done>  ends your work"""
+
+FILES = """\
+A project has two folders. product/ is the thing itself: free, it is put online as it is; with a price, a buyer downloads it as a zip.
+page/ is optional: your own public page about it (page/index.html), where {{buy}} is replaced by the buy link (for a free project: the
+link to the thing) and {{price}} by the price. Without it the program makes a plain page from the listing and a screenshot.
+For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
+(title, text, price, url, picture), and office/ shows the studio at work.
+Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
+
+
+class Desk:
+    def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
+                 have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str]) -> None:
+        self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
+        self.public_url = public_url
+        self.have_checked, self.tell_owner = have_checked, tell_owner
+        self.project: Optional[Project] = None
+        self.touched: List[str] = []  # what happened, for the others
+        self.pictures: List[bytes] = []  # the newest screenshot, for a model that can see
+
+    def do(self, a: Action) -> str:
+        try:
+            method = getattr(self, f"_{a.name}", None)
+            if method is None:
+                return f"<{a.name}> does nothing here."
+            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "listing", "ready", "publish", "retire", "post") \
+                    and self.project is None:
+                return "No project is open. Open or start one first: <project>Title</project>"
+            return method(a)
+        except (LookupError, ValueError, OSError, Refused, NoBrowser) as exc:
+            return f"<{a.name}> did not work: {exc}"
+
+    # -- looking things up --------------------------------------------------------------------------------------
+    def _search(self, a: Action) -> str:
+        self.touched.append(f'searched "{a.body.strip()[:80]}"')
+        return self.web.search(a.body)
+
+    def _read(self, a: Action) -> str:
+        self.touched.append(f"read {a.body.strip()[:100]}")
+        return self.web.read(a.body)
+
+    def _recall(self, a: Action) -> str:
+        return self.book.recall(a.body)
+
+    def _note(self, a: Action) -> str:
+        agent = next((x for x in self.book.studio.team if x.name == self.who), None)
+        if agent and a.body.strip():
+            agent.notes = [*agent.notes, a.body.strip()[:400]][-12:]
+        return "Noted."
+
+    def _ask(self, a: Action) -> str:
+        return self.tell_owner(self.who, a.args.get("title", "") or a.body.strip()[:60], a.body.strip())
+
+    # -- files --------------------------------------------------------------------------------------------------
+    def _open(self) -> Project:
+        assert self.project is not None
+        return self.project
+
+    def _path(self, name: str) -> Path:
+        folder = self.book.folder(self._open()).resolve()
+        name = name.strip().replace("\\", "/").lstrip("/")
+        if not name:
+            raise ValueError('say which file, like file="product/index.html"')
+        if name.split("/")[0] not in ("product", "page"):
+            name = "product/" + name
+        path = (folder / name).resolve()
+        if not path.is_relative_to(folder) or path in (folder / "product", folder / "page") or not re.fullmatch(r"[\w./ @()+-]+", name):
+            raise ValueError(f"{name} is not a usable file name")
+        return path
+
+    def _name(self, path: Path) -> str:
+        return path.relative_to(self.book.folder(self._open()).resolve()).as_posix()
+
+    def _changed(self) -> None:
+        p = self._open()
+        if self.who not in p.made_by:
+            p.made_by.append(self.who)
+
+    def _project(self, a: Action) -> str:
+        title = (a.body or a.args.get("title", "")).strip()
+        if not title:
+            return "Which one? <project>Title</project>"
+        found = self.book.find(title)
+        self.project = found or self.book.start(title, self.who)
+        self.touched.append(f'{"opened" if found else "started"} "{self.project.title}"')
+        return ("Opened. " if found else "Started. ") + self.about()
+
+    def about(self) -> str:
+        p = self._open()
+        files = [f"{f.relative_to(self.book.folder(p)).as_posix()} ({f.stat().st_size:,} bytes)" for f in self.book.files(p)]
+        lines = [f'Project "{p.title}": {p.status}, price {pages.price(p.price_cents)}' + (f", online at {p.url}" if p.url else ""),
+                 "Files: " + (", ".join(files) or "none yet"), "Listing: " + (p.text[:1500] or "none yet")]
+        if p.check:
+            lines.append(f"Last check by {p.check['by']}: {'passed' if p.check['passed'] else 'NOT passed'}. {p.check['says'][:900]}"
+                         + ("" if p.check["digest"] == self.book.digest(p) else " (it was changed after that)"))
+        return "\n".join(lines + (["History: " + " / ".join(p.history[-6:])] if p.history else []))
+
+    def _write(self, a: Action) -> str:
+        path, text = self._path(a.args.get("file", "")), file_body(a.body)
+        if len(text) > MAX_FILE:
+            return "That file is too large."
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        self._changed()
+        self.touched.append(f"wrote {self._name(path)}")
+        cut = "" if a.whole else " Your message stopped before </write>, so the end is missing: go on with <append>."
+        return f"{self._name(path)} saved: {len(text.splitlines())} lines.{cut}" + _smells(path, text)
+
+    def _append(self, a: Action) -> str:
+        path = self._path(a.args.get("file", ""))
+        old = path.read_text(encoding="utf-8") if path.is_file() else ""
+        text = old + file_body(a.body)
+        if len(text) > MAX_FILE:
+            return "That file would become too large."
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        self._changed()
+        cut = "" if a.whole else " Your message stopped before </append>: go on with another <append>."
+        return f"{self._name(path)} now has {len(text.splitlines())} lines.{cut}"
+
+    def _edit(self, a: Action) -> str:
+        path = self._path(a.args.get("file", ""))
+        if not path.is_file():
+            raise LookupError(f"there is no file {self._name(path)}")
+        pairs = re.findall(r"<find>\n?(.*?)\n?</find>\s*<with>\n?(.*?)\n?</with>", a.body, re.DOTALL)
+        if not pairs:
+            return "Write it like <edit file=\"...\"><find>old text</find><with>new text</with></edit>"
+        text, said = path.read_text(encoding="utf-8"), []
+        for old, new in pairs:
+            count = text.count(old) if old.strip() else 0
+            if count == 1:
+                text = text.replace(old, new)
+                continue
+            # models often get the spaces wrong: the same words in the same order, once, are good enough
+            loose = re.compile(r"\s+".join(map(re.escape, old.split()))) if old.strip() else None
+            hits = list(loose.finditer(text)) if loose and count == 0 else []
+            if len(hits) == 1:
+                text = text[:hits[0].start()] + new.strip("\n") + text[hits[0].end():]
+            else:
+                said.append(f'not changed, because this text is there {count or len(hits)} times instead of once: "{old.strip()[:120]}"')
+        path.write_text(text, encoding="utf-8", newline="\n")
+        self._changed()
+        done = len(pairs) - len(said)
+        if done:
+            self.touched.append(f"changed {self._name(path)}")
+        return f"{self._name(path)}: {done} of {len(pairs)} changes made." + "".join("\n- " + s for s in said)
+
+    def _view(self, a: Action) -> str:
+        path = self._path(a.args.get("file", "") or a.body)
+        if not path.is_file():
+            raise LookupError(f"there is no file {self._name(path)}")
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            return f"{self._name(path)} is not text ({path.stat().st_size:,} bytes)."
+        first, last = 1, len(lines)
+        if part := re.match(r"(\d+)\s*-\s*(\d+)", a.args.get("lines", "")):
+            first, last = max(1, int(part.group(1))), min(len(lines), int(part.group(2)))
+        text = "\n".join(lines[first - 1:last])
+        return f"{self._name(path)}, lines {first}-{last} of {len(lines)}:\n{text[:24000]}" + ("\n[cut here]" if len(text) > 24000 else "")
+
+    def _delete(self, a: Action) -> str:
+        path = self._path(a.args.get("file", "") or a.body)
+        if not path.is_file():
+            raise LookupError(f"there is no file {self._name(path)}")
+        path.unlink()
+        self._changed()
+        return f"{self._name(path)} is gone."
+
+    # -- using it -----------------------------------------------------------------------------------------------
+    def _try(self, a: Action) -> str:
+        path = self._path(a.args.get("file", "") or "product/index.html")
+        if not path.is_file():
+            raise LookupError(f"there is no file {self._name(path)}")
+        folder = self.book.folder(self._open()) / self._name(path).split("/")[0]
+        report, picture, _ = use_page(folder, path.relative_to(folder.resolve()).as_posix(), a.body)
+        self.pictures = [picture] if picture else []
+        return report
+
+    def _print(self, a: Action) -> str:
+        source, target = self._path(a.args.get("from", "")), self._path(a.args.get("to", ""))
+        if not source.is_file():
+            raise LookupError(f"there is no file {self._name(source)}")
+        if target.suffix.lower() not in (".pdf", ".png"):
+            raise ValueError("it can make .pdf and .png files")
+        width, height = (min(4000, max(16, int(re.sub(r"\D", "", a.args.get(k, "")) or d))) for k, d in (("width", 1200), ("height", 800)))
+        folder = self.book.folder(self._open()) / self._name(source).split("/")[0]
+        print_page(folder, source.relative_to(folder.resolve()).as_posix(), target, width=width, height=height)
+        self._changed()
+        return f"{self._name(target)} made ({target.stat().st_size:,} bytes)."
+
+    # -- selling it ---------------------------------------------------------------------------------------------
+    def _listing(self, a: Action) -> str:
+        p = self._open()
+        cents = p.price_cents
+        if "price" in a.args:
+            number = re.search(r"\d+(?:[.,]\d{1,2})?", a.args["price"])
+            if not number and "free" not in a.args["price"].lower():
+                raise ValueError(f'"{a.args["price"]}" is not a price')
+            cents = round(float(number.group().replace(",", ".")) * 100) if number else 0
+        if 0 < cents < 100 or cents > 99_999_900:
+            raise ValueError("the shop takes prices from $1; 0 means free")
+        if p.slug == WEBSITE and cents:
+            raise ValueError("the studio's own website has no price")
+        title = " ".join(a.args.get("title", "").split())[:80]
+        if title and p.slug != WEBSITE:
+            other = self.book.find(title)
+            if other and other is not p:
+                raise ValueError(f'there is already a project called "{title}"')
+            p.title = title  # the address stays what it was: links to it must keep working
+        p.text, p.price_cents = a.body.strip()[:5000] or p.text, cents
+        self._changed()
+        self.touched.append(f'listing: "{p.title}", {pages.price(cents)}')
+        return f'Listing saved: "{p.title}", {pages.price(cents)}, {len(p.text.split())} words.'
+
+    def problems(self) -> List[str]:
+        """What the program can see by itself, before it takes a teammate's time."""
+        p, folder = self._open(), self.book.folder(self._open())
+        files = [f for f in self.book.files(p) if f.is_relative_to(folder / "product")]
+        found = [] if files else ["there are no files in product/"]
+        if not p.text.strip() and p.slug != WEBSITE:
+            found.append("there is no <listing> yet")
+        if p.slug == WEBSITE and not (folder / "product" / "index.html").is_file():
+            found.append("the website needs product/index.html")
+        for part in ("product", "page"):
+            if not (folder / part / "index.html").is_file():
+                if part == "page" and (folder / "page").is_dir() and any((folder / "page").iterdir()):
+                    found.append("page/ needs an index.html")
+                continue
+            wrong, picture, _ = quick_check(folder / part, "index.html")
+            found += [f"{part}/index.html: {w}" for w in wrong if not (p.slug == WEBSITE and "products.json" in w)]
+            if picture:
+                (folder / "picture.png").write_bytes(picture)
+        page = folder / "page" / "index.html"
+        if p.price_cents > 0 and page.is_file() and "{{buy}}" not in page.read_text(encoding="utf-8", errors="replace"):
+            found.append('page/index.html has no buy link: put <a href="{{buy}}"> in it')
+        return found
+
+    def _ready(self, a: Action) -> str:
+        p = self._open()
+        if p.check.get("digest") == self.book.digest(p):
+            return f"This version was already checked: {self.about()}"
+        found = self.problems()
+        if found:
+            return "Not ready for a buyer yet:\n- " + "\n- ".join(found[:12])
+        result = self.have_checked(p, self.who)
+        p.check = {**result, "digest": self.book.digest(p)}
+        passed = result["passed"]
+        p.status = p.status if p.status == "listed" else "checked" if passed else "making"
+        p.log(f"{result['by']} used it like a buyer: {'it works and is what the listing says' if passed else 'not good yet'}")
+        self.touched.append(f'"{p.title}" was checked by {result["by"]}: {"passed" if passed else "not passed"}')
+        return f"{result['by']} used it like a buyer. {'PASSED' if passed else 'NOT PASSED'}.\n{result['says']}" \
+               + ("\nThis version can go out with <publish/>, or you can make it better first." if passed else "")
+
+    def _publish(self, a: Action) -> str:
+        p, dry = self._open(), self.shop.out.dry_run
+        if not p.check.get("passed") or p.check.get("digest") != self.book.digest(p):
+            return "This version has not passed a check yet: use <ready/> first."
+        if p.price_cents > 0 and not self.shop.can_sell:
+            return "The shop is not connected, so nothing can be sold right now. It could go out free, or wait. The owner can connect it."
+        where = "" if p.slug == WEBSITE else f"p/{p.slug}/"
+        url = f"{self.public_url}/{where}"
+        link = self.shop.put_on_sale(p, pages.bundle(self.book, p), url, self.book.save) if p.price_cents > 0 else ""
+        if p.price_cents <= 0 and p.shop.get("product"):  # it had a price before
+            self.shop.take_off_sale(p)
+        first = p.status != "listed"
+        p.status, p.url, p.digest, p.works, p.practice = "listed", url, self.book.digest(p), True, dry
+        p.listed = p.listed or self.book.studio.last_sprint[:8]
+        pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
+        pages.write_product_list(self.book, self.docs)
+        p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}" + (" (practice)" if dry else ""))
+        self.book.save()
+        self.touched.append(f'PUBLISHED "{p.title}" for {pages.price(p.price_cents)}')
+        return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). Places you can post about it: {", ".join(self.shop.places) or "none"}.'
+
+    def _retire(self, a: Action) -> str:
+        p = self._open()
+        if p.slug == WEBSITE and p.status == "listed":
+            return "The website stays up until a new version replaces it."
+        self.shop.take_off_sale(p)
+        pages.remove(p, self.docs)
+        p.status, p.works, p.url = "retired", False, ""
+        p.log(f"{self.who} retired it: {a.body.strip()}")
+        pages.write_product_list(self.book, self.docs)
+        self.touched.append(f'retired "{p.title}"')
+        return "Retired."
+
+    def _post(self, a: Action) -> str:
+        p = self._open()
+        if p.status != "listed":
+            return "It is not out yet, so there is nothing to link to."
+        if any(entry.startswith(self.book.studio.last_sprint[:8] or "-") and "posted" in entry for entry in p.shop.get("posts", [])):
+            return "There was already a post about it today; more would be spam."
+        place = a.args.get("where", "bluesky")
+        where = self.shop.post(place, a.args.get("title", p.title), a.body.strip(), p.url)
+        p.shop["posts"] = [*p.shop.get("posts", []), f"{self.book.studio.last_sprint[:8]} posted {where}"][-20:]
+        p.log(f"{self.who} posted about it: {where}")
+        self.touched.append(f'posted about "{p.title}" on {place}')
+        return f"Posted: {where}"
+
+
+def _smells(path: Path, text: str) -> str:
+    """Leftovers that a buyer would trip over."""
+    if path.suffix.lower() not in (".html", ".js", ".css", ".md", ".txt", ".svg"):
+        return ""
+    found = sorted({m.group().strip() for m in re.finditer(
+        r"(?i)lorem ipsum|\bTODO\b|your (?:code|content) here|(?:rest|remainder) of (?:the )?(?:code|file|content)[^\n]{0,20}|coming soon", text)})
+    return f" It still says: {', '.join(found[:4])}." if found else ""

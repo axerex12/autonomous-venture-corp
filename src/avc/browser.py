@@ -1,0 +1,449 @@
+"""Opens a product the way a customer would, in a headless browser that cannot reach the internet.
+
+It talks to any installed Chromium, Chrome or Edge over its debugging port, so nothing has to be installed for it.
+"""
+
+from __future__ import annotations
+
+import base64
+import functools
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.client import connect
+
+logger = logging.getLogger(__name__)
+
+KEYS = {"enter": ("Enter", 13, "\r"), "space": (" ", 32, " "), "tab": ("Tab", 9, ""), "escape": ("Escape", 27, ""),
+        "backspace": ("Backspace", 8, ""), "delete": ("Delete", 46, ""), "left": ("ArrowLeft", 37, ""),
+        "up": ("ArrowUp", 38, ""), "right": ("ArrowRight", 39, ""), "down": ("ArrowDown", 40, ""), "shift": ("Shift", 16, "")}
+
+# Everything a person could press or fill in, with the words they would use for it. Kept on window for the clicks.
+_LOOK_JS = r"""
+(() => {
+  const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.02; };
+  const name = e => (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) ||
+    (e.matches('input,textarea,select') ? '' : e.innerText) || e.placeholder || e.title || e.value || e.name || e.id || e.alt || '')
+    .trim().replace(/\s+/g, ' ').slice(0, 60);
+  const all = [...document.querySelectorAll('button,a[href],input,select,textarea,summary,canvas,audio,video,[role=button],[onclick],[tabindex],[contenteditable=true]')]
+    .filter(e => seen(e) && e.type !== 'hidden');
+  const label = e => { const n = name(e), tag = e.tagName.toLowerCase();
+    if (tag === 'input') return `${e.type} field "${n}"` + (['checkbox','radio'].includes(e.type) ? (e.checked ? ' (on)' : ' (off)') : (e.value ? ` = "${e.value.slice(0,40)}"` : ''));
+    if (tag === 'select') return `choice "${n}" of ${[...e.options].slice(0,8).map(o => o.text.trim()).join(' / ')} = "${e.selectedOptions[0] ? e.selectedOptions[0].text.trim() : ''}"`;
+    if (tag === 'textarea') return `text box "${n}"` + (e.value ? ` = "${e.value.slice(0,60)}"` : '');
+    if (tag === 'canvas') { const r = e.getBoundingClientRect(); return `canvas ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`; }
+    return `${tag === 'a' ? 'link' : tag === 'button' || e.getAttribute('role') === 'button' ? 'button' : tag} "${n}"` + (e.disabled ? ' (disabled)' : ''); };
+  const broken = [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.getAttribute('src'));
+  return { title: document.title, text: document.body ? document.body.innerText.replace(/\n{3,}/g, '\n\n') : '',
+    controls: [...new Set(all.map(label))].slice(0, 60), broken,
+    wide: document.documentElement.scrollWidth > innerWidth + 4, height: document.documentElement.scrollHeight };
+})()
+"""
+
+_FIND_JS = r"""
+((want, field) => {
+  const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); want = norm(want);
+  const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden'; };
+  const names = e => [e.getAttribute('aria-label'), e.labels && e.labels[0] && e.labels[0].innerText, e.innerText, e.placeholder,
+    e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, e.getAttribute('data-name')].map(norm).filter(Boolean);
+  const sel = field ? 'input,textarea,select,[contenteditable=true]'
+    : 'button,a,input,select,textarea,summary,label,[role],[onclick],[tabindex],canvas,svg,img,li,td,div,span,p,h1,h2,h3';
+  let found;
+  try { if (/^[#.\[]/.test(want)) found = document.querySelector(want); } catch (e) {}
+  const all = [...document.querySelectorAll(sel)].filter(seen);
+  for (const test of [n => n === want, n => n.startsWith(want), n => n.includes(want)]) {
+    if (found) break;
+    const hits = all.filter(e => names(e).some(test));
+    // the smallest one: a wrapper's text contains its button's text
+    found = hits.sort((a, b) => (a.innerText || '').length - (b.innerText || '').length ||
+      a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0];
+  }
+  if (!found) return null;
+  found.scrollIntoView({block: 'center', inline: 'center'});
+  const r = found.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
+  window.__found = found;
+  return { x, y, tag: found.tagName.toLowerCase(), type: found.type || '', disabled: !!found.disabled,
+    covered: top && top !== found && !found.contains(top) && !top.contains(found) ? (top.id || top.className || top.tagName).toString().slice(0, 60) : '' };
+})
+"""
+
+
+class NoBrowser(RuntimeError):
+    """No usable browser on this computer."""
+
+
+def find_browser() -> str:
+    """AVC_BROWSER, else a Chromium that Playwright once fetched, else an installed Chrome, Chromium or Edge."""
+    if os.environ.get("AVC_BROWSER"):
+        return os.environ["AVC_BROWSER"]
+    cache = Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright" if sys.platform == "win32" else Path.home() / ".cache/ms-playwright"
+    names = ("chrome-headless-shell.exe", "headless_shell.exe", "chrome-headless-shell", "headless_shell", "chrome.exe", "chrome")
+    for folder in sorted(cache.glob("chromium*"), key=lambda p: (int(re.sub(r"\D", "", p.name) or 0), "shell" in p.name), reverse=True):
+        for name in names:
+            if hit := next((p for p in folder.glob(f"*/{name}") if p.is_file()), None):
+                return str(hit)
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
+        if path := shutil.which(name):
+            return path
+    for path in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"):
+        if Path(path).is_file():
+            return path
+    raise NoBrowser("no Chromium, Chrome or Edge found; set AVC_BROWSER to one")
+
+
+class _Files(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
+                      ".md": "text/plain", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm"}
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+class Browser:
+    """`with Browser(folder) as b:` serves the folder on this computer only and opens pages from it."""
+
+    def __init__(self, folder: Path, *, width: int = 1200, height: int = 800) -> None:
+        self.folder, self.width, self.height = Path(folder), width, height
+        self.errors: List[str] = []  # what went wrong on the page since it was opened
+        self.outside: List[str] = []  # addresses on the internet the page wanted
+        self.downloads: List[str] = []
+        self.dialogs: List[str] = []
+        self._id = 0
+        self._events: List[Dict[str, Any]] = []
+
+    # -- start and stop -----------------------------------------------------------------------------------------
+    def __enter__(self) -> "Browser":
+        handler = functools.partial(_Files, directory=str(self.folder))
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        self.origin = f"http://127.0.0.1:{self._server.server_port}"
+        self._profile = tempfile.mkdtemp(prefix="avc-browser-")
+        args = [find_browser(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self._profile}",
+                "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-networking",
+                "--disable-sync", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--hide-scrollbars",
+                # nothing but this folder's own server can be reached
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--proxy-server=direct://",
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-color-profile=srgb"]
+        if sys.platform.startswith("linux"):
+            args += ["--disable-dev-shm-usage"] + (["--no-sandbox"] if os.environ.get("GITHUB_ACTIONS") else [])
+        try:
+            self._process = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._connect()
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def _connect(self) -> None:
+        port_file = Path(self._profile) / "DevToolsActivePort"
+        until = time.monotonic() + 30
+        while not (port_file.is_file() and len(port_file.read_text().split()) >= 2):
+            if time.monotonic() > until or self._process.poll() is not None:
+                raise NoBrowser("the browser did not start")
+            time.sleep(0.05)
+        port, path = port_file.read_text().split()[:2]
+        self._ws = connect(f"ws://127.0.0.1:{port}{path}", max_size=None, open_timeout=20, proxy=None)
+        self._session = ""
+        target = self._send("Target.createTarget", url="about:blank")["targetId"]
+        self._session = self._send("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+        for domain in ("Page", "Runtime", "Log", "Network"):
+            self._send(f"{domain}.enable")
+        self._send("Fetch.enable", patterns=[{"urlPattern": "*"}])
+        self._send("Page.setInterceptFileChooserDialog", enabled=True)
+        self._send("Browser.setDownloadBehavior", behavior="deny", eventsEnabled=True)
+        self.size(self.width, self.height)
+
+    def __exit__(self, *exc: Any) -> None:
+        for close in (lambda: self._ws.close(), lambda: (self._process.kill(), self._process.wait(10)), lambda: self._server.shutdown(),
+                      lambda: self._server.server_close(), lambda: shutil.rmtree(self._profile, ignore_errors=True)):
+            try:
+                close()
+            except Exception:  # noqa: BLE001 - half-started browsers are closed as far as they got
+                pass
+
+    # -- the debugging protocol ---------------------------------------------------------------------------------
+    def _send(self, method: str, _timeout: float = 20, **params: Any) -> Dict[str, Any]:
+        self._id += 1
+        wanted = self._id
+        self._ws.send(json.dumps({"id": wanted, "method": method, "params": params,
+                                  **({"sessionId": self._session} if self._session else {})}))
+        until = time.monotonic() + _timeout
+        while True:
+            left = until - time.monotonic()
+            if left <= 0:
+                raise TimeoutError(f"{method} did not answer; the page may be stuck in an endless loop")
+            data = json.loads(self._ws.recv(timeout=left))
+            if data.get("id") == wanted:
+                if "error" in data:
+                    raise RuntimeError(f"{method}: {data['error'].get('message')}")
+                return data.get("result", {})
+            if "method" in data:
+                self._event(data["method"], data.get("params", {}))
+
+    def _tell(self, method: str, **params: Any) -> None:
+        self._id += 1
+        self._ws.send(json.dumps({"id": self._id, "method": method, "params": params, "sessionId": self._session}))
+
+    def _event(self, name: str, p: Dict[str, Any]) -> None:
+        if name == "Fetch.requestPaused":
+            url = p["request"]["url"]
+            if url.startswith((self.origin + "/", "data:", "blob:", "about:")):
+                self._tell("Fetch.continueRequest", requestId=p["requestId"])
+            else:
+                self._note(self.outside, url[:200])
+                self._tell("Fetch.failRequest", requestId=p["requestId"], errorReason="BlockedByClient")
+        elif name == "Runtime.exceptionThrown":
+            d = p["exceptionDetails"]
+            text = (d.get("exception") or {}).get("description") or d.get("text", "error")
+            where = f" ({Path(d['url']).name}:{d.get('lineNumber', 0) + 1})" if d.get("url") else ""
+            self._note(self.errors, text.split("\n    at ")[0][:300] + where)
+        elif name == "Runtime.consoleAPICalled" and p.get("type") == "error":
+            self._note(self.errors, "console: " + " ".join(str(a.get("value", a.get("description", ""))) for a in p["args"])[:300])
+        elif name == "Network.responseReceived" and p["response"]["status"] >= 400 and "favicon" not in p["response"]["url"]:
+            self._note(self.errors, f"missing file: {p['response']['url'].replace(self.origin, '')} ({p['response']['status']})")
+        elif name == "Page.javascriptDialogOpening":
+            self._note(self.dialogs, f"{p.get('type')}: {p.get('message', '')[:200]}")
+            self._tell("Page.handleJavaScriptDialog", accept=True, promptText=p.get("defaultPrompt") or "Test")
+        elif name == "Browser.downloadWillBegin":
+            self._note(self.downloads, p.get("suggestedFilename", "file"))
+        self._events.append({"name": name})
+        del self._events[:-50]
+
+    @staticmethod
+    def _note(to: List[str], what: str) -> None:
+        if what not in to and len(to) < 20:
+            to.append(what)
+
+    def wait(self, seconds: float) -> None:
+        """Let the page run, and hear what it reports."""
+        until = time.monotonic() + seconds
+        while (left := until - time.monotonic()) > 0:
+            try:
+                data = json.loads(self._ws.recv(timeout=left))
+            except TimeoutError:
+                return
+            if "method" in data:
+                self._event(data["method"], data.get("params", {}))
+
+    def js(self, code: str) -> Any:
+        r = self._send("Runtime.evaluate", expression=code, returnByValue=True, awaitPromise=True, userGesture=True)
+        if "exceptionDetails" in r:
+            d = r["exceptionDetails"]
+            raise RuntimeError(((d.get("exception") or {}).get("description") or d.get("text", "error")).split("\n    at ")[0][:300])
+        return r.get("result", {}).get("value")
+
+    # -- what a customer does -----------------------------------------------------------------------------------
+    def size(self, width: int, height: int, phone: bool = False) -> None:
+        self.width, self.height = width, height
+        self._send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=phone)
+
+    def open(self, file: str) -> None:
+        self.errors.clear(), self.outside.clear(), self.downloads.clear(), self.dialogs.clear()
+        self._events.clear()
+        r = self._send("Page.navigate", url=f"{self.origin}/{file.lstrip('/')}")
+        if r.get("errorText"):
+            raise RuntimeError(f"{file} did not open: {r['errorText']}")
+        until = time.monotonic() + 10
+        while time.monotonic() < until and not any(e["name"] == "Page.loadEventFired" for e in self._events):
+            self.wait(0.1)
+        self.wait(0.7)
+
+    def look(self) -> Dict[str, Any]:
+        return self.js(_LOOK_JS)
+
+    def picture(self, full: bool = False) -> bytes:
+        size = self._send("Page.getLayoutMetrics")["cssContentSize"] if full else {}
+        clip = {"clip": {"x": 0, "y": 0, "width": self.width, "height": min(size["height"], 6000), "scale": 1},
+                "captureBeyondViewport": True} if full else {}
+        return base64.b64decode(self._send("Page.captureScreenshot", format="png", **clip)["data"])
+
+    def pdf(self, width: float = 8.27, height: float = 11.69) -> bytes:
+        return base64.b64decode(self._send("Page.printToPDF", printBackground=True, preferCSSPageSize=True, paperWidth=width,
+                                           paperHeight=height, _timeout=60)["data"])
+
+    def _find(self, what: str, field: bool = False) -> Dict[str, Any]:
+        hit = self.js(f"{_FIND_JS}({json.dumps(what)}, {json.dumps(field)})")
+        if not hit:
+            raise LookupError(f'there is no {"field" if field else "thing"} called "{what}" on the page')
+        return hit
+
+    def _mouse(self, kind: str, x: float, y: float, down: bool = False) -> None:
+        self._send("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left" if kind != "mouseMoved" or down else "none",
+                   buttons=int(down), clickCount=0 if kind == "mouseMoved" else 1)
+
+    def click(self, x: float, y: float) -> None:
+        self._mouse("mouseMoved", x, y)
+        self._mouse("mousePressed", x, y, down=True)
+        self._mouse("mouseReleased", x, y)
+
+    def _key(self, name: str, seconds: float = 0.03) -> None:
+        key, code, text = KEYS.get(name.lower(), (name, ord(name[0].upper()), name))
+        codes = {" ": "Space"}.get(key, key if len(key) > 1 else ("Digit" if key.isdigit() else "Key") + key.upper())
+        base = {"key": key, "code": codes, "windowsVirtualKeyCode": code}
+        self._send("Input.dispatchKeyEvent", type="keyDown", **base, **({"text": text} if text else {}))
+        self.wait(seconds)
+        self._send("Input.dispatchKeyEvent", type="keyUp", **base)
+
+    def do(self, step: str) -> str:
+        """One step in plain words. Returns what happened; raises when it cannot be done."""
+        step = step.strip().lstrip("-*0123456789. ").strip()
+        word, _, rest = step.partition(" ")
+        word, rest = word.lower().rstrip(":"), rest.strip().strip("\"'")
+        numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", rest)]
+        if word == "wait":
+            self.wait(min(numbers[0] if numbers else 1, 15))
+        elif word in ("click", "tap") and re.match(r"(?:at\s*)?\(?\d+\s*[, ]\s*\d+\)?$", rest):
+            self.click(numbers[0], numbers[1])
+        elif word in ("click", "tap"):
+            times = re.search(r"\s+x\s?(\d+)$", rest)
+            what = rest[:times.start()].strip("\"' ") if times else rest
+            for _ in range(min(int(times.group(1)), 50) if times else 1):
+                hit = self._find(what)
+                if hit["disabled"]:
+                    raise LookupError(f'"{what}" is disabled')
+                if hit["covered"]:
+                    raise LookupError(f'"{what}" cannot be clicked: "{hit["covered"]}" lies on top of it')
+                self.click(hit["x"], hit["y"])
+        elif word in ("type", "fill"):
+            what, _, value = rest.partition(":")
+            value = value.strip().strip("\"'")
+            hit = self._find(what.strip().strip("\"'"), field=True)
+            if hit["type"] in ("range", "color", "date", "time", "datetime-local", "month", "week"):
+                self.js(f"(v => {{ const e = window.__found; e.value = v; e.dispatchEvent(new Event('input', {{bubbles: true}}));"
+                        f" e.dispatchEvent(new Event('change', {{bubbles: true}})); }})({json.dumps(value)})")
+            else:
+                self.click(hit["x"], hit["y"])
+                self.js("(e => e.select ? e.select() : null)(window.__found)")
+                self._send("Input.insertText", text=value)
+        elif word in ("choose", "select"):
+            what, _, value = rest.partition(":")
+            self._find(what.strip().strip("\"'"), field=True)
+            done = self.js("(v => { const e = window.__found, o = [...(e.options || [])].find(o => o.text.trim().toLowerCase()"
+                           ".includes(v) || o.value.toLowerCase() === v); if (!o) return false; e.value = o.value;"
+                           " for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, {bubbles: true})); return true; })"
+                           f"({json.dumps(value.strip().lower())})")
+            if not done:
+                raise LookupError(f'"{what.strip()}" has no choice "{value.strip()}"')
+        elif word in ("press", "hold"):
+            name = re.split(r"\s+(?:x\s?)?\d", rest)[0].strip("\"' ")
+            many = int(re.search(r"x\s?(\d+)$", rest).group(1)) if re.search(r"x\s?(\d+)$", rest) else 1  # type: ignore[union-attr]
+            for _ in range(min(many, 100)):
+                self._key(name, min(numbers[-1], 10) if word == "hold" and numbers else 0.03)
+        elif word == "drag" and len(numbers) >= 4:
+            x1, y1, x2, y2 = numbers[:4]
+            self._mouse("mouseMoved", x1, y1)
+            self._mouse("mousePressed", x1, y1, down=True)
+            for i in range(1, 11):
+                self._mouse("mouseMoved", x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10, down=True)
+            self._mouse("mouseReleased", x2, y2)
+        elif word == "drag" and " to " in rest:
+            source, target = (self._find(p.strip("\"' ")) for p in rest.split(" to ", 1))
+            return self.do(f"drag {source['x']},{source['y']} {target['x']},{target['y']}")
+        elif word == "scroll":
+            self.js(f"scrollBy(0, {-600 if 'up' in rest else numbers[0] if numbers else 600})")
+        elif word == "reload":
+            self._send("Page.reload")
+            self.wait(1)
+        elif word == "phone":
+            self.size(390, 800, phone=True)
+        elif word == "desktop":
+            self.size(1200, 800)
+        elif word in ("check", "see", "expect"):
+            what = re.sub(r"^(?:that|for|text)\s+", "", rest).strip("\"' ")
+            if what.lower() not in (self.js("document.body.innerText") or "").lower():
+                raise LookupError(f'the page does not show "{what}"')
+        elif word == "run":
+            return f"= {json.dumps(self.js(rest))[:400]}"
+        elif word not in ("look", "open"):
+            raise ValueError(f'unknown step "{step}"')
+        self.wait(0.25)
+        return "ok"
+
+
+def describe(b: Browser, *, chars: int = 2500) -> str:
+    """The page as it is now, in words."""
+    page = b.look()
+    text = page["text"].strip()
+    lines = [f'Page title: "{page["title"]}"', "Text on the page:\n" + (text[:chars] + ("\n[more text]" if len(text) > chars else "") or "(none)"),
+             "Things to press or fill in: " + ("; ".join(page["controls"]) or "none")]
+    if page["broken"]:
+        lines.append("Broken pictures: " + ", ".join(map(str, page["broken"][:5])))
+    if page["wide"]:
+        lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
+    for title, items in (("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),
+                         ("It wanted things from the internet, which were blocked in this test", b.outside)):
+        if items:
+            lines.append(f"{title}: " + " | ".join(items[:8]))
+    return "\n".join(lines)
+
+
+def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars: int = 2500) -> Tuple[str, bytes, List[str]]:
+    """Open a file, do the steps (one per line), and tell what is there. Returns (report, screenshot, errors)."""
+    try:
+        with Browser(folder) as b:
+            if phone:
+                b.size(390, 800, phone=True)
+            b.open(file)
+            report: List[str] = []
+            for step in [s for s in (line.strip() for line in steps.splitlines()) if s][:40]:
+                try:
+                    said = b.do(step)
+                    if said != "ok" or not step.lower().startswith(("look", "open")):
+                        report.append(f"- {step}: {said}")
+                except (LookupError, ValueError, RuntimeError) as exc:
+                    report.append(f"- {step}: FAILED, {exc}")
+                if step.lower().startswith("look"):
+                    report.append(describe(b, chars=chars // 2))
+            report.append(describe(b, chars=chars))
+            return "\n".join(report), b.picture(), list(b.errors)
+    except (TimeoutError, ConnectionClosed, OSError, RuntimeError) as exc:
+        if isinstance(exc, NoBrowser):
+            raise
+        message = f"The page could not be used: {exc or type(exc).__name__}"
+        return message, b"", [message]
+
+
+def quick_check(folder: Path, file: str) -> Tuple[List[str], bytes, Optional[Dict[str, Any]]]:
+    """Problems any visitor would hit just by opening the page, a screenshot of it, and what is on it."""
+    try:
+        with Browser(folder) as b:
+            b.open(file)
+            page, picture = b.look(), b.picture()
+            problems = [f"error on the page: {e}" for e in b.errors] + [f"broken picture: {p}" for p in page["broken"]]
+            problems += [f"needs the internet for {u}" for u in b.outside if not u.startswith("http://127.0.0.1")]
+            if not page["text"].strip() and not any(c.startswith("canvas") for c in page["controls"]):
+                problems.append("the page is empty")
+            b.size(390, 800, phone=True)
+            b.wait(0.3)
+            if b.look()["wide"]:
+                problems.append("on a phone the page is wider than the screen")
+            return problems, picture, page
+    except (TimeoutError, ConnectionClosed, OSError, RuntimeError) as exc:
+        if isinstance(exc, NoBrowser):
+            raise
+        return [f"the page could not be used: {exc or type(exc).__name__}"], b"", None
+
+
+def print_page(folder: Path, file: str, target: Path, *, width: int = 1200, height: int = 800) -> None:
+    """Make a PNG or PDF from a page."""
+    with Browser(folder, width=width, height=height) as b:
+        b.open(file)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b.pdf() if target.suffix.lower() == ".pdf" else b.picture())
