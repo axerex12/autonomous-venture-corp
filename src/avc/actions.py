@@ -41,10 +41,23 @@ def parse_talk(text: str) -> Tuple[str, List[Action]]:
 
 
 def _own_format(text: str) -> str:
-    """Some models slip into the tool format they were trained on: <tool_call><function=read>...</function></tool_call>."""
+    """Some models slip into the tool format they were trained on: <tool_call><function=read><parameter=url>...</parameter></function></tool_call>,
+    or hide a note in an HTML comment."""
+    text = re.sub(r"<!--\s*note\b([^>]*)>(.*?)(?:</note>\s*)?(?:-->|\Z)", r"<note\1>\2</note>", text, flags=re.DOTALL | re.IGNORECASE)
     if "<tool_call>" not in text and "<function=" not in text:
         return text
-    text = re.sub(r"<function=([\w-]+)([^>]*)>((?:(?!<function=).)*?)</function>", lambda m: f"<{m[1]}{m[2]}>" + re.sub(r"\s*</?parameter[^>]*>\s*", "", m[3]) + f"</{m[1]}>", text, flags=re.DOTALL)
+
+    def one(m: "re.Match[str]") -> str:
+        inside = m[3]
+        named = re.findall(r"<parameter=([\w-]+)>\s*(.*?)\s*</parameter>", inside, re.DOTALL)
+        named += re.findall(r'<parameter=([\w-]+)="([^"]*)">', inside)
+        args = {k: v for k, v in named if k in ("for", "about", "title", "id", "because", "part", "file", "to", "where", "price")}
+        body = "" if any(k not in args for k, _ in named) else re.sub(r"<parameter=.*?</parameter>", "", inside, flags=re.DOTALL)
+        body = body or next((v for k, v in named if k not in args), "")
+        body = re.sub(r"</?parameter[^>]*>", "", body).strip()
+        return f"<{m[1]}{m[2]}" + "".join(f' {k}="{v}"' for k, v in args.items()) + f">{body}</{m[1]}>"
+
+    text = re.sub(r"<function=([\w-]+)([^>/]*)>((?:(?!<function=).)*?)(?:</function>|</\1>|</tool_call>|\Z)", one, text, flags=re.DOTALL)
     return re.sub(r"</?tool_call>|</function>", "", re.sub(r"<function=([\w-]+)", r"<\1", text))
 
 

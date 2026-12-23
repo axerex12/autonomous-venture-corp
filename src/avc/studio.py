@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from avc import pages, trials
 from avc.actions import Action, parse, parse_talk
-from avc.book import WEBSITE, Agent, Book, Project, Request, now
+from avc.book import WEBSITE, Agent, Book, Project, Request, ago, now
 from avc.browser import NoBrowser, quick_check, use_page
 from avc.chat import Chat, NoModel, OutOfTime
 from avc.desk import FILES, HOW, LOOK, Desk, note
@@ -54,10 +54,9 @@ You can use these in a message:
    (notes, handbook, old talks, diary, projects). <recall about="subject"/> gives all notes on one subject.
    You get the answer before the others see your message, so look first and then talk about what you found.
 <propose>what the studio does now
-Name: what this person does
-Name: what this person does</propose>   put a plan to the others. Only people with a line get to work, in that order. A newer plan replaces an older one.
+{lines}</propose>   put a plan to the others. Only people with a line get to work, in that order. A newer plan replaces an older one.
 <agree/>  you are for the plan on the table, as it is        <disagree/>  you are against it; say why
-<think>a hard question</think>   think long about it before you say anything
+<think>a hard question</think>   to think about it longer first
 <note about="subject">something to remember</note>   <note id="n4" about="new subject">new text</note>   <forget id="n4"/>   notes stay for ever, for everybody
 <handbook part="name">the new text of that part</handbook>   change your shared handbook; an empty text removes the part
 <lesson because="...">what you learned</lesson>   into the handbook; because names what shows it: a project that was checked or is out, or a post like p3
@@ -196,6 +195,7 @@ class Sprint:
                 facts = [price(p.price_cents), "made by " + ", ".join(p.made_by)]
                 if p.status == "listed":
                     facts += [p.url] if p.url else []
+                    facts += [f"online for {age}"] if (age := ago(p.listed)) else []
                     facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self.shop.counts_visitors else "nobody counts the visitors yet"]
                     facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
                     facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
@@ -207,7 +207,7 @@ class Sprint:
                 else:
                     lines += [f"    {h}" for h in p.history[-1:]]
         if any(p.status == "listed" for p in book.projects):
-            lines.append("How to read these numbers: 0 sales after 20 visitors says nothing, 0 after 300 real visitors says a lot. The shop keeps 5% and $0.50 of each sale, 1.5% more for cards "
+            lines.append("How to read these numbers: 0 visitors only says that nobody has seen it yet; 0 sales after 20 visitors says nothing, 0 after 300 real visitors says a lot. The shop keeps 5% and $0.50 of each sale, 1.5% more for cards "
                          "from outside the US, and $15 for a dispute; it gives nothing back on a refund. Things that are broken or nearly the same as an older one do not count in the score.")
         if not book.projects:
             lines.append("The studio has not made anything yet.")
@@ -249,6 +249,9 @@ class Sprint:
         logger.info("%s [%s] %s", who, kind, text)
         self._save_talk("running")
 
+    def _how_to_talk(self) -> str:
+        return TALK.replace("{lines}", "\n".join(f"{a.name}: what {a.name} does" for a in self.team[:3]))
+
     # -- talking ------------------------------------------------------------------------------------------------
     def _first_thoughts(self) -> None:
         """Everybody first says what is on their mind. Agents of the same model alone think the same, so each one hears what was said and adds something else."""
@@ -257,7 +260,7 @@ class Sprint:
             heard = "\n".join(f"- {a.name}: {_short(text, 500)}" for a, text, _, _ in thoughts if text)
             before_you = (f"Written on the wall when you come in:\n{heard}\nThat has been said now. Say something else that is on your mind, or why you see it differently. " if heard
                           else "The others are not here yet, and you do not know what they think. ")
-            ask = (f"{self.board}\n\n{TALK}\n\n{self._me(agent)}\n{before_you}"
+            ask = (f"{self.board}\n\n{self._how_to_talk()}\n\n{self._me(agent)}\n{before_you}"
                    f"This sprint has {self._minutes()}, and "
                    "work can go on for as many sprints as it needs. What is on your mind for the studio? If you are curious about something, look it "
                    "up first. Then write what you want to say when the others come in: what you would like and why, in your own voice, "
@@ -303,7 +306,7 @@ class Sprint:
 
     def _own_words(self, agent: Agent, text: str) -> str:
         """Without its own name in front, and cut off where it starts to speak for somebody else."""
-        text = re.sub(rf"^\W*{re.escape(agent.name)}\W*:\s*", "", re.sub(r"(?i)<br\s*/?>|</?p>", "\n", text).strip())
+        text = re.sub(rf"^\W*{re.escape(agent.name)}\W*:\**\s*", "", re.sub(r"(?i)<br\s*/?>|</?p>", "\n", text).strip())
         others = "|".join(re.escape(a.name) for a in self.team if a is not agent)
         return re.split(rf"\n\s*\**(?:{others})\**\s*:\s", text)[0].strip() if others else text
 
@@ -324,7 +327,7 @@ class Sprint:
 
     def _next(self, plan: Optional[Dict[str, Any]], spoke: Dict[str, int]) -> Agent:
         """Whoever was spoken to answers. Otherwise somebody who has not said yes or no to the plan, then whoever was silent longest."""
-        last = self.talk[-1]
+        last = self.talk[-1] if self.talk else {"who": "", "kind": "fact", "text": ""}
         quiet = sorted((a for a in self.team if a.name != last["who"]), key=lambda a: (spoke.get(a.name, -1), self.random.random()))
         if not quiet:
             return self.team[0]
@@ -344,7 +347,8 @@ class Sprint:
         plan: Optional[Dict[str, Any]] = None
         spoke = {m["who"]: i for i, m in enumerate(self.talk) if m["kind"] == "talk"}
         start = len(self.talk)
-        while len(self.talk) - start < self.book.studio.settings["messages"] and self._time_for(180):
+        silent = 0
+        while len(self.talk) - start + silent < self.book.studio.settings["messages"] and self._time_for(180):
             agent = self._next(plan, spoke)
             if plan:
                 table = (f"On the table is {plan['by']}'s plan:\n{plan['text']}\nFor it: {', '.join(sorted(plan['yes'])) or 'nobody'}. "
@@ -352,7 +356,7 @@ class Sprint:
                                                                                           if agent.name not in plan["yes"] | plan["no"] else ""))
             else:
                 table = "There is no plan on the table yet."
-            ask = (f"{self.board}\n\n{TALK}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint, "
+            ask = (f"{self.board}\n\n{self._how_to_talk()}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint, "
                    f"and making something takes time too; big things can take several sprints.\n\n{self._me(agent)}\nWrite your next message in the conversation, the way your handbook says. "
                    f"If it needs a fact, look it up. When you are ready to do something together, propose it. Under {self.book.studio.settings['words']} words, in your own voice.")
             before = self.chat.seconds_left()
@@ -372,7 +376,10 @@ class Sprint:
                 elif "agree" in kinds:
                     plan["yes"].add(agent.name), plan["no"].discard(agent.name)
                     told += "\n[agrees to the plan]"
-            self._add(agent.name, told.strip() or "(says nothing)", looked=looked)
+            if told.strip():
+                self._add(agent.name, told.strip(), looked=looked)
+            else:  # nothing to say: somebody else goes on; it still counts, so that silence ends too
+                silent += 1
             spoke[agent.name] = len(self.talk) - 1
             self._small_things(agent, actions)
             if plan and {a.name for a in self.team} <= plan["yes"]:
@@ -412,6 +419,7 @@ class Sprint:
                 self._add("program", f"{gone.name} left the studio.", "fact")
         jobs: List[Tuple[Agent, List[str]]] = []
         names = "|".join(re.escape(a.name) for a in self.team)
+        words = re.sub(rf"(?mi)^\W*name\W+({names})\W+", r"\1: ", words)  # "Name: Tove - finds out"
         for line in re.split(rf"\n|(?<=[.;,)])\s+(?=(?:{names})\s*:)", words):
             match = re.match(r"\W*(\w[\w-]*)(?:\W{0,3}):\s*(.*)", line)
             agent = self._agent(match.group(1)) if match else None

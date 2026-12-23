@@ -95,6 +95,10 @@ def test_the_tool_format_a_model_was_trained_on_is_understood():
     """Seen with the local model on 2026-12-23."""
     for text, wanted in {'Let me look.<tool_call>\n<function=recall about="svg"/>': ("recall", "", {"about": "svg"}), '<tool_call>\n<function=recall about="svg"/>\n</s>': ("recall", "", {"about": "svg"}),
                          '<tool_call>\n<function=read for="the state">noll.pages.dev</read>': ("read", "noll.pages.dev", {"for": "the state"}),
+                         '<tool_call>\n<function=read>\n<parameter=for="all projects">https://a.example/</read>\n</tool_call>': ("read", "https://a.example/", {"for": "all projects"}),
+                         "<tool_call>\n<function=read>\n<parameter=url>\na.example\n</parameter>\n<parameter=for>\nprices\n</parameter>\n</function>\n</tool_call>": ("read", "a.example", {"for": "prices"}),
+                         '<tool_call>\n<function=recall about="sprint-62-end">\n</recall>': ("recall", "", {"about": "sprint-62-end"}),
+                         '<!-- note about="sprint-62">Three tools live.</note> -->': ("note", "Three tools live.", {"about": "sprint-62"}), '<!-- note about="s">Okko looks. -->': ("note", "Okko looks. ", {"about": "s"}),
                          "<tool_call>\n<function=search>\n<parameter=query>\nlamp prices\n</parameter>\n</function>\n</tool_call>": ("search", "lamp prices", {})}.items():
         said, actions = parse_talk(text)
         assert [(a.name, a.body, a.args) for a in actions] == [wanted] and "tool_call" not in said and "function" not in said, text

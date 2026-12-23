@@ -125,6 +125,24 @@ def test_no_counter_is_not_the_same_as_no_visitors(settings):
     s = sprint(settings, lambda f, l: "")
     s.book.start("Lamp", "Mira").status = "listed"
     s.shop = Shop(settings, Outside(dry_run=False))
-    assert "nobody counts the visitors yet" in s._board() and "0 visitors" not in s._board().replace("after 20 visitors", "") and "uncounted" in s._facts("Lamp")
+    assert "nobody counts the visitors yet" in s._board() and "0 visitors)" not in s._board() and "uncounted" in s._facts("Lamp")
     s.shop = Shop(settings.model_copy(update={"goatcounter_code": "noll", "goatcounter_api_token": "x"}), Outside(dry_run=False))
-    assert "0 visitors" in s._board()
+    assert "0 visitors;" in s._board() or "0 visitors)" in s._board()
+
+
+def test_the_board_says_how_long_something_is_out(settings):
+    from datetime import timedelta
+
+    from avc.book import ago, now
+
+    s = sprint(settings, lambda f, l: "")
+    p = s.book.start("Lamp", "Mira")
+    p.status, p.listed = "listed", (now() - timedelta(minutes=5)).isoformat()
+    assert "online for less than an hour" in s._board() and "0 visitors only says that nobody has seen it yet" in s._board()
+    assert ago((now() - timedelta(hours=5)).isoformat()) == "5 hours" and ago((now() - timedelta(days=9)).strftime("%Y%m%d")).endswith(" days") and ago("") == ""
+
+
+def test_a_title_is_only_the_name(settings):
+    desk = Desk(Book(settings.state), Shop(settings, Outside(dry_run=True)), None, settings.docs, "Jules", public_url="", have_checked=None, tell_owner=None)
+    desk.do(Action("project", '<title>Handwriting Tracer</title>\n<listing title="Handwriting Tracer" price="0">'))
+    assert desk.project.title == "Handwriting Tracer"

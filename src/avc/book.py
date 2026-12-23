@@ -28,6 +28,16 @@ def day(when: Optional[datetime] = None) -> str:
     return (when or now()).strftime("%Y-%m-%d")
 
 
+def ago(when: str) -> str:
+    """How long ago, in words; "" when it is not known."""
+    try:
+        then = datetime.fromisoformat(when)
+    except ValueError:
+        return ""
+    hours = (now() - (then if then.tzinfo else then.replace(tzinfo=timezone.utc))).total_seconds() / 3600
+    return "less than an hour" if hours < 1 else f"{hours:.0f} hours" if hours < 48 else f"{hours / 24:.0f} days"
+
+
 class Agent(BaseModel):
     name: str
     about: str = ""  # in the agent's own words; how it starts is only a way of thinking, and it can change it

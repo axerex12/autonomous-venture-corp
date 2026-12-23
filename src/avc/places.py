@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from avc import nostr
-from avc.book import Book, Project, now, write_json
+from avc.book import Book, Project, ago, now, write_json
 from avc.config import Settings
 from avc.protected import Outside, Refused, not_there
 
@@ -331,7 +331,7 @@ class Places:
             lines.append(f"- {name}: {len(posts)} posts, {self.data['visits'].get(name, 0)} visits, {answers} answers, {sum(p['likes'] for p in posts)} likes and reposts, "
                          f"{len(sold)} sales (${sum(s['cents'] for s in sold) / 100:.2f})")
             best = sorted(posts, key=lambda p: p["at"])[-2:]
-            lines += [f'    {p["at"][:10]} {p["who"]}: "{p["said"][:140]}" ({p["likes"]} likes)' for p in best]
+            lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}" ({p["likes"]} likes)' for p in best]
         others = [f"{k} {v}" for k, v in self.data["visits"].items() if k not in PLACES and k not in self.data["accounts"]][:6]
         lines += [f"- visits from elsewhere: {', '.join(others)}"] if others else []
         waiting = [n for n, a in self.data["accounts"].items() if not self.works(n)]

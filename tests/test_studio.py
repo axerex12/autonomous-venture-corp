@@ -234,3 +234,18 @@ def test_a_yes_has_to_be_shown_once_and_can_still_become_a_no(settings):
 def test_stray_line_breaks_are_no_message(settings):
     s = sprint(settings, lambda f, l: "")
     assert s._own_words(s.team[0], "<br>") == "" and s._own_words(s.team[0], "One.<br/>Two.") == "One.\nTwo."
+    assert s._own_words(s.team[0], "**Mira:**\n\nEight minutes.") == "Eight minutes."
+
+
+def test_a_plan_that_says_name_before_each_name(settings):
+    s = sprint(settings, lambda f, l: "")
+    _, jobs = s._settle("Make a lamp.\nName: Tove \u2014 finds out what lamps do\nName: Jules - draws it", "Mira")
+    assert [(a.name, job) for a, job in jobs] == [("Tove", "finds out what lamps do"), ("Jules", "draws it")]
+    assert "Mira: what Mira does" in s._how_to_talk() and "{lines}" not in s._how_to_talk()
+
+
+def test_silence_is_not_put_in_the_conversation_and_ends(settings):
+    s = sprint(settings, lambda f, l: "<br>")
+    s.book.studio.settings["messages"] = 6
+    s.board = s._board()
+    assert s._converse() is None and [m["who"] for m in s.talk] == ["program"]

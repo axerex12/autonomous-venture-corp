@@ -203,7 +203,8 @@ class Desk:
             p.made_by.append(self.who)
 
     def _project(self, a: Action) -> str:
-        title = (a.body or a.args.get("title", "")).strip()
+        # only the name; some put the whole listing in there
+        title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), a.args.get("title", "")).strip()[:120]
         if not title:
             return "Which one? <project>Title</project>"
         found = self.book.find(title)
@@ -479,7 +480,7 @@ class Desk:
             self.shop.take_off_sale(p)
         first = p.status != "listed"
         p.status, p.url, p.digest, p.works, p.practice, p.sold_at = "listed", url, self.book.digest(p), True, dry, p.price_cents
-        p.listed = p.listed or self.book.studio.last_sprint[:8]
+        p.listed = p.listed or now().isoformat(timespec="minutes")
         pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
         pages.write_product_list(self.book, self.docs)
         p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}")
