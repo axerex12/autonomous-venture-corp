@@ -158,3 +158,11 @@ def test_type_and_press_enter_in_one_step(tmp_path):
     from avc.browser import use_page
     (tmp_path / "a.html").write_text("<input placeholder='a word' onkeydown=\"if (event.key === 'Enter') o.textContent = `[${value}]`\"><p id=o></p>")
     assert "[ocean]" in use_page(tmp_path, "a.html", "type ocean in the text field and press Enter")[0]
+
+
+def test_a_label_next_to_a_field_is_its_name(tmp_path):
+    """2026-12-23: a buyer could not type in a guide with five fields, because their labels only stood next to them."""
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<label>Seed: </label><input id=x1 value=1><label>Type a word: </label><input id=x2 oninput='o.textContent = `[${value}]`'><p id=o></p>")
+    said = use_page(tmp_path, "a.html", "type word: ocean")[0]
+    assert "[ocean]" in said and "Type a word" in said.split("Things to press")[1]

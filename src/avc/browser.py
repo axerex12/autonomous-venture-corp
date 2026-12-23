@@ -36,7 +36,7 @@ _LOOK_JS = r"""
 (() => {
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.02; };
-  const name = e => (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) ||
+  const name = e => (e.getAttribute('aria-label') || (((e.labels && e.labels[0]) || (e.matches('input,select,textarea') && e.previousElementSibling && e.previousElementSibling.matches('label:not([for])') && !e.previousElementSibling.querySelector('input,select,textarea') && e.previousElementSibling) || {}).innerText) ||
     (e.matches('input,textarea,select') ? '' : e.innerText) || e.placeholder || e.title || e.value || e.name || e.id || e.alt || (e.querySelector('img[alt]') || {}).alt || '')
     .trim().replace(/\s+/g, ' ').slice(0, 60);
   const all = [...document.querySelectorAll('button,a[href],input,select,textarea,summary,canvas,audio,video,[role=button],[onclick],[tabindex],[contenteditable=true]')]
@@ -113,7 +113,7 @@ _FIND_JS = r"""
 ((want, field) => {
   const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden'; };
-  const names = e => [e.getAttribute('aria-label'), e.labels && e.labels[0] && e.labels[0].innerText, e.innerText, e.placeholder,
+  const names = e => [e.getAttribute('aria-label'), ((e.labels && e.labels[0]) || (e.matches('input,select,textarea') && e.previousElementSibling && e.previousElementSibling.matches('label:not([for])') && !e.previousElementSibling.querySelector('input,select,textarea') && e.previousElementSibling) || {}).innerText, e.innerText, e.placeholder,
     e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, (e.querySelector('img[alt]') || {}).alt, e.getAttribute('data-name'), field ? e.tagName : ''].map(norm).filter(Boolean);
   const sel = field ? 'input,textarea,select,[contenteditable=true]'
     : 'button,a,input,select,textarea,summary,label,[role],[onclick],[tabindex],canvas,svg,img,li,td,div,span,p,h1,h2,h3';
