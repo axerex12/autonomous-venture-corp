@@ -53,6 +53,40 @@ _LOOK_JS = r"""
 })()
 """
 
+# What somebody with eyes would notice at once, for agents that cannot see pictures.
+_EYES_JS = r"""
+(() => {
+  const out = [], say = (what, e) => out.push(`${what}: "${(e.innerText || e.value || e.placeholder || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)}"`);
+  const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const rgba = c => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  // the colour behind an element; null when a picture, gradient or canvas makes it impossible to say
+  const behind = e => { const layers = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n);
+      if (s.backgroundImage !== 'none') return null; const c = rgba(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break; }
+    return layers.reverse().reduce((under, c) => over(c, under), [255, 255, 255, 1]); };
+  const texts = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && +s.opacity > 0.1 && !e.closest('[aria-hidden=true],svg,script,style,noscript') && !e.disabled
+      && ([...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) || e.matches('input,textarea,select')); }).slice(0, 400);
+  for (const e of texts) {
+    const s = getComputedStyle(e), bg = behind(e), size = parseFloat(s.fontSize), r = e.getBoundingClientRect();
+    if (bg) { const a = light(over(rgba(s.color), bg)), b = light(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 3) say(`hard to read, contrast ${ratio.toFixed(1)}`, e); }
+    if (size < 11) say(`tiny letters (${Math.round(size)}px)`, e);
+    if (!e.matches('input,textarea,select') && s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 3) say('text is cut off', e);
+    else if (r.right > innerWidth + 3 && r.left < innerWidth && ![...function* (n) { while (n = n.parentElement) yield n; }(e)].some(n => /auto|scroll|hidden/.test(getComputedStyle(n).overflowX))) say('sticks out of the screen', e);
+  }
+  const box = e => { const g = document.createRange(); g.selectNodeContents(e); return e.matches('input,textarea,select') ? e.getBoundingClientRect() : g.getBoundingClientRect(); };
+  const flat = texts.filter(e => getComputedStyle(e).position !== 'fixed').map(e => [e, box(e)]);
+  for (let i = 0; i < flat.length; i++) for (let j = i + 1; j < flat.length && out.length < 40; j++) {
+    const [a, p] = flat[i], [b, q] = flat[j]; if (a.contains(b) || b.contains(a)) continue;
+    const w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+    if (w > 4 && h > 4 && w * h > 0.25 * Math.min(p.width * p.height, q.width * q.height)) say(`lies over "${(a.innerText || a.tagName).trim().slice(0, 25)}"`, b);
+  }
+  return [...new Set(out)];
+})()
+"""
+
 _FIND_JS = r"""
 ((want, field) => {
   const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
@@ -416,6 +450,8 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
              "Things to press or fill in: " + ("; ".join(page["controls"]) or "none")]
     if page["broken"]:
         lines.append("Broken pictures: " + ", ".join(map(str, page["broken"][:5])))
+    if ugly := b.js(_EYES_JS):
+        lines.append("How it looks on this screen: " + "; ".join(ugly[:8]) + (f"; and {len(ugly) - 8} more" if len(ugly) > 8 else ""))
     if page["wide"]:
         lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
     for title, items in (("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),

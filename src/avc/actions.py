@@ -10,6 +10,7 @@ NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "me
          "project", "write", "append", "edit", "view", "delete", "try", "print", "listing", "ready", "publish", "retire",
          "post", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
+_STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
 _EMPTY = {"agree", "ready", "publish", "pass", "disagree"}  # these mean something without a body
 
@@ -56,9 +57,9 @@ def parse(text: str) -> Tuple[str, List[Action]]:
             following = None if name in ("write", "append", "edit") else _OPEN.search(text, match.end())
             at = following.start() if following else len(text)
             body, whole = text[match.end():at], False
-        actions.append(Action(name, body, args, whole))
+        actions.append(Action(name, body if name in ("write", "append", "edit") else _STRAY.sub("", body), args, whole))
     said.append(text[at:])
-    words = re.sub(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", "", "".join(said))
+    words = _STRAY.sub("", "".join(said))
     return re.sub(r"\n{3,}", "\n\n", words).strip(), actions
 
 

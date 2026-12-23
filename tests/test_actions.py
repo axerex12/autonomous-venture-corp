@@ -49,3 +49,18 @@ def test_a_field_can_be_filled_in_the_ways_people_write_it(tmp_path):
                                      'theBox.oninput = () => o.textContent = "got " + theBox.value</script>')
     for step in ("fill anything with one", "type one", "fill #theBox: one", 'fill textarea with "one"'):
         assert "got one" in use_page(tmp_path, "a.html", step)[0], step
+
+
+def test_stray_tags_do_not_end_up_in_a_plan():
+    assert parse_talk("<propose>Jules makes it</studio>Name</studio>")[1][0].body == "Jules makes itName"
+
+
+def test_a_blind_agent_hears_what_looks_wrong(tmp_path):
+    from avc.browser import use_page
+
+    (tmp_path / "bad.html").write_text('<body style="background:#111"><p style="color:#222">secret</p><p style="color:#eee;font-size:8px">small print</p>'
+                                       '<div style="position:relative;color:#fff;height:80px"><b style="position:absolute">One word</b><i style="position:absolute">Two word</i></div>')
+    said = use_page(tmp_path, "bad.html", "")[0]
+    assert 'hard to read, contrast 1.2: "secret"' in said and 'tiny letters (8px): "small print"' in said and 'lies over "One word": "Two word"' in said
+    (tmp_path / "good.html").write_text('<body style="background:#fff"><h1>Hello</h1><p>Some words <a href="#">a link</a></p><label>Name <input></label><button>Go</button>')
+    assert "How it looks" not in use_page(tmp_path, "good.html", "")[0]
