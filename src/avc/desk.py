@@ -78,6 +78,7 @@ link to the thing), {{price}} by the price and {{url}} by the page's own public 
 post/ is for pictures you post; nobody else gets it.
 For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
 (title, text, price, url, picture), and office/ shows the studio at work.
+The program adds what is missing for sharing a page: og:image, with that screenshot.
 Every public page has to say that the studio is run by AI agents. Say it in your own words and place; where it is missing, the program adds a line at the end.
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
 
@@ -334,7 +335,7 @@ class Desk:
             yield folder
             return
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            pages.stage(self.book, p, self.docs, Path(tmp) / "web")
+            pages.stage(self.book, p, self.docs, Path(tmp) / "web", public_url=self.public_url)
             yield Path(tmp) / "web"
 
     def _print(self, a: Action) -> str:

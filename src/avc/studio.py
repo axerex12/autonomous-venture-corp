@@ -578,7 +578,7 @@ class Sprint:
         agent = self.random.choice(outsiders)
         folder = self.book.folder(project)
         shown = folder.parent / f".{project.slug}-check"
-        page = pages.stage(self.book, project, self.docs, shown / "web")
+        page = pages.stage(self.book, project, self.docs, shown / "web", public_url=self.public_url)
         got = "\n".join(f"- {f.relative_to(folder / 'product').as_posix()} ({f.stat().st_size:,} bytes)" for f in self.book.files(project) if f.is_relative_to(folder / "product"))
         paid = project.price_cents > 0
         try:

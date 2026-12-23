@@ -127,13 +127,6 @@ def test_a_file_is_what_its_name_says(settings):
     assert "old.wav is not a real WAV file" in desk.do(parse("<ready/>")[1][0])
 
 
-def test_a_share_picture_needs_its_whole_address(tmp_path):
-    from avc.browser import use_page
-    for address, wrong in (("og.png", True), ("https://noll.pages.dev/og.png", False)):
-        (tmp_path / "a.html").write_text(f'<title>x</title><meta name=description content=y><meta property="og:image" content="{address}"><p>x</p>')
-        assert ("needs the whole address" in use_page(tmp_path, "a.html", "")[0]) is wrong
-
-
 def test_the_only_field_is_found_under_a_wrong_name_and_that_is_said(tmp_path):
     from avc.browser import use_page
     """2026-12-23: buyers wrote "type hello world: Hello World", and called a tool that worked broken."""
@@ -166,3 +159,14 @@ def test_a_label_next_to_a_field_is_its_name(tmp_path):
     (tmp_path / "a.html").write_text("<label>Seed: </label><input id=x1 value=1><label>Type a word: </label><input id=x2 oninput='o.textContent = `[${value}]`'><p id=o></p>")
     said = use_page(tmp_path, "a.html", "type word: ocean")[0]
     assert "[ocean]" in said and "Type a word" in said.split("Things to press")[1]
+
+
+def test_steps_the_way_agents_really_write_them(tmp_path):
+    """2026-12-24: a tool for lists of words looked broken, because \\n was typed as two characters."""
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<textarea placeholder=words oninput='o.textContent = `${value.split(String.fromCharCode(10)).length} lines [${value}]`'></textarea>"
+                                     "<a href='#x' onclick='o.textContent = \"went\"'>Palette Pattern</a><p id=o></p>")
+    for steps, seen in {"type words: ocean\\nember\\nmoss": "3 lines", 'type "ocean blue" in the text field': "[ocean blue]", "type words: a\nclear the words": "1 lines []",
+                        "click the Palette Pattern link": "went", "run some javascript (document.title = 'x'; document.querySelector('#o').textContent = 'ran')": "ran"}.items():
+        said = use_page(tmp_path, "a.html", steps)[0]
+        assert seen in said and "FAILED" not in said, (steps, said)

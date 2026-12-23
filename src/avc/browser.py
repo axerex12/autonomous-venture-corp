@@ -72,8 +72,7 @@ _CLIPBOARD_JS = """(() => {
   };
 })()"""
 _FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
-  ["a picture (meta property=og:image)", document.querySelector("meta[property='og:image']")?.content],
-  ["that picture, because og:image needs the whole address, starting with https://", !document.querySelector("meta[property='og:image']")?.content || /^https?:/.test(document.querySelector("meta[property='og:image']").content)]].filter(x => !x[1]).map(x => x[0])"""
+ ].filter(x => !x[1]).map(x => x[0])"""
 _EYES_JS = r"""
 (() => {
   const out = [], say = (what, e) => out.push(`${what}: "${(e.innerText || e.value || e.placeholder || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)}"`);
@@ -407,6 +406,9 @@ class Browser:
             named = re.match(r"""(?:on\s+)?(?:the\s+)?[\w -]{1,20}\s["'](.+?)["']?$|(.+)["']\s+(?:link|button|tab|checkbox|image|picture|card)$""", what)
             if named and not self.js(f"!!{_FIND_JS}({json.dumps(what)}, false)"):
                 what = (named.group(1) or named.group(2)).strip("\"' ")
+            plain = re.fullmatch(r"(?i)(?:on\s+)?(?:the\s+)?(.+?)(?:\s+(?:link|button|tab|checkbox|image|picture|card))?", what)
+            if plain and plain.group(1) != what and not self.js(f"!!{_FIND_JS}({json.dumps(what)}, false)"):
+                what = plain.group(1)
             for _ in range(min(int(times.group(1)), 50) if times else 1):
                 hit = self._find(what)
                 if hit["disabled"]:
@@ -429,7 +431,9 @@ class Browser:
             else:
                 self.click(hit["x"], hit["y"])
                 self.js("(e => e.select ? e.select() : null)(window.__found)")
-                self._send("Input.insertText", text=value)
+                if not value:
+                    self.js("(e => { e.value = ''; e.dispatchEvent(new Event('input', {bubbles: true})); })(window.__found)")
+                self._send("Input.insertText", text=value.replace("\\n", "\n") if hit["tag"] == "textarea" else value)
         elif word in ("choose", "select"):
             what, value = field_and_value(line)
             self._find(what, field=True)
@@ -478,7 +482,11 @@ class Browser:
             what = re.sub(r"^(?:that|for|text)\s+", "", rest).strip("\"' ")
             if what.lower() not in (self.js("document.body.innerText") or "").lower():
                 raise LookupError(f'the page does not show "{what}"')
+        elif word == "clear":
+            return self.do(f"fill {re.sub(r'(?i)^the +', '', rest)}: ")
         elif word == "run":
+            rest = re.sub(r"(?i)^(?:some +)?(?:javascript|js)\b[ :]*", "", line)
+            rest = rest[1:-1] if rest.startswith("(") and rest.endswith(")") and ";" in rest and not rest.startswith("((") else rest
             said = f"= {json.dumps(self.js(rest))[:400]}"
         elif word not in ("look", "open"):
             raise ValueError(f'unknown step "{step}"')
@@ -500,7 +508,8 @@ def field_and_value(line: str) -> Tuple[str, str]:
     else:
         return "", bare(line)
     named = re.search(r"""(["'])(.+)\1""", what)  # text box "Your name"
-    return bare(named.group(2) if named else what), bare(value)
+    what = bare(named.group(2) if named else what)
+    return "" if re.fullmatch(r"(?i)(?:the |only )*(?:text ?area|text ?box|text ?field|text input|input|field|box)(?: field| box)?", what) else what, bare(value)
 
 
 def describe(b: Browser, *, chars: int = 2500) -> str:
@@ -524,7 +533,7 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
     return "\n".join(lines)
 
 
-_WORDS = "(?:click|tap|type|fill|choose|select|press|hold|drag|scroll|upload|wait|phone|desktop|look|reload|check|run)"
+_WORDS = "(?:click|tap|type|fill|clear|choose|select|press|hold|drag|scroll|upload|wait|phone|desktop|look|reload|check|run)"
 
 
 def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars: int = 2500) -> Tuple[str, bytes, List[str]]:

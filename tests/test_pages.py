@@ -119,3 +119,28 @@ def test_the_plain_page_never_stops_in_the_middle_of_a_sentence():
     from avc.pages import shorter
     assert shorter("One word, one place. It moves a little. Pure mathematics.", 45) == "One word, one place. It moves a little."
     assert shorter("a very long sentence without any end at all", 20) == "a very long..." and shorter("Short.\nTwo", 20) == "Short. Two"
+
+
+def test_a_shared_page_has_a_picture_with_its_whole_address(tmp_path):
+    from avc.pages import _share_picture
+    page, there = "<head><title>x</title></head>", "https://noll.pages.dev/p/lamp/"
+    assert _share_picture(page, there, tmp_path) == page  # no picture yet
+    (tmp_path / "picture.png").write_bytes(b"x")
+    assert f'<meta property="og:image" content="{there}picture.png"></head>' in _share_picture(page, there, tmp_path) and _share_picture(page, "", tmp_path) == page
+    own = '<meta property="og:image" content="{}">'
+    assert _share_picture(own.format("og.png"), there, tmp_path) == own.format(there + "og.png")
+    assert _share_picture(own.format("/og.png"), there, tmp_path) == own.format("https://noll.pages.dev/og.png")
+    assert _share_picture(own.format("https://noll.pages.dev/og.png"), there, tmp_path) == own.format("https://noll.pages.dev/og.png")
+
+
+def test_links_to_the_own_address_work_in_the_test_browser(settings):
+    """2026-12-24: a buyer called a website dead, because it linked to its tools with their whole address."""
+    from avc.book import Book
+    from avc.pages import stage
+    book = Book(settings.state)
+    site = book.start("Our website", "Mira")
+    (book.folder(site) / "product").mkdir(parents=True)
+    (book.folder(site) / "product" / "index.html").write_text('<a class=x href="https://noll.pages.dev/p/lamp/">Lamp</a> <a href="https://other.example/">Other</a>')
+    stage(book, site, settings.docs, settings.docs.parent / "web", public_url="https://noll.pages.dev")
+    text = (settings.docs.parent / "web" / "index.html").read_text()
+    assert 'href="/p/lamp/"' in text and 'href="https://other.example/"' in text

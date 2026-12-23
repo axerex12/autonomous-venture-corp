@@ -12,6 +12,7 @@ import shutil
 import zipfile
 from pathlib import Path
 from typing import Iterable, List, Optional, Set, Tuple
+from urllib.parse import urljoin
 
 from avc.book import WEBSITE, Book, Project
 
@@ -177,6 +178,19 @@ _FROM = ("<script>(()=>{let r=new URLSearchParams(location.search).get('ref');tr
          "if(r)document.querySelectorAll('a[href^=\"https://buy.polar.sh/\"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(r)})})()</script>")
 
 
+def _share_picture(text: str, address: str, folder: Path) -> str:
+    """The picture people see when a page is shared: with its whole address, and the program's own picture where there is none."""
+    if not address:
+        return text
+    tag = re.search(r"""<meta\b[^>]*property=["']og:image["'][^>]*>""", text, re.IGNORECASE)
+    if tag:
+        whole = lambda m: m[1] + urljoin(address, m[2]) + m[3]  # noqa: E731
+        return text.replace(tag.group(), re.sub(r"""(\bcontent=["'])(?!https?:)([^"']+)(["'])""", whole, tag.group()), 1)
+    if (folder / "picture.png").is_file() and re.search("</head>", text, re.IGNORECASE):
+        return re.sub("(?i)</head>", lambda m: f'<meta property="og:image" content="{html.escape(urljoin(address, "picture.png"))}">' + m[0], text, count=1)
+    return text
+
+
 def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
     """Put the real price and buy link where the makers left {{buy}} and {{price}}; add the visitor counter and, where it is missing, who runs the studio."""
     for path in folder.rglob("*.html"):
@@ -191,6 +205,7 @@ def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
             text = text.replace("</body>", _AI_LINE + "</body>") if "</body>" in text else text + _AI_LINE
         if project.price_cents > 0 and path == folder / "index.html" and "data-avc-licence" not in text:  # known before paying
             text = text.replace("</body>", _LICENCE_LINE + "</body>") if "</body>" in text else text + _LICENCE_LINE
+        text = _share_picture(text, project.url, folder)
         if counter and "gc.zgo.at" not in text:  # the website is filled again with these pages already in it
             tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
             text = text.replace("</body>", tag + "</body>") if "</body>" in text else text + tag
@@ -207,6 +222,8 @@ def build(book: Book, project: Project, web: Path, *, link: str = "", counter: s
         for old in [p for p in web.iterdir() if p.name not in OWN] if web.is_dir() else []:
             shutil.rmtree(old) if old.is_dir() else old.unlink()
         shutil.copytree(source / "product", web, dirs_exist_ok=True, ignore=lambda d, names: [n for n in names if n in OWN and Path(d) == source / "product"])
+        if (source / "picture.png").is_file() and not (web / "picture.png").is_file():
+            shutil.copy(source / "picture.png", web / "picture.png")
         _fill(web, project, "", counter)
         return web
     target = web / "p" / project.slug
@@ -231,7 +248,7 @@ def build(book: Book, project: Project, web: Path, *, link: str = "", counter: s
     return target
 
 
-def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#buy") -> str:
+def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#buy", public_url: str = "") -> str:
     """A copy of the public site as it would be with this project in it. Returns the project's page in there."""
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
@@ -241,6 +258,9 @@ def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#
                 shutil.copytree(docs / name, target / name)
         write_product_list(book, target)
     build(book, project, target, link=link)
+    for path in target.rglob("*.html") if public_url else []:  # links to the studio's own address work in the closed browser too
+        text = path.read_text(encoding="utf-8", errors="replace")
+        path.write_text(re.sub(rf"""(<a\b[^>]*?\bhref=["']){re.escape(public_url.rstrip('/'))}/?""", r"\1/", text), encoding="utf-8", newline="\n")
     return "index.html" if project.slug == WEBSITE else f"p/{project.slug}/index.html"
 
 
