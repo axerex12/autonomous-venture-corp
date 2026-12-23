@@ -12,7 +12,7 @@ from avc.studio import TALK, WHO_WE_ARE, Sprint
 class Script:
     """Answers with what `play` returns for each prompt."""
 
-    sees, can_look, used = False, False, {}
+    sees, can_look, used, providers, last = False, False, {}, [], ""
 
     def __init__(self, play, seconds=2700):
         self.play, self.left, self.prompts = play, seconds, []

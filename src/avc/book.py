@@ -45,6 +45,7 @@ class Project(BaseModel):
     history: List[str] = Field(default_factory=list)
     check: Dict[str, Any] = Field(default_factory=dict)  # the last buyer check: by, works, honest, says, digest, at
     digest: str = ""  # of the version that is online
+    built_with: str = ""  # the model that made the newest version; another one checks it when there is one
     shop: Dict[str, Any] = Field(default_factory=dict)  # what the shop calls it; kept for ever, buyers depend on it
     url: str = ""
     works: bool = False  # as the program last saw it online
@@ -78,6 +79,7 @@ class Studio(BaseModel):
     telegram_offset: int = 0
     # what the agents set themselves, together, inside the bounds of protected.py
     settings: Dict[str, int] = Field(default_factory=lambda: {"minutes": 40, "messages": 40, "desk": 10, "words": 100})
+    models: Dict[str, str] = Field(default_factory=dict)  # which model does which job; empty = the first that answers
     purpose: str = ""  # what they said the next sprint is for
     took: Dict[str, float] = Field(default_factory=dict)  # seconds that things took lately
 
@@ -119,6 +121,7 @@ class Book:
         if not self.studio.team:
             self.studio.team = [a.model_copy(deep=True) for a in FIRST_TEAM]
         self.projects = [Project.model_validate(p) for p in self._read("projects.json", [])]
+        self.models: Dict[str, Any] = self._read("models.json", {})  # how each model did in the trials
         self.memory = Memory(self.dir)
         for agent in self.studio.team:  # until 2026-12-23 every agent kept its own last few
             for note in agent.notes:

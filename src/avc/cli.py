@@ -22,6 +22,7 @@ from avc.office import write_office
 from avc.protected import HideKeys, Outside, remember_keys
 from avc.shop import Shop
 from avc.studio import Sprint
+from avc.trials import try_models
 from avc.telegram import Telegram, command
 from avc.web import Web
 
@@ -50,6 +51,8 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings))
         chat.limit(book.studio.settings["minutes"] * 60)
         shop = Shop(settings, outside)
+        if chat.providers and chat.seconds_left() > 900:
+            try_models(book, chat.providers, 240)
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]
         ended = run.run()
         pages.write_product_list(book, settings.docs)

@@ -92,6 +92,8 @@ class Chat:
         if not providers:
             raise NoModel("no model is set up (see the provider keys in config.py)")
         self.providers = providers
+        self.prefer: Dict[str, str] = {}  # job -> provider, as the agents chose
+        self.last = ""  # who answered last
         self.eyes = eyes  # a second model on this PC, only asked to look at pictures
         self.clock, self.sleep = clock, sleep
         self.began, self.most = clock(), seconds
@@ -137,14 +139,16 @@ class Chat:
 
     # -- one reply ----------------------------------------------------------------------------------------------
     def say(self, messages: List[Message], *, max_tokens: int = 1500, temperature: float = 0.8, think: bool = False,
-            images: Optional[List[bytes]] = None) -> str:
-        """The model's whole reply as text. `images` (PNG) go with the last message when a model can see."""
+            images: Optional[List[bytes]] = None, job: str = "talk", avoid: str = "") -> str:
+        """The model's whole reply as text. `images` (PNG) go with the last message when a model can see. `job` is asked of the
+        model the agents chose for it; `avoid` is the one that made what is being checked, used only when there is no other."""
+        order = {"job": self.prefer.get(job, ""), "avoid": avoid}
         text, wanted, tries = "", max_tokens, 0
         while True:
             turn = list(messages)
             if text:
                 turn += [{"role": "assistant", "content": text}]
-            piece, cut = self._ask(turn, wanted, temperature, think, images if not text else None)
+            piece, cut = self._ask(turn, wanted, temperature, think and not text, images if not text else None, order)
             text = join_pieces(text, piece) if text else piece
             wanted -= max(1, len(piece) // 4)
             tries += 1
@@ -152,11 +156,11 @@ class Chat:
                 return text.strip()
 
     def _ask(self, messages: List[Message], max_tokens: int, temperature: float, think: bool,
-             images: Optional[List[bytes]]) -> tuple[str, bool]:
+             images: Optional[List[bytes]], order: Dict[str, str]) -> tuple[str, bool]:
         last = ""
         for attempt in range(2):
             ready = [p for p in self.providers if p.down_until <= self.clock()]
-            for provider in sorted(ready, key=lambda p: bool(images) and not p.sees):  # one that can see goes first
+            for provider in sorted(ready, key=lambda p: (p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
                 if self.seconds_left() <= 5 or self.calls_left() <= 0:
                     raise OutOfTime("the sprint's time or number of calls is used up")
                 try:
@@ -190,9 +194,13 @@ class Chat:
             parts += [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(i).decode()}}
                       for i in images]
             messages[-1] = {**messages[-1], "content": parts}
+        if think:  # what it thinks counts as tokens too
+            max_tokens = 8000
         body = {"model": p.model, "messages": messages, "temperature": temperature,
-                "max_tokens": min(max_tokens, p.piece), "stream": True, **p.body}
-        if p.local and not think:
+                "max_tokens": max_tokens if think else min(max_tokens, p.piece), "stream": True, **p.body}
+        if think:
+            body.pop("reasoning_effort", None)
+        elif p.local:
             body["reasoning_effort"] = "none"
         self.calls += 1
         started = self.clock()
@@ -212,9 +220,12 @@ class Chat:
                     finish = choice.get("finish_reason") or finish
         text = _THINKING.sub("", text)
         if not text.strip():
+            if think:  # it thought until its tokens were used up
+                return self._call(p, messages, 2000, temperature, False, images)
             raise ValueError("empty reply")
         p.failures = 0
         self.tokens += len(text) // 4
+        self.last = p.name
         self.used[p.name] = self.used.get(p.name, 0) + 1
         logger.info("%s answered: %d characters in %.0f s%s", p.name, len(text), self.clock() - started,
                     " (cut)" if finish == "length" else "")

@@ -48,6 +48,7 @@ HOW = """\
    gets a ready sheet and the place works by itself once the key is there. For a site that is not in the list below, add inside it how to post there:
    <connect url="https://api.thesite.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>
 <search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search everything the studio knows
+<think>a hard question, or difficult code to work out</think>  think long about it first; you hear what came out
 <note about="subject">something to remember</note>      <handbook part="name">the new text of that part</handbook>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
 <done>what you did and what is left, for the others</done>  ends your work"""
@@ -80,13 +81,14 @@ def note(book: Book, who: str, a: Action) -> str:
 class Desk:
     def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
                  have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str],
-                 places: Optional[Places] = None, machines: Optional[Machines] = None, look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
+                 places: Optional[Places] = None, machines: Optional[Machines] = None, look: Callable[[bytes, str], str] = lambda picture, question: "", think: Callable[[str], str] = lambda question: "") -> None:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
         self.places = places or Places(shop.s, shop.out, book)
         self.machines = machines or Machines(shop.s, shop.out, book)
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
+        self.think = think
         self.look, self.screen = look, b""  # the screen as the last <try> left it
         self.touched: List[str] = []  # what happened, for the others
         self.pictures: List[bytes] = []  # the newest screenshot, for a model that can see
@@ -111,6 +113,9 @@ class Desk:
     def _read(self, a: Action) -> str:
         self.touched.append(f"read {a.body.strip()[:100]}")
         return self.web.read(a.body)
+
+    def _think(self, a: Action) -> str:
+        return self.think(a.body) if a.body.strip() else "Think about what?"
 
     def _recall(self, a: Action) -> str:
         return self.book.recall(a.body, a.args.get("about", ""))

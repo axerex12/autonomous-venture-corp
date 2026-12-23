@@ -25,6 +25,9 @@ class MockChat:
     def __init__(self, seed: int = 0, seconds: float = 2700, noise: float = 0.15) -> None:
         self.random, self.left, self.noise, self.most = random.Random(seed), seconds, noise, seconds
         self.calls = 0
+        self.providers: List[Any] = []
+        self.prefer: Dict[str, str] = {}
+        self.last = "mock"
         self.used: Dict[str, int] = {"mock": 0}
         self.errors: List[str] = []
 
@@ -38,7 +41,7 @@ class MockChat:
         return 10_000
 
     def say(self, messages: List[Message], *, max_tokens: int = 0, temperature: float = 0, think: bool = False,
-            images: Optional[List[bytes]] = None) -> str:
+            images: Optional[List[bytes]] = None, job: str = "talk", avoid: str = "") -> str:
         self.calls += 1
         self.used["mock"] += 1
         self.left -= 12  # time passes, so a sprint ends by itself
