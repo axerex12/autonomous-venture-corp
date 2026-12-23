@@ -106,6 +106,8 @@ _EYES_JS = r"""
 })()
 """
 
+_ONE_FIELD_JS = """(all => all.length === 1 && !/^(checkbox|radio|file|button|submit|range|color)$/.test(all[0].type))(
+  [...document.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; }))"""
 _FIND_JS = r"""
 ((want, field) => {
   const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
@@ -355,7 +357,7 @@ class Browser:
         hit = self.js(f"{_FIND_JS}({json.dumps(what)}, {json.dumps(field)})")
         if not hit:
             if field and not what:
-                raise LookupError("write it as  fill name of the field: the text")
+                raise LookupError("there is no field on the page. With a field: write it as  fill name of the field: the text")
             raise LookupError(f'there is no {"field" if field else "thing"} called "{what}" on the page')
         return hit
 
@@ -383,6 +385,7 @@ class Browser:
         word, line = word.lower().rstrip(":"), rest.strip()
         rest = line.strip("\"'")
         numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", rest)]
+        said = "ok"
         if word == "wait":
             self.wait(min(numbers[0] if numbers else 1, 15))
         elif word in ("click", "tap") and re.match(r"(?:at\s*)?\(?\d+\s*[, ]\s*\d+\)?$", rest):
@@ -403,7 +406,13 @@ class Browser:
                 self.click(hit["x"], hit["y"])
         elif word in ("type", "fill"):
             what, value = field_and_value(line)
-            hit = self._find(what, field=True)
+            try:
+                hit = self._find(what, field=True)
+            except LookupError:
+                if not what or not self.js(_ONE_FIELD_JS):
+                    raise
+                hit = self._find("", field=True)
+                said = f'ok, in the only field there is; it is not called "{what}"'
             if hit["type"] in ("range", "color", "date", "time", "datetime-local", "month", "week"):
                 self.js(f"(v => {{ const e = window.__found; e.value = v; e.dispatchEvent(new Event('input', {{bubbles: true}}));"
                         f" e.dispatchEvent(new Event('change', {{bubbles: true}})); }})({json.dumps(value)})")
@@ -464,7 +473,7 @@ class Browser:
         elif word not in ("look", "open"):
             raise ValueError(f'unknown step "{step}"')
         self.wait(0.25)
-        return "ok"
+        return said
 
 
 def field_and_value(line: str) -> Tuple[str, str]:

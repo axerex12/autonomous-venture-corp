@@ -137,3 +137,12 @@ def test_a_share_picture_needs_its_whole_address(tmp_path):
     for address, wrong in (("og.png", True), ("https://noll.pages.dev/og.png", False)):
         (tmp_path / "a.html").write_text(f'<title>x</title><meta name=description content=y><meta property="og:image" content="{address}"><p>x</p>')
         assert ("needs the whole address" in use_page(tmp_path, "a.html", "")[0]) is wrong
+
+
+def test_the_only_field_is_found_under_a_wrong_name_and_that_is_said(tmp_path):
+    """2026-12-23: buyers wrote "type hello world: Hello World", and called a tool that worked broken."""
+    (tmp_path / "one.html").write_text("<input placeholder='a phrase' oninput='o.textContent = `got ${value}`'><p id=o></p>")
+    (tmp_path / "two.html").write_text("<input placeholder='a phrase'><input placeholder='a name'>")
+    said = use_page(tmp_path, "one.html", "type hello world: Ann")[0]
+    assert "got Ann" in said and 'the only field there is; it is not called "hello world"' in said
+    assert 'FAILED, there is no field called "hello world"' in use_page(tmp_path, "two.html", "type hello world: Ann")[0]

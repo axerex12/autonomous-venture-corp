@@ -35,6 +35,7 @@ def parse_talk(text: str) -> Tuple[str, List[Action]]:
     """Like `parse`, and it understands the way the room writes votes and plans down, because agents copy that."""
     text = re.sub(r"(?im)^[\s*_]*`<\s*(agree|disagree)\s*/?>`(?=[\s*_.!]*$)", r"<\1/>", text)  # a vote by itself, only dressed up
     text = re.sub(r"(?i)\*\*\s*<?\s*(agree|disagree)\s*/\s*>?\s*\*\*|(?m:^)\s*(agree|disagree)/(?=\s)", lambda m: f"<{(m[1] or m[2]).lower()}/>", text)
+    text = re.sub(r"(?im)^\s*\*\*\s*(agree|disagree)\s*[.!]?\s*\*\*", r"<\1/>", text)
     text = re.sub(r"`<\s*/?\s*([\w-]+)[^`\n]*>`", r"\1", text)  # only talking about an action, not using it
     # thinking aloud about the task is no message; what comes after an action in it still counts
     text = re.sub(r"(?is)\A\W*(?:thinking process|thought process)\W*:.*?(?=</think>|<(?:propose|agree|disagree|search|read|recall)\b|\Z)", "", text)

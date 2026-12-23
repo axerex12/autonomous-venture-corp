@@ -33,3 +33,27 @@ def test_search_results(monkeypatch):
 def test_page_text():
     title, text = html_to_text("<head><title>T</title><style>x</style></head><nav>menu</nav><h1>Hi</h1><p>a  b</p><script>1</script>")
     assert (title, text) == ("T", "# Hi\na b")
+
+
+def test_a_search_that_does_not_work_is_not_an_empty_market(monkeypatch):
+    """2026-12-23: the search wanted a break, and the agents wrote down that nobody wants anything."""
+    clock, asked = [0.0], []
+    monkeypatch.setattr(web.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(web.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    answer = {"duck": httpx.Response(202, text="<p>Select all squares with a duck</p>")}
+
+    def site(r):
+        if "duckduckgo" in r.url.host:
+            asked.append(clock[0])
+            return answer["duck"]
+        return httpx.Response(200, json={"hits": []})
+
+    w = Web(httpx.MockTransport(site))
+    said = w.search("lamps")
+    assert "NOT WORKING" in said and "says nothing about what exists" in said
+    assert "NOT WORKING" in w.search("tables") and len(asked) == 1  # it is left alone for a while
+    clock[0] += web.BREAK + 1
+    answer["duck"] = httpx.Response(200, text='<div class="no-results">No results.</div>')
+    assert "The search works, but found no page" in w.search("lamps")
+    w.search("chairs")
+    assert asked[-1] - asked[-2] >= web.PAUSE

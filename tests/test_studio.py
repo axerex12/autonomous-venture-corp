@@ -297,7 +297,8 @@ def test_whoever_changes_three_things_hears_which_are_not_online(settings):
 def test_votes_in_other_clothes_count():
     """2026-12-23: the room said **agree/** twelve times and nothing started."""
     from avc.actions import parse_talk
-    for text, vote in {"**agree/**": "agree", "**agree/** \u2014 but only because I trust you.": "agree", "**disagree/**": "disagree", "`<agree/>`": "agree", "agree/ and go": "agree", "**<agree/>**": "agree"}.items():
+    for text, vote in {"**agree/**": "agree", "**agree/** \u2014 but only because I trust you.": "agree", "**disagree/**": "disagree", "`<agree/>`": "agree", "agree/ and go": "agree", "**<agree/>**": "agree",
+                       "**disagree**\n\nOkko raised a real point.": "disagree", "**Agree.** Go.": "agree"}.items():
         assert [a.name for a in parse_talk(text)[1]] == [vote], text
     for text in ("I could write `<agree/>` but I will not.", "We agree/disagree a lot.", "They agree with that."):
         assert parse_talk(text)[1] == [], text

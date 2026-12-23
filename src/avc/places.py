@@ -328,6 +328,10 @@ class Places:
             posts = [p for p in self.data["posts"] if p["place"] == name and p["at"] >= since]
             answers = sum(a["place"] == name and a["at"] >= since for a in self.data["answers"])
             sold = [s for s in sales if s["from"] == name]
+            if self.out.dry_run and not (self.data["visits"].get(name) or answers or sold or any(p["likes"] for p in posts)):
+                lines.append(f"- {name}: {len(posts)} posts; nobody has counted yet what they brought")
+                lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}"' for p in sorted(posts, key=lambda p: p["at"])[-2:]]
+                continue
             lines.append(f"- {name}: {len(posts)} posts, {self.data['visits'].get(name, 0)} visits, {answers} answers, {sum(p['likes'] for p in posts)} likes and reposts, "
                          f"{len(sold)} sales (${sum(s['cents'] for s in sold) / 100:.2f})")
             best = sorted(posts, key=lambda p: p["at"])[-2:]

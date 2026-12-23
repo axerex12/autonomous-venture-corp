@@ -6,6 +6,7 @@ import ipaddress
 import logging
 import re
 import socket
+import time
 from html import unescape
 from html.parser import HTMLParser
 from typing import Dict, List, Optional, Tuple
@@ -79,11 +80,15 @@ def public_address(url: str) -> bool:
     return bool(found) and all(ipaddress.ip_address(str(a).split("%")[0]).is_global for a in found)
 
 
+PAUSE, BREAK = 3.0, 300.0  # seconds between two searches, and after the search did not want to answer
+
+
 class Web:
     def __init__(self, transport: Optional[httpx.BaseTransport] = None) -> None:
         self.http = httpx.Client(timeout=20, headers={"User-Agent": AGENT, "Accept-Language": "en"}, transport=transport)
         self._robots: Dict[str, Optional[RobotFileParser]] = {}
         self._seen: Dict[str, str] = {}
+        self._next = 0.0  # when the search may be asked again
 
     def _allowed(self, url: str) -> bool:
         root = "{0.scheme}://{0.netloc}".format(urlparse(url))
@@ -108,21 +113,36 @@ class Web:
         if words in self._seen:
             return self._seen[words]
         found: List[Dict[str, str]] = []
+        answered = False
         for source in (self._duckduckgo, self._hacker_news):
             try:
                 found = source(words)
+                answered = answered or source == self._duckduckgo
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 logger.info("search %s failed: %s", source.__name__, type(exc).__name__)
             if found:
                 break  # the second one only knows technical news, so it is a stand-in
+        if not found and answered:
+            return f'The search works, but found no page for "{words}". Fewer or plainer words may find more.'
         if not found:
-            return f'No results for "{words}" (the search may be unavailable right now).'
+            return (f'THE SEARCH IS NOT WORKING just now, so "{words}" was not looked up. That says nothing about what exists or what people want. '
+                    "It may work again in some minutes; <read> on an address you know still works.")
         lines = [f"{i}. {r['title']}\n   {r['url']}\n   {r['text']}" for i, r in enumerate(found, 1)]
-        self._seen[words] = clean_text("\n".join(lines))
-        return self._seen[words]
+        said = clean_text("\n".join(lines))
+        if not answered:
+            return "The search is not working just now; this is only from Hacker News, which knows technical news and little else.\n" + said
+        self._seen[words] = said
+        return said
 
     def _duckduckgo(self, words: str) -> List[Dict[str, str]]:
+        if (wait := self._next - time.monotonic()) > PAUSE:
+            raise ValueError("it asked for a break")
+        time.sleep(max(0.0, wait))
+        self._next = time.monotonic() + BREAK  # until it has answered properly
         page = self.http.get("https://html.duckduckgo.com/html/", params={"q": words}, follow_redirects=True).raise_for_status().text
+        if "result__a" not in page and "no-results" not in page.lower() and "no results" not in page.lower():
+            raise ValueError("no answer, but a question whether we are a robot")  # we are, so leave it alone for a while
+        self._next = time.monotonic() + PAUSE
         out = []
         for block in re.split(r'<div class="[^"]*\bresult\b', page)[1:]:
             link = re.search(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.DOTALL)

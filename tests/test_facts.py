@@ -128,6 +128,8 @@ def test_no_counter_is_not_the_same_as_no_visitors(settings):
     assert "nobody counts the visitors yet" in s._board() and "0 visitors)" not in s._board() and "uncounted" in s._facts("Lamp")
     s.shop = Shop(settings.model_copy(update={"goatcounter_code": "noll", "goatcounter_api_token": "x"}), Outside(dry_run=False))
     assert "0 visitors;" in s._board() or "0 visitors)" in s._board()
+    s.shop = Shop(settings, Outside(dry_run=True))  # in practice nobody can come, and that is no verdict
+    assert "nobody counts the visitors yet" in s._board() and "SELLING: the shop is connected" in s._board()
 
 
 def test_the_board_says_how_long_something_is_out(settings):

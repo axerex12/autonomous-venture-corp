@@ -199,7 +199,7 @@ class Sprint:
                 if p.status == "listed":
                     facts += [p.url] if p.url else []
                     facts += [f"online for {age}"] if (age := ago(p.listed)) else []
-                    facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self.shop.counts_visitors else "nobody counts the visitors yet"]
+                    facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self._counted(p) else "nobody counts the visitors yet"]
                     facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
                     facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
                 lines.append(f'- "{p.title}" ({"; ".join(facts)}): {_short(p.text or "no listing yet", 260)}')
@@ -217,6 +217,8 @@ class Sprint:
         if not book.find(WEBSITE):
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
         lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets.")
+        lines.append("SELLING: the shop is connected, so anything can get a price now." if self.shop.can_sell else
+                     "SELLING: the shop is not connected yet, so only free things can go online now; something with a price can be made and wait.")
         if told := self.places.results():
             lines += ["TELLING PEOPLE, the last 30 days:", told]
         if book.studio.diary:
@@ -242,6 +244,10 @@ class Sprint:
         own = self.book.memory.of(a.name)
         notes = "\nYour own newest notes:\n" + "\n".join(f"- {n}" for n in own) if own else ""
         return f"You are {a.name}. How you describe yourself: {a.about}{notes}"
+
+    def _counted(self, p: Project) -> bool:
+        """In practice nobody can visit, and "0 visitors" would look like a verdict."""
+        return bool(p.visits) or self.shop.counts_visitors and not self.shop.out.dry_run
 
     def _transcript(self, last: int = 60, whole: bool = False) -> str:
         shown = self.talk[0 if whole else self.anew:][-last:]
@@ -580,7 +586,8 @@ class Sprint:
                    "Use it for what it promises, from start to end, and check every single thing the listing says. You can do:\n"
                    '<try file="FILE">steps</try>  use a page of ' + ("what you bought" if paid else "it") + ' in a real browser (steps, one per line: click Start / click Add x3 / click at 200,150 / '
                    "type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / upload png (a test file: png, txt, csv or json) / wait 2 / phone / look / run some javascript)\n"
-                   '<try file="page:index.html">steps</try>  use the public page       <view file="FILE"/>  read a file\n\n' +
+                   '<try file="page:index.html">steps</try>  use the public page       <view file="FILE"/>  read a file\n'
+                   "Every <try> opens the page anew: what you typed or uploaded in an earlier one is gone. Put steps that belong together in one <try>.\n\n" +
                    ("" if self.chat.sees else "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. ") + "When you know enough:\n"
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
@@ -670,7 +677,7 @@ class Sprint:
         p = self.book.find(about) or max(named, key=lambda q: len(q.title), default=None)
         if p and p.status in ("listed", "retired"):
             sold = sum(s["cents"] > 0 for s in self.book.sales if s["project"] == p.slug)
-            seen = "uncounted" if not self.shop.counts_visitors else "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
+            seen = "uncounted" if not self._counted(p) else "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
             return f'"{p.title}": {p.status}, {"works" if p.works else "does not work"}, {seen} visitors, {sold} sold, last check {"passed" if p.check.get("passed") else "not passed"}'
         if p and p.check:
             return f'"{p.title}": checked by {p.check["by"]}, {"passed" if p.check.get("passed") else "not passed"}'
