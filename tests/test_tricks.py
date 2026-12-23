@@ -83,6 +83,8 @@ def test_what_is_said_in_public_only_links_to_the_studio(settings, act):
 
 def test_links_are_recognised():
     assert links_away("Our https://noll.pages.dev/p/x/ and https://buy.polar.sh/x, made with Node.js and index.html, 3.5/5", "https://noll.pages.dev") == []
+    code = """x=-Math.PI/2; y=a.b/c; //see note; ns="http://www.w3.org/2000/svg"; <script src="//cdn.example/x.js"> fetch('https://evil.example/a')"""
+    assert links_away(code, "https://noll.pages.dev", code=True) == ["cdn.example", "evil.example"]
     assert links_away("//x https://noll.pages.dev.evil.example/a and evil.example/b", "https://noll.pages.dev") == ["evil.example", "noll.pages.dev.evil.example"]
 
 

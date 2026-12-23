@@ -90,11 +90,12 @@ class Today:
         self.path.write_text(json.dumps(done), encoding="utf-8", newline="\n")
 
 
-def links_away(text: str, public_url: str) -> List[str]:
-    """Addresses in a text that are neither the studio's own website nor the shop."""
-    own = {(urlparse(public_url).hostname or "").lower(), "buy.polar.sh"}
-    found = re.finditer(r"(?i)https?://([a-z0-9.-]+)|(?<![/@.\w-])(?:www\.[a-z0-9.-]+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=/[^\s/]))", text)
-    return sorted({h.lower().rstrip(".") for h in (m.group(1) or m.group() for m in found)} - own)
+def links_away(text: str, public_url: str, code: bool = False) -> List[str]:
+    """Addresses in a text that are neither the studio's own website nor the shop. In code only whole addresses count: Math.PI/2 is no website."""
+    own = {(urlparse(public_url).hostname or "").lower(), "buy.polar.sh", *({"www.w3.org", "schema.org"} if code else ())}
+    found = re.finditer(r"(?i)https?://([a-z0-9.-]+)|[\"'(]//([a-z0-9-]+(?:\.[a-z0-9-]+)+)" if code else
+                        r"(?i)https?://([a-z0-9.-]+)|(?<![/@.\w-])((?:www\.[a-z0-9.-]+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=/[^\s/])))", text)
+    return sorted({(m.group(1) or m.group(2)).lower().rstrip(".") for m in found} - own)
 
 
 # -- the score ---------------------------------------------------------------------------------------------------

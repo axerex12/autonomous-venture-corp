@@ -459,7 +459,7 @@ class Desk:
             return "This version has not passed a check yet: use <ready/> first."
         if p.price_cents > 0 and not self.shop.can_sell:
             return "The shop is not connected, so nothing can be sold right now. It could go out free, or wait. The owner can connect it."
-        away = sorted({h for f in self.book.files(p) if f.suffix in (".html", ".js", ".md", ".txt", ".svg") for h in links_away(f.read_text(encoding="utf-8", errors="replace"), self.public_url)} - {"www.w3.org"})
+        away = sorted({h for f in self.book.files(p) if f.suffix in (".html", ".js", ".md", ".txt", ".svg") for h in links_away(f.read_text(encoding="utf-8", errors="replace"), self.public_url, code=True)})
         dearer = p.status == "listed" and p.sold_at not in (-1, p.price_cents)
         if dearer:
             self._was_decided(p, "a new price for")
