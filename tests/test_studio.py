@@ -175,3 +175,11 @@ def test_later_sprints_remember(settings):
     later.book.studio.sprints += 1
     assert "We made the lighthouse." in later._board()
     assert "Hello." in later.book.recall("hello everyone")
+
+
+def test_everybody_named_in_a_loose_plan_gets_work(settings):
+    s = sprint(settings, lambda f, l: "")
+    _, jobs = s._settle("One tool (Jules builds it), a page around it (Mira), tested before it goes out (Tove). Jules decides the name.", "Okko")
+    assert [a.name for a, _ in jobs] == ["Jules", "Mira", "Tove"]
+    _, jobs = s._settle("I just make it.", "Okko")
+    assert [(a.name, job) for a, job in jobs] == [("Okko", "I just make it.")]

@@ -24,6 +24,7 @@ from avc.web import Web
 logger = logging.getLogger(__name__)
 
 WRAP_SECONDS = 150  # kept for the notes at the end
+MAX_DESK = 600  # seconds alone at a desk before the others hear how it goes; the work can go on after that
 MAX_MESSAGES = 40  # in one conversation; after that it goes on next sprint
 MAX_TEAM = 7
 
@@ -345,7 +346,11 @@ class Sprint:
                 jobs.append((agent, [match.group(2)]))
             elif jobs and line.strip():
                 jobs[-1][1].append(line)
-        return words, [(agent, "\n".join(lines).strip()) for agent, lines in jobs] or [(self._agent(by) or self.team[0], words)]
+        if jobs:
+            return words, [(agent, "\n".join(lines).strip()) for agent, lines in jobs]
+        named = [a for m in re.finditer(rf"\b(?:{names})\b", words) if (a := self._agent(m.group()))]  # "a page (Mira), tested (Tove)"
+        everyone = [a for i, a in enumerate(named) if a not in named[:i]] or [self._agent(by) or self.team[0]]
+        return words, [(a, "what the plan says about you." if named else words) for a in everyone]
 
     # -- working ------------------------------------------------------------------------------------------------
     def _work(self, plan: str, jobs: List[Tuple[Agent, str]]) -> None:
@@ -353,7 +358,7 @@ class Sprint:
             if not self._time_for(90):
                 self._add("program", f"There was no time left for {agent.name}'s part.", "fact")
                 continue
-            share = (self.chat.seconds_left() - WRAP_SECONDS) / (len(jobs) - i)
+            share = min(MAX_DESK, (self.chat.seconds_left() - WRAP_SECONDS) / (len(jobs) - i))
             self._at_desk(agent, plan, job, self.chat.seconds_left() - share)
 
     def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
@@ -394,8 +399,15 @@ class Sprint:
                 break
             left = self.chat.seconds_left() - until
             clock = f"({max(0, round(left / 60))} minutes left for your part." + (" Finish what you have: get it checked and out, or leave it in order for next time.)" if left < 240 else ")")
+            written = [t for t in desk.touched if t.startswith("wrote ") and t == next((w for w in reversed(desk.touched) if w.startswith("wrote ")), "")]
+            if len(written) >= 3 and desk.touched[-1] == written[-1] and any(a.name == "write" for a in actions):
+                results.append(f"(You {written[0]} from the start {len(written)} times now, and nobody else has seen it. <ready/> has a teammate use it; <done> takes it to the others as it is.)")
             messages.append({"role": "user", "content": "\n\n".join(results or ["Nothing happened: there was no action in your message. Use the tags, or <done>...</done>."]) + "\n\n" + clock})
             _forget_old_files(messages)
+        if not report and self._time_for(20):
+            _, actions = parse(self.chat.say(messages + [{"role": "user", "content": "You stop here for now and go back to the others; the work can go on later. "
+                               "Tell them in <done>...</done> what there is now, what is good and what is not, and what you want to know from them."}], max_tokens=500, temperature=0.7))
+            report = next((a.body.strip() for a in actions if a.name == "done"), "")
         facts = "; ".join(dict.fromkeys(desk.touched)) or "nothing that shows"
         if (p := desk.project):
             changed = p.status == "listed" and p.digest != self.book.digest(p)
