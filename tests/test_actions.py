@@ -152,3 +152,9 @@ def test_the_picture_is_taken_after_the_page_has_drawn(tmp_path):
     said, picture, _ = use_page(tmp_path, "a.html", run)
     blank = use_page(tmp_path, "a.html", "look")[1]
     assert "drawn" in said and picture != blank
+
+
+def test_type_and_press_enter_in_one_step(tmp_path):
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<input placeholder='a word' onkeydown=\"if (event.key === 'Enter') o.textContent = `[${value}]`\"><p id=o></p>")
+    assert "[ocean]" in use_page(tmp_path, "a.html", "type ocean in the text field and press Enter")[0]

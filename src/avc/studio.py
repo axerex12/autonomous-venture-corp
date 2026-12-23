@@ -48,7 +48,8 @@ PDF and PNG files made from a page. It goes online on the studio's own website,
 free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
 Something free is simply on the website; only something with a price gets a page in the shop.
 What is published for free stays public for ever, also when it later gets a price or is taken offline: the website's whole history is public and anybody may have
-kept a copy. Something paid is only for buyers, who may use it but not resell or share the files.
+kept a copy. Something paid is a download: the shop hands the files to who has paid, and the website only has its sales page, so no server or lock is needed for that.
+Buyers may use the files but not resell or share them.
 Publishing, selling, posting and answering in public, getting accounts, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
 Each project is separate and has its own page; the website can link to all of them."""
 
@@ -585,6 +586,8 @@ class Sprint:
             ask = (f"{self._me(agent)}\n\nFor now you are not a maker. You are somebody who just found this online and knows nothing about it, except what "
                    f'is on the page.\n\nTHE LISTING\nTitle: {project.title}\nPrice: {price(project.price_cents)}\n{project.text or "(none)"}\n\nTHE PUBLIC PAGE as you open it:\n{report}\n\n'
                    f"WHAT YOU GET {'AFTER PAYING, as a zip' if paid else '(all of it is online)'}:\n{got}\n\n"
+                   + ("These are two different things. Only who has paid gets the files in the zip; they are on no website, and nobody else can open or read them. Everybody can see the public page above, and only that. "
+                      "Here you may use both, as if you had paid.\n\n" if paid else "") +
                    "Use it for what it promises, from start to end, and check every single thing the listing says. You can do:\n"
                    '<try file="FILE">steps</try>  use a page of ' + ("what you bought" if paid else "it") + ' in a real browser (steps, one per line: click Start / click Add x3 / click at 200,150 / '
                    "type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / upload png (a test file: png, txt, csv or json) / wait 2 / phone / look / run some javascript)\n"
@@ -632,14 +635,15 @@ class Sprint:
                     path = (root / (Path(page).parent if public else "") / name.removeprefix("page:")).resolve()
                     if a.name not in ("try", "view"):
                         continue
+                    where = "" if not paid else "[the public page, which everybody can see]\n" if public else "[from the zip, which only buyers have]\n"
                     if not path.is_relative_to(root.resolve()) or not path.is_file():
                         answers.append(f"There is no file {name}.")
                     elif a.name == "view":
-                        answers.append(path.read_text(encoding="utf-8", errors="replace")[:12000])
+                        answers.append(where + path.read_text(encoding="utf-8", errors="replace")[:12000])
                     else:
                         said, picture, errors = use_page(root, path.relative_to(root.resolve()).as_posix() + (f"?{asked}" if asked else ""), a.body)
                         used += 1
-                        answers.append(said)
+                        answers.append(where + said)
                 heard = "\n\n".join(answers) or ("Use it first, then give your verdict." if verdict else "Nothing happened. Use <try>, <view> or <verdict>.")
                 last = ('\n\nThat was the last look. Write your <verdict works="..." honest="..." allowed="...">...</verdict> now, from what you saw.' if turn >= 5 else "")
                 messages.append({"role": "user", "content": heard + last})

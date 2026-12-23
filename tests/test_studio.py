@@ -3,7 +3,7 @@ import re
 
 from avc.actions import Action
 from avc.book import Book, Project
-from avc.desk import Desk
+from avc.desk import FILES, Desk
 from avc.protected import Outside
 from avc.shop import Shop
 from avc.studio import TALK, WHO_WE_ARE, Sprint
@@ -393,3 +393,20 @@ def test_the_diary_is_words_and_finds_the_name_everybody_uses(settings):
     s.book.studio.name = ""
     s._remember()
     assert s.book.studio.name == ""  # nobody has said that one
+
+
+def test_a_buyer_knows_what_only_buyers_get(settings):
+    """2026-12-23: two buyers thought the files in the zip were public, and the studio dropped its first paid product."""
+    def play(first, last):
+        if "THE LISTING" in last:
+            return '<try file="index.html">look</try><try file="page:index.html">look</try><view file="index.html"/>'
+        return '<verdict works="yes" honest="yes" allowed="yes">It is a lamp.</verdict>'
+
+    s = sprint(settings, play)
+    p = lamp(s)
+    p.price_cents = 500
+    s._buyer(p, "Mira")
+    asked = heard = "\n".join(m["content"] for m in s.chat.prompts[0])
+    assert "Only who has paid gets the files in the zip" in asked and "never on\nthe website" in FILES
+    assert heard.count("[from the zip, which only buyers have]") == 2 and heard.count("[the public page, which everybody can see]") == 1
+    assert "A lamp" in heard

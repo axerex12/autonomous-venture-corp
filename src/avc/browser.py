@@ -381,6 +381,10 @@ class Browser:
     def do(self, step: str) -> str:
         """One step in plain words. Returns what happened; raises when it cannot be done."""
         step = step.strip().lstrip("-*0123456789. ").strip()
+        if both := re.fullmatch(r"((?:type|fill)\s.+?)\s+(?:and|then|and then)\s+(?:press|hit)\s+(enter|return|tab)", step, re.IGNORECASE):
+            said = self.do(both.group(1))
+            self.do(f"press {'Tab' if both.group(2).lower() == 'tab' else 'Enter'}")
+            return said
         word, _, rest = step.partition(" ")
         word, line = word.lower().rstrip(":"), rest.strip()
         rest = line.strip("\"'")

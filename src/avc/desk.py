@@ -70,7 +70,8 @@ LOOK = """<look>what you want to know</look>  a helper that can see looks at the
 """
 
 FILES = """\
-A project has these folders. product/ is the thing itself: free, it is put online as it is; with a price, a buyer downloads it as a zip.
+A project has these folders. product/ is the thing itself: free, it is put online as it is; with a price it is never on
+the website, and the shop gives it as a zip to who has paid.
 page/ is optional: your own public page about it (page/index.html), where {{buy}} is replaced by the buy link (for a free project: the
 link to the thing), {{price}} by the price and {{url}} by the page's own public address. Without it the program makes a plain page from the listing and a screenshot.
 post/ is for pictures you post; nobody else gets it.
