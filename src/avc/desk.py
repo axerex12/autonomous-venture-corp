@@ -15,6 +15,7 @@ from avc import pages
 from avc.actions import Action, file_body
 from avc.book import WEBSITE, Book, Project
 from avc.browser import NoBrowser, print_page, quick_check, use_page
+from avc.machines import Machines
 from avc.outside import Refused
 from avc.places import Places
 from avc.shop import Shop
@@ -33,7 +34,7 @@ HOW = """\
    type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / upload png (gives the page a test file: png, txt, csv or json) / wait 2 / phone (small screen) / look
    (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
    You get the text, the controls, every error and what looks wrong.
-{look}<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
+{look}{machines}<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
 <publish/>  put the checked version online, and on sale if it has a price
@@ -67,10 +68,11 @@ Pages run in a visitor's browser. There is no server, and nothing may be loaded 
 class Desk:
     def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
                  have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str],
-                 places: Optional[Places] = None, look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
+                 places: Optional[Places] = None, machines: Optional[Machines] = None, look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
         self.places = places or Places(shop.s, shop.out, book)
+        self.machines = machines or Machines(shop.s, shop.out, book)
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
         self.look, self.screen = look, b""  # the screen as the last <try> left it
@@ -79,10 +81,10 @@ class Desk:
 
     def do(self, a: Action) -> str:
         try:
-            method = getattr(self, f"_{a.name}", None)
+            method = getattr(self, "_picture_file" if a.name == "picture" else f"_{a.name}", None)
             if method is None:
                 return f"<{a.name}> does nothing here."
-            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "listing", "ready", "publish", "retire") \
+            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "picture", "colab", "listing", "ready", "publish", "retire") \
                     and self.project is None:
                 return "No project is open. Open or start one first: <project>Title</project>"
             return method(a)
@@ -272,6 +274,28 @@ class Desk:
         print_page(folder, source.relative_to(folder.resolve()).as_posix(), target, width=width, height=height)
         self._changed()
         return f"{self._name(target)} made ({target.stat().st_size:,} bytes)."
+
+    def _keep(self, path: Path, data: bytes) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        self._changed()
+
+    def _picture_file(self, a: Action) -> str:
+        path = self._path(a.args.get("file", ""))
+        if path.suffix.lower() not in (".jpg", ".jpeg"):
+            raise ValueError("the picture is a JPEG, so call it something.jpg")
+        self._keep(path, self.machines.picture(a.body))
+        self.touched.append(f"made the picture {self._name(path)}")
+        return f"{self._name(path)} made ({path.stat().st_size:,} bytes)."
+
+    def _colab(self, a: Action) -> str:
+        folder = a.args.get("to", "product").strip().strip("/") or "product"
+        minutes = float(found.group()) if (found := re.search(r"\d+(?:\.\d+)?", a.args.get("minutes", ""))) else 10.0
+        said, files = self.machines.job(self.who, file_body(a.body), gpu=a.args.get("gpu", ""), minutes=minutes, models=a.args.get("models", ""))
+        for name, data in files.items():
+            self._keep(self._path(f"{folder}/{name}"), data)
+        self.touched.append(f"ran a job on Colab: {said.splitlines()[0]}")
+        return said + ("\nNew files: " + ", ".join(f"{folder}/{n} ({len(d):,} bytes)" for n, d in files.items()) if files else "")
 
     # -- selling it ---------------------------------------------------------------------------------------------
     def _listing(self, a: Action) -> str:

@@ -60,6 +60,20 @@ jobs:
           AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
         run: python -m avc.artifact_vault unlock
 
+      - name: Get ready for Colab
+        # only for a live sprint and only when the owner has signed in (see README); without it the studio works without Colab
+        id: colab
+        if: ${{ env.AVC_DRY_RUN == 'false' }}
+        env:
+          COLAB_ADC_JSON: ${{ secrets.COLAB_ADC_JSON }}
+        run: |
+          if [ -z "$COLAB_ADC_JSON" ]; then echo "Colab is not connected."; exit 0; fi
+          umask 077
+          printf '%s' "$COLAB_ADC_JSON" > "$RUNNER_TEMP/colab-adc.json"
+          if pipx install --python /usr/bin/python3 google-colab-cli==0.8.1; then
+            echo "AVC_COLAB_CREDENTIALS=$RUNNER_TEMP/colab-adc.json" >> "$GITHUB_ENV"
+          fi
+
       - name: Make the studio's Nostr key
         # derived from a key that is already there, so nothing has to be stored; the sprint sees only this one
         env:
@@ -116,6 +130,11 @@ jobs:
           AVC_SPRINT_CALLS: ${{ vars.AVC_SPRINT_CALLS || '300' }}
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then avc sprint --mock-llm; else avc sprint; fi
+
+      - name: Release Colab machines
+        # every job releases its own machine; this is for a sprint that was stopped halfway
+        if: ${{ always() && env.AVC_COLAB_CREDENTIALS != '' }}
+        run: python -m avc.machines release; status=$?; rm -f "$AVC_COLAB_CREDENTIALS"; exit $status
 
       - name: Practice summary (nothing committed, pushed or deployed)
         if: ${{ env.AVC_DRY_RUN != 'false' }}

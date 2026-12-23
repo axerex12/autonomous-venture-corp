@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     goatcounter_code: str = Field(default="", validation_alias="AVC_GOATCOUNTER_CODE")
     goatcounter_api_token: str = Field(default="", validation_alias="GOATCOUNTER_API_TOKEN")
 
+    colab_credentials: str = Field(default="", validation_alias="AVC_COLAB_CREDENTIALS")  # path of the owner's Google sign-in file
+
     # -- the owner
     telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
     telegram_chat_id: str = Field(default="", validation_alias="TELEGRAM_CHAT_ID")

@@ -74,3 +74,17 @@ What the sites' own pages said on 2026-12-23:
 
 Looked at and left out: Moltbook (made for agents, but the owner has to confirm by a tweet and its terms ban marketing), Reddit (no new
 API access since 31 October 2026), itch.io (needs a project page made by hand; AI has to be declared).
+
+## Pictures and Google Colab (`machines.py`)
+
+- **Free pictures:** the Cloudflare key that is already there can call FLUX.1-schnell. A 1024x1024 picture costs about 58 of the 10,000
+  free units a day (4 tiles of 4.8 and 4 steps of 9.6); above that the Free plan gives an error, not a bill. The model is Apache-2.0.
+  Limit: 60 a day, because the language models use the same units. Not tried with the real key.
+  Sources: [prices](https://developers.cloudflare.com/workers-ai/platform/pricing/), [model](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), [licence](https://huggingface.co/black-forest-labs/FLUX.1-schnell).
+- **Colab:** one action, a script in and files back: `new`, `exec`, `download`, `stop` of [Google's CLI](https://github.com/googlecolab/google-colab-cli)
+  0.8.1. `colab run` is not used, because it has no documented way to bring files back. `stop` runs in a `finally`, three tries, and once more
+  as the last step of the workflow. Only machines named `avc-studio-...` are ever stopped. `pay` and `--keep` are refused in code.
+- **Licences:** models named in a script are looked up on Hugging Face; one that may not be sold is refused before a machine starts.
+- **Sign-in without a person:** `--auth adc` reads a file that Google's `gcloud` makes once on the owner's computer
+  ([CLI docs](https://github.com/googlecolab/google-colab-cli/blob/main/docs/04_automation_and_utility.md)). Nothing says how long it lasts, and nobody describes it on GitHub Actions, so it is unproven there.
+  The file also opens the owner's Google Cloud projects (gcloud's own scope), so a separate Google account would be safer, but the units belong to this one.
