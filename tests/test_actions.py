@@ -109,3 +109,27 @@ def test_a_link_that_is_only_a_picture_has_a_name(tmp_path):
     (tmp_path / "b.html").write_text("<p>arrived</p>")
     seen = use_page(tmp_path, "a.html", "")[0]
     assert 'link "Lamp"; link without a name to c.html' in seen and "arrived" in use_page(tmp_path, "a.html", "click Lamp")[0]
+
+
+def test_a_file_is_what_its_name_says(settings):
+    """2026-12-23: a studio shared its website with a picture that was SVG text called og-image.png."""
+    from avc.book import Book
+    from avc.desk import Desk
+    from avc.protected import Outside
+    from avc.shop import Shop
+
+    desk = Desk(Book(settings.state), Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="", have_checked=lambda *a: 1 / 0, tell_owner=None)
+    for a in ('<project>Lamp</project>', '<write file="product/index.html"><!doctype html><title>Lamp</title><p>A lamp for your desk.</p></write>', '<listing title="Lamp" price="0">A lamp.</listing>'):
+        desk.do(parse(a)[1][0])
+    assert "call it .svg" in desk.do(parse('<write file="product/og.png"><svg xmlns="http://www.w3.org/2000/svg"></svg></write>')[1][0])
+    assert "saved" in desk.do(parse('<write file="product/og.svg"><svg xmlns="http://www.w3.org/2000/svg"></svg></write>')[1][0])
+    (desk.book.folder(desk.project) / "product" / "old.wav").write_text("beep")  # from before this rule
+    assert "old.wav is not a real WAV file" in desk.do(parse("<ready/>")[1][0])
+
+
+def test_a_share_picture_needs_its_whole_address(tmp_path):
+    from avc.browser import use_page
+
+    for address, wrong in (("og.png", True), ("https://noll.pages.dev/og.png", False)):
+        (tmp_path / "a.html").write_text(f'<title>x</title><meta name=description content=y><meta property="og:image" content="{address}"><p>x</p>')
+        assert ("needs the whole address" in use_page(tmp_path, "a.html", "")[0]) is wrong

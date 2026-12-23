@@ -228,6 +228,8 @@ class Desk:
         path, text = self._path(a.args.get("file", "")), file_body(a.body)
         if len(text) > MAX_FILE:
             return "That file is too large."
+        if wrong := _not_what_it_says(path.name, text.encode()):
+            raise ValueError(wrong)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
         self._changed()
@@ -358,7 +360,10 @@ class Desk:
     def _change(self, a: Action) -> str:
         return self.workshop.propose(self.who, a)
 
-    def _keep(self, path: Path, data: bytes) -> None:
+    def _keep(self, path: Path, data: bytes, sure: bool = True) -> None:
+        """sure=False: it cost something to make, so it is kept even when something is wrong with it."""
+        if sure and (wrong := _not_what_it_says(path.name, data)):
+            raise ValueError(wrong)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         self._changed()
@@ -376,9 +381,9 @@ class Desk:
         minutes = float(found.group()) if (found := re.search(r"\d+(?:\.\d+)?", a.args.get("minutes", ""))) else 10.0
         said, files = self.machines.job(self.who, file_body(a.body), gpu=a.args.get("gpu", ""), minutes=minutes, models=a.args.get("models", ""))
         for name, data in files.items():
-            self._keep(self._path(f"{folder}/{name}"), data)
+            self._keep(self._path(f"{folder}/{name}"), data, sure=False)
         self.touched.append(f"ran a job on Colab: {said.splitlines()[0]}")
-        return said + ("\nNew files: " + ", ".join(f"{folder}/{n} ({len(d):,} bytes)" for n, d in files.items()) if files else "")
+        return said + ("\nNew files: " + ", ".join(f"{folder}/{n} ({len(d):,} bytes)" + (f" BUT {wrong.split('. <print>')[0]}" if (wrong := _not_what_it_says(n, d)) else "") for n, d in files.items()) if files else "")
 
     # -- selling it ---------------------------------------------------------------------------------------------
     def _listing(self, a: Action) -> str:
@@ -424,6 +429,7 @@ class Desk:
             found += [f"{part}/index.html: {w}" for w in wrong]
             if picture:
                 (folder / "picture.png").write_bytes(picture)
+        found += filter(None, (_not_what_it_says(f.name, f.read_bytes()[:400]) for f in self.book.files(p)))
         for f in (f for f in self.book.files(p) if f.suffix == ".html"):
             text = f.read_text(encoding="utf-8", errors="replace")
             if re.search(r"""(?i)<meta[^>]+http-equiv=["']?refresh[^>]+url=\s*["']?(?:https?:)?//""", text) or re.search(r"""(?i)<form[^>]+action=["']?(?:https?:)?//""", text):
@@ -556,6 +562,19 @@ class Desk:
             self.tell_owner(self.who, f"An account on {site}", sheet)
         self.touched.append(f"asked for an account on {site}" if sheet else f"account on {site}: {said}")
         return said
+
+
+_BEGINS = {".png": (b"\x89PNG",), ".jpg": (b"\xff\xd8",), ".jpeg": (b"\xff\xd8",), ".gif": (b"GIF8",), ".webp": (b"RIFF",), ".wav": (b"RIFF",), ".pdf": (b"%PDF",), ".zip": (b"PK",),
+           ".mp3": (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"), ".ogg": (b"OggS",), ".woff2": (b"wOF2",)}
+
+
+def _not_what_it_says(name: str, data: bytes) -> str:
+    """A picture that is really text looks like a file and opens for nobody."""
+    kind = Path(name).suffix.lower()
+    if kind not in _BEGINS or data.startswith(_BEGINS[kind]):
+        return ""
+    really = "an SVG, so call it .svg" if b"<svg" in data[:400] else "text" if data[:200].isascii() else "something else"
+    return f"{name} is not a real {kind[1:].upper()} file; what is in it is {really}. <print> makes a real PNG or PDF from a page, a tool can return the data: address of a canvas"
 
 
 def _smells(path: Path, text: str) -> str:

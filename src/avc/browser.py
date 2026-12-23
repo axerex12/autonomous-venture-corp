@@ -71,7 +71,8 @@ _CLIPBOARD_JS = """(() => {
   };
 })()"""
 _FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
-  ["a picture (meta property=og:image)", document.querySelector("meta[property='og:image']")?.content]].filter(x => !x[1]).map(x => x[0])"""
+  ["a picture (meta property=og:image)", document.querySelector("meta[property='og:image']")?.content],
+  ["that picture, because og:image needs the whole address, starting with https://", !document.querySelector("meta[property='og:image']")?.content || /^https?:/.test(document.querySelector("meta[property='og:image']").content)]].filter(x => !x[1]).map(x => x[0])"""
 _EYES_JS = r"""
 (() => {
   const out = [], say = (what, e) => out.push(`${what}: "${(e.innerText || e.value || e.placeholder || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)}"`);

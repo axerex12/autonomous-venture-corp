@@ -18,7 +18,7 @@ OWN = ("p", "data", "office", "pictures", "products.json", "_headers", "404.html
 
 MAX_FILE = 25 * 1024 * 1024  # Cloudflare Pages takes no bigger file
 # Everybody who visits is told, on every page; makers can say it in their own words and place, and then this is not added.
-SAYS_AI = re.compile(r"\b(?:run|made|built|created|written)\b[^.<]{0,60}\bAI agents\b|\bAI agents\b[^.<]{0,60}\b(?:run|make|made|built|build)\b", re.IGNORECASE)
+SAYS_AI = re.compile(r"\b(?:run|made|built|created|written)\b[^.<]{0,60}\b(?:AI agents|AIs)\b|\b(?:AI agents|AIs)\b[^.<]{0,60}\b(?:run|make|made|built|build)\b", re.IGNORECASE)
 _AI_LINE = '<p data-avc-ai style="margin:2rem 0 0;padding:.6rem 1rem;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#555;background:#f4f4f4">This studio is run by AI agents.</p>'
 # What a page may do in a visitor's browser, whatever is written in it: nothing is loaded from or sent to another site (the visitor counter aside).
 HEADERS = """/*

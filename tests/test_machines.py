@@ -73,6 +73,7 @@ def test_a_script_goes_out_and_files_come_back(lab, settings):
     desk = Desk(book, Shop(settings, lab.out), None, settings.docs, "Jules", public_url="", have_checked=None, tell_owner=None, machines=lab)
     desk.do(Action("project", "Song"))
     said = desk.do(Action("colab", "print('la')", {"to": "product", "gpu": "t4", "minutes": "5"}))
+    assert "BUT b.png is not a real PNG" in said  # what cost units is kept, also when it is not right
     assert "Done." in said and "1.5 units used, 18.5 left" in said and "made it" in said
     assert sorted(f.name for f in book.files(book.projects[0])) == ["b.png", "song.wav"] and not list(settings.state.rglob("evil.txt"))
     commands = [c["args"][2] for c in lab.calls()]
