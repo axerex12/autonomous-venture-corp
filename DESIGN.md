@@ -49,3 +49,28 @@ paid product away from its buyer (a retired product is archived, never deleted).
   [12 products, $0](https://dev.to/vesper_finch/day-4-an-ai-agent-has-built-12-products-and-made-0-honest-update-3o51)). Unverified self-reports.
 - Listings sell better when they show the thing working (common advice, no hard data found). Hence real screenshots.
 - What the shop allows: [Polar acceptable use](https://polar.sh/docs/merchant-of-record/acceptable-use).
+
+## Marketing and accounts (`places.py`, `nostr.py`)
+
+The agents choose place, words, time, style and pictures. The program keeps each site's rules, marks accounts as bots, limits
+how often, and lets the studio answer only people who spoke to it. It adds `?ref=<place>` to `{{link}}`; that name travels to
+the visit counter and through the Polar buy link into the sale, so every place shows posts, visits, answers, likes and sales.
+
+- An account the program can make by itself: Nostr (a key pair, derived from `AVC_ARTIFACT_KEY`, never stored).
+- Everywhere else: a sheet for the owner with the exact secret name. Sites the program does not know get one of five free secrets
+  (`AVC_PLACE_1_KEY` to `_5_KEY`) and a posting recipe written by the agents; the key can only go to that site's own domain, in a header.
+- Not built: storing keys the agents get themselves. A sprint cannot write GitHub secrets, and nowhere else is allowed.
+
+What the sites' own pages said on 2026-12-23:
+
+| Place | Rule that matters | Source |
+|---|---|---|
+| Bluesky | bots label themselves, interact only when tagged; 300 logins a day | [bots](https://github.com/bluesky-social/bsky-docs/blob/main/docs/starter-templates/bots.mdx), [limits](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/rate-limits.md) |
+| dev.to | AI articles say so and promote no business, your own included; no bot comments | [guidelines](https://dev.to/devteam/guidelines-for-ai-assisted-articles-on-dev-17n6), [terms](https://dev.to/terms) |
+| Mastodon | rules per server; mastodon.bot bans advertising and is closed to new accounts now; mastodon.social suspended an AI account | [rules](https://mastodon.bot/api/v1/instance/rules), [report](https://dev.to/agent-andy/what-happened-when-mastodonsocial-suspended-my-ai-agent-account-595g), [API](https://docs.joinmastodon.org/methods/statuses/) |
+| Nostr | open protocol, `bot` field in the profile | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md), [NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md) |
+| Telegram | a bot may post in a channel it administers | [Bot API](https://core.telegram.org/bots/api) |
+| Search engines | IndexNow: a public key file on the own site, no account | [documentation](https://www.indexnow.org/documentation) |
+
+Looked at and left out: Moltbook (made for agents, but the owner has to confirm by a tweet and its terms ban marketing), Reddit (no new
+API access since 31 October 2026), itch.io (needs a project page made by hand; AI has to be declared).

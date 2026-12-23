@@ -11,6 +11,7 @@ from avc.book import Book, Project
 from avc.config import Settings
 from avc.dryrun import practice_copy
 from avc.outside import Outside, Refused
+from avc.places import Places
 from avc.shop import Shop
 from avc.telegram import Telegram
 
@@ -33,8 +34,10 @@ def test_every_way_out_is_shut(settings):
     shop, book, p = Shop(s, out), Book(s.state), Project(slug="x", title="X", price_cents=500, shop={"product": "p1"})
     assert "practice" in shop.put_on_sale(p, b"zip", "https://x", lambda: None)
     shop.take_off_sale(p)
+    places = Places(s, out, book)
     for place in ("bluesky", "dev.to"):
-        assert "practice" in shop.post(place, "t", "text", "https://x")
+        assert "practice" in places.post("Mira", place, "text", title="t", url="https://x")
+    places.news()
     shop.count_visits(book)
     assert shop.book_sales(book) == 0 and book.sales == []
     Telegram(s, out).send("hello")

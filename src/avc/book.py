@@ -150,6 +150,8 @@ class Book:
         """Changes when anything a buyer gets or reads changes, so an old check never covers a new version."""
         h = hashlib.sha256(f"{project.title}\0{project.text}\0{project.price_cents}".encode())
         for path in self.files(project):
+            if path.is_relative_to(self.folder(project) / "post"):  # pictures for posts are no part of the thing
+                continue
             h.update(path.relative_to(self.folder(project)).as_posix().encode() + b"\0" + path.read_bytes())
         return h.hexdigest()[:16]
 
@@ -160,12 +162,13 @@ class Book:
         lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
         return [json.loads(line) for line in lines if line.strip()]
 
-    def add_sale(self, key: str, slug: str, cents: int, currency: str, at: str = "") -> bool:
+    def add_sale(self, key: str, slug: str, cents: int, currency: str, at: str = "", source: str = "") -> bool:
         """One line per payment (or refund, below zero). The same one twice is ignored."""
         if cents == 0 or any(s["key"] == key for s in self.sales):
             return False
         with (self.dir / "sales.jsonl").open("a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps({"key": key, "project": slug, "cents": cents, "currency": currency, "at": at or now().isoformat()}) + "\n")
+            f.write(json.dumps({"key": key, "project": slug, "cents": cents, "currency": currency, "at": at or now().isoformat(),
+                                **({"from": source} if source else {})}) + "\n")
         return True
 
     def earned(self, slug: Optional[str] = None) -> int:

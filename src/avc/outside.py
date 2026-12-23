@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import time
 from typing import Any, List, Optional
 
 import httpx
+from websockets.exceptions import WebSocketException
+from websockets.sync.client import connect
 
 logger = logging.getLogger(__name__)
 _BOT_TOKEN = re.compile(r"(api\.telegram\.org/bot)[^/\s]+/")
@@ -35,11 +39,35 @@ class Outside:
         self.transport = transport
         self.would_have: List[str] = []  # practice mode: what a live sprint would have done
 
+    def would(self, what: str) -> None:
+        """Practice: write down what a live sprint would have done."""
+        self.would_have.append(what)
+        logger.info("practice, not done: %s", what)
+
+    def relay(self, what: str, url: str, message: List[Any], until: str) -> List[List[Any]]:
+        """One message to a websocket service, and what it says back until `until` or 10 seconds. Nothing in practice mode."""
+        if self.dry_run:
+            self.would(what)
+            return []
+        heard: List[List[Any]] = []
+        try:
+            with connect(url, open_timeout=10, close_timeout=2, max_size=2_000_000) as link:
+                link.send(json.dumps(message, ensure_ascii=False))
+                ends = time.monotonic() + 10
+                while time.monotonic() < ends:
+                    got = json.loads(link.recv(timeout=max(0.1, ends - time.monotonic())))
+                    if isinstance(got, list) and got:
+                        heard.append(got)
+                        if got[0] == until:
+                            break
+        except (OSError, ValueError, WebSocketException) as exc:
+            logger.info("%s: %s did not work (%s)", what, httpx.URL(url).host, type(exc).__name__)
+        return heard
+
     def ask(self, what: str, method: str, url: str, **kwargs: Any) -> Optional[Any]:
         """One request to the shop or another service. None in practice mode; raises Refused when it does not work."""
         if self.dry_run:
-            self.would_have.append(what)
-            logger.info("practice, not done: %s", what)
+            self.would(what)
             return None
         host = httpx.URL(url).host  # never the whole address in an error: it can hold a key
         try:

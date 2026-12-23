@@ -7,7 +7,7 @@ import pytest
 from avc.artifact_vault import lock, unlock
 from avc.book import Book, Project
 from avc.outside import Outside, Refused
-from avc.shop import Shop, _bluesky_record
+from avc.shop import Shop
 
 
 class Polar:
@@ -98,9 +98,10 @@ def test_only_real_payments_count_and_only_once(live, settings):
     book = Book(settings.state)
     p.shop["product"] = "p1"
     book.projects.append(p)
-    polar.orders = [{"id": "a", "status": "paid", "product_id": "p1", "net_amount": 700}, {"id": "b", "status": "pending", "product_id": "p1", "net_amount": 700},
+    polar.orders = [{"id": "a", "status": "paid", "product_id": "p1", "net_amount": 700, "metadata": {"utm_source": "bluesky"}}, {"id": "b", "status": "pending", "product_id": "p1", "net_amount": 700},
                     {"id": "c", "status": "paid", "product_id": "p1", "net_amount": 0}]
     assert shop.book_sales(book) == 1 and shop.book_sales(book) == 0
+    assert book.sales[0]["from"] == "bluesky"
     assert book.score()["earned_cents"] == 700 == Book(settings.state).earned("x")
     polar.orders[0].update(status="refunded", refunded_amount=700)
     shop.book_sales(book), shop.book_sales(book)
@@ -109,13 +110,6 @@ def test_only_real_payments_count_and_only_once(live, settings):
 
 def test_without_the_vault_key_nothing_paid_goes_out(settings):
     assert not Shop(settings.model_copy(update={"polar_access_token": "k", "vault_ready": False}), Outside(dry_run=False)).can_sell
-
-
-def test_a_post_fits_and_its_link_works():
-    record = _bluesky_record("ä" * 400, "https://s.example/p/x/")
-    assert len(record["text"]) <= 300 and record["text"].endswith("https://s.example/p/x/")
-    index = record["facets"][0]["index"]
-    assert record["text"].encode()[index["byteStart"]:index["byteEnd"]] == b"https://s.example/p/x/"
 
 
 def test_the_vault_keeps_paid_files_unreadable_and_gives_them_back(settings):

@@ -53,6 +53,9 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
         ended = run.run()
         pages.write_product_list(book, settings.docs)
         write_office(book, settings.docs)
+        if key := run.places.data.get("indexnow"):
+            (settings.docs / f"{key}.txt").write_text(key, encoding="utf-8")
+        run.places.save()
         pages.sitemap(book, settings.docs, live_url)
         telegram.send(report(book, run, ended, live_url))
     except NoModel as exc:

@@ -16,6 +16,7 @@ from avc.actions import Action, file_body
 from avc.book import WEBSITE, Book, Project
 from avc.browser import NoBrowser, print_page, quick_check, use_page
 from avc.outside import Refused
+from avc.places import Places
 from avc.shop import Shop
 from avc.web import Web
 
@@ -36,7 +37,15 @@ HOW = """\
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
 <publish/>  put the checked version online, and on sale if it has a price
-<post where="...">a public post about it</post>      <retire>why</retire>  take it offline (buyers keep what they bought)
+<retire>why</retire>  take it offline (buyers keep what they bought)
+<post where="bluesky" picture="post/card.png" alt="what the picture shows">what you say in public</post>  about anything: a thing, your work, the website. {{link}}
+   in it becomes the address of the open project (or else the website), and the program counts who comes through it. title="..." for an article. A picture is
+   optional: write a page like post/card.html and <print> it to a PNG. The program sends it as it is, at once.
+<reply to="a3">your answer</reply>  to somebody who answered you or named you      <profile where="bluesky" name="..." picture="post/me.png">the profile text</profile>
+<account site="..." name="..." link="https://the sign-up page" rules="https://where the site says bots are allowed" key="which key, with which rights" why="..."
+   picture="post/me.png">the profile text</account>  an account of your own. Where a site lets a program sign up, it is there at once; everywhere else the owner
+   gets a ready sheet and the place works by itself once the key is there. For a site that is not in the list below, add inside it how to post there:
+   <connect url="https://api.thesite.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>
 <search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search the studio's old talks
 <note>something you want to remember next time</note>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
@@ -46,9 +55,10 @@ LOOK = """<look>what you want to know</look>  a helper that can see looks at the
 """
 
 FILES = """\
-A project has two folders. product/ is the thing itself: free, it is put online as it is; with a price, a buyer downloads it as a zip.
+A project has these folders. product/ is the thing itself: free, it is put online as it is; with a price, a buyer downloads it as a zip.
 page/ is optional: your own public page about it (page/index.html), where {{buy}} is replaced by the buy link (for a free project: the
-link to the thing) and {{price}} by the price. Without it the program makes a plain page from the listing and a screenshot.
+link to the thing), {{price}} by the price and {{url}} by the page's own public address. Without it the program makes a plain page from the listing and a screenshot.
+post/ is for pictures you post; nobody else gets it.
 For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
 (title, text, price, url, picture), and office/ shows the studio at work.
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
@@ -57,9 +67,10 @@ Pages run in a visitor's browser. There is no server, and nothing may be loaded 
 class Desk:
     def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
                  have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str],
-                 look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
+                 places: Optional[Places] = None, look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
+        self.places = places or Places(shop.s, shop.out, book)
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
         self.look, self.screen = look, b""  # the screen as the last <try> left it
@@ -71,7 +82,7 @@ class Desk:
             method = getattr(self, f"_{a.name}", None)
             if method is None:
                 return f"<{a.name}> does nothing here."
-            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "listing", "ready", "publish", "retire", "post") \
+            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "listing", "ready", "publish", "retire") \
                     and self.project is None:
                 return "No project is open. Open or start one first: <project>Title</project>"
             return method(a)
@@ -109,10 +120,10 @@ class Desk:
         name = name.strip().replace("\\", "/").lstrip("/")
         if not name:
             raise ValueError('say which file, like file="product/index.html"')
-        if name.split("/")[0] not in ("product", "page"):
+        if name.split("/")[0] not in ("product", "page", "post"):
             name = "product/" + name
         path = (folder / name).resolve()
-        if not path.is_relative_to(folder) or path in (folder / "product", folder / "page") or not re.fullmatch(r"[\w./ @()+-]+", name):
+        if not path.is_relative_to(folder) or path in (folder / "product", folder / "page", folder / "post") or not re.fullmatch(r"[\w./ @()+-]+", name):
             raise ValueError(f"{name} is not a usable file name")
         return path
 
@@ -347,7 +358,7 @@ class Desk:
         p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}" + (" (practice)" if dry else ""))
         self.book.save()
         self.touched.append(f'PUBLISHED "{p.title}" for {pages.price(p.price_cents)}')
-        return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). Places you can post about it: {", ".join(self.shop.places) or "none"}.'
+        return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). You can post about it on: {", ".join(self.places.open) or "nowhere yet"}.'
 
     def _retire(self, a: Action) -> str:
         p = self._open()
@@ -361,18 +372,54 @@ class Desk:
         self.touched.append(f'retired "{p.title}"')
         return "Retired."
 
+    # -- telling people -----------------------------------------------------------------------------------------
+    def _picture(self, a: Action) -> bytes:
+        if not a.args.get("picture"):
+            return b""
+        if self.project is None:
+            raise ValueError("a picture lies in a project: open one first")
+        path = self._path(a.args["picture"])
+        if path.suffix.lower() != ".png" or not path.is_file():
+            raise LookupError(f"there is no picture {self._name(path)}; <print> makes one from a page")
+        if path.stat().st_size > 950_000:
+            raise ValueError("the picture is over 950 KB; print it smaller")
+        return path.read_bytes()
+
     def _post(self, a: Action) -> str:
-        p = self._open()
-        if p.status != "listed":
-            return "It is not out yet, so there is nothing to link to."
-        if any(entry.startswith(self.book.studio.last_sprint[:8] or "-") and "posted" in entry for entry in p.shop.get("posts", [])):
-            return "There was already a post about it today; more would be spam."
-        place = a.args.get("where", "bluesky")
-        where = self.shop.post(place, a.args.get("title", p.title), a.body.strip(), p.url)
-        p.shop["posts"] = [*p.shop.get("posts", []), f"{self.book.studio.last_sprint[:8]} posted {where}"][-20:]
-        p.log(f"{self.who} posted about it: {where}")
-        self.touched.append(f'posted about "{p.title}" on {place}')
+        p = self.project
+        url = p.url if p and p.status == "listed" else f"{self.public_url}/"
+        place = a.args.get("where", "")
+        where = self.places.post(self.who, place, a.body, title=a.args.get("title", ""), project=p, url=url, picture=self._picture(a), alt=a.args.get("alt", ""))
+        if p:
+            p.log(f"{self.who} posted about it on {place}")
+        self.touched.append(f"posted on {place}")
         return f"Posted: {where}"
+
+    def _reply(self, a: Action) -> str:
+        where = self.places.answer(self.who, a.args.get("to", ""), a.body)
+        self.touched.append(f"answered {a.args.get('to', '')}")
+        return f"Answered: {where}"
+
+    def _profile(self, a: Action) -> str:
+        said = self.places.profile(a.args.get("where", ""), a.body, title=a.args.get("name", ""), picture=self._picture(a))
+        self.touched.append(f"changed the profile on {a.args.get('where', '')}")
+        return said
+
+    def _account(self, a: Action) -> str:
+        site, picture = a.args.get("site", ""), self._picture(a)
+        shown = ""
+        if picture:  # the owner, and Nostr, need an address for it
+            name = re.sub(r"[^a-z0-9.-]", "", site.lower().split("//")[-1].split("/")[0]) or "account"
+            (self.docs / "pictures").mkdir(parents=True, exist_ok=True)
+            (self.docs / "pictures" / f"{name}.png").write_bytes(picture)
+            shown = f"{self.public_url}/pictures/{name}.png"
+        about = re.sub(r"<connect.*?(?:</connect>|\Z)", "", a.body, flags=re.DOTALL).strip()
+        said, sheet = self.places.want(self.who, site, about, name=a.args.get("name", ""), link=a.args.get("link", ""), rules=a.args.get("rules", ""),
+                                       key=a.args.get("key", ""), why=a.args.get("why", ""), picture=shown, connect=a.body)
+        if sheet:
+            self.tell_owner(self.who, f"An account on {site}", sheet)
+        self.touched.append(f"asked for an account on {site}" if sheet else f"account on {site}: {said}")
+        return said
 
 
 def _smells(path: Path, text: str) -> str:

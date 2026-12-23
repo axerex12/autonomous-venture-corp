@@ -18,6 +18,7 @@ from avc.chat import Chat, NoModel, OutOfTime
 from avc.desk import FILES, HOW, LOOK, Desk
 from avc.outside import Refused
 from avc.pages import price
+from avc.places import Places
 from avc.shop import Shop, online
 from avc.web import Web
 
@@ -49,7 +50,7 @@ THE ONLY LIMITS
 WHAT IS POSSIBLE
 Anything that is made of files you can write as text, plus PDF and PNG files made from a page. It goes online on the studio's own website,
 free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
-Publishing, selling, posting, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
+Publishing, selling, posting and answering in public, getting accounts, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
 Each project is separate and has its own page; the website can link to all of them."""
 
 TALK = """\
@@ -64,7 +65,7 @@ Name: what this person does</propose>   put a plan to the others. Only people wi
 <ask title="...">what you need from the owner and why</ask>
 Inside a plan you can also write: <studio>new name</studio>  <invite name="...">who this new teammate is</invite>  <goodbye name="..."/>
 The plan starts when everybody has agreed to it. Then each person with a line sits down at their desk, in this same sprint, and there they
-write files, try them in a browser, get them checked by a teammate, publish them, sell them and post about them. After that you talk again."""
+write files, try them in a browser, get them checked by a teammate, publish them, sell them and tell people about it. After that you talk again."""
 
 
 def _short(text: str, size: int) -> str:
@@ -77,6 +78,7 @@ class Sprint:
                  tell: Callable[[str], Any] = lambda text: None, seed: Optional[int] = None) -> None:
         self.book, self.chat, self.shop, self.web, self.docs = book, chat, shop, web, Path(docs)
         self.public_url, self.tell = public_url or "https://example.github.io/studio", tell
+        self.places = Places(shop.s, shop.out, book)
         self.random = random.Random(seed)
         self.id = now().strftime("%Y%m%dT%H%M%S")
         self.talk: List[Dict[str, Any]] = []
@@ -129,7 +131,7 @@ class Sprint:
     # -- what everybody can see ---------------------------------------------------------------------------------
     def _news(self) -> None:
         """Facts from outside: payments, visitors, and whether everything that is out still works."""
-        for step in (lambda: self.shop.book_sales(self.book), lambda: self.shop.count_visits(self.book)):
+        for step in (lambda: self.shop.book_sales(self.book), lambda: self.shop.count_visits(self.book), self.places.news):
             try:
                 step()
             except (Refused, KeyError, ValueError, TypeError) as exc:
@@ -177,6 +179,8 @@ class Sprint:
             lines.append("The studio has not made anything yet.")
         if not book.find(WEBSITE):
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
+        if told := self.places.results():
+            lines += ["TELLING PEOPLE, the last 30 days:", told]
         if book.studio.diary:
             lines += ["FROM EARLIER SPRINTS:"] + [f"- {d}" for d in book.studio.diary[-14:]]
         if book.requests:
@@ -367,12 +371,12 @@ class Sprint:
     def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
-                    have_checked=self._buyer, tell_owner=self._to_owner, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
+                    have_checked=self._buyer, tell_owner=self._to_owner, places=self.places, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
         # the project they talked about lies open on the desk; another one is a <project> away
         desk.project = next((p for words in ([plan] if job.startswith("what the plan says") else [job]) for p in self.book.projects if p.title.lower() in words.lower() or p.slug == WEBSITE and "website" in words.lower()), None)
         opened = f"This project is open (something new needs its own <project>Title</project> first): {desk.about()}\n\n" if desk.project else ""
         ask = (f"{self.board}\n\nWHAT WAS SAID:\n\n{self._transcript(24)}\n\n----\n{self._me(agent)}\n\nThe studio agreed on this:\n{plan}\n\nYour part: {job}\n\n"
-               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '')}\n\n{FILES}\n\n{opened}"
+               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '')}\n\n{FILES}\n\nWHERE YOU CAN SPEAK IN PUBLIC, with each site's own rules:\n{self.places.rules()}\n\n{opened}"
                "Work in small steps: one or two actions in a message, then see what came of it. Write complete, finished files, never placeholders. "
                "Use what you make yourself with <try>, the way somebody would who has never seen it: do the main thing from start to end, do it "
                "wrong once, look on a phone. Fix what bothers you. Be as good as what people already use. Start.")

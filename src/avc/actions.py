@@ -8,7 +8,7 @@ from typing import Dict, List, Tuple
 
 NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
-         "post", "say", "done", "verdict", "pass")
+         "post", "reply", "profile", "account", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")

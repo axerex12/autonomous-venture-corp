@@ -13,7 +13,7 @@ from typing import List, Optional
 
 from avc.book import WEBSITE, Book, Project
 
-OWN = ("p", "data", "office", "products.json")  # names in the web folder that a website version never replaces
+OWN = ("p", "data", "office", "pictures", "products.json")  # names in the web folder that a website version never replaces
 
 
 def price(cents: int) -> str:
@@ -77,11 +77,20 @@ def _listing_page(project: Project, link: str, picture: bool) -> str:
     return _PLAIN.format(title=html.escape(project.title), about=html.escape(project.text[:150].replace("\n", " ")), body="\n".join(body))
 
 
+# remembers which place a visitor came from until they buy; stays in their own browser
+_FROM = ("<script>(()=>{let r=new URLSearchParams(location.search).get('ref');try{r?sessionStorage.ref=r:r=sessionStorage.ref}catch(e){}"
+         "if(r)document.querySelectorAll('a[href^=\"https://buy.polar.sh/\"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(r)})})()</script>")
+
+
 def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
     """Put the real price and buy link where the makers left {{buy}} and {{price}}; add the visitor counter."""
     for path in folder.rglob("*.html"):
+        if path.relative_to(folder).parts[0] == "office":  # belongs to the program
+            continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        text = text.replace("{{buy}}", html.escape(link)).replace("{{price}}", price(project.price_cents))
+        text = text.replace("{{buy}}", html.escape(link)).replace("{{price}}", price(project.price_cents)).replace("{{url}}", html.escape(project.url))
+        if "sessionStorage.ref=r" not in text:
+            text = text.replace("</body>", _FROM + "</body>") if "</body>" in text else text + _FROM
         if counter and "gc.zgo.at" not in text:  # the website is filled again with these pages already in it
             tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
             text = text.replace("</body>", tag + "</body>") if "</body>" in text else text + tag
@@ -98,7 +107,7 @@ def build(book: Book, project: Project, web: Path, *, link: str = "", counter: s
         for old in [p for p in web.iterdir() if p.name not in OWN] if web.is_dir() else []:
             shutil.rmtree(old) if old.is_dir() else old.unlink()
         shutil.copytree(source / "product", web, dirs_exist_ok=True, ignore=lambda d, names: [n for n in names if n in OWN and Path(d) == source / "product"])
-        _fill_site(web, counter)
+        _fill(web, project, "", counter)
         return web
     target = web / "p" / project.slug
     if target.exists():
@@ -133,13 +142,6 @@ def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#
         write_product_list(book, target)
     build(book, project, target, link=link)
     return "index.html" if project.slug == WEBSITE else f"p/{project.slug}/index.html"
-
-
-def _fill_site(web: Path, counter: str) -> None:
-    for path in web.glob("*.html"):
-        if counter:
-            _fill(path.parent, Project(slug="x", title="x"), "", counter)
-            return
 
 
 def product_list(book: Book, web: Path) -> List[dict]:

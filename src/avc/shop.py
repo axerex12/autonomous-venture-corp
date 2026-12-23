@@ -1,4 +1,4 @@
-"""Selling: the Polar shop, posts about products, and the numbers that come back. Everything goes through `Outside`."""
+"""Selling: the Polar shop, and the numbers that come back. Everything goes through `Outside`."""
 
 from __future__ import annotations
 
@@ -126,40 +126,15 @@ class Shop:
                 key, product = str(order["id"]), str(order.get("product_id") or (order.get("product") or {}).get("id") or "")
                 cents = int(next((order[k] for k in ("net_amount", "subtotal_amount", "total_amount", "amount") if order.get(k) is not None), 0))
                 slug, currency = owner.get(product, ""), str(order.get("currency") or "usd").lower()
-                new += book.add_sale(key, slug, cents, currency, str(order.get("created_at") or ""))
+                source = re.sub(r"[^\w. -]", "", str((order.get("metadata") or {}).get("utm_source") or ""))[:40]  # which place the buyer came from
+                new += book.add_sale(key, slug, cents, currency, str(order.get("created_at") or ""), source)
                 back = int(order.get("refunded_amount") or 0)
                 before = -sum(s["cents"] for s in book.sales if s["key"].startswith(f"{key}:refund:"))
                 if back > before:
-                    book.add_sale(f"{key}:refund:{back}", slug, before - back, currency)
+                    book.add_sale(f"{key}:refund:{back}", slug, before - back, currency, source=source)
             if page >= int((got.get("pagination") or {}).get("max_page", 1)):
                 break
         return new
-
-    # -- telling people -----------------------------------------------------------------------------------------
-    @property
-    def places(self) -> List[str]:
-        """Where the studio has an account."""
-        return [name for name, ok in (("bluesky", self.s.bluesky_handle and self.s.bluesky_app_password), ("dev.to", self.s.devto_api_key))
-                if ok or self.out.dry_run]
-
-    def post(self, place: str, title: str, text: str, link: str) -> str:
-        """Post it and return where it is."""
-        place = place.lower().strip()
-        if place not in self.places:
-            raise Refused(f'The studio has no account on "{place}". It has: {", ".join(self.places) or "none"}.')
-        if place == "dev.to":
-            made = self.out.ask(f'post "{title}" on dev.to', "POST", "https://dev.to/api/articles", headers={"api-key": self.s.devto_api_key},
-                                json={"article": {"title": title or text[:80], "published": True, "body_markdown": text}}) or {}
-            return str(made.get("url") or "dev.to (practice)")
-        record = _bluesky_record(text, link)
-        door = "https://bsky.social/xrpc/com.atproto."
-        login = self.out.ask(f'post on bluesky: {record["text"]}', "POST", door + "server.createSession",
-                             json={"identifier": self.s.bluesky_handle, "password": self.s.bluesky_app_password})
-        if login is None:
-            return "bluesky (practice)"
-        made = self.out.ask("post on bluesky", "POST", door + "repo.createRecord", headers={"Authorization": f"Bearer {login['accessJwt']}"},
-                            json={"repo": login["did"], "collection": "app.bsky.feed.post", "record": record}) or {}
-        return f"https://bsky.app/profile/{self.s.bluesky_handle}/post/{str(made.get('uri', '')).rsplit('/', 1)[-1]}"
 
     # -- what came of it ----------------------------------------------------------------------------------------
     def count_visits(self, book: Book) -> None:
@@ -189,18 +164,3 @@ def _shop_name(title: str) -> str:
 def _fixed_price(product: Dict[str, Any]) -> Optional[int]:
     amounts = {p.get("price_amount") for p in product.get("prices", []) if not p.get("is_archived")}
     return amounts.pop() if len(amounts) == 1 else None
-
-
-def _bluesky_record(text: str, link: str) -> Dict[str, Any]:
-    """300 characters at most, with the link clickable."""
-    text = text.strip()
-    if link and link not in text:
-        room = 300 - len(link) - 2
-        text = (text if len(text) <= room else text[:room - 1].rstrip() + "…") + f"\n\n{link}"
-    text = text[:300]
-    record: Dict[str, Any] = {"$type": "app.bsky.feed.post", "text": text, "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    if link and link in text:
-        start = len(text[:text.index(link)].encode())
-        record["facets"] = [{"index": {"byteStart": start, "byteEnd": start + len(link.encode())},
-                             "features": [{"$type": "app.bsky.richtext.facet#link", "uri": link}]}]
-    return record

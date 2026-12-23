@@ -60,6 +60,14 @@ jobs:
           AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
         run: python -m avc.artifact_vault unlock
 
+      - name: Make the studio's Nostr key
+        # derived from a key that is already there, so nothing has to be stored; the sprint sees only this one
+        env:
+          AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
+        run: |
+          key="$(python -m avc.nostr)"
+          if [ -n "$key" ]; then echo "::add-mask::$key"; echo "AVC_NOSTR_KEY=$key" >> "$GITHUB_ENV"; fi
+
       - name: Run the sprint
         id: sprint
         env:
@@ -91,6 +99,15 @@ jobs:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_URL: ${{ secrets.MASTODON_URL }}
+          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+          TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
+          # five places the agents may pick themselves; their sign-up sheets name one of these
+          AVC_PLACE_1_KEY: ${{ secrets.AVC_PLACE_1_KEY }}
+          AVC_PLACE_2_KEY: ${{ secrets.AVC_PLACE_2_KEY }}
+          AVC_PLACE_3_KEY: ${{ secrets.AVC_PLACE_3_KEY }}
+          AVC_PLACE_4_KEY: ${{ secrets.AVC_PLACE_4_KEY }}
+          AVC_PLACE_5_KEY: ${{ secrets.AVC_PLACE_5_KEY }}
           AVC_GOATCOUNTER_CODE: ${{ vars.AVC_GOATCOUNTER_CODE }}
           GOATCOUNTER_API_TOKEN: ${{ secrets.GOATCOUNTER_API_TOKEN }}
           PYTHONUNBUFFERED: "1"

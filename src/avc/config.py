@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     bluesky_handle: str = Field(default="", validation_alias="BLUESKY_HANDLE")
     bluesky_app_password: str = Field(default="", validation_alias="BLUESKY_APP_PASSWORD")
     devto_api_key: str = Field(default="", validation_alias="DEVTO_API_KEY")
+    mastodon_url: str = Field(default="", validation_alias="MASTODON_URL")
+    mastodon_access_token: str = Field(default="", validation_alias="MASTODON_ACCESS_TOKEN")
+    telegram_channel: str = Field(default="", validation_alias="TELEGRAM_CHANNEL")
+    avc_nostr_key: str = Field(default="", validation_alias="AVC_NOSTR_KEY")  # the workflow derives it, nobody has to make one
+    avc_place_1_key: str = Field(default="", validation_alias="AVC_PLACE_1_KEY")  # five places the agents may choose themselves
+    avc_place_2_key: str = Field(default="", validation_alias="AVC_PLACE_2_KEY")
+    avc_place_3_key: str = Field(default="", validation_alias="AVC_PLACE_3_KEY")
+    avc_place_4_key: str = Field(default="", validation_alias="AVC_PLACE_4_KEY")
+    avc_place_5_key: str = Field(default="", validation_alias="AVC_PLACE_5_KEY")
     goatcounter_code: str = Field(default="", validation_alias="AVC_GOATCOUNTER_CODE")
     goatcounter_api_token: str = Field(default="", validation_alias="GOATCOUNTER_API_TOKEN")
 
