@@ -337,7 +337,8 @@ def _evidence_note(venture: VentureRecord) -> str:
             "It opens in a browser from index.html, styles.css, data.js and app.js: no extension, server, network, library, "
             "picture or sound file. In the spec, buyer names who will enjoy it, defensible_reason_to_buy says what it does "
             "that nothing else does, and measurable_outcome counts something a visitor reaches (for example 'a round takes "
-            "3 minutes' or '12 levels'). QA's tests see only text on the page and the names of downloaded files: let every "
+            "3 minutes' or '12 levels'). You decide these three, so never leave them empty, even where the instructions say "
+            "to leave unknown fields empty. QA's tests see only text on the page and the names of downloaded files: let every "
             "capability put a fixed line of text on the page when it worked (for example 'Floor 2' or 'Souvenir saved'), "
             "quote that line in its expected_result, and never quote something random. QA also requires that it "
             "saves something in localStorage (for example the best score) and offers one download (for example a picture). "
@@ -4460,6 +4461,8 @@ class BoardroomOrchestrator:
                     venture, blocking,
                     immediate=deterministic_blocking or cached_blocking)
                 self.state_store.upsert_venture(venture)
+                if venture.phase == VenturePhase.SPEC:  # a free choice: plan it again now, not in the next sprint
+                    return True, *self._run_spec(plugin, venture, sprint, playbook_text)
                 return False, venture, venture.qa_feedback
             venture.metadata.pop("spec_blocked", None)
             venture.metadata["spec_blocked_count"] = 0

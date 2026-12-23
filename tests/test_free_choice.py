@@ -258,6 +258,29 @@ def test_a_plan_with_gaps_takes_what_the_pick_already_says(tmp_path: Path) -> No
     assert venture.metadata["spec_blocking_gaps"] == [] and venture.spec["buyer"] == PICK["target_audience"]
 
 
+def test_a_refused_plan_is_made_again_and_built_in_the_same_sprint(tmp_path: Path) -> None:
+    class Forgetful(_LLM):  # Fairground Echoes, 2026-12-23: the first plan left these two empty
+        plans: list = []
+
+        def generate_structured(self, *, response_model, prompt, **kwargs):
+            answer = super().generate_structured(response_model=response_model, prompt=prompt, **kwargs)
+            if response_model is ProductSpec:
+                self.plans = [*self.plans, prompt]
+                if len(self.plans) == 1:
+                    answer.defensible_reason_to_buy = answer.measurable_outcome = ""
+            return answer
+
+    llm = Forgetful()
+    store, orch = _company(tmp_path, llm, AVC_PHASES_PER_SPRINT=2)
+    orch.run_sprint()
+    assert len(store.load_ventures()[0].metadata["spec_blocking_gaps"]) == 2
+    orch.run_sprint()
+    [venture] = store.load_ventures()
+    assert len(llm.plans) == 2 and "measurable outcome missing" in llm.plans[1]
+    assert (venture.phase, venture.status) == (VenturePhase.BUILD_POLISH, VentureStatus.BUILDING)
+    assert not venture.metadata.get("spec_blocked") and store.load_human_requests() == []
+
+
 def test_a_plan_that_keeps_failing_is_dropped_without_asking_the_owner(tmp_path: Path) -> None:
     store, orch = _company(tmp_path, _LLM())
     orch.run_sprint()
