@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from avc.config import Settings
-from avc.protected import is_free
+from avc.protected import hide_keys, is_free
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +94,7 @@ class Chat:
         self.providers = providers
         self.prefer: Dict[str, str] = {}  # job -> provider, as the agents chose
         self.last = ""  # who answered last
+        self.stopped: Callable[[], bool] = lambda: False  # asked before every message: did the owner press pause?
         self.eyes = eyes  # a second model on this PC, only asked to look at pictures
         self.clock, self.sleep = clock, sleep
         self.began, self.most = clock(), seconds
@@ -143,6 +144,8 @@ class Chat:
         """The model's whole reply as text. `images` (PNG) go with the last message when a model can see. `job` is asked of the
         model the agents chose for it; `avoid` is the one that made what is being checked, used only when there is no other."""
         order = {"job": self.prefer.get(job, ""), "avoid": avoid}
+        if self.stopped():
+            raise OutOfTime("the owner paused the studio")
         text, wanted, tries = "", max_tokens, 0
         while True:
             turn = list(messages)
@@ -186,7 +189,7 @@ class Chat:
 
     def _call(self, p: Provider, messages: List[Message], max_tokens: int, temperature: float, think: bool,
               images: Optional[List[bytes]]) -> tuple[str, bool]:
-        messages = _trim(messages, p.max_prompt_chars)
+        messages = [{**m, "content": hide_keys(str(m["content"]))} for m in _trim(messages, p.max_prompt_chars)]  # whatever happened before this: no key goes to a model
         if messages[-1]["role"] == "assistant" and not p.resumes:
             messages.append({"role": "user", "content": CONTINUE})
         if images and p.sees and messages[-1]["role"] == "user":
@@ -255,14 +258,19 @@ def _self_hosted(s: Settings) -> Optional[Provider]:
                     sees=_can_see(s, s.self_hosted_llm_model))
 
 
+def _on_this_pc(s: Settings) -> Provider:
+    base = s.local_llm_base_url.rstrip("/")
+    if urlparse(base).hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise NoModel("AVC_LOCAL_LLM_BASE_URL must be on this PC")
+    return Provider("local", base + "/chat/completions", s.local_llm_model, piece=6000, timeout=600,
+                    max_prompt_chars=int(s.local_llm_context_tokens * 2.6), local=True, resumes=True, sees=_can_see(s, s.local_llm_model))
+
+
 def build_providers(s: Settings) -> List[Provider]:
     """The local model alone, or every free cloud model whose key is there, best first, the owner's PC in between."""
+    here = _on_this_pc(s) if s.llm_backend in ("local", "pc") else None
     if s.llm_backend == "local":
-        base = s.local_llm_base_url.rstrip("/")
-        if urlparse(base).hostname not in ("127.0.0.1", "localhost", "::1"):
-            raise NoModel("AVC_LOCAL_LLM_BASE_URL must be on this PC")
-        return [Provider("local", base + "/chat/completions", s.local_llm_model, piece=6000, timeout=600,
-                         max_prompt_chars=int(s.local_llm_context_tokens * 2.6), local=True, resumes=True, sees=_can_see(s, s.local_llm_model))]
+        return [here]  # type: ignore[list-item]
     pool: List[Optional[Provider]] = []
     if s.gemini_api_key:
         google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -280,7 +288,7 @@ def build_providers(s: Settings) -> List[Provider]:
         pool += [Provider("cloudflare", "https://api.cloudflare.com/client/v4/accounts/"
                           f"{s.cloudflare_account_id.strip()}/ai/v1/chat/completions", "@cf/openai/gpt-oss-120b",
                           s.cloudflare_api_token, piece=8000, max_prompt_chars=150_000)]
-    pool += [_self_hosted(s)]
+    pool += [here or _self_hosted(s)]
     if s.openrouter_api_key:
         pool += [Provider("openrouter", "https://openrouter.ai/api/v1/chat/completions", "openrouter/free",
                           s.openrouter_api_key, piece=8000)]
@@ -301,6 +309,6 @@ def build_providers(s: Settings) -> List[Provider]:
 
 def build_eyes(s: Settings) -> Optional[Provider]:
     """Only for a local model that cannot see: another model in the same LM Studio, which swaps the two (about a minute)."""
-    if s.llm_backend != "local" or not s.local_eyes_model or _can_see(s, s.local_llm_model):
+    if s.llm_backend == "cloud" or not s.local_eyes_model or _can_see(s, s.local_llm_model):
         return None
     return Provider("local_eyes", s.local_llm_base_url.rstrip("/") + "/chat/completions", s.local_eyes_model, timeout=240, piece=1000, local=True, sees=True)

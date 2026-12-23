@@ -8,15 +8,19 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 from fnmatch import fnmatch
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
 import httpx
 from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
+
+from avc import nostr
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +40,7 @@ THE ONLY LIMITS
   days or never come."""
 
 # files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
-PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/browser.py", "src/avc/machines.py",
+PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/browser.py", "src/avc/machines.py",
              "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/conftest.py",
              ".github/*", ".gitignore", "pyproject.toml", "scripts/*", "state/*", "docs/*")
 
@@ -77,6 +81,11 @@ def remember_keys(settings: Any) -> None:
     _KEYS.update(v.strip() for n, v in settings.model_dump().items() if isinstance(v, str) and len(v.strip()) >= 8 and re.search(r"key|token|password|secret", n))
 
 
+def clean_env() -> Dict[str, str]:
+    """This process's environment without anything that looks like a key, for every program that is started from here."""
+    return {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AVC_KEEPER", k, re.IGNORECASE)}
+
+
 def has_key(text: str) -> bool:
     return any(k in text for k in _KEYS)
 
@@ -110,11 +119,17 @@ class Refused(RuntimeError):
     """The other side said no; the text is its own reason."""
 
 
+def pause_file(state: Path) -> Path:
+    """While this file is there nothing runs and nothing goes out. A file, so that it also stops a sprint that is already running."""
+    return Path(state).parent / "PAUSED"
+
+
 class Outside:
     """The only door to the outside for anything that publishes, sells or sends. In practice mode it is shut."""
 
-    def __init__(self, *, dry_run: bool, transport: Optional[httpx.BaseTransport] = None) -> None:
+    def __init__(self, *, dry_run: bool, transport: Optional[httpx.BaseTransport] = None, state: Optional[Path] = None) -> None:
         self.dry_run = dry_run
+        self.stop = pause_file(state) if state else None
         self.transport = transport
         self.would_have: List[str] = []  # practice mode: what a live sprint would have done
 
@@ -123,11 +138,26 @@ class Outside:
         self.would_have.append(hide_keys(what))
         logger.info("practice, not done: %s", what)
 
+    def _paused(self) -> None:
+        if self.stop and self.stop.exists():
+            raise Refused("the owner paused the studio; nothing goes out")
+
+    def signed(self, key: str, kind: int, content: str, tags: List[List[str]]) -> Dict[str, Any]:
+        """A Nostr event with the studio's signature. On the owner's PC only the key keeper can sign."""
+        if not key.startswith("AVCKEY_"):
+            return nostr.event(bytes.fromhex(key), kind, content, tags)
+        got = self.transport.ask({"nostr": [kind, content, tags]})  # type: ignore[union-attr]
+        if "event" not in got:
+            raise Refused(got.get("error", "not signed"))
+        return dict(got["event"])
+
     def relay(self, what: str, url: str, message: List[Any], until: str) -> List[List[Any]]:
         """One message to a websocket service, and what it says back until `until` or 10 seconds. Nothing in practice mode."""
         if self.dry_run:
             self.would(what)
             return []
+        if message and message[0] == "EVENT":
+            self._paused()
         heard: List[List[Any]] = []
         try:
             with connect(url, open_timeout=10, close_timeout=2, max_size=2_000_000) as link:
@@ -143,11 +173,13 @@ class Outside:
             logger.info("%s: %s did not work (%s)", what, httpx.URL(url).host, type(exc).__name__)
         return heard
 
-    def ask(self, what: str, method: str, url: str, **kwargs: Any) -> Optional[Any]:
+    def ask(self, what: str, method: str, url: str, *, to_owner: bool = False, **kwargs: Any) -> Optional[Any]:
         """One request to the shop or another service. None in practice mode; raises Refused when it does not work."""
         if self.dry_run:
             self.would(what)
             return None
+        if method != "GET" and not to_owner:
+            self._paused()
         host = httpx.URL(url).host  # never the whole address in an error: it can hold a key
         try:
             with httpx.Client(timeout=60, transport=self.transport) as client:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import urlparse
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,8 +25,8 @@ class Settings(BaseSettings):
     site_url: str = Field(default="", validation_alias="AVC_STOREFRONT_BASE_URL")  # empty = the GitHub Pages address
     vault_ready: bool = Field(default=True, validation_alias="AVC_ARTIFACT_VAULT_READY")
 
-    # -- models: the local one, or every free cloud one with a key
-    llm_backend: Literal["cloud", "local"] = Field(default="cloud", validation_alias="AVC_LLM_BACKEND")
+    # -- models: "local" = only the one on this PC, practice; "pc" = that one and every free cloud one with a key; "cloud" = without the one on this PC
+    llm_backend: Literal["cloud", "local", "pc"] = Field(default="cloud", validation_alias="AVC_LLM_BACKEND")
     local_llm_base_url: str = Field(default="http://127.0.0.1:1234/v1", validation_alias="AVC_LOCAL_LLM_BASE_URL")
     local_llm_model: str = Field(default="qwen4-35b-a3b", validation_alias="AVC_LOCAL_LLM_MODEL")
     local_eyes_model: str = Field(default="", validation_alias="AVC_LOCAL_EYES_MODEL")  # can see pictures; "" = nobody looks
@@ -88,7 +89,13 @@ class Settings(BaseSettings):
 
     @property
     def docs(self) -> Path:
-        return self.docs_dir or self.root_dir / "docs"
+        """The website's folder. GitHub Pages serves docs/; anywhere else gets site/, and docs/ then only leads the way there."""
+        return self.docs_dir or self.root_dir / ("site" if self.moved else "docs")
+
+    @property
+    def moved(self) -> bool:
+        """The website lives at an address of its own, not on GitHub Pages, which does not allow shops."""
+        return bool(self.public_url) and not (urlparse(self.public_url).hostname or "").endswith("github.io")
 
     @property
     def dry_runs(self) -> Path:
@@ -101,4 +108,4 @@ class Settings(BaseSettings):
 
     @property
     def seconds(self) -> int:
-        return self.local_sprint_seconds if self.llm_backend == "local" else self.sprint_seconds
+        return self.local_sprint_seconds if self.llm_backend != "cloud" else self.sprint_seconds

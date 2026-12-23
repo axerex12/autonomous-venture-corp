@@ -82,7 +82,7 @@ def test_only_the_door_and_the_readers_use_the_network():
     users = {p.name for p in SRC.glob("*.py") for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
              if isinstance(n, (ast.Import, ast.ImportFrom)) for name in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""])
              if name.split(".")[0] in ("httpx", "requests", "urllib3", "aiohttp", "smtplib") or name == "urllib.request"}
-    assert users == {"chat.py", "web.py", "protected.py", "shop.py", "machines.py"}
+    assert users == {"chat.py", "web.py", "protected.py", "shop.py", "machines.py", "keeper.py"}
     shop = (SRC / "shop.py").read_text(encoding="utf-8")
     assert shop.count("httpx.get(") == 1 and "httpx.post" not in shop and "httpx.Client" not in shop
     web = (SRC / "web.py").read_text(encoding="utf-8")
@@ -90,10 +90,10 @@ def test_only_the_door_and_the_readers_use_the_network():
 
 
 def test_there_is_no_way_to_spend_or_push():
-    code = "\n".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.py"))
+    code = "\n".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.py") if p.name != "keeper.py")  # only `avc live` pushes, after the sprint (test_keeper.py)
     for call in ("git push", '"push"', "gh pr", "payouts", "os.system", "shell=True"):
         assert call not in code
-    assert [p.name for p in SRC.glob("*.py") if "subprocess" in p.read_text(encoding="utf-8")] == ["browser.py", "machines.py"]  # the closed browser, and Google's colab program, which protected.py limits
+    assert [p.name for p in SRC.glob("*.py") if "subprocess" in p.read_text(encoding="utf-8")] == ["browser.py", "keeper.py", "machines.py"]  # git and the sprint itself, the closed browser, and Google's colab program, which protected.py limits
 
 
 def test_the_practice_folder_may_not_be_inside_the_real_one(tmp_path):

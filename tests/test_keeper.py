@@ -1,0 +1,153 @@
+"""Live sprints on this PC: the keys stay with the keeper, and a whole sprint goes from a git repository back into it."""
+import json
+import os
+import subprocess
+import sys
+import threading
+from multiprocessing.connection import Listener
+
+import httpx
+import pytest
+
+from avc import keeper
+from avc.keeper import Borrow, Keeper, Keys, live, sprint_env, stand_in
+from avc.protected import Outside, Refused
+
+KEYS = {"POLAR_ACCESS_TOKEN": "polar_real_1234567", "TELEGRAM_BOT_TOKEN": "99:telegram_real", "TELEGRAM_CHAT_ID": "5", "BLUESKY_APP_PASSWORD": "blue-real-pass", "CLOUDFLARE_API_TOKEN": "cf_real_123456",
+        "AVC_ARTIFACT_KEY": "a-real-vault-key-of-more-than-32-letters", "AVC_PLACE_1_KEY": "place_real_12345", "AVC_PLACE_1_KEY_SITE": "api.example.com", "GEMINI_API_KEY": "gem_real_1234567"}
+
+
+@pytest.fixture
+def kept(tmp_path):
+    seen = []
+
+    def server(request):
+        seen.append(request)
+        if "createSession" in request.url.path:
+            return httpx.Response(200, json={"did": "did:x", "accessJwt": "jwt-real-access", "refreshJwt": "jwt-real-refresh"})
+        return httpx.Response(200, json={"echo": request.headers.get("authorization", ""), "body": request.content.decode("utf-8", "replace")})
+
+    k = Keeper(KEYS, root=tmp_path, folder=tmp_path, practice=False, transport=httpx.MockTransport(server))
+    listener = Listener(authkey=b"x" * 32)
+    threading.Thread(target=k.serve, args=(listener,), daemon=True).start()
+    k.net = Borrow(listener.address, (b"x" * 32).hex())
+    k.seen = seen
+    yield k
+    listener.avc_closed = True
+    listener.close()
+
+
+def auth(name):
+    return {"Authorization": f"Bearer {stand_in(name)}"}
+
+
+def test_the_service_gets_the_key_and_the_sprint_never_does(kept):
+    out = Outside(dry_run=False, transport=kept.net)
+    got = out.ask("x", "POST", "https://api.polar.sh/v1/products/", headers=auth("POLAR_ACCESS_TOKEN"), json={"name": "Lamp"})
+    assert kept.seen[0].headers["authorization"] == "Bearer polar_real_1234567" and got["echo"] == "Bearer AVCKEY_POLAR_ACCESS_TOKEN_YEK" and "Lamp" in got["body"]
+    session = out.ask("x", "POST", "https://bsky.social/xrpc/com.atproto.server.createSession", json={"password": stand_in("BLUESKY_APP_PASSWORD")})
+    assert "blue-real-pass" in kept.seen[1].content.decode() and "real" not in json.dumps(session)
+    out.ask("x", "POST", "https://bsky.social/xrpc/com.atproto.repo.createRecord", headers={"Authorization": f"Bearer {session['accessJwt']}"}, json={})
+    assert kept.seen[2].headers["authorization"] == "Bearer jwt-real-access"
+
+
+@pytest.mark.parametrize("name, method, url", [
+    ("POLAR_ACCESS_TOKEN", "POST", "https://evil.example/v1/products/"), ("POLAR_ACCESS_TOKEN", "POST", "https://api.polar.sh.evil.example/v1/products/"),
+    ("POLAR_ACCESS_TOKEN", "POST", "https://api.polar.sh/v1/payouts/"), ("POLAR_ACCESS_TOKEN", "POST", "https://api.polar.sh/v1/refunds/"), ("POLAR_ACCESS_TOKEN", "DELETE", "https://api.polar.sh/v1/files/1"),
+    ("POLAR_ACCESS_TOKEN", "GET", "https://api.polar.sh/v1/files/../payouts/"), ("POLAR_ACCESS_TOKEN", "GET", "http://api.polar.sh/v1/orders/"), ("GEMINI_API_KEY", "POST", "https://api.polar.sh/v1/files/"),
+    ("CLOUDFLARE_API_TOKEN", "POST", "https://api.cloudflare.com/client/v4/zones/1/dns_records"), ("AVC_PLACE_1_KEY", "POST", "https://api.other.example/x"),
+    ("AVC_ARTIFACT_KEY", "POST", "https://api.polar.sh/v1/files/"), ("BLUESKY_APP_PASSWORD", "POST", "https://bsky.social/xrpc/com.atproto.server.deleteAccount")])
+def test_a_key_goes_nowhere_else(kept, name, method, url):
+    with pytest.raises(Refused, match="keeper"):
+        Outside(dry_run=False, transport=kept.net).ask("x", method, url, headers=auth(name))
+    assert kept.seen == []
+
+
+def test_there_is_a_most_for_each_day_and_pause_shuts_the_door(kept, tmp_path):
+    out = Outside(dry_run=False, transport=kept.net)
+    for _ in range(5):
+        out.ask("x", "POST", "https://api.example.com/posts", headers=auth("AVC_PLACE_1_KEY"))
+    with pytest.raises(Refused, match="most there can be"):
+        out.ask("x", "POST", "https://api.example.com/posts", headers=auth("AVC_PLACE_1_KEY"))
+    (tmp_path / "PAUSED").touch()
+    with pytest.raises(Refused, match="paused"):
+        out.ask("x", "POST", "https://api.polar.sh/v1/products/", headers=auth("POLAR_ACCESS_TOKEN"))
+    chat = f"https://api.telegram.org/bot{stand_in('TELEGRAM_BOT_TOKEN')}/sendMessage"
+    out.ask("x", "POST", chat, json={"chat_id": "5", "text": "Paused."})
+    with pytest.raises(Refused, match="paused"):
+        out.ask("x", "POST", chat, json={"chat_id": "@channel", "text": "Buy!"})
+    out.ask("x", "GET", "https://api.polar.sh/v1/orders/", headers=auth("POLAR_ACCESS_TOKEN"))
+    with pytest.raises(Refused):
+        out.signed(stand_in("NOSTR"), 1, "hi", [])
+
+
+def test_the_keeper_signs_for_nostr(kept):
+    from avc import nostr
+
+    event = Outside(dry_run=False, transport=kept.net).signed(stand_in("NOSTR"), 1, "hello", [])
+    assert event["content"] == "hello" and event["pubkey"] == nostr.public_key(bytes.fromhex(nostr.key_from(KEYS["AVC_ARTIFACT_KEY"])))
+
+
+def test_the_sprint_starts_without_any_key(monkeypatch):
+    monkeypatch.setenv("POLAR_ACCESS_TOKEN", "from-the-outside"), monkeypatch.setenv("GH_TOKEN", "gh-secret"), monkeypatch.setenv("AVC_LLM_BACKEND", "pc")
+    env = sprint_env(KEYS, "a", "b")
+    assert not [k for k, v in env.items() if "real" in v or v in ("from-the-outside", "gh-secret")]
+    assert env["POLAR_ACCESS_TOKEN"] == stand_in("POLAR_ACCESS_TOKEN") and env["TELEGRAM_CHAT_ID"] == "5" and env["AVC_LLM_BACKEND"] == "pc" and env["AVC_ARTIFACT_VAULT_READY"] == "true"
+    assert "AVC_ARTIFACT_KEY" not in env and "GROQ_API_KEY" not in env
+
+
+def test_keys_are_kept_unreadable_and_outside_the_repository(tmp_path):
+    keys = Keys(tmp_path / "k")
+    keys.put("polar_access_token", " polar_real_1 ")
+    with pytest.raises(ValueError):
+        keys.put("SOMETHING", "x")
+    with pytest.raises(ValueError, match="address"):
+        keys.put("AVC_PLACE_1_KEY", "x")
+    keys.put("AVC_PLACE_1_KEY", "x", "api.example.com")
+    assert Keys(tmp_path / "k").all["POLAR_ACCESS_TOKEN"] == "polar_real_1"
+    if sys.platform == "win32":
+        assert b"polar" not in keys.path.read_bytes()
+    assert not Keys().path.is_relative_to(keeper.Path(__file__).resolve().parents[1])
+
+
+SPRINT = """
+import os, pathlib, sys
+from avc import keeper
+net = keeper.borrow()
+root = pathlib.Path.cwd()
+got = net.ask({"method": "GET", "url": "https://api.polar.sh/v1/orders/", "headers": [["Authorization", "Bearer " + os.environ["POLAR_ACCESS_TOKEN"]]], "body": ""})
+(root / "state" / "seen.txt").write_text(str(sorted(os.environ.items())) + str(got))
+(root / "docs").mkdir(exist_ok=True); (root / "docs" / "index.html").write_text("new")
+sys.exit(1 if "--practice" in sys.argv else 0)
+"""
+
+
+def test_a_whole_live_sprint_from_git_to_git(tmp_path, monkeypatch):
+    git = lambda where, *a: subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a], check=True, capture_output=True, text=True).stdout  # noqa: E731
+    away, first, here = tmp_path / "away.git", tmp_path / "first", tmp_path / "here"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(away)], check=True), subprocess.run(["git", "clone", "-q", str(away), str(first)], check=True, capture_output=True)
+    (first / "state").mkdir(), (first / "state" / "a.txt").write_text("1"), (first / "sprint.py").write_text(SPRINT), (first / ".gitignore").write_text("PAUSED\n")
+    git(first, "add", "-A"), git(first, "commit", "-q", "-m", "1"), git(first, "push", "-q", "origin", "HEAD:main")
+    subprocess.run(["git", "clone", "-q", str(away), str(here)], check=True, capture_output=True)
+    (first / "state" / "a.txt").write_text("2"), git(first, "commit", "-qam", "2"), git(first, "push", "-q", "origin", "HEAD:main")  # newer than what is here
+    keys = Keys(tmp_path / "k")
+    keys.all = dict(KEYS)
+    monkeypatch.setenv("PYTHONPATH", str(keeper.Path(keeper.__file__).parents[1])), monkeypatch.setenv("GH_TOKEN", "gh-secret")
+    run = dict(seconds=60, keys=keys, transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"items": [r.headers["authorization"]]})), command=[sys.executable, str(here / "sprint.py")])
+    assert live(here, here / "state", **run) == 0
+    git(first, "pull", "-q", "origin", "main")
+    seen = (first / "state" / "seen.txt").read_text()
+    assert (first / "docs" / "index.html").read_text() == "new" and (first / "state" / "a.txt").read_text() == "2"
+    assert "real" not in seen and "gh-secret" not in seen and '"200' not in seen and "'status': 200" in seen
+    (here / "state" / "a.txt").write_text("by hand")
+    assert live(here, here / "state", **run) == 4  # never commits somebody's unfinished work
+    before = git(away, "rev-parse", "main")
+    (here / "docs" / "index.html").write_text("x")
+    assert live(here, here / "state", practice=True, **run) == 0 and git(away, "rev-parse", "main") == before
+
+
+def test_a_sprint_that_hangs_is_ended(tmp_path, monkeypatch):
+    keys = Keys(tmp_path / "k")
+    monkeypatch.setattr(keeper.time, "sleep", keeper.time.sleep)
+    assert live(tmp_path, tmp_path / "state", seconds=-897, practice=True, keys=keys, command=[sys.executable, "-c", "import time; time.sleep(60)"]) == 124
+    assert os.path.exists(tmp_path)

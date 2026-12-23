@@ -100,3 +100,10 @@ def test_copy_buttons_work_without_touching_the_real_clipboard(tmp_path):
 <button onclick="t.select(); document.execCommand('copy')">B</button>""")
     report, _, errors = use_page(tmp_path, "index.html", "click A\nclick B")
     assert "Copied to the clipboard: 'new way' | 'old way'" in report and 'button "Copied"' in report and not errors
+
+
+def test_one_action_that_goes_wrong_does_not_end_the_sprint(desk, monkeypatch):
+    do(desk, '<tool name="up">return input.toUpperCase()</tool>')
+    assert "no project is open" in do(desk, '<use tool="up" to="product/a.txt">x</use>')[0]  # ended practice sprint b5 on 2026-12-23
+    monkeypatch.setattr(desk.book, "recall", lambda *a: 1 / 0)
+    assert "an error in the program (ZeroDivisionError)" in do(desk, "<recall>x</recall>")[0]

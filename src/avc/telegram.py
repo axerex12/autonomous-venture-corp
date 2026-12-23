@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import List
 
 from avc.book import Book
 from avc.config import Settings
-from avc.protected import Outside, Refused
+from avc.protected import Outside, Refused, pause_file
 
 logger = logging.getLogger(__name__)
 _KEY = re.compile(r"\b(?:AIza|sk_|gh[ps]_|polar_|gsk_|hf_|nvapi-|\d{8,}:)[\w-]{16,}")  # the state folder is public
@@ -17,6 +18,7 @@ _KEY = re.compile(r"\b(?:AIza|sk_|gh[ps]_|polar_|gsk_|hf_|nvapi-|\d{8,}:)[\w-]{1
 class Telegram:
     def __init__(self, settings: Settings, outside: Outside) -> None:
         self.s, self.out = settings, outside
+        self.looked = time.monotonic()
 
     def _call(self, what: str, http: str, method: str, **kwargs: object) -> dict:
         """A Telegram problem never stops a sprint."""
@@ -30,7 +32,14 @@ class Telegram:
 
     def send(self, text: str) -> None:
         self._call(f"tell the owner: {text[:300]}", "POST", "sendMessage",
-                   json={"chat_id": self.s.telegram_chat_id.strip(), "text": text[:4096], "disable_web_page_preview": True})
+                   to_owner=True, json={"chat_id": self.s.telegram_chat_id.strip(), "text": text[:4096], "disable_web_page_preview": True})
+
+    def paused(self, book: Book) -> bool:
+        """Asked before everything a model says: the owner's messages are read once a minute, so /pause also stops a sprint that is running."""
+        if time.monotonic() - self.looked > 60 and not self.out.dry_run:
+            self.looked = time.monotonic()
+            self.read(book)
+        return pause_file(book.dir).exists()
 
     def read(self, book: Book) -> List[str]:
         """The owner's commands since the last sprint. Only the owner's own chat counts."""
@@ -54,7 +63,11 @@ def command(book: Book, name: str, request_id: str = "", note: str = "") -> str:
     """One owner command; also used by the command line."""
     if name in ("/pause", "/resume"):
         book.studio.paused = name == "/pause"
-        return "Paused. No sprints until /resume." if book.studio.paused else "Back on."
+        if book.studio.paused:
+            pause_file(book.dir).touch()
+        else:
+            pause_file(book.dir).unlink(missing_ok=True)
+        return "Paused. A running sprint stops within a minute, nothing goes out, and no sprint starts until /resume." if book.studio.paused else "Back on."
     if name == "/status":
         score = book.score()
         return f"{'Paused' if book.studio.paused else 'Running'}. {book.studio.sprints} sprints, {score['working']} online and working, ${score['earned_cents'] / 100:.2f} earned."

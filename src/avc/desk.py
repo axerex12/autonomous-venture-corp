@@ -15,6 +15,7 @@ from avc import pages
 from avc.actions import Action, file_body
 from avc.book import WEBSITE, Book, Project, now
 from avc.browser import NoBrowser, print_page, quick_check, use_page
+from avc.chat import NoModel, OutOfTime
 from avc.machines import Machines
 from avc.protected import Refused
 from avc.places import Places
@@ -112,6 +113,11 @@ class Desk:
             return method(a)
         except (LookupError, ValueError, OSError, Refused, NoBrowser) as exc:
             return f"<{a.name}> did not work: {exc}"
+        except (NoModel, OutOfTime):
+            raise
+        except Exception as exc:  # noqa: BLE001 - one action that goes wrong never ends a sprint
+            logger.exception("<%s> went wrong", a.name)
+            return f"<{a.name}> did not work: an error in the program ({type(exc).__name__})."
 
     # -- looking things up --------------------------------------------------------------------------------------
     def _search(self, a: Action) -> str:
@@ -138,7 +144,8 @@ class Desk:
 
     # -- files --------------------------------------------------------------------------------------------------
     def _open(self) -> Project:
-        assert self.project is not None
+        if self.project is None:
+            raise LookupError("no project is open. Open or start one first: <project>Title</project>")
         return self.project
 
     def _path(self, name: str) -> Path:

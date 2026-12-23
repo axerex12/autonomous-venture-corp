@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import zlib
 from pathlib import Path
 from typing import List, Optional
 
-from avc import pages
+from avc import keeper, pages
 from avc.book import Book
 from avc.chat import Chat, NoModel, build_eyes, build_providers
 from avc.config import Settings
@@ -19,7 +20,7 @@ from avc.locking import SprintProcessLock
 from avc.migrate import migrate
 from avc.mock import MockChat
 from avc.office import write_office
-from avc.protected import HideKeys, Outside, remember_keys
+from avc.protected import HideKeys, Outside, pause_file, remember_keys
 from avc.shop import Shop
 from avc.studio import Sprint
 from avc.trials import try_models
@@ -29,7 +30,11 @@ from avc.web import Web
 
 def sprint(settings: Settings, *, mock: bool = False) -> int:
     if mock or settings.llm_backend == "local":
-        settings.dry_run = True  # a pretend model never publishes, and the local one only practises
+        settings.dry_run = True  # a pretend model never publishes, and "local" is only for practising
+    net = keeper.borrow()
+    if not settings.dry_run and net is None:
+        print("A live sprint is started with `avc live`: only then are the keys kept away from it.", file=sys.stderr)
+        return 5
     live_url = settings.public_url
     lock = SprintProcessLock(settings.dry_runs if settings.dry_run else settings.state)
     if not lock.acquire(blocking=False):
@@ -40,15 +45,16 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             print(f"PRACTICE: nothing is published, sold or sent. Outputs: {practice_copy(settings)}")
         migrate(settings.state, settings.docs)
         book = Book(settings.state)
-        outside = Outside(dry_run=settings.dry_run)
+        outside = Outside(dry_run=settings.dry_run, transport=net, state=settings.state)
         telegram = Telegram(settings, outside)
         telegram.read(book)
-        if book.studio.paused:
+        if book.studio.paused or pause_file(book.dir).exists():
             book.save()
             print("The studio is paused.")
             return 0
         chat = MockChat(seed=zlib.crc32(str(settings.state).encode()), seconds=settings.seconds) if mock else Chat(
-            build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings))
+            build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings), transport=net)
+        chat.stopped = lambda: telegram.paused(book)
         chat.limit(book.studio.settings["minutes"] * 60)
         shop = Shop(settings, outside)
         if chat.providers and chat.seconds_left() > 900:
@@ -90,6 +96,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--live", action="store_true")
     p.add_argument("--mock-llm", action="store_true", help="play the sprint without a model, to check for crashes")
+    p = sub.add_parser("live", help="one live sprint on this PC, with the keys kept in a process of their own")
+    p.add_argument("--practice", action="store_true", help="the same, but on a copy and with nothing going out")
+    p = sub.add_parser("keys", help="the keys for live sprints: list, add, import a file, remove")
+    p.add_argument("what", nargs="?", default="list", choices=("list", "add", "import", "remove"))
+    p.add_argument("name", nargs="?", default="")
+    p.add_argument("--site", default="", help="for AVC_PLACE_n_KEY: the address it may go to")
     for name, text in (("status", "score and projects"), ("pause", "stop future sprints"), ("resume", "start them again"), ("requests", "what the agents ask for")):
         sub.add_parser(name, help=text)
     for name in ("yes", "no"):
@@ -103,8 +115,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     for handler in logging.getLogger().handlers:
         handler.addFilter(HideKeys())
-    settings = Settings()
+    if args.command == "keys":
+        print(keeper.manage(args.what, args.name, args.site))
+        return 0
+    settings = Settings(_env_file=None) if os.environ.get("AVC_KEEPER") else Settings()  # type: ignore[call-arg]  # started by the keeper: no file with keys is read
     remember_keys(settings)
+    if args.command == "live":
+        return keeper.live(settings.root_dir, settings.state, seconds=settings.seconds, practice=args.practice)
     if args.command == "sprint":
         if args.dry_run or args.live:
             settings.dry_run = args.dry_run

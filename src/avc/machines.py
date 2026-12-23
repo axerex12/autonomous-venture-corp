@@ -42,7 +42,7 @@ _END = "\n\nimport shutil as _s\n_s.make_archive('/content/avc_out', 'zip', '/co
 
 class Machines:
     def __init__(self, settings: Settings, outside: Outside, book: Book, transport: Optional[httpx.BaseTransport] = None) -> None:
-        self.s, self.out, self.book, self.transport = settings, outside, book, transport
+        self.s, self.out, self.book, self.transport = settings, outside, book, transport or outside.transport
         remember_keys(settings)
         path = book.dir / "machines.json"
         self.data: Dict[str, Any] = {"jobs": [], "pictures": {}, "balance": None, **(json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {})}

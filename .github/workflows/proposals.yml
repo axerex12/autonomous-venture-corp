@@ -1,0 +1,107 @@
+name: Proposals
+
+# Work on this program itself, and nothing else: GitHub's machines test the changes the agents propose and put each on a branch.
+# Sprints do not run here. GitHub does not allow it ("activity unrelated to the production, testing, deployment, or publication of the
+# software project"); they run on the owner's PC with `avc live`.
+on:
+  push:
+    branches: [main]
+    paths: ["state/proposals/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proposals
+  cancel-in-progress: false
+
+jobs:
+  # The agents may propose changes to this program. Their code first runs here: a job without any key that can only read.
+  list-proposals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - name: Checkout the newest state
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.ref_name }}
+      - name: See the branches
+        run: |
+          git fetch -q --depth 1 origin '+refs/heads/proposal/*:refs/remotes/origin/proposal/*' || true
+          {
+            echo "AVC_PROPOSALS<<END_OF_PROPOSALS"
+            git for-each-ref refs/remotes/origin/proposal --format='%(refname:lstrip=4)|%(contents:trailers:key=Proposal-Version,valueonly,separator=%2C)|%(contents:trailers:key=Proposal-Tests,valueonly,separator=%2C)'
+            echo "END_OF_PROPOSALS"
+          } >> "$GITHUB_ENV"
+      - name: Install
+        run: pip install -e .
+      - name: List the proposals that are new
+        id: list
+        run: echo "names=$(python -m avc.workshop list)" >> "$GITHUB_OUTPUT"
+
+  try-proposal:
+    needs: list-proposals
+    if: ${{ needs.list-proposals.outputs.names != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.try.outputs.passed }}
+    env:
+      NAMES: ${{ needs.list-proposals.outputs.names }}
+    steps:
+      - name: Checkout without a key
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - name: Apply and test each one
+        id: try
+        run: |
+          pip install -e ".[dev]"
+          passed=" "
+          for name in $(echo "$NAMES" | jq -r '.[]'); do
+            git checkout -q -- . && git clean -fdq src tests
+            python -m avc.workshop apply "$name" || continue
+            # the agents' code gets an empty environment: practice mode and nothing else
+            if env -i PATH="$PATH" HOME="$HOME" AVC_DRY_RUN=true timeout 240 pytest -q; then passed="$passed$name "; fi
+          done
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+  # Makes the branch. It never runs the agents' code, it only writes the files down.
+  branch-proposal:
+    needs: [list-proposals, try-proposal]
+    if: ${{ always() && needs.list-proposals.result == 'success' && needs.list-proposals.outputs.names != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      NAMES: ${{ needs.list-proposals.outputs.names }}
+      PASSED: ${{ needs.try-proposal.outputs.passed }}
+    steps:
+      - name: Checkout the newest state
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Install
+        run: pip install -e .
+      - name: One branch for each proposal
+        run: |
+          git config user.name "avc-bot"
+          git config user.email "avc-bot@users.noreply.github.com"
+          start="$(git rev-parse HEAD)"
+          for name in $(echo "$NAMES" | jq -r '.[]'); do
+            git checkout -q --detach "$start"
+            python -m avc.workshop apply "$name" > "$RUNNER_TEMP/message" || { echo "$name no longer fits"; git checkout -q -- .; continue; }
+            case "$PASSED" in *" $name "*) tests=passed ;; *) tests=failed ;; esac
+            echo "Proposal-Tests: $tests" >> "$RUNNER_TEMP/message"
+            git add src/avc tests
+            git commit -q -F "$RUNNER_TEMP/message" || continue
+            git push --force origin "HEAD:refs/heads/proposal/$name"
+          done

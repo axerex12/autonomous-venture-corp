@@ -151,7 +151,7 @@ class Places:
             return f"https://t.me/{channel.lstrip('@')}/{(made.get('result') or {}).get('message_id', '')}", {}
         if name == "nostr":
             tags = [["e", to["id"], "", "root"], ["p", to["who"]]] if to else []
-            made = nostr.event(bytes.fromhex(self.s.avc_nostr_key), 1, text, tags)
+            made = self.out.signed(self.s.avc_nostr_key, 1, text, tags)
             self._relay(what, made)
             return f"https://njump.me/{made['id']}", {"id": made["id"]}
         account = self.data["accounts"][name]
@@ -279,7 +279,7 @@ class Places:
             post["likes"] = int(seen.get("favourites_count") or 0) + int(seen.get("reblogs_count") or 0)
 
     def _nostr_news(self) -> None:
-        me = nostr.public_key(bytes.fromhex(self.s.avc_nostr_key))
+        me = self.out.signed(self.s.avc_nostr_key, 0, "", [])["pubkey"]
         ours = {p["ident"].get("id"): p for p in self.data["posts"] if p["place"] == "nostr" and p["ident"]}
         for relay in nostr.RELAYS:
             for m in self.out.relay("read answers on nostr", relay, ["REQ", "answers", {"kinds": [1], "#p": [me], "limit": 40}], "EOSE"):
@@ -348,7 +348,7 @@ class Places:
             if self.out.dry_run:
                 self.out.would(f"make the studio's own Nostr account: {json.dumps(profile, ensure_ascii=False)}")
             else:
-                self._relay("make the studio's own Nostr account", nostr.event(bytes.fromhex(self.s.avc_nostr_key), 0, json.dumps(profile, ensure_ascii=False), []))
+                self._relay("make the studio's own Nostr account", self.out.signed(self.s.avc_nostr_key, 0, json.dumps(profile, ensure_ascii=False), []))
             accounts[site] = {"name": name, "about": about, "made": True}
             self.save()
             return "The account on nostr is there; you can post now.", ""
