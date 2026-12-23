@@ -18,6 +18,7 @@ from avc.dryrun import practice_copy
 from avc.locking import SprintProcessLock
 from avc.migrate import migrate
 from avc.mock import MockChat
+from avc.office import write_office
 from avc.outside import Outside
 from avc.shop import Shop
 from avc.studio import Sprint
@@ -51,6 +52,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]
         ended = run.run()
         pages.write_product_list(book, settings.docs)
+        write_office(book, settings.docs)
         pages.sitemap(book, settings.docs, live_url)
         telegram.send(report(book, run, ended, live_url))
     except NoModel as exc:

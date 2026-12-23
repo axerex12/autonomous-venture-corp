@@ -64,7 +64,7 @@ def migrate(state: Path, docs: Path) -> bool:
     book.save()
     for name in OLD_FILES:  # ledger.json stays: it is a money record
         (state / name).unlink(missing_ok=True)
-    for folder in (state / "sprints", docs / "probes"):
+    for folder in (state / "sprints", docs / "probes", docs / "data"):
         shutil.rmtree(folder, ignore_errors=True)
     logger.info("moved the old state: %d projects, %d sales", len(book.projects), len(book.sales))
     return True

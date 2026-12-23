@@ -409,6 +409,9 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
     return "\n".join(lines)
 
 
+_WORDS = "(?:click|tap|type|fill|choose|select|press|hold|drag|scroll|wait|phone|desktop|look|reload|check|run)"
+
+
 def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars: int = 2500) -> Tuple[str, bytes, List[str]]:
     """Open a file, do the steps (one per line), and tell what is there. Returns (report, screenshot, errors)."""
     try:
@@ -417,14 +420,15 @@ def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars:
                 b.size(390, 800, phone=True)
             b.open(file)
             report: List[str] = []
-            for step in [s for s in (line.strip() for line in steps.splitlines()) if s][:40]:
+            todo = [s.strip() for s in re.split(rf"\n|\s/\s(?={_WORDS}\b)", steps) if s.strip()][:40]
+            for step in todo:
                 try:
                     said = b.do(step)
                     if said != "ok" or not step.lower().startswith(("look", "open")):
                         report.append(f"- {step}: {said}")
                 except (LookupError, ValueError, RuntimeError) as exc:
                     report.append(f"- {step}: FAILED, {exc}")
-                if step.lower().startswith("look"):
+                if step.lower().startswith("look") and step is not todo[-1]:  # the end is always described
                     report.append(describe(b, chars=chars // 2))
             report.append(describe(b, chars=chars))
             return "\n".join(report), b.picture(), list(b.errors)

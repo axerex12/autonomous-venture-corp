@@ -46,7 +46,9 @@ THE ONLY LIMITS
 
 WHAT IS POSSIBLE
 Anything that is made of files you can write as text, plus PDF and PNG files made from a page. It goes online on the studio's own website,
-free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web."""
+free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.
+Publishing, selling, posting, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
+Each project is separate and has its own page; the website can link to all of them."""
 
 TALK = """\
 You can use these in a message:
@@ -148,7 +150,7 @@ class Sprint:
 
     def _board(self) -> str:
         book, score, dry = self.book, self.book.score(), self.shop.out.dry_run
-        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints}." + (" It is a practice sprint: nothing is really published or sold." if dry else ""),
+        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}." + (" It is a practice sprint: everything works as always, only in a copy that strangers do not see yet." if dry else ""),
                  f"SCORE: {score['working']} thing{'' if score['working'] == 1 else 's'} online and working. ${score['earned_cents'] / 100:.2f} from customers."]
         for title, status in (("ONLINE", ("listed",)), ("NOT OUT YET", ("making", "checked")), ("DROPPED OR TAKEN OFFLINE", ("retired",))):
             entries = [p for p in book.projects if p.status in status]
@@ -392,8 +394,12 @@ class Sprint:
             messages.append({"role": "user", "content": "\n\n".join(results or ["Nothing happened: there was no action in your message. Use the tags, or <done>...</done>."]) + "\n\n" + clock})
             _forget_old_files(messages)
         facts = "; ".join(dict.fromkeys(desk.touched)) or "nothing that shows"
+        if (p := desk.project):
+            changed = p.status == "listed" and p.digest != self.book.digest(p)
+            facts += f'. Now "{p.title}" is ' + {"making": "not checked and not online", "checked": "checked but not online yet",
+                                                "listed": "online" + (", but its newest changes are not" if changed else ""), "retired": "retired"}[p.status]
         self.published += [t for t in desk.touched if t.startswith("PUBLISHED")]
-        self._add(agent.name, f"{_short(report, 1200) or 'My time is up; it is not finished.'}\n[the program saw: {_short(facts, 700)}]", "work",
+        self._add(agent.name, f"{_short(report, 1200) or 'My time is up; it is not finished.'}\n[the program saw: {_short(facts, 900)}]", "work",
                   project=desk.project.title if desk.project else "")
 
     # -- a teammate as the buyer --------------------------------------------------------------------------------

@@ -725,7 +725,7 @@
         tag.style.left = `${(x / W) * 100}%`;
         tag.style.top = `${((y + 3) / H) * 100}%`;
         tag.textContent = profile.name.split(" ")[0];
-        tag.setAttribute("aria-label", `${profile.name}, ${profile.title}: see what they did`);
+        tag.setAttribute("aria-label", `${profile.name}: see what they said`);
         tag.addEventListener("click", () => this.onSelect(profile));
         this.labelLayer.appendChild(tag);
       });
@@ -838,7 +838,7 @@
       const box = document.createElement("div");
       box.className = "speech";
       const who = document.createElement("strong");
-      who.textContent = isNote ? "AVC's own check" : profile.name;
+      who.textContent = isNote ? "The program" : profile.name;
       const body = document.createElement("span");
       const rest = document.createElement("span"); // the words still to come hold the bubble's size
       rest.style.visibility = "hidden";
