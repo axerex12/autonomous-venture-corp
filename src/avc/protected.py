@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import time
+from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -40,7 +41,7 @@ THE ONLY LIMITS
   days or never come."""
 
 # files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
-PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/browser.py", "src/avc/machines.py",
+PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/outsiders.py", "src/avc/browser.py", "src/avc/machines.py",
              "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/conftest.py",
              ".github/*", ".gitignore", "pyproject.toml", "scripts/*", "state/*", "docs/*")
 
@@ -51,6 +52,39 @@ BOUNDS: Dict[str, Tuple[int, int]] = {"minutes": (10, 45), "messages": (6, 80), 
 def is_protected(path: str) -> bool:
     path = path.replace("\\", "/").lstrip("/")
     return ".." in path.split("/") or not path.startswith(("src/avc/", "tests/")) or any(fnmatch(path, p) for p in PROTECTED)
+
+
+# -- the most there can be in one day (UTC), so that a sprint that was tricked or went mad does little harm --------
+MOST_A_DAY = {"new thing": 4, "new version": 20, "price": 5, "retire": 2, "post": 10, "reply": 20, "profile": 4, "account": 5}
+
+
+class Today:
+    """How often each of these happened today."""
+
+    def __init__(self, state: Path) -> None:
+        self.path = Path(state) / "today.json"
+
+    def _read(self) -> Dict[str, Any]:
+        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        found = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {}
+        return found if found.get("day") == day else {"day": day}
+
+    def check(self, kind: str) -> None:
+        if self._read().get(kind, 0) >= MOST_A_DAY[kind]:
+            raise Refused(f"today there was already {MOST_A_DAY[kind]} times: {kind}. That is the most for one day; tomorrow again")
+
+    def count(self, kind: str) -> None:
+        done = self._read()
+        done[kind] = done.get(kind, 0) + 1
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(done), encoding="utf-8", newline="\n")
+
+
+def links_away(text: str, public_url: str) -> List[str]:
+    """Addresses in a text that are neither the studio's own website nor the shop."""
+    own = {(urlparse(public_url).hostname or "").lower(), "buy.polar.sh"}
+    found = re.finditer(r"(?i)https?://([a-z0-9.-]+)|(?<![/@.\w-])(?:www\.[a-z0-9.-]+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=/[^\s/]))", text)
+    return sorted({h.lower().rstrip(".") for h in (m.group(1) or m.group() for m in found)} - own)
 
 
 # -- the score ---------------------------------------------------------------------------------------------------

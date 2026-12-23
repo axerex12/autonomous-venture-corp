@@ -17,7 +17,7 @@ from avc.book import WEBSITE, Book, Project, now
 from avc.browser import NoBrowser, print_page, quick_check, use_page
 from avc.chat import NoModel, OutOfTime
 from avc.machines import Machines
-from avc.protected import Refused
+from avc.protected import MOST_A_DAY, Refused, Today, links_away
 from avc.places import Places
 from avc.shop import Shop
 from avc.web import Web
@@ -49,7 +49,7 @@ HOW = """\
    picture="post/me.png">the profile text</account>  an account of your own. Where a site lets a program sign up, it is there at once; everywhere else the owner
    gets a ready sheet and the place works by itself once the key is there. For a site that is not in the list below, add inside it how to post there:
    <connect url="https://api.thesite.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>
-<search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search everything the studio knows
+<search>words</search>  <read for="what you want to know">address</read>  <recall>words</recall>  search the web, have a page read for you, search everything the studio knows
 <tool name="..." about="what it does">JavaScript that gets `input` (text) and returns text, or a data: address for a picture or sound</tool>  keep a tool of your own,
    for everybody and for every sprint. It runs in a closed browser (canvas and Web Audio work; no internet). An empty one removes it.
 <use tool="..." to="product/sound.wav">input</use>  use one (from="product/x.txt" takes a file as input; to= is optional and saves what comes out)
@@ -59,7 +59,9 @@ HOW = """\
 <think>a hard question, or difficult code to work out</think>  think long about it first; you hear what came out
 <note about="subject">something to remember</note>      <handbook part="name">the new text of that part</handbook>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
-<done>what you did and what is left, for the others</done>  ends your work"""
+<done>what you did and what is left, for the others</done>  ends your work
+What strangers see or what cannot be undone (publish, retire, post, reply, profile, account) goes out when a teammate who has not read anything from outside agrees that
+it fits what the studio decided. The most in one day: """ + ", ".join(f"{k} {v}" for k, v in MOST_A_DAY.items()) + "."
 
 LOOK = """<look>what you want to know</look>  a helper that can see looks at the screen as your last <try> left it, and tells you (takes about two minutes)
 """
@@ -90,7 +92,7 @@ def note(book: Book, who: str, a: Action) -> str:
 class Desk:
     def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
                  have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str],
-                 places: Optional[Places] = None, machines: Optional[Machines] = None, look: Callable[[bytes, str], str] = lambda picture, question: "", think: Callable[[str], str] = lambda question: "") -> None:
+                 places: Optional[Places] = None, machines: Optional[Machines] = None, look: Callable[[bytes, str], str] = lambda picture, question: "", think: Callable[[str], str] = lambda question: "", agreed: Callable[[str], str] = lambda what: "") -> None:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
         self.places = places or Places(shop.s, shop.out, book)
@@ -98,7 +100,8 @@ class Desk:
         self.machines = machines or Machines(shop.s, shop.out, book)
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
-        self.think = think
+        self.think, self.agreed = think, agreed  # agreed: "" when a teammate who read nothing from outside is for it, otherwise why not
+        self.today, self.refused = Today(book.dir), {}  # type: ignore[var-annotated]
         self.look, self.screen = look, b""  # the screen as the last <try> left it
         self.touched: List[str] = []  # what happened, for the others
         self.pictures: List[bytes] = []  # the newest screenshot, for a model that can see
@@ -120,6 +123,21 @@ class Desk:
             logger.exception("<%s> went wrong", a.name)
             return f"<{a.name}> did not work: an error in the program ({type(exc).__name__})."
 
+    def _go_out(self, kind: str, what: str, *kinds: str) -> None:
+        """Strangers will see this, or it cannot be taken back: not too often, and only with a second yes."""
+        for k in (kind, *kinds):
+            self.today.check(k)
+        if what not in self.refused:
+            self.refused[what] = self.agreed(what)
+        if self.refused[what]:
+            raise Refused(f"a teammate looked at it with fresh eyes and is against it: {self.refused[what]} Take it to the others if you still want it")
+        for k in (kind, *kinds):
+            self.today.count(k)
+
+    def _only_own_links(self, text: str) -> None:
+        if away := links_away(text, self.public_url):
+            raise Refused(f"it has links to {', '.join(away[:3])}; what you say in public only links to your own website and shop")
+
     # -- looking things up --------------------------------------------------------------------------------------
     def _search(self, a: Action) -> str:
         self.touched.append(f'searched "{a.body.strip()[:80]}"')
@@ -127,7 +145,7 @@ class Desk:
 
     def _read(self, a: Action) -> str:
         self.touched.append(f"read {a.body.strip()[:100]}")
-        return self.web.read(a.body)
+        return self.web.read(a.body, a.args.get("for", ""))
 
     def _think(self, a: Action) -> str:
         return self.think(a.body) if a.body.strip() else "Think about what?"
@@ -395,6 +413,12 @@ class Desk:
             found += [f"{part}/index.html: {w}" for w in wrong]
             if picture:
                 (folder / "picture.png").write_bytes(picture)
+        for f in (f for f in self.book.files(p) if f.suffix == ".html"):
+            text = f.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"""(?i)<meta[^>]+http-equiv=["']?refresh[^>]+url=\s*["']?(?:https?:)?//""", text) or re.search(r"""(?i)<form[^>]+action=["']?(?:https?:)?//""", text):
+                found.append(f"{f.relative_to(folder).as_posix()} sends visitors or what they type to another website")
+            if re.search(r"""(?i)autocomplete=["']?cc-|name=["']?(?:card.?number|cvc|cvv)""", text):
+                found.append(f"{f.relative_to(folder).as_posix()} asks for card details; only the shop may do that")
         page = folder / "page" / "index.html"
         if p.price_cents > 0 and page.is_file() and "{{buy}}" not in page.read_text(encoding="utf-8", errors="replace"):
             found.append('page/index.html has no buy link: put <a href="{{buy}}"> in it')
@@ -424,13 +448,18 @@ class Desk:
             return "This version has not passed a check yet: use <ready/> first."
         if p.price_cents > 0 and not self.shop.can_sell:
             return "The shop is not connected, so nothing can be sold right now. It could go out free, or wait. The owner can connect it."
+        away = sorted({h for f in self.book.files(p) if f.suffix in (".html", ".js", ".md", ".txt", ".svg") for h in links_away(f.read_text(encoding="utf-8", errors="replace"), self.public_url)} - {"www.w3.org"})
+        dearer = p.status == "listed" and p.sold_at != p.price_cents
+        self._go_out("new version" if p.status == "listed" else "new thing", f'put {"a new version of " if p.status == "listed" else ""}"{p.title}" online, {pages.price(p.price_cents)}'
+                     + (f" (it was {pages.price(p.sold_at)})" if dearer else "") + f". What people read about it: {p.text[:900]}" + (f"\nIt names other websites: {', '.join(away[:12])}" if away else ""),
+                     *(["price"] if dearer else []))
         where = "" if p.slug == WEBSITE else f"p/{p.slug}/"
         url = f"{self.public_url}/{where}"
         link = self.shop.put_on_sale(p, pages.bundle(self.book, p), url, self.book.save) if p.price_cents > 0 else ""
         if p.price_cents <= 0 and p.shop.get("product"):  # it had a price before
             self.shop.take_off_sale(p)
         first = p.status != "listed"
-        p.status, p.url, p.digest, p.works, p.practice = "listed", url, self.book.digest(p), True, dry
+        p.status, p.url, p.digest, p.works, p.practice, p.sold_at = "listed", url, self.book.digest(p), True, dry, p.price_cents
         p.listed = p.listed or self.book.studio.last_sprint[:8]
         pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
         pages.write_product_list(self.book, self.docs)
@@ -443,6 +472,8 @@ class Desk:
         p = self._open()
         if p.slug == WEBSITE and p.status == "listed":
             return "The website stays up until a new version replaces it."
+        if p.status == "listed":
+            self._go_out("retire", f'take "{p.title}" offline for good. The reason given: {a.body.strip()[:500]}')
         self.shop.take_off_sale(p)
         pages.remove(p, self.docs)
         p.status, p.works, p.url = "retired", False, ""
@@ -467,7 +498,12 @@ class Desk:
     def _post(self, a: Action) -> str:
         p = self.project
         url = p.url if p and p.status == "listed" else f"{self.public_url}/"
-        place = a.args.get("where", "")
+        place = a.args.get("where", "").strip().lower()
+        self.places.fits(place, a.body)
+        if place != "dev.to":  # an article may name its sources; the teammate hears which
+            self._only_own_links(a.body)
+        away = links_away(a.body, self.public_url)
+        self._go_out("post", f"post on {place}: {a.args.get('title', '')}\n{a.body.strip()[:4000]}" + (f"\nIt links to other websites: {', '.join(away)}" if away else ""))
         where = self.places.post(self.who, place, a.body, title=a.args.get("title", ""), project=p, url=url, picture=self._picture(a), alt=a.args.get("alt", ""))
         if p:
             p.log(f"{self.who} posted about it on {place}")
@@ -475,17 +511,23 @@ class Desk:
         return f"Posted: {where}"
 
     def _reply(self, a: Action) -> str:
+        self._only_own_links(a.body)
+        heard = next((h for h in self.places.data["answers"] if h["id"] == a.args.get("to", "").strip()), {})
+        self._go_out("reply", f"answer somebody on {heard.get('place', '?')} in public: {a.body.strip()[:1500]}")
         where = self.places.answer(self.who, a.args.get("to", ""), a.body)
         self.touched.append(f"answered {a.args.get('to', '')}")
         return f"Answered: {where}"
 
     def _profile(self, a: Action) -> str:
+        self._only_own_links(a.body)
+        self._go_out("profile", f"change the studio's public profile on {a.args.get('where', '')}: {a.args.get('name', '')} - {a.body.strip()[:600]}")
         said = self.places.profile(a.args.get("where", ""), a.body, title=a.args.get("name", ""), picture=self._picture(a))
         self.touched.append(f"changed the profile on {a.args.get('where', '')}")
         return said
 
     def _account(self, a: Action) -> str:
         site, picture = a.args.get("site", ""), self._picture(a)
+        self._go_out("account", f"ask for an account of the studio on {site} (sign-up page {a.args.get('link', '-')}), because: {a.args.get('why', '-')[:400]}\nIts name and public profile text: {a.args.get('name', '-')} - {re.sub(r'<connect.*?(?:</connect>|$)', '', a.body, flags=re.DOTALL).strip()[:900]}")
         shown = ""
         if picture:  # the owner, and Nostr, need an address for it
             name = re.sub(r"[^a-z0-9.-]", "", site.lower().split("//")[-1].split("/")[0]) or "account"

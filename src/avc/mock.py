@@ -48,6 +48,8 @@ class MockChat:
         first, last = str(messages[1]["content"]), str(messages[-1]["content"])
         if self.random.random() < self.noise:
             return self.random.choice(_NOISE)
+        if "it cannot be taken back" in last:
+            return "<agree/>" if self.random.random() < 0.8 else "<disagree>Not now.</disagree>"
         if "You are at your desk now" in first:
             return self._work(first, messages)
         if "<verdict works=" in first:
