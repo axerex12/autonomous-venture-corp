@@ -73,3 +73,20 @@ def test_only_keys_that_are_there_are_used_and_local_stays_on_this_pc():
     assert build_providers(Settings(self_hosted_llm_url="http://pc.example/v1", self_hosted_llm_api_key="k")) == []
     with pytest.raises(NoModel):
         build_providers(Settings(llm_backend="local", local_llm_base_url="http://example.com/v1"))
+
+
+def test_only_a_model_that_can_see_is_shown_a_picture():
+    asked = []
+
+    def answer(request):
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, text='data: {"choices": [{"delta": {"content": "A red button."}, "finish_reason": "stop"}]}\n\n')
+
+    blind = Provider("local", "http://127.0.0.1:1/v1/chat/completions", "blind", local=True)
+    eyes = Provider("local_eyes", "http://127.0.0.1:1/v1/chat/completions", "seer", local=True, sees=True)
+    assert Chat([blind]).look(b"png", "?") == "" and not Chat([blind]).can_look
+    chat = Chat([blind], eyes=eyes, transport=httpx.MockTransport(answer))
+    assert chat.can_look and not chat.sees and chat.look(b"png", "What is there?") == "A red button."
+    assert asked[0]["model"] == "seer" and asked[0]["messages"][0]["content"][1]["type"] == "image_url"
+    chat.say([{"role": "user", "content": "hi"}])
+    assert asked[1]["model"] == "blind"

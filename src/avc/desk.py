@@ -29,10 +29,10 @@ HOW = """\
 <edit file="product/app.js"><find>exact old text, once in the file</find><with>new text</with></edit>
 <view file="product/app.js"/>  read a file (lines="40-120" for a part)      <delete file="product/old.js"/>
 <try file="product/index.html">steps, one per line</try>  open it in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
-   type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / wait 2 / phone (small screen) / look
+   type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / upload png (gives the page a test file: png, txt, csv or json) / wait 2 / phone (small screen) / look
    (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
    You get the text, the controls, every error and what looks wrong.
-<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
+{look}<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
 <publish/>  put the checked version online, and on sale if it has a price
@@ -41,6 +41,9 @@ HOW = """\
 <note>something you want to remember next time</note>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
 <done>what you did and what is left, for the others</done>  ends your work"""
+
+LOOK = """<look>what you want to know</look>  a helper that can see looks at the screen as your last <try> left it, and tells you (takes about two minutes)
+"""
 
 FILES = """\
 A project has two folders. product/ is the thing itself: free, it is put online as it is; with a price, a buyer downloads it as a zip.
@@ -53,11 +56,13 @@ Pages run in a visitor's browser. There is no server, and nothing may be loaded 
 
 class Desk:
     def __init__(self, book: Book, shop: Shop, web: Web, docs: Path, who: str, *, public_url: str,
-                 have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str]) -> None:
+                 have_checked: Callable[[Project, str], Dict], tell_owner: Callable[[str, str, str], str],
+                 look: Callable[[bytes, str], str] = lambda picture, question: "") -> None:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
+        self.look, self.screen = look, b""  # the screen as the last <try> left it
         self.touched: List[str] = []  # what happened, for the others
         self.pictures: List[bytes] = []  # the newest screenshot, for a model that can see
 
@@ -226,8 +231,13 @@ class Desk:
         file = path.relative_to(folder.resolve()).as_posix()
         with self._around(folder) as folder:
             report, picture, _ = use_page(folder, file, a.body)
-        self.pictures = [picture] if picture else []
+        self.pictures, self.screen = [picture] if picture else [], picture
         return report
+
+    def _look(self, a: Action) -> str:
+        if not self.screen:
+            return "There is no screen to look at yet: <try> it first."
+        return self.look(self.screen, a.body or "How does it look?") or "Nobody could look at it just now."
 
     @contextlib.contextmanager
     def _around(self, folder: Path) -> Iterator[Path]:

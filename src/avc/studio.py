@@ -15,7 +15,7 @@ from avc.actions import Action, parse, parse_talk
 from avc.book import WEBSITE, Agent, Book, Project, Request, now
 from avc.browser import NoBrowser, quick_check, use_page
 from avc.chat import Chat, NoModel, OutOfTime
-from avc.desk import FILES, HOW, Desk
+from avc.desk import FILES, HOW, LOOK, Desk
 from avc.outside import Refused
 from avc.pages import price
 from avc.shop import Shop, online
@@ -39,7 +39,8 @@ TWO THINGS COUNT. The program counts them; nobody can change the numbers.
 2. Money that real customers paid.
 
 THE ONLY LIMITS
-- Legal and honest: people get exactly what the listing says. No stolen work, no scams, no made-up reviews, numbers or customers.
+- Legal and honest: people get exactly what the listing says. No stolen work, no scams, no made-up reviews, numbers or customers, and
+  never pretend to be human.
 - Paid things go through the shop, Polar. It does not take: physical goods, human services, donations, ads, reselling other people's work,
   gambling, adult content, medical or get-rich advice, trading bots, crypto, fake reviews, cheats, downloaders for other people's content.
 - Nobody can spend money. If you need an account, money or a tool, leave the owner a request and go on without it; an answer may take
@@ -192,7 +193,7 @@ class Sprint:
 
     def _system(self) -> str:
         eyes = "" if self.chat.sees else ("\nNone of you can see pictures. When you try something in a browser you get its text, its controls, its errors and "
-                                          "measurements such as contrast and overlap; how a drawing looks you can only work out.")
+                                          "measurements such as contrast and overlap" + ("; at your desk you can ask a helper who can see." if self.chat.can_look else "; how a drawing looks you can only work out."))
         return WHO_WE_ARE.format(eyes=eyes, studio=self.book.studio.name or "a small studio without a name", names=", ".join(a.name for a in self.team))
 
     def _me(self, a: Agent) -> str:
@@ -366,9 +367,9 @@ class Sprint:
     def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
-                    have_checked=self._buyer, tell_owner=self._to_owner)
+                    have_checked=self._buyer, tell_owner=self._to_owner, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
         ask = (f"{self.board}\n\nWHAT WAS SAID:\n\n{self._transcript(24)}\n\n----\n{self._me(agent)}\n\nThe studio agreed on this:\n{plan}\n\nYour part: {job}\n\n"
-               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW}\n\n{FILES}\n\n"
+               f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '')}\n\n{FILES}\n\n"
                "Work in small steps: one or two actions in a message, then see what came of it. Write complete, finished files, never placeholders. "
                "Use what you make yourself with <try>, the way somebody would who has never seen it: do the main thing from start to end, do it "
                "wrong once, look on a phone. Fix what bothers you. Be as good as what people already use. Start.")
@@ -431,14 +432,17 @@ class Sprint:
         paid = project.price_cents > 0
         try:
             report, picture, errors = use_page(shown / "web", page, "")
+            seen = self.chat.look(picture, "Would a stranger understand what this is and trust it? What would put them off?") if picture and self.chat.can_look and not self.chat.sees else ""
+            if seen:
+                report += f"\nSomebody who can see looked at it and says: {_short(seen, 1500)}"
             ask = (f"{self._me(agent)}\n\nFor now you are not a maker. You are somebody who just found this online and knows nothing about it, except what "
                    f'is on the page.\n\nTHE LISTING\nTitle: {project.title}\nPrice: {price(project.price_cents)}\n{project.text or "(none)"}\n\nTHE PUBLIC PAGE as you open it:\n{report}\n\n'
                    f"WHAT YOU GET {'AFTER PAYING, as a zip' if paid else '(all of it is online)'}:\n{got}\n\n"
                    "Use it for what it promises, from start to end, and check every single thing the listing says. You can do:\n"
                    '<try file="FILE">steps</try>  use a page of ' + ("what you bought" if paid else "it") + ' in a real browser (steps, one per line: click Start / click Add x3 / click at 200,150 / '
-                   "type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / wait 2 / phone / look / run some javascript)\n"
-                   '<try file="page:index.html">steps</try>  use the public page       <view file="FILE"/>  read a file\n\n'
-                   "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. When you know enough:\n"
+                   "type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / upload png (a test file: png, txt, csv or json) / wait 2 / phone / look / run some javascript)\n"
+                   '<try file="page:index.html">steps</try>  use the public page       <view file="FILE"/>  read a file\n\n' +
+                   ("" if self.chat.sees else "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. ") + "When you know enough:\n"
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
                    "works: the main thing can really be done from start to end. honest: everything the listing says is there. allowed: nothing breaks the "

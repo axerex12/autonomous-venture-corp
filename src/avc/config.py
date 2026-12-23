@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     llm_backend: Literal["cloud", "local"] = Field(default="cloud", validation_alias="AVC_LLM_BACKEND")
     local_llm_base_url: str = Field(default="http://127.0.0.1:1234/v1", validation_alias="AVC_LOCAL_LLM_BASE_URL")
     local_llm_model: str = Field(default="qwen4-35b-a3b", validation_alias="AVC_LOCAL_LLM_MODEL")
+    local_eyes_model: str = Field(default="", validation_alias="AVC_LOCAL_EYES_MODEL")  # can see pictures; "" = nobody looks
     local_llm_context_tokens: int = Field(default=98304, ge=2048, validation_alias="AVC_LOCAL_LLM_CONTEXT_TOKENS")
     local_sprint_seconds: int = Field(default=2700, ge=60, validation_alias="AVC_LOCAL_SPRINT_DEADLINE_SECONDS")
     model: str = Field(default="gemini-4-hydrogen", validation_alias="AVC_MODEL")

@@ -408,6 +408,17 @@ class Browser:
         elif word == "drag" and " to " in rest:
             source, target = (self._find(p.strip("\"' ")) for p in rest.split(" to ", 1))
             return self.do(f"drag {source['x']},{source['y']} {target['x']},{target['y']}")
+        elif word == "upload":
+            kind = next((k for k in ("csv", "json", "txt", "png") if k in rest.lower()), "txt" if "text" in rest.lower() else "png")
+            sample = {"csv": b"name,date,amount\nAnn,2026-01-05,12.50\nBob,2026-02-11,8\n\"Lee, Kim\",2026-02-28,-3.20\n",
+                      "json": b'{"name": "Ann", "tags": ["a", "b"], "age": 41}\n', "txt": b"First line.\nSecond line, a bit longer than the first.\n\nThe end.\n"}
+            path = Path(self._profile) / f"test.{kind}"
+            path.write_bytes(sample.get(kind) or self.picture())  # the page itself makes a real picture
+            field = self._send("Runtime.evaluate", expression="document.querySelector('input[type=file]')")["result"].get("objectId")
+            if not field:
+                raise LookupError("the page has no file field")
+            self._send("DOM.setFileInputFiles", files=[str(path)], objectId=field)
+            self.wait(1)
         elif word == "scroll":
             self.js(f"scrollBy(0, {-600 if 'up' in rest else numbers[0] if numbers else 600})")
         elif word == "reload":
@@ -461,7 +472,7 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
     return "\n".join(lines)
 
 
-_WORDS = "(?:click|tap|type|fill|choose|select|press|hold|drag|scroll|wait|phone|desktop|look|reload|check|run)"
+_WORDS = "(?:click|tap|type|fill|choose|select|press|hold|drag|scroll|upload|wait|phone|desktop|look|reload|check|run)"
 
 
 def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars: int = 2500) -> Tuple[str, bytes, List[str]]:

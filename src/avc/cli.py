@@ -12,7 +12,7 @@ from typing import List, Optional
 
 from avc import pages
 from avc.book import Book
-from avc.chat import Chat, NoModel, build_providers
+from avc.chat import Chat, NoModel, build_eyes, build_providers
 from avc.config import Settings
 from avc.dryrun import practice_copy
 from avc.locking import SprintProcessLock
@@ -47,7 +47,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             print("The studio is paused.")
             return 0
         chat = MockChat(seed=zlib.crc32(str(settings.state).encode()), seconds=settings.seconds) if mock else Chat(
-            build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls)
+            build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings))
         shop = Shop(settings, outside)
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]
         ended = run.run()

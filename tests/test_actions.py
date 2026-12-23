@@ -64,3 +64,14 @@ def test_a_blind_agent_hears_what_looks_wrong(tmp_path):
     assert 'hard to read, contrast 1.2: "secret"' in said and 'tiny letters (8px): "small print"' in said and 'lies over "One word": "Two word"' in said
     (tmp_path / "good.html").write_text('<body style="background:#fff"><h1>Hello</h1><p>Some words <a href="#">a link</a></p><label>Name <input></label><button>Go</button>')
     assert "How it looks" not in use_page(tmp_path, "good.html", "")[0]
+
+
+def test_a_page_that_wants_a_file_can_be_tried(tmp_path):
+    from avc.browser import use_page
+
+    (tmp_path / "a.html").write_text('<input type=file hidden id=f><p id=o></p><script>f.onchange = async () => o.textContent = f.files[0].name + " " '
+                                     '+ (f.files[0].type == "image/png" ? (await createImageBitmap(f.files[0])).width : (await f.files[0].text()).slice(0, 4))</script>')
+    assert "test.png 1200" in use_page(tmp_path, "a.html", "upload png")[0]
+    assert "test.csv name" in use_page(tmp_path, "a.html", "upload a csv")[0]
+    (tmp_path / "b.html").write_text("Hi")
+    assert "FAILED, the page has no file field" in use_page(tmp_path, "b.html", "upload png")[0]

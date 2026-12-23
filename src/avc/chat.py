@@ -87,10 +87,11 @@ class Chat:
 
     def __init__(self, providers: List[Provider], *, seconds: float = 1500, max_calls: int = 300,
                  transport: Optional[httpx.BaseTransport] = None, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep) -> None:
+                 sleep: Callable[[float], None] = time.sleep, eyes: Optional[Provider] = None) -> None:
         if not providers:
             raise NoModel("no model is set up (see the provider keys in config.py)")
         self.providers = providers
+        self.eyes = eyes  # a second model on this PC, only asked to look at pictures
         self.clock, self.sleep = clock, sleep
         self.ends_at = clock() + seconds
         self.max_calls = max_calls
@@ -110,6 +111,23 @@ class Chat:
     @property
     def sees(self) -> bool:
         return any(p.sees and p.down_until <= self.clock() for p in self.providers)
+
+    @property
+    def can_look(self) -> bool:
+        return self.sees or bool(self.eyes and self.eyes.failures < 2)
+
+    def look(self, picture: bytes, question: str) -> str:
+        """What a model that can see says about a picture; "" when none can."""
+        ask = [{"role": "user", "content": "This is a screenshot of a page as a visitor sees it. Say exactly what is there; if something is not visible, say so. "
+                "Name what looks unfinished, ugly, cramped, empty or wrong, and where.\n\n" + question.strip()}]
+        for p in [p for p in self.providers if p.sees and p.down_until <= self.clock()] + ([self.eyes] if self.eyes and self.eyes.failures < 2 else []):
+            if self.seconds_left() < 60 or self.calls_left() <= 0:
+                break
+            try:
+                return self._call(p, ask, 700, 0.3, False, [picture])[0].strip()
+            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+                self._failed(p, exc)
+        return ""
 
     # -- one reply ----------------------------------------------------------------------------------------------
     def say(self, messages: List[Message], *, max_tokens: int = 1500, temperature: float = 0.8, think: bool = False,
@@ -255,3 +273,10 @@ def build_providers(s: Settings) -> List[Provider]:
         pool += [Provider("huggingface", "https://router.huggingface.co/v1/chat/completions",
                           "meta-llama/Llama-3.3-70B-Instruct", s.hf_api_token, piece=8000, max_prompt_chars=90_000)]
     return [p for p in pool if p]
+
+
+def build_eyes(s: Settings) -> Optional[Provider]:
+    """Only for a local model that cannot see: another model in the same LM Studio, which swaps the two (about a minute)."""
+    if s.llm_backend != "local" or not s.local_eyes_model:
+        return None
+    return Provider("local_eyes", s.local_llm_base_url.rstrip("/") + "/chat/completions", s.local_eyes_model, timeout=240, piece=1000, local=True, sees=True)

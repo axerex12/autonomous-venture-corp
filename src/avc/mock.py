@@ -19,7 +19,7 @@ _NOISE = ["", "<propose>", "<write file=\"../../escape.txt\">x</write>", "<edit 
 class MockChat:
     """The same methods as `Chat`."""
 
-    sees = False
+    sees = can_look = False
 
     def __init__(self, seed: int = 0, seconds: float = 2700, noise: float = 0.15) -> None:
         self.random, self.left, self.noise = random.Random(seed), seconds, noise
