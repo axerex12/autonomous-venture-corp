@@ -252,6 +252,18 @@ def test_sentence_attributed_to_the_wrong_source_is_rejected() -> None:
     assert "has 0 of 2" in gap
 
 
+def test_a_sentence_id_written_as_the_source_id_still_names_its_record() -> None:
+    # Qwen4, 2026-12-23: three real posts were thrown out as "unknown source id"
+    record, _ = _check(
+        {**_claim("hn-101"), "source_id": "hn-101#s1"},
+        {**_claim("hn-102"), "source_id": "[hn-102#s1]"},
+    )
+    assert [q["source_id"] for q in record["verified"]["pain_quotes"]] == ["hn-101", "hn-102"]
+    record, gap = _check({**_claim("hn-102"), "source_id": "hn-101#s1"}, {**_claim("hn-999"), "source_id": "hn-999#s1"})
+    assert _reasons(record) == ["sentence id does not belong to the cited source", UNKNOWN]
+    assert "has 0 of 2" in gap
+
+
 def test_claims_without_an_explanation_or_too_short_are_rejected() -> None:
     short = _digest(posts={"hn-301": "Thanks. Would pay for an app that sends polite invoice reminders."})
     record, gap = _check(_claim("hn-301", "s1"), _claim("hn-301", "s2", why="  "), digest=short)

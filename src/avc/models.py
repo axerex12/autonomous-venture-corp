@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator, model_validator
 
 
 def utc_now() -> datetime:
@@ -388,6 +388,12 @@ class PainQuoteClaim(BaseModel):
             "or found the fix), promotion, personal_story. If unsure: weak_wish."
         ),
     )
+
+    @field_validator("source_id")
+    @classmethod
+    def _record_id_only(cls, value: str) -> str:
+        # the home PC's model also writes the sentence id here ("src-1a2b#s1"); the gate still checks the sentence
+        return value.partition("#")[0].strip().strip("[]")
 
 
 class ProblemVerdict(BaseModel):
