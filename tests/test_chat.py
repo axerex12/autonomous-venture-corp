@@ -99,3 +99,22 @@ def test_the_seeing_model_on_the_pc_gets_the_pictures_itself(settings):
     assert build_providers(settings)[0].sees and build_eyes(settings) is None
     settings.local_llm_model = "q"
     assert not build_providers(settings)[0].sees and build_eyes(settings).model == "q-eyes"
+
+
+def test_an_empty_reply_is_asked_again_and_never_ends_a_sprint():
+    """2026-12-23: two empty replies in a row ended a sprint after 11 of its 40 minutes."""
+    said, asked = ["", "", "here"], []
+
+    def handler(request):
+        asked.append(json.loads(request.content)["messages"][-1]["content"])
+        return reply(said.pop(0) if said else "")
+
+    c = chat(handler)
+    assert c.say([{"role": "user", "content": "go"}]) == "here"
+    assert asked[0] == "go" and "was empty" in asked[1] and c.test_clock["t"] == 0  # no rest: nothing is broken
+    assert c.say([{"role": "user", "content": "go"}, {"role": "assistant", "content": ""}, {"role": "user", "content": "on"}]) == "" and len(asked) == 6
+
+
+def test_nothing_after_a_cut_reply_is_its_end():
+    pieces = [reply("all of it", "length"), reply("")]
+    assert chat(lambda r: pieces.pop(0)).say([{"role": "user", "content": "go"}], max_tokens=9000) == "all of it"

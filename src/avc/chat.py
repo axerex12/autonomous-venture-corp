@@ -19,6 +19,7 @@ from avc.protected import hide_keys, is_free
 logger = logging.getLogger(__name__)
 
 Message = Dict[str, Any]
+EMPTY = [{"role": "user", "content": "Your message was empty. Write it again, with the words or the action in it."}]
 _THINKING = re.compile(r"<think>.*?(?:</think>|\Z)\s*", re.DOTALL)
 _SPECIAL = re.compile(r"<\|(?=[a-z_]+\|>)")
 CONTINUE = ("Your message was cut off by its length. Go on from exactly the character where it stopped. Do not repeat "
@@ -27,6 +28,10 @@ CONTINUE = ("Your message was cut off by its length. Go on from exactly the char
 
 class OutOfTime(RuntimeError):
     """The sprint has no time or calls left."""
+
+
+class Empty(ValueError):
+    """The model is there, but wrote nothing."""
 
 
 class NoModel(RuntimeError):
@@ -160,14 +165,20 @@ class Chat:
 
     def _ask(self, messages: List[Message], max_tokens: int, temperature: float, think: bool,
              images: Optional[List[bytes]], order: Dict[str, str]) -> tuple[str, bool]:
-        last = ""
+        last, empty = "", 0
         for attempt in range(2):
             ready = [p for p in self.providers if p.down_until <= self.clock()]
             for provider in sorted(ready, key=lambda p: (p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
                 if self.seconds_left() <= 5 or self.calls_left() <= 0:
                     raise OutOfTime("the sprint's time or number of calls is used up")
                 try:
-                    return self._call(provider, messages, max_tokens, temperature, think, images)
+                    while True:
+                        try:
+                            return self._call(provider, messages + EMPTY if empty else messages, max_tokens, temperature, think, images if not empty else None)
+                        except Empty:  # the model works, so no rest and no other model: ask again, and then let it be silent
+                            empty += 1
+                            if empty >= 3 or messages[-1]["role"] == "assistant" or self.seconds_left() <= 5 or self.calls_left() <= 0:
+                                return "", False
                 except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
                     last = self._failed(provider, exc)
             wait = min((p.down_until for p in self.providers), default=0) - self.clock()
@@ -189,7 +200,7 @@ class Chat:
 
     def _call(self, p: Provider, messages: List[Message], max_tokens: int, temperature: float, think: bool,
               images: Optional[List[bytes]]) -> tuple[str, bool]:
-        messages = [{**m, "content": hide_keys(str(m["content"]))} for m in _trim(messages, p.max_prompt_chars)]  # whatever happened before this: no key goes to a model
+        messages = [{**m, "content": hide_keys(str(m["content"])) or "(nothing)"} for m in _trim(messages, p.max_prompt_chars)]  # whatever happened before this: no key goes to a model
         if messages[-1]["role"] == "assistant" and not p.resumes:
             messages.append({"role": "user", "content": CONTINUE})
         if images and p.sees and messages[-1]["role"] == "user":
@@ -207,7 +218,7 @@ class Chat:
             body["reasoning_effort"] = "none"
         self.calls += 1
         started = self.clock()
-        text, finish = "", None
+        text, finish, thought = "", None, 0
         timeout = httpx.Timeout(min(p.timeout, max(10.0, self.seconds_left())), connect=15.0)
         headers = {**({"Authorization": f"Bearer {p.key}"} if p.key else {}), **p.headers}
         with self.http.stream("POST", p.url, json=body, headers=headers, timeout=timeout) as resp:
@@ -219,13 +230,16 @@ class Chat:
                 if not line.startswith("data:") or line.strip() == "data: [DONE]":
                     continue
                 for choice in json.loads(line[5:]).get("choices") or []:
-                    text += (choice.get("delta") or {}).get("content") or ""
+                    delta = choice.get("delta") or {}
+                    text += delta.get("content") or ""
+                    thought += len(delta.get("reasoning_content") or delta.get("reasoning") or "")
                     finish = choice.get("finish_reason") or finish
         text = _THINKING.sub("", text)
         if not text.strip():
             if think:  # it thought until its tokens were used up
                 return self._call(p, messages, 2000, temperature, False, images)
-            raise ValueError("empty reply")
+            logger.info("%s wrote nothing in %.0f s (%d characters of thinking, %s)", p.name, self.clock() - started, thought, finish)
+            raise Empty("empty reply")
         p.failures = 0
         self.tokens += len(text) // 4
         self.last = p.name
