@@ -36,3 +36,16 @@ def test_votes_written_the_way_the_room_shows_them():
 def test_talking_about_an_action_does_not_use_it():
     said, actions = parse_talk("I will use `<ask title=\"x\">` when needed, not now.")
     assert said == "I will use ask when needed, not now." and actions == []
+
+
+def test_a_field_can_be_filled_in_the_ways_people_write_it(tmp_path):
+    from avc.browser import field_and_value, use_page
+
+    for line, wanted in {'Email: a@b.c': ("Email", "a@b.c"), '"feeling: x" with Hello world': ("feeling: x", "Hello world"),
+                         'text box "Your name" = Ann': ("Your name", "Ann"), '"Hello" into Name': ("Name", "Hello"),
+                         "input[type=text]: hi": ("input[type=text]", "hi"), "Hello world": ("", "Hello world")}.items():
+        assert field_and_value(line) == wanted
+    (tmp_path / "a.html").write_text('<textarea id="theBox" placeholder="anything"></textarea><p id=o></p><script>'
+                                     'theBox.oninput = () => o.textContent = "got " + theBox.value</script>')
+    for step in ("fill anything with one", "type one", "fill #theBox: one", 'fill textarea with "one"'):
+        assert "got one" in use_page(tmp_path, "a.html", step)[0], step

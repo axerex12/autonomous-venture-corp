@@ -55,15 +55,16 @@ _LOOK_JS = r"""
 
 _FIND_JS = r"""
 ((want, field) => {
-  const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); want = norm(want);
+  const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden'; };
   const names = e => [e.getAttribute('aria-label'), e.labels && e.labels[0] && e.labels[0].innerText, e.innerText, e.placeholder,
-    e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, e.getAttribute('data-name')].map(norm).filter(Boolean);
+    e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, e.getAttribute('data-name'), field ? e.tagName : ''].map(norm).filter(Boolean);
   const sel = field ? 'input,textarea,select,[contenteditable=true]'
     : 'button,a,input,select,textarea,summary,label,[role],[onclick],[tabindex],canvas,svg,img,li,td,div,span,p,h1,h2,h3';
   let found;
-  try { if (/^[#.\[]/.test(want)) found = document.querySelector(want); } catch (e) {}
+  try { if (/^[a-z]*[#.\[]/i.test(raw)) found = document.querySelector(raw); } catch (e) {}
   const all = [...document.querySelectorAll(sel)].filter(seen);
+  if (field && !want && all.length === 1) found = all[0];
   for (const test of [n => n === want, n => n.startsWith(want), n => n.includes(want)]) {
     if (found) break;
     const hits = all.filter(e => names(e).some(test));
@@ -296,6 +297,8 @@ class Browser:
     def _find(self, what: str, field: bool = False) -> Dict[str, Any]:
         hit = self.js(f"{_FIND_JS}({json.dumps(what)}, {json.dumps(field)})")
         if not hit:
+            if field and not what:
+                raise LookupError("write it as  fill name of the field: the text")
             raise LookupError(f'there is no {"field" if field else "thing"} called "{what}" on the page')
         return hit
 
@@ -320,7 +323,8 @@ class Browser:
         """One step in plain words. Returns what happened; raises when it cannot be done."""
         step = step.strip().lstrip("-*0123456789. ").strip()
         word, _, rest = step.partition(" ")
-        word, rest = word.lower().rstrip(":"), rest.strip().strip("\"'")
+        word, line = word.lower().rstrip(":"), rest.strip()
+        rest = line.strip("\"'")
         numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", rest)]
         if word == "wait":
             self.wait(min(numbers[0] if numbers else 1, 15))
@@ -337,9 +341,8 @@ class Browser:
                     raise LookupError(f'"{what}" cannot be clicked: "{hit["covered"]}" lies on top of it')
                 self.click(hit["x"], hit["y"])
         elif word in ("type", "fill"):
-            what, _, value = rest.partition(":")
-            value = value.strip().strip("\"'")
-            hit = self._find(what.strip().strip("\"'"), field=True)
+            what, value = field_and_value(line)
+            hit = self._find(what, field=True)
             if hit["type"] in ("range", "color", "date", "time", "datetime-local", "month", "week"):
                 self.js(f"(v => {{ const e = window.__found; e.value = v; e.dispatchEvent(new Event('input', {{bubbles: true}}));"
                         f" e.dispatchEvent(new Event('change', {{bubbles: true}})); }})({json.dumps(value)})")
@@ -348,8 +351,8 @@ class Browser:
                 self.js("(e => e.select ? e.select() : null)(window.__found)")
                 self._send("Input.insertText", text=value)
         elif word in ("choose", "select"):
-            what, _, value = rest.partition(":")
-            self._find(what.strip().strip("\"'"), field=True)
+            what, value = field_and_value(line)
+            self._find(what, field=True)
             done = self.js("(v => { const e = window.__found, o = [...(e.options || [])].find(o => o.text.trim().toLowerCase()"
                            ".includes(v) || o.value.toLowerCase() === v); if (!o) return false; e.value = o.value;"
                            " for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, {bubbles: true})); return true; })"
@@ -390,6 +393,19 @@ class Browser:
             raise ValueError(f'unknown step "{step}"')
         self.wait(0.25)
         return "ok"
+
+
+def field_and_value(line: str) -> Tuple[str, str]:
+    """Which field and what to put in it, in the ways people write that. No field named: "", so the only one on the page."""
+    bare = lambda s: s.strip().strip("\"'").strip()  # noqa: E731
+    if m := re.match(r"""(["'])(.+)\1\s+(?:into|in)\s+(?:the\s+)?(.+)$""", line):
+        what, value = m.group(3), m.group(2)
+    elif m := re.match(r"""((?:[\w ]*\s)?(["']).+?\2|(?:\[[^\]]*\]|[^:=[])+?)(?:\s*[:=]\s*|\s+(?:with|to|as)\s+)(.*)$""", line):
+        what, value = m.group(1), m.group(3)
+    else:
+        return "", bare(line)
+    named = re.search(r"""(["'])(.+)\1""", what)  # text box "Your name"
+    return bare(named.group(2) if named else what), bare(value)
 
 
 def describe(b: Browser, *, chars: int = 2500) -> str:
