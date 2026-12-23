@@ -35,7 +35,8 @@ HOW = """\
 <try file="product/index.html">steps, one per line</try>  open it fresh in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
    type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / upload png (gives the page a test file: png, txt, csv or json) / wait 2 / phone (small screen) / look
    (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
-   You get the text, the controls, every error and what looks wrong.
+   You get the text, the controls, every error and what looks wrong. The picture of it on the website and its page is the big screen as your last <try>
+   before <ready/> left it, so leave it on something worth seeing.
 {look}{machines}<print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says
@@ -109,6 +110,7 @@ class Desk:
         self.think, self.agreed = think, agreed  # agreed: "" when a teammate who read nothing from outside is for it, otherwise why not
         self.decided: Optional[str] = None  # what the studio agreed on, when it did
         self.today, self.refused = Today(book.dir), {}  # type: ignore[var-annotated]
+        self.covers: Dict[str, bytes] = {}  # each project's screen as the last <try> on a big screen left it
         self.changed: Dict[str, Project] = {}  # what was worked on at this desk
         self.facts: Callable[[str], str] = lambda about: ""  # what the program has seen of a project or post
         self.look, self.screen = look, b""  # the screen as the last <try> left it
@@ -315,6 +317,8 @@ class Desk:
         with self._around(folder) as folder:
             report, picture, _ = use_page(folder, file + (f"?{asked}" if asked else ""), a.body)
         self.pictures, self.screen = [picture] if picture else [], picture
+        if picture and self._name(path).startswith("product/") and int.from_bytes(picture[16:20], "big") >= 800:  # a PNG's width: not the phone
+            self.covers[self._open().slug] = picture
         return report
 
     def _look(self, a: Action) -> str:
@@ -436,7 +440,7 @@ class Desk:
                 wrong, picture, _ = quick_check(shown, "index.html")
             found += [f"{part}/index.html: {w}" for w in wrong]
             if picture:
-                (folder / "picture.png").write_bytes(picture)
+                (folder / "picture.png").write_bytes(self.covers.get(p.slug) or picture)
         found += filter(None, (_not_what_it_says(f.name, f.read_bytes()[:400]) for f in self.book.files(p)))
         for f in (f for f in self.book.files(p) if f.suffix == ".html"):
             text = f.read_text(encoding="utf-8", errors="replace")

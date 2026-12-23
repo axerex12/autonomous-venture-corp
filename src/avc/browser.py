@@ -6,6 +6,7 @@ It talks to any installed Chromium, Chrome or Edge over its debugging port, so n
 from __future__ import annotations
 
 import base64
+import contextlib
 import functools
 import json
 import logging
@@ -226,11 +227,16 @@ class Browser:
     def _connect(self) -> None:
         port_file = Path(self._profile) / "DevToolsActivePort"
         until = time.monotonic() + 30
-        while not (port_file.is_file() and len(port_file.read_text().split()) >= 2):
+        found: List[str] = []
+        while len(found) < 2:
+            with contextlib.suppress(OSError):  # not there yet, or the browser is still writing it
+                found = port_file.read_text().split()
+            if len(found) >= 2:
+                break
             if time.monotonic() > until or self._process.poll() is not None:
                 raise NoBrowser("the browser did not start")
             time.sleep(0.05)
-        port, path = port_file.read_text().split()[:2]
+        port, path = found[:2]
         self._link = connect(f"ws://127.0.0.1:{port}{path}", max_size=None, open_timeout=20, proxy=None)
         self._ws = self._link.__enter__()
         self._session = ""

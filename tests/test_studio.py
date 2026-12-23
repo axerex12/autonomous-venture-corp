@@ -410,3 +410,17 @@ def test_a_buyer_knows_what_only_buyers_get(settings):
     assert "Only who has paid gets the files in the zip" in asked and "never on\nthe website" in FILES
     assert heard.count("[from the zip, which only buyers have]") == 2 and heard.count("[the public page, which everybody can see]") == 1
     assert "A lamp" in heard
+
+
+def test_the_picture_shows_the_thing_in_use(settings):
+    """2026-12-23: a drawing tool had a picture of its empty canvas on the studio's website."""
+    s = sprint(settings, lambda f, l: "")
+    p = lamp(s, "<!doctype html><meta name=viewport content=width=device-width><title>Lamp</title><p>A lamp</p><button onclick=\"document.body.style.background='#fc0'\">Light</button>")
+    desk = Desk(s.book, s.shop, None, s.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
+    desk.project, picture = p, s.book.folder(p) / "picture.png"
+    assert desk.problems() == []
+    dark = picture.read_bytes()
+    for steps in ("click Light", "phone"):  # the small screen after it does not count
+        desk.do(Action("try", steps, {"file": "product/index.html"}))
+    desk.problems()
+    assert picture.read_bytes() == desk.covers[p.slug] != dark
