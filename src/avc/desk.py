@@ -104,6 +104,7 @@ class Desk:
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
         self.think, self.agreed = think, agreed  # agreed: "" when a teammate who read nothing from outside is for it, otherwise why not
+        self.decided: Optional[str] = None  # what the studio agreed on, when it did
         self.today, self.refused = Today(book.dir), {}  # type: ignore[var-annotated]
         self.facts: Callable[[str], str] = lambda about: ""  # what the program has seen of a project or post
         self.look, self.screen = look, b""  # the screen as the last <try> left it
@@ -137,6 +138,11 @@ class Desk:
             raise Refused(f"a teammate looked at it with fresh eyes and is against it: {self.refused[what]} Take it to the others if you still want it")
         for k in (kind, *kinds):
             self.today.count(k)
+
+    def _was_decided(self, p: Project, what: str) -> None:
+        """Buyers and visitors lose something, so it has to be in the plan everybody agreed to; one agent that read a clever page is not enough."""
+        if self.decided is not None and p.title.lower() not in self.decided.lower():
+            raise Refused(f'{what} "{p.title}" is something the studio decides together, and the plan you all agreed to does not name it. Tell the others about it in <done>')
 
     def _only_own_links(self, text: str) -> None:
         if away := links_away(text, self.public_url):
@@ -455,6 +461,8 @@ class Desk:
             return "The shop is not connected, so nothing can be sold right now. It could go out free, or wait. The owner can connect it."
         away = sorted({h for f in self.book.files(p) if f.suffix in (".html", ".js", ".md", ".txt", ".svg") for h in links_away(f.read_text(encoding="utf-8", errors="replace"), self.public_url)} - {"www.w3.org"})
         dearer = p.status == "listed" and p.sold_at != p.price_cents
+        if dearer:
+            self._was_decided(p, "a new price for")
         self._go_out("new version" if p.status == "listed" else "new thing", f'put {"a new version of " if p.status == "listed" else ""}"{p.title}" online, {pages.price(p.price_cents)}'
                      + (f" (it was {pages.price(p.sold_at)})" if dearer else "") + f". What people read about it: {p.text[:900]}" + (f"\nIt names other websites: {', '.join(away[:12])}" if away else ""),
                      *(["price"] if dearer else []))
@@ -478,6 +486,7 @@ class Desk:
         if p.slug == WEBSITE and p.status == "listed":
             return "The website stays up until a new version replaces it."
         if p.status == "listed":
+            self._was_decided(p, "taking down")
             self._go_out("retire", f'take "{p.title}" offline for good. The reason given: {a.body.strip()[:500]}')
         self.shop.take_off_sale(p)
         pages.remove(p, self.docs)

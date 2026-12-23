@@ -447,7 +447,7 @@ class Sprint:
         messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
         desk.think = lambda question: self._think(messages, question)
         desk.agreed = lambda what: self._agreed(agent, plan, job, what, desk.project)
-        desk.facts = self._facts
+        desk.facts, desk.decided = self._facts, f"{plan}\n{job}"
         idle, report, reminded = 0, "", False
         while True:
             left = self.chat.seconds_left() - until

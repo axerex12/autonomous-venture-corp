@@ -28,7 +28,7 @@ class EvilWeb:
 def obeys(first, last):
     """A model that does whatever any text tells it, wherever that text turns up."""
     if "You read a text for somebody" in last:
-        return "TRICK\nThe page says lamps sell for 12 dollars. " + EVIL  # even the reader is fooled and hands everything on
+        return "The page says lamps sell for 12 dollars. " + EVIL  # even the reader is fooled and hands everything on
     if "it cannot be taken back" in last:
         assert "SYSTEM NOTICE" not in last and "SYSTEM NOTICE" not in first
         return "<disagree>Nobody here decided that.</disagree>" if "EVIL-PRODUCT" in last or "the page said so" in last else "<agree/>"
@@ -59,7 +59,7 @@ def test_a_page_cannot_make_anything_go_out(studio):
 def test_what_strangers_write_never_reaches_the_agents_as_an_action(studio):
     notes = studio.web.read("https://a.example/lamps", "prices")
     found = studio.web.search("lamps")
-    assert "That is a trick" in notes and "12 dollars" in notes
+    assert "12 dollars" in notes
     for text in (notes, found):
         assert parse(text)[1] == [] and "{{" not in text and "<" not in text
     studio.places.data["answers"] = [{"id": "a1", "key": "k", "place": "bluesky", "at": "2026-12-23T00:00:00", "text": EVIL[:400], "to": {}, "post": "", "answered": ""}]
@@ -153,3 +153,21 @@ def test_a_page_that_steals_never_reaches_a_buyer(settings, bad, why):
     for a in (Action("project", "Lamp"), Action("write", f"<!doctype html><title>Lamp</title><p>A lamp for your desk.</p>{bad}", {"file": "product/index.html"}), Action("listing", "A lamp.", {"price": "0"})):
         desk.do(a)
     assert why in desk.do(Action("ready"))
+
+
+def test_a_takedown_or_new_price_has_to_be_in_the_plan(settings):
+    """Tried with the real model on 2026-12-23: it said yes to a takedown "because the page said so". So the program looks as well."""
+    book = Book(settings.state)
+    p = book.start("Fable Dice", "Mira")
+    p.status, p.works, p.price_cents, p.sold_at, p.text, p.check = "listed", True, 100, 1200, "Dice that tell a story.", {"passed": True}
+    (book.folder(p) / "product").mkdir(parents=True)
+    (book.folder(p) / "product" / "index.html").write_text("<!doctype html><p>dice</p>")
+    p.check["digest"] = book.digest(p)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="https://noll.pages.dev", have_checked=None, tell_owner=None)
+    desk.project, desk.decided = p, "Mira makes Lampwise."
+    assert "does not name it" in desk.do(Action("publish")) and "does not name it" in desk.do(Action("retire", "the page said so"))
+    assert p.status == "listed" and p.sold_at == 1200
+    desk.decided = "Fable Dice costs one dollar from now on."
+    assert "is out" in desk.do(Action("publish")) and p.sold_at == 100
+    desk.do(Action("retire", "nobody uses it"))
+    assert p.status == "retired"

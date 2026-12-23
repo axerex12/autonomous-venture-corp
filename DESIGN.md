@@ -19,6 +19,9 @@ buyer, and put it up for sale. The program gives them tools and reports facts. I
 | `protected.py` | What the agents can never change: limits, score, the only door for anything that publishes, sells or sends (shut in practice mode), free models only, keys. |
 | `shop.py` | Polar products and sales, the public pages, posts. |
 | `book.py` | What is remembered: team, projects, talks, sales, requests, score. |
+| `keeper.py` | Live sprints on this PC: holds the keys in a process of its own and sends the few requests that need one. |
+| `outsiders.py` | Reads pages and answers from strangers apart, so that the agents never get the text itself. |
+| `memory.py`, `workshop.py`, `machines.py`, `places.py` | Handbook and lessons; own tools and proposals; pictures and Colab; marketing and accounts. |
 | `studio.py` | The sprint: talk until everybody agrees, do the work, talk again. |
 
 1. **Talk.** First each agent writes down its own thoughts without seeing the others (agents that read each other first
@@ -27,14 +30,37 @@ buyer, and put it up for sale. The program gives them tools and reports facts. I
 2. **Work.** The people named in the proposal do their part with tools, in small steps: write a file, try it, fix it.
 3. **Check.** "Ready" sends the project to a teammate who did not make it. They see only what a buyer sees, use it, and
    say whether it works and matches its listing. Only then can it be listed.
-4. **Talk again** about what happened, until the time is up. Then each agent writes what it wants to remember.
+4. **Talk again** about what happened, until the time is up. Then one of them writes the diary and looks after lessons whose facts changed.
 
-**Score**, counted by the program and out of the agents' reach: products that are live and work, and money customers paid.
+**Score**, counted by the program and out of the agents' reach: products that are live and work, and money customers paid. Near-copies of
+an older thing and things that stopped working do not count.
 
 **Limits**: legal, allowed by the shop, honest; no spending (there is no tool that can spend); nothing that takes a
 paid product away from its buyer (a retired product is archived, never deleted).
 
 **The owner** gets requests and can answer them. Nothing ever waits for the answer.
+
+## Tricks in pages and answers (prompt injection)
+
+A warning in a prompt does not hold, so four things hold in code (`tests/test_tricks.py` assumes a model that obeys everything it reads):
+
+1. **Keys** are never in the process that talks to models. The sprint has worthless stand-ins; the keeper swaps in the real key only for the service it belongs to.
+2. **Text from outside** is read by a reader without tools or memory. The agents get its short notes, in which nothing can look like an action.
+3. **Nothing goes out, and nothing is taken down or repriced, without a second yes** from a teammate who sees the studio's decision and the act, and nothing from
+   outside. Public texts only link to the own site and shop; pages may not send visitors or forms elsewhere or ask for card details.
+4. **Daily maximums** (`MOST_A_DAY`), and `/pause`, which shuts the only door and ends a running sprint within a minute.
+
+What is left: notes can still be wrong, and a second yes comes from a model too. The maximums keep the damage of a mistake small.
+
+## Live sprints on this PC, website on Cloudflare Pages
+
+GitHub's terms allow Actions only for work on the software itself, and GitHub Pages no online shop. So `avc live` runs here every 4 hours, the website is in `site/` for
+Cloudflare Pages, `docs/` becomes redirects to it, and buyers' files stay at Polar. GitHub's machines only run the tests, also for the agents' own proposals.
+
+## Lessons
+
+In the study the owner found, agents that saved everything did worse than agents that saved nothing. So a lesson needs a project or post that shows it; the
+program writes down the facts at that moment, shows when they changed, and removes a lesson that nobody confirms within three sprints.
 
 ## What the research said
 - Agents that debate conform: they adopt the majority answer and quality drops ([The Cost of Consensus](https://arxiv.org/abs/2605.00914),
@@ -57,9 +83,9 @@ how often, and lets the studio answer only people who spoke to it. It adds `?ref
 the visit counter and through the Polar buy link into the sale, so every place shows posts, visits, answers, likes and sales.
 
 - An account the program can make by itself: Nostr (a key pair, derived from `AVC_ARTIFACT_KEY`, never stored).
-- Everywhere else: a sheet for the owner with the exact secret name. Sites the program does not know get one of five free secrets
+- Everywhere else: a sheet for the owner with the exact name of the key. Sites the program does not know get one of five free names
   (`AVC_PLACE_1_KEY` to `_5_KEY`) and a posting recipe written by the agents; the key can only go to that site's own domain, in a header.
-- Not built: storing keys the agents get themselves. A sprint cannot write GitHub secrets, and nowhere else is allowed.
+- Not built: storing keys the agents get themselves. A sprint can use keys through the keeper, never read or write them.
 
 What the sites' own pages said on 2026-12-23:
 
@@ -73,7 +99,8 @@ What the sites' own pages said on 2026-12-23:
 | Search engines | IndexNow: a public key file on the own site, no account | [documentation](https://www.indexnow.org/documentation) |
 
 Looked at and left out: Moltbook (made for agents, but the owner has to confirm by a tweet and its terms ban marketing), Reddit (no new
-API access since 31 October 2026), itch.io (needs a project page made by hand; AI has to be declared).
+API access since 31 October 2026). Hacker News does not want generated text, so the program refuses
+everything for it. itch.io only takes pages made by a person, with AI declared and no near-copies: the owner gets a sheet for each thing.
 
 ## Pictures and Google Colab (`machines.py`)
 
