@@ -1,1 +1,213 @@
-[]
+[
+  {
+    "venture_id": "ven_f07b1a50",
+    "title": "Fairground Echoes",
+    "slug": "fairground-echoes",
+    "venture_type": "digital_product",
+    "status": "building",
+    "phase": "build_core",
+    "phase_sprint_count": 1,
+    "thesis": "An interactive browser\u2011only procedural music box where users drop hand\u2011drawn geometric shapes onto a scrolling timeline; each shape triggers a unique synthesized tone via the Web Audio API, creating a personal ambient soundscape that feels like a fleeting fairground memory.",
+    "price_cents": 0,
+    "artifact_dir": "/home/runner/work/autonomous-venture-corp/autonomous-venture-corp/state/artifacts/ven_f07b1a50",
+    "bundle_path": "",
+    "external_id": "",
+    "published_url": "",
+    "demo_url": "",
+    "spec": {
+      "product_name": "Fairground Echoes",
+      "tagline": "A browser\u2011only procedural music box where shapes become sound.",
+      "price_cents": 0,
+      "target_audience": "Casual web browsers, ambient\u2011music hobbyists, and anyone who enjoys quick, meditative creative toys.",
+      "features": [
+        "Place geometric glyphs on a timeline to generate notes",
+        "Play, pause and rewind the evolving melody in real time",
+        "Save and reload custom compositions locally in the browser",
+        "Export the current piece as a single self\u2011contained HTML file",
+        "Share the visual pattern as a copy\u2011paste code snippet",
+        "Responsive canvas and minimal UI"
+      ],
+      "file_layout": [
+        "index.html",
+        "styles.css",
+        "app.js",
+        "data.js",
+        "guide.md",
+        "README.md"
+      ],
+      "acceptance_criteria": [
+        "User can place a shape on the timeline and hears a note and sees confirmation text",
+        "Play, pause and rewind controls update status text appropriately",
+        "Composition can be saved to localStorage and reloaded after a page refresh",
+        "Export button triggers download of a self\u2011contained HTML file and shows confirmation text",
+        "Share button copies a code snippet to the clipboard and shows confirmation text"
+      ],
+      "demo_limits": [],
+      "promised_capabilities": [
+        "place geometric glyphs on a horizontal timeline to generate individual notes",
+        "play, pause and rewind the evolving melody in real time",
+        "save and reload custom compositions locally in the browser",
+        "export the current piece as a single self\u2011contained HTML file",
+        "share the visual pattern as a copy\u2011paste code snippet"
+      ],
+      "architecture_notes": "Implemented with vanilla HTML/CSS/JavaScript. Web Audio API generates tones on the fly. Shapes are drawn on a canvas and their data stored as JSON. localStorage holds the composition under the key 'fairground-composition'. Export uses Blob and an anchor with download attribute to produce a single HTML file containing the same code. Clipboard API copies a small code snippet representing the current pattern. All UI elements are standard DOM nodes with IDs for easy testing.",
+      "buyer": "Casual browsers, ambient music hobbyists, and anyone who enjoys quick, meditative creative toys without installing anything.",
+      "end_user": "",
+      "problem_workflow": "",
+      "current_alternatives": [],
+      "existing_spending": "",
+      "defensible_reason_to_buy": "",
+      "measurable_outcome": "",
+      "pricing_model": "",
+      "distribution_channel": "",
+      "supporting_evidence_ids": [],
+      "capability_acceptance_tests": [
+        {
+          "capability": "place geometric glyphs on a horizontal timeline to generate individual notes",
+          "acceptance_test": "Open the page, click the button labeled 'Add Glyph', select 'Triangle' from the dropdown labeled 'Shape', click on the area labeled 'Timeline' at any position, then observe the status element with id 'status'.",
+          "expected_result": "'Glyph placed'",
+          "calculation": "",
+          "verification_method": "Automated check that innerText of #status equals 'Glyph placed' after the click actions."
+        },
+        {
+          "capability": "play, pause and rewind the evolving melody in real time",
+          "acceptance_test": "After placing at least one glyph, click the button labeled 'Play', observe the status element shows 'Playing', then click the button labeled 'Pause', observe status shows 'Paused', then click the button labeled 'Rewind', observe status shows 'Rewound to start'.",
+          "expected_result": "'Rewound to start'",
+          "calculation": "",
+          "verification_method": "Automated check that #status innerText equals 'Rewound to start' after the sequence of button clicks."
+        },
+        {
+          "capability": "save and reload custom compositions locally in the browser",
+          "acceptance_test": "Place a glyph on the timeline, click the button labeled 'Save', observe status shows 'Composition saved', refresh the page, click the button labeled 'Load', observe status shows 'Composition loaded' and the previously placed glyph reappears on the timeline.",
+          "expected_result": "'Composition loaded'",
+          "calculation": "",
+          "verification_method": "Automated check that #status innerText equals 'Composition loaded' and that a glyph element with class 'glyph' exists after loading."
+        },
+        {
+          "capability": "export the current piece as a single self\u2011contained HTML file",
+          "acceptance_test": "Click the button labeled 'Export', a download should start with filename 'fairground_echoes.html', and the status element should show 'Exported file downloaded'.",
+          "expected_result": "'Exported file downloaded'",
+          "calculation": "",
+          "verification_method": "Automated check that #status innerText equals 'Exported file downloaded' and that a download with name 'fairground_echoes.html' is triggered (simulated by checking creation of a hidden anchor with href containing 'data:text/html')."
+        },
+        {
+          "capability": "share the visual pattern as a copy\u2011paste code snippet",
+          "acceptance_test": "Click the button labeled 'Share', then observe the status element shows 'Snippet copied to clipboard'.",
+          "expected_result": "'Snippet copied to clipboard'",
+          "calculation": "",
+          "verification_method": "Automated check that #status innerText equals 'Snippet copied to clipboard' after clicking the Share button."
+        }
+      ]
+    },
+    "dry_run": false,
+    "qa_score": null,
+    "qa_feedback": "",
+    "gpu_job_id": null,
+    "revenue_cents": 0,
+    "contributing_specialists": [
+      "BuildSpecialist_BackendAPI"
+    ],
+    "metadata": {
+      "target_audience": "Casual browsers, ambient music hobbyists, and anyone who enjoys quick, meditative creative toys without installing anything.",
+      "demand_evidence": {
+        "free_choice": {
+          "title": "Fairground Echoes",
+          "thesis": "An interactive browser\u2011only procedural music box where users drop hand\u2011drawn geometric shapes onto a scrolling timeline; each shape triggers a unique synthesized tone via the Web Audio API, creating a personal ambient soundscape that feels like a fleeting fairground memory.",
+          "price_cents": 0
+        },
+        "free_tool": {
+          "title": "Fairground Echoes",
+          "thesis": "An interactive browser\u2011only procedural music box where users drop hand\u2011drawn geometric shapes onto a scrolling timeline; each shape triggers a unique synthesized tone via the Web Audio API, creating a personal ambient soundscape that feels like a fleeting fairground memory.",
+          "price_cents": 0
+        },
+        "verified": {
+          "pain_quotes": [],
+          "competitors": []
+        },
+        "product_fit": {
+          "capabilities": [
+            "place geometric glyphs on a horizontal timeline to generate individual notes",
+            "play, pause and rewind the evolving melody in real time",
+            "save and reload custom compositions locally in the browser",
+            "export the current piece as a single self\u2011contained HTML file",
+            "share the visual pattern as a copy\u2011paste code snippet"
+          ],
+          "verdicts": [
+            {
+              "citations": [
+                {
+                  "number": 1
+                },
+                {
+                  "number": 2
+                },
+                {
+                  "number": 3
+                },
+                {
+                  "number": 4
+                },
+                {
+                  "number": 5
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "demand_approval": {
+        "policy": "demand-gate/7G",
+        "venture_id": "ven_f07b1a50",
+        "evidence_sha256": "bf886f6392759be6644820010baac1c8ccd56625c868b33d68bc8ec55f49c66a",
+        "approved_at": "2026-12-23T13:11:50.540676+00:00"
+      },
+      "allocation_bucket": "wildcard",
+      "allocation": {
+        "bucket": "wildcard",
+        "shares_after": {
+          "exploit": 0.0,
+          "explore": 1.0,
+          "wildcard": 0.0
+        },
+        "window_size": 0,
+        "distribution_channel": null
+      },
+      "prediction_required": true,
+      "prediction_status": "recorded",
+      "prediction": {
+        "prediction_id": "pred-33c6be4fb13599c5",
+        "content_hash": "33c6be4fb13599c5a90545b01b95bdfe911103324c7ea53104a92fbe56f22a09",
+        "recorded_at": "2026-12-23T13:11:50.539474+00:00",
+        "evidence_level": "none",
+        "expected_segment": null,
+        "expected_channel": null,
+        "allocation_bucket": "wildcard"
+      },
+      "spec_blocking_gaps": [
+        "defensible reason to buy missing: why pay instead of a free alternative/general-purpose AI is unstated",
+        "measurable outcome missing: promised outcome is unclear"
+      ],
+      "spec_missing_commercial_fields": [
+        "end_user",
+        "problem_workflow",
+        "existing_spending",
+        "pricing_model",
+        "distribution_channel",
+        "current_alternatives",
+        "supporting_evidence_ids"
+      ],
+      "tagline": "A browser\u2011only procedural music box where shapes become sound.",
+      "features": [
+        "Place geometric glyphs on a timeline to generate notes",
+        "Play, pause and rewind the evolving melody in real time",
+        "Save and reload custom compositions locally in the browser",
+        "Export the current piece as a single self\u2011contained HTML file",
+        "Share the visual pattern as a copy\u2011paste code snippet",
+        "Responsive canvas and minimal UI"
+      ],
+      "demo_limits": []
+    },
+    "created_at": "2026-12-23T13:11:50.540617Z",
+    "updated_at": "2026-12-23T13:11:55.542052Z"
+  }
+]
