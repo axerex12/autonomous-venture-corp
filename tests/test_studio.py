@@ -55,6 +55,8 @@ def test_talk_goes_on_until_everybody_agrees(settings):
         who = me(first)
         if "What is on your mind" in first:
             return f"{who} thinks alone."
+        if "no plan on the table" in first and "off the table" in first:
+            return "Smaller! <propose>A small thing\nTove: make it\nOkko: write about it</propose>" if who == "Tove" else "Hm."
         if "no plan on the table" in first:
             return "Let us. <propose>A big thing\nMira: all of it</propose>"
         if "A big thing" in first.split("----")[1] and "For it" in first:
@@ -424,3 +426,23 @@ def test_the_picture_shows_the_thing_in_use(settings):
         desk.do(Action("try", steps, {"file": "product/index.html"}))
     desk.problems()
     assert picture.read_bytes() == desk.covers[p.slug] != dark
+
+
+def test_a_plan_most_are_against_is_off_the_table(settings):
+    """2026-12-23: a plan its own maker had taken back stayed on the table, and all four said why eight times."""
+    said, tables = [], []
+
+    def play(first, last):
+        tables.append(last.split("----")[-1])
+        said.append(1)
+        if len(said) == 1:
+            return "Let us. <propose>Sell the moon.\nMira: sells it</propose>"
+        if "Sell the moon" in tables[-1]:
+            return "Nobody owns it. <disagree/>"
+        return "Then a lamp. <propose>Make a lamp.\nMira: makes it</propose>" if "There is no plan" in tables[-1] else "Yes. <agree/>"
+
+    s = sprint(settings, play)
+    s.board = s._board()
+    plan, _ = s._converse()
+    facts = [m["text"] for m in s.talk if m["kind"] == "fact"]
+    assert "off the table" in facts[0] and "Make a lamp" in plan and len(said) <= 8

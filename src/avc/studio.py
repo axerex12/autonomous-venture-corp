@@ -220,7 +220,7 @@ class Sprint:
         if not book.find(WEBSITE):
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
         lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets.")
-        lines.append("SELLING: the shop is connected, so anything can get a price now." if self.shop.can_sell else
+        lines.append("SELLING: the shop is connected, so anything that is not out for free can get a price now. Its files are then never online: whoever looks at the source of the website only finds the sales page." if self.shop.can_sell else
                      "SELLING: the shop is not connected yet, so only free things can go online now; something with a price can be made and wait.")
         if told := self.places.results():
             lines += ["TELLING PEOPLE, the last 30 days:", told]
@@ -401,6 +401,9 @@ class Sprint:
                 self.decisions += 1
                 self._add("program", f"Everybody agreed to {plan['by']}'s plan.", "fact")
                 return self._settle(plan["text"], plan["by"])
+            if plan and (2 * len(plan["no"]) > len(self.team) or plan["by"] in plan["no"]):
+                self._add("program", f"{', '.join(sorted(plan['no']))} {'is' if len(plan['no']) == 1 else 'are'} against {plan['by']}'s plan, so it is off the table.", "fact")
+                plan, news = None, len(self.talk) + silent
             if len(self.talk) + silent - news > 2.5 * len(self.team):  # no plan and nothing looked up for so long: they go in circles
                 if dry or not self._time_for(300):
                     self._add("program", "Nothing new came up again, so this conversation ends here. It can go on next sprint.", "fact")
