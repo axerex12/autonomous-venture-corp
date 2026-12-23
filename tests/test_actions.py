@@ -76,3 +76,16 @@ def test_a_page_that_wants_a_file_can_be_tried(tmp_path):
     assert "test.csv name" in use_page(tmp_path, "a.html", "upload a csv")[0]
     (tmp_path / "b.html").write_text("Hi")
     assert "FAILED, the page has no file field" in use_page(tmp_path, "b.html", "upload png")[0]
+
+
+def test_a_control_can_be_clicked_with_the_name_from_the_list(tmp_path):
+    from avc.browser import use_page
+
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "index.html").write_text("<p>arrived</p>")
+    (tmp_path / "a.html").write_text('<a href="p/"><b>Patternpress</b><p>Type a phrase, get a visual pattern. Shapes, rotations and colors.</p></a>'
+                                     '<button onclick="o.textContent=1+ +o.textContent">Add one</button><p id=o>0</p>')
+    for step in ('click link "Patternpress Type a phrase, get a visual pattern. Shapes, ro"', 'click "Patternpress" link', "click on the link 'Patternpress'", "click Patternpress"):
+        assert "arrived" in use_page(tmp_path, "a.html", step)[0], step
+    for step in ('click button "Add one" x3', 'click "Add one" x3', "click Add one x3"):
+        assert "3" in use_page(tmp_path, "a.html", step)[0].split("Things to press")[0].splitlines(), step

@@ -125,7 +125,10 @@ _FIND_JS = r"""
   }
   if (!found) return null;
   found.scrollIntoView({block: 'center', inline: 'center'});
-  const r = found.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
+  const middle = r => [r.left + r.width / 2, r.top + r.height / 2], on = ([x, y]) => found.contains(document.elementFromPoint(x, y));
+  // the middle of a link around several blocks can be the empty space between them; people aim at what is there
+  const spots = [found, ...found.querySelectorAll('*')].slice(0, 40).map(e => middle(e.getBoundingClientRect()));
+  const [x, y] = spots.find(on) || spots[0], top = document.elementFromPoint(x, y);
   window.__found = found;
   return { x, y, tag: found.tagName.toLowerCase(), type: found.type || '', disabled: !!found.disabled,
     covered: top && top !== found && !found.contains(top) && !top.contains(found) ? (top.id || top.className || top.tagName).toString().slice(0, 60) : '' };
@@ -385,6 +388,10 @@ class Browser:
         elif word in ("click", "tap"):
             times = re.search(r"\s+x\s?(\d+)$", rest)
             what = rest[:times.start()].strip("\"' ") if times else rest
+            # as the list of controls says it: link "Name"; or "Name" button
+            named = re.match(r"""(?:on\s+)?(?:the\s+)?[\w -]{1,20}\s["'](.+?)["']?$|(.+)["']\s+(?:link|button|tab|checkbox|image|picture|card)$""", what)
+            if named and not self.js(f"!!{_FIND_JS}({json.dumps(what)}, false)"):
+                what = (named.group(1) or named.group(2)).strip("\"' ")
             for _ in range(min(int(times.group(1)), 50) if times else 1):
                 hit = self._find(what)
                 if hit["disabled"]:
