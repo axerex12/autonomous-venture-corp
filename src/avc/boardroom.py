@@ -931,8 +931,7 @@ class BoardroomOrchestrator:
                           if self.settings.research_query_variants_enabled else queries)
         corroborate_kwargs: Dict[str, Any] = {}
         if "max_queries" in inspect.signature(self.scraper.corroborate).parameters:
-            corroborate_kwargs = {"max_queries": max_queries,
-                                  "include_lobsters": self.settings.research_query_variants_enabled}
+            corroborate_kwargs = {"max_queries": max_queries}
         records, errors = self.scraper.corroborate(search_queries, old_ids[:max_queries], **corroborate_kwargs)
         new = research.add_items(records)
         sprint.research_sources["second_person_search"] = (

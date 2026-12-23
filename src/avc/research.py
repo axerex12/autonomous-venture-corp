@@ -407,7 +407,10 @@ class MarketSignalItem(BaseModel):
             if n > 1 and used > max_chars:
                 break
             parts.append(f"[{sid}] {sentence['text']}")
-        return " ".join(parts)
+        # a review seldom names its product: one of Pinterest for WooCommerce was cited for event tickets (2026-12-22)
+        about = (f"(review of the product {self.existing_solution[:60]}) "
+                 if "plugin_review" in self.tags and self.existing_solution else "")
+        return about + " ".join(parts)
 
 
 # --- Demand qualification (deterministic, on AVC's stored record text) ------------------------------------
@@ -1328,6 +1331,38 @@ def _hn_hits(hits: List[Any], tag: str) -> List[MarketSignalItem]:
     return items
 
 
+def _reddit_items(resp: httpx.Response, *tags: str) -> List[MarketSignalItem]:
+    """Reddit search results as pain records, each by its own author."""
+    items: List[MarketSignalItem] = []
+    for child in (resp.json().get("data") or {}).get("children") or []:
+        post = (child or {}).get("data") if isinstance(child, dict) else None
+        if not isinstance(post, dict):
+            continue
+        author = _hit_author({"author": post.get("author")})
+        if not author or author.lower() in {"[deleted]", "automoderator"}:
+            continue
+        permalink = str(post.get("permalink") or "")
+        if not permalink.startswith("/"):
+            continue
+        title = _clean_text(post.get("title"), max_len=300)
+        summary = _clean_markdown(post.get("selftext"))
+        if not (title or summary):
+            continue
+        items.append(
+            MarketSignalItem(
+                source="pain_search",
+                title=title,
+                url=f"https://www.reddit.com{permalink}",
+                summary=summary,
+                score=_parse_int_score(post.get("score")),
+                tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}", *tags],
+                author=author,
+                created_at=_created_at(post.get("created_utc")),
+            )
+        )
+    return items
+
+
 class MarketResearchScraper:
     """Fetches live market signals from free public APIs and RSS/Atom feeds."""
 
@@ -2234,10 +2269,10 @@ class MarketResearchScraper:
 
     def corroborate(self, queries: List[str], hn_ids: Sequence[str] = (), *,
                     max_queries: int = MAX_WATCH_QUERIES, github_query_budget: int = 6,
-                    stackexchange_query_budget: int = 4, discourse_pair_budget: int = 25,
-                    include_lobsters: bool = False) -> Tuple[List[MarketSignalItem], List[str]]:
-        """(records, errors) for the second-person search: each query on HN (posts AND comments), GitHub issues,
-        Stack Exchange and Discourse forums (Lobsters search when enabled), plus a fresh copy of each earlier
+                    stackexchange_query_budget: int = 4, discourse_pair_budget: int = 25
+                    ) -> Tuple[List[MarketSignalItem], List[str]]:
+        """(records, errors) for the second-person search: each query on all of Reddit (when its keys are set), HN
+        (posts AND comments), GitHub issues, Stack Exchange and Discourse forums, plus a fresh copy of each earlier
         HN post being watched. Per-source budgets keep wider searches inside free rate limits: GitHub search
         allows 10/min unauthenticated (the main fetch already spends ~4), Stack Exchange 300/day/IP, and
         Discourse pairs rotate forums instead of asking every forum every query. HN Algolia takes all queries.
@@ -2251,12 +2286,13 @@ class MarketResearchScraper:
                           follow_redirects=True) as client:
             limited: set[str] = set()  # hosts that answered 429: asking again only digs the hole deeper
 
-            def get(label: str, url: str, **params: str) -> Optional[httpx.Response]:
+            def get(label: str, url: str, headers: Optional[Dict[str, str]] = None,
+                    **params: str) -> Optional[httpx.Response]:
                 host = httpx.URL(url).host
                 if host in limited:
                     return None
                 try:
-                    resp = client.get(url, params=params or None)
+                    resp = client.get(url, params=params or None, headers=headers)
                     resp.raise_for_status()
                     return resp
                 except Exception as exc:  # noqa: BLE001 - one dead search must not drop the others
@@ -2275,8 +2311,21 @@ class MarketResearchScraper:
                                         "_tags": [hit.get("type") or "story"]}], f"query:watch hn-{hn_id}")
             cleaned = [q for q in (clean_watch_query(q) for q in queries) if q][:max_queries]
             github_spent = stackexchange_spent = discourse_spent = 0
+            reddit_token = ""
+            if cleaned:
+                try:
+                    reddit_token = self._reddit_token(client)
+                except Exception as exc:  # noqa: BLE001 - the other sites still answer
+                    errors.append(f"reddit: {exc}")
             for query_index, query in enumerate(cleaned):
                 tag = f"query:second person {query}"
+                # first, because the prompt keeps the first records: cafe or shop owners write here, not on the
+                # programmer sites below (both cloud sprints of 2026-12-23)
+                if reddit_token and (resp := get(
+                        f"reddit {query!r}", "https://oauth.reddit.com/search",
+                        {"Authorization": f"Bearer {reddit_token}"}, q=query, sort="relevance", t="year",
+                        limit="8")) is not None:
+                    items += _reddit_items(resp, tag)
                 if (resp := get(f"hn {query!r}", "https://hn.algolia.com/api/v1/search", query=query,
                                 tags="(story,comment)", hitsPerPage="8",
                                 numericFilters=f"created_at_i>{since}")) is not None:
@@ -2313,25 +2362,12 @@ class MarketResearchScraper:
                     for post in posts[:FORUM_POSTS_PER_QUERY]:
                         if (full := get(f"{forum} post {post['id']}", f"https://{forum}/posts/{post['id']}.json")) is not None:
                             items += _discourse_item(full.json(), forum, titles, tag)
-                if include_lobsters and (resp := get(f"lobsters {query!r}", "https://lobste.rs/search.json",
-                                                     q=query, what="stories", order="newest")) is not None:
-                    for story in _json_list(resp):
-                        user = story.get("submitter_user") if isinstance(story, dict) else None
-                        user = user.get("username") if isinstance(user, dict) else user
-                        if isinstance(story, dict) and str(story.get("short_id_url", "")).startswith("https://lobste.rs/"):
-                            items.append(MarketSignalItem(
-                                source="pain_search", title=_clean_text(story.get("title"), max_len=300),
-                                url=story["short_id_url"],
-                                summary=_clean_markdown(story.get("description_plain")),
-                                score=_parse_int_score(story.get("score")), tags=["lobsters", tag],
-                                author=_hit_author({"author": user}),
-                                created_at=_created_at(story.get("created_at"))))
         return items, errors
 
-    def fetch_reddit_oauth(self, client: httpx.Client) -> List[MarketSignalItem]:
-        """Fetch recent buyer-intent posts from niche subreddits using free-tier Reddit OAuth."""
+    def _reddit_token(self, client: httpx.Client) -> str:
+        """An app-only token for free-tier Reddit OAuth, or '' without keys."""
         if not (self.reddit_client_id and self.reddit_client_secret):
-            return []
+            return ""
         tok_resp = client.post(
             "https://www.reddit.com/api/v1/access_token",
             auth=(self.reddit_client_id, self.reddit_client_secret),
@@ -2339,7 +2375,11 @@ class MarketResearchScraper:
             headers={"User-Agent": self.user_agent},
         )
         tok_resp.raise_for_status()
-        access_token = str(tok_resp.json().get("access_token") or "")
+        return str(tok_resp.json().get("access_token") or "")
+
+    def fetch_reddit_oauth(self, client: httpx.Client) -> List[MarketSignalItem]:
+        """Fetch recent buyer-intent posts from niche subreddits using free-tier Reddit OAuth."""
+        access_token = self._reddit_token(client)
         if not access_token:
             return []
 
@@ -2363,34 +2403,7 @@ class MarketResearchScraper:
             resp.raise_for_status()
             if not resp.url.path.startswith("/r/"):  # Reddit sends an unknown name to its subreddit search
                 raise RuntimeError("no such subreddit")
-            items: List[MarketSignalItem] = []
-            for child in (resp.json().get("data") or {}).get("children") or []:
-                post = (child or {}).get("data") if isinstance(child, dict) else None
-                if not isinstance(post, dict):
-                    continue
-                author = _hit_author({"author": post.get("author")})
-                if not author or author.lower() in {"[deleted]", "automoderator"}:
-                    continue
-                permalink = str(post.get("permalink") or "")
-                if not permalink.startswith("/"):
-                    continue
-                title = _clean_text(post.get("title"), max_len=300)
-                summary = _clean_markdown(post.get("selftext"))
-                if not (title or summary):
-                    continue
-                items.append(
-                    MarketSignalItem(
-                        source="pain_search",
-                        title=title,
-                        url=f"https://www.reddit.com{permalink}",
-                        summary=summary,
-                        score=_parse_int_score(post.get("score")),
-                        tags=["reddit_oauth", f"r/{post.get('subreddit', 'reddit')}"],
-                        author=author,
-                        created_at=_created_at(post.get("created_utc")),
-                    )
-                )
-            return items
+            return _reddit_items(resp)
 
         stop: List[str] = []
 

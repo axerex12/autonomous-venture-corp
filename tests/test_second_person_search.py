@@ -12,7 +12,7 @@ import httpx
 
 from avc.llm import MockLLMClient
 from avc.models import SprintMeeting, WatchEntry, utc_now
-from avc.research import MarketResearchScraper, clean_watch_query
+from avc.research import LiveMarketDigest, MarketResearchScraper, MarketSignalItem, clean_watch_query
 
 sys.path.insert(0, str(Path(__file__).parent))
 from test_cross_source_problem import _brief, _digest, _orch  # noqa: E402
@@ -157,3 +157,61 @@ def test_a_site_that_answers_429_is_not_asked_again() -> None:
     assert asked.count("forum.cursor.com") == 1  # 3 queries, asked once
     assert [e for e in errors if "forum.cursor.com" in e] == [
         "forum.cursor.com 'one': 429 Too Many Requests; skipped forum.cursor.com for the rest of this search"]
+
+
+def test_the_second_person_is_looked_for_on_all_of_reddit() -> None:
+    """Both cloud sprints of 2026-12-23 looked for a second cafe or newsletter owner on programmer sites only."""
+    asked: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        if request.url.path == "/api/v1/access_token":
+            return httpx.Response(200, json={"access_token": "tok"})
+        if request.url.host == "oauth.reddit.com":
+            return httpx.Response(200, json={"data": {"children": [
+                {"data": {"author": "hana", "title": "Drowning in opening checklists", "subreddit": "cafe",
+                          "selftext": "I cannot keep my cafe SOPs in one place.", "permalink": "/r/cafe/comments/1/x/"}},
+                {"data": {"author": "[deleted]", "title": "gone", "permalink": "/r/cafe/comments/2/x/"}}]}})
+        return httpx.Response(200, json={"hits": [], "items": []})
+
+    def search(**keys: str):
+        asked.clear()
+        return MarketResearchScraper(transport=httpx.MockTransport(handler), **keys).corroborate(["cafe sop template"])
+
+    [record], errors = search(reddit_client_id="id", reddit_client_secret="secret")
+    assert errors == [] and record.source == "pain_search" and record.author == "hana"
+    assert "query:second person cafe sop template" in record.tags
+    [sent] = [r for r in asked if r.url.host == "oauth.reddit.com"]
+    assert sent.url.path == "/search" and sent.url.params["q"] == "cafe sop template"
+    assert sent.headers["authorization"] == "Bearer tok"
+    assert not any("authorization" in r.headers for r in asked if not r.url.host.endswith("reddit.com"))
+
+    assert search() == ([], []) and not any(r.url.host.endswith("reddit.com") for r in asked)  # no keys: not asked
+
+
+def test_a_reddit_that_refuses_the_key_leaves_the_other_sites() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "www.reddit.com":
+            return httpx.Response(401)
+        if request.url.host == "hn.algolia.com":
+            return httpx.Response(200, json={"hits": [{"objectID": "7", "_tags": ["comment"], "author": "bob",
+                                                       "comment_text": "I match invoices by hand too."}]})
+        return httpx.Response(200, json={"hits": [], "items": []})
+
+    records, errors = MarketResearchScraper(transport=httpx.MockTransport(handler), reddit_client_id="id",
+                                            reddit_client_secret="secret").corroborate(["invoice"])
+    assert [r.author for r in records] == ["bob"]
+    assert len(errors) == 1 and errors[0].startswith("reddit: ") and "secret" not in errors[0]
+
+
+def test_a_review_always_says_which_product_it_is_about() -> None:
+    """2026-12-22 22:01: a review of a Pinterest plugin was cited as a problem with event tickets."""
+    review = MarketSignalItem(
+        source="pain_search", title="", url="https://wordpress.org/support/topic/x/", author="ann",
+        summary="After synchronization, the feed fetching constantly drops into a remote sync error.",
+        tags=["plugin_review", "thread:wpreview:pin"], existing_solution="Pinterest for WooCommerce")
+    digest = LiveMarketDigest(items=[review])
+    label = "(review of the product Pinterest for WooCommerce)"
+    assert label in digest.to_prompt_text()  # alone in its thread, so without the group's heading
+    assert label in digest.evidence_prompt_text(cited_in=review.source_id)  # the step that writes the brief
+    assert not any("Pinterest" in s["text"] for s in review.sentences().values())  # never part of a quote
