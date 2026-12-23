@@ -30,7 +30,8 @@ HOW = """\
 <view file="product/app.js"/>  read a file (lines="40-120" for a part)      <delete file="product/old.js"/>
 <try file="product/index.html">steps, one per line</try>  open it in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
    type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / wait 2 / phone (small screen) / look
-   (tells what is on the page now) / run some javascript (tells its value). You get the text, the controls and every error.
+   (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
+   You get the text, the controls, every error and what looks wrong.
 <print from="product/card.html" to="product/card.pdf"/>  make a PDF or PNG from a page (width="1200" height="800" for PNG)
 <listing title="..." price="0">what a buyer reads before deciding</listing>  price in US dollars, 0 = free
 <ready/>  a teammate who did not make it now uses it the way a buyer would, and says whether it works and is what the listing says

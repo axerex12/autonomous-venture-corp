@@ -82,7 +82,7 @@ def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
     for path in folder.rglob("*.html"):
         text = path.read_text(encoding="utf-8", errors="replace")
         text = text.replace("{{buy}}", html.escape(link)).replace("{{price}}", price(project.price_cents))
-        if counter:
+        if counter and "gc.zgo.at" not in text:  # the website is filled again with these pages already in it
             tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
             text = text.replace("</body>", tag + "</body>") if "</body>" in text else text + tag
         path.write_text(text, encoding="utf-8", newline="\n")

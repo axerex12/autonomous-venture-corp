@@ -158,3 +158,17 @@ def test_the_purchase_test_script(tmp_path):
 
     said = []
     assert RealShop and purchase_test("t", tmp_path, transport=httpx.MockTransport(shop), wait=lambda s: None, say=said.append), said
+
+
+def test_visits_are_counted_once_however_often_the_website_changes(tmp_path):
+    from avc import pages
+
+    book, web = Book(tmp_path / "state"), tmp_path / "docs"
+    game, site = book.start("Game", "Mira"), book.start("Our website", "Mira")
+    for p in (game, site):
+        (book.folder(p) / "product").mkdir(parents=True)
+        (book.folder(p) / "product" / "index.html").write_text("<body>Hi</body>")
+    for p in (game, site, site):
+        pages.build(book, p, web, counter="studio")
+    for page in ("index.html", "p/game/index.html"):
+        assert (web / page).read_text().count("gc.zgo.at") == 1, page
