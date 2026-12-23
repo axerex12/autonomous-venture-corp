@@ -22,6 +22,20 @@ class Action:
     whole: bool = True  # False: the closing tag never came
 
 
+_BRACKETS = ((re.compile(r"\[(?:i )?agrees?(?: to (?:the|this) plan)?\]", re.IGNORECASE), "<agree/>"),
+             (re.compile(r"\[(?:i )?(?:disagrees?|(?:is |am )?against)(?: (?:the|this|to the|with the) plan)?\]", re.IGNORECASE), "<disagree/>"),
+             (re.compile(r"\[proposes?\]\s*(.+)\Z", re.IGNORECASE | re.DOTALL), r"<propose>\1</propose>"))
+
+
+def parse_talk(text: str) -> Tuple[str, List[Action]]:
+    """Like `parse`, and it understands the way the room writes votes and plans down, because agents copy that."""
+    text = re.sub(r"`<\s*/?\s*([\w-]+)[^`\n]*>`", r"\1", text)  # only talking about an action, not using it
+    if "<propose" not in text:
+        for pattern, tag in _BRACKETS:
+            text = pattern.sub(tag, text)
+    return parse(text)
+
+
 def parse(text: str) -> Tuple[str, List[Action]]:
     """(what is said, the actions in order). What is inside one action is never read as another."""
     said, actions, at = [], [], 0

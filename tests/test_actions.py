@@ -1,4 +1,4 @@
-from avc.actions import file_body, parse
+from avc.actions import file_body, parse, parse_talk
 
 
 def test_speech_and_actions_are_told_apart():
@@ -22,3 +22,17 @@ def test_a_message_that_was_cut_off_is_marked():
 def test_code_fence_around_a_file_is_removed():
     assert file_body("\n```html\n<p>hi</p>\n```\n") == "<p>hi</p>\n"
     assert file_body("a ``` b") == "a ``` b\n"
+
+
+def test_votes_written_the_way_the_room_shows_them():
+    said, (a,) = parse_talk("Good point.\n\n[agree]")
+    assert said == "Good point." and a.name == "agree"
+    assert parse_talk("[is against the plan] No.")[1][0].name == "disagree"
+    said, (a,) = parse_talk("Like this:\n[proposes] A lamp\nMira: make it")
+    assert (said, a.name, a.body) == ("Like this:", "propose", "A lamp\nMira: make it")
+    assert parse_talk("I saw [agreement] and [1]")[1] == []
+
+
+def test_talking_about_an_action_does_not_use_it():
+    said, actions = parse_talk("I will use `<ask title=\"x\">` when needed, not now.")
+    assert said == "I will use ask when needed, not now." and actions == []

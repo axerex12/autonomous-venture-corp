@@ -134,3 +134,27 @@ def test_the_vault_keeps_paid_files_unreadable_and_gives_them_back(settings):
     with pytest.raises(SystemExit):
         (vault / "paid/product/index.html").unlink(), (vault / "paid/product").rmdir()
         unlock(settings.state, "x" * 40)
+
+
+def test_the_purchase_test_script(tmp_path):
+    """The owner's sandbox script, against the pretend shop with one paying customer."""
+    from purchase_test import purchase_test
+
+    from avc.shop import Shop as RealShop
+
+    polar, sold = Polar(), {}
+
+    def shop(r):
+        path = r.url.path.replace("/v1", "")
+        if r.url.host == "store.example" and r.method == "PUT":
+            sold["zip"] = r.content
+        if path == "/checkout-links/":
+            polar.orders = [{"id": "o", "status": "paid", "product_id": "p1", "net_amount": 900, "customer_id": "c"}]
+        if path == "/customer-sessions/":
+            return httpx.Response(200, json={"token": "buyer"})
+        if path == "/customer-portal/downloadables/":
+            return httpx.Response(200, json={"items": [{"file": {"name": "x.zip", "download": {"url": "https://store.example/get"}}}]})
+        return httpx.Response(200, content=sold["zip"]) if path == "/get" else polar(r)
+
+    said = []
+    assert RealShop and purchase_test("t", tmp_path, transport=httpx.MockTransport(shop), wait=lambda s: None, say=said.append), said

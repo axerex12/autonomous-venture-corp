@@ -96,6 +96,12 @@ def test_a_plan_can_change_the_team_and_the_name(settings):
     assert s.book.studio.name == "Night Shift" and [a.name for a in s.team] == ["Mira", "Jules", "Okko", "Bo"]
 
 
+def test_jobs_are_found_also_when_a_plan_is_one_paragraph(settings):
+    s = sprint(settings, lambda f, l: "")
+    _, jobs = s._settle("Put the lamp out. Tove: finish the page. Mira: check the text, then rest.", "Okko")
+    assert [(a.name, job) for a, job in jobs] == [("Tove", "finish the page."), ("Mira", "check the text, then rest.")]
+
+
 def test_no_agreement_ends_when_time_does(settings):
     s = sprint(settings, lambda f, l: "I am not sure." if "For it" not in f else "<disagree/>", seconds=700)
     assert s.run() == "done" and s.decisions == 0
