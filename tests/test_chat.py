@@ -90,3 +90,12 @@ def test_only_a_model_that_can_see_is_shown_a_picture():
     assert asked[0]["model"] == "seer" and asked[0]["messages"][0]["content"][1]["type"] == "image_url"
     chat.say([{"role": "user", "content": "hi"}])
     assert asked[1]["model"] == "blind"
+
+
+def test_the_seeing_model_on_the_pc_gets_the_pictures_itself(settings):
+    from avc.chat import build_eyes, build_providers
+
+    settings.llm_backend, settings.local_llm_model, settings.local_eyes_model = "local", "q-eyes", "q-eyes"
+    assert build_providers(settings)[0].sees and build_eyes(settings) is None
+    settings.local_llm_model = "q"
+    assert not build_providers(settings)[0].sees and build_eyes(settings).model == "q-eyes"

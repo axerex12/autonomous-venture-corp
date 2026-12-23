@@ -232,6 +232,11 @@ class Chat:
         return text, finish == "length"
 
 
+def _can_see(s: Settings, model: str) -> bool:
+    """A model on this PC takes pictures when the owner named it as the one that sees, or gave it a name like qwen4-35b-a3b-eyes."""
+    return model.endswith("-eyes") or model == s.local_eyes_model
+
+
 def _self_hosted(s: Settings) -> Optional[Provider]:
     """The owner's PC through its tunnel: https only, and only with a login."""
     url = urlparse(s.self_hosted_llm_url.strip())
@@ -246,7 +251,8 @@ def _self_hosted(s: Settings) -> Optional[Provider]:
     headers = {"CF-Access-Client-Id": s.cf_access_client_id, "CF-Access-Client-Secret": s.cf_access_client_secret} if access else {}
     # the tunnel drops an answer that takes over 100 s to start, and the PC's guard sends it in one go: small pieces
     return Provider("self_hosted", base, s.self_hosted_llm_model, s.self_hosted_llm_api_key, headers,
-                    body={"reasoning_effort": "none"}, piece=5000, timeout=120, max_prompt_chars=160_000, resumes=True)
+                    body={"reasoning_effort": "none"}, piece=5000, timeout=120, max_prompt_chars=160_000, resumes=True,
+                    sees=_can_see(s, s.self_hosted_llm_model))
 
 
 def build_providers(s: Settings) -> List[Provider]:
@@ -256,7 +262,7 @@ def build_providers(s: Settings) -> List[Provider]:
         if urlparse(base).hostname not in ("127.0.0.1", "localhost", "::1"):
             raise NoModel("AVC_LOCAL_LLM_BASE_URL must be on this PC")
         return [Provider("local", base + "/chat/completions", s.local_llm_model, piece=6000, timeout=600,
-                         max_prompt_chars=int(s.local_llm_context_tokens * 2.6), local=True, resumes=True)]
+                         max_prompt_chars=int(s.local_llm_context_tokens * 2.6), local=True, resumes=True, sees=_can_see(s, s.local_llm_model))]
     pool: List[Optional[Provider]] = []
     if s.gemini_api_key:
         google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -295,6 +301,6 @@ def build_providers(s: Settings) -> List[Provider]:
 
 def build_eyes(s: Settings) -> Optional[Provider]:
     """Only for a local model that cannot see: another model in the same LM Studio, which swaps the two (about a minute)."""
-    if s.llm_backend != "local" or not s.local_eyes_model:
+    if s.llm_backend != "local" or not s.local_eyes_model or _can_see(s, s.local_llm_model):
         return None
     return Provider("local_eyes", s.local_llm_base_url.rstrip("/") + "/chat/completions", s.local_eyes_model, timeout=240, piece=1000, local=True, sees=True)
