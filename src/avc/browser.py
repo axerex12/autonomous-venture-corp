@@ -469,7 +469,7 @@ class Browser:
             if what.lower() not in (self.js("document.body.innerText") or "").lower():
                 raise LookupError(f'the page does not show "{what}"')
         elif word == "run":
-            return f"= {json.dumps(self.js(rest))[:400]}"
+            said = f"= {json.dumps(self.js(rest))[:400]}"
         elif word not in ("look", "open"):
             raise ValueError(f'unknown step "{step}"')
         self.wait(0.25)
@@ -535,6 +535,8 @@ def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars:
                     report.append(f"- {step}: FAILED, {exc}")
                 if step.lower().startswith("look") and step is not todo[-1]:  # the end is always described
                     report.append(describe(b, chars=chars // 2))
+            if todo:
+                b.wait(0.6)  # many pages draw a moment after the last key; too early shows what was there before
             report.append(describe(b, chars=chars))
             return "\n".join(report), b.picture(), list(b.errors)
     except (TimeoutError, ConnectionClosed, OSError, RuntimeError) as exc:

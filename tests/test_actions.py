@@ -142,3 +142,13 @@ def test_the_only_field_is_found_under_a_wrong_name_and_that_is_said(tmp_path):
     said = use_page(tmp_path, "one.html", "type hello world: Ann")[0]
     assert "got Ann" in said and 'the only field there is; it is not called "hello world"' in said
     assert 'FAILED, there is no field called "hello world"' in use_page(tmp_path, "two.html", "type hello world: Ann")[0]
+
+
+def test_the_picture_is_taken_after_the_page_has_drawn(tmp_path):
+    """2026-12-23: the screen was caught before a tool drew, three teammates saw "faint dots", and the studio wanted to stop."""
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<body style='margin:0'><input oninput=\"setTimeout(() => { document.body.style.background = '#c00'; o.textContent = 'drawn' }, 400)\"><p id=o>empty</p>")
+    run = "run const i = document.querySelector('input'); i.value = 'x'; i.dispatchEvent(new Event('input'))"
+    said, picture, _ = use_page(tmp_path, "a.html", run)
+    blank = use_page(tmp_path, "a.html", "look")[1]
+    assert "drawn" in said and picture != blank
