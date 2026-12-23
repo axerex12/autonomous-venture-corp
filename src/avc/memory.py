@@ -6,8 +6,9 @@ import json
 import math
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Tuple
 
+MAX_LESSONS = 20
 HANDBOOK_SIZE = 7000  # characters; everybody reads all of it in every message, so it has to stay short
 
 # Only a beginning, so that the first sprint has something to change. From then on it belongs to the agents.
@@ -22,6 +23,7 @@ class Memory:
     def __init__(self, folder: Path) -> None:
         self.folder = Path(folder)
         self.notes: List[Dict[str, Any]] = self._read("notes.json", [])  # {id, at, who, about, text}
+        self.lessons: List[Dict[str, Any]] = self._read("lessons.json", [])  # {id, at, who, because, then, text, doubt}
         self.handbook: Dict[str, str] = self._read("handbook.json", dict(FIRST_HANDBOOK))
 
     def _read(self, name: str, empty: Any) -> Any:
@@ -38,6 +40,9 @@ class Memory:
         return ident
 
     def change(self, ident: str, *, text: str = "", about: str = "", forget: bool = False) -> str:
+        if forget and any(n["id"] == ident.strip() for n in self.lessons):
+            self.lessons = [n for n in self.lessons if n["id"] != ident.strip()]
+            return f"Lesson {ident.strip()} is gone."
         note = next((n for n in self.notes if n["id"] == ident.strip()), None)
         if not note:
             raise LookupError(f'there is no note "{ident}"')
@@ -83,4 +88,36 @@ class Memory:
         return f'The handbook part "{section}" is {"changed" if text else "gone"} ({size} of {HANDBOOK_SIZE} characters used).'
 
     def read_handbook(self) -> str:
-        return "\n".join(f"{k}: {v}" for k, v in self.handbook.items()) or "(empty)"
+        return "\n".join([*(f"{k}: {v}" for k, v in self.handbook.items()), *(f'{n["id"]} lesson: {n["text"]} (because of {n["then"]})' for n in self.lessons)]) or "(empty)"
+
+    # -- lessons: only with something the program itself has seen ------------------------------------------------
+    def learn(self, who: str, text: str, because: str, facts: Callable[[str], str], at: str = "", ident: str = "") -> str:
+        old = next((n for n in self.lessons if n["id"] == ident.strip()), None)
+        if ident and not old:
+            raise LookupError(f"there is no lesson {ident}")
+        because, text = because or (old or {}).get("because", ""), " ".join(text.split())[:400]
+        seen = facts(because)
+        if not seen:
+            raise ValueError(f'a lesson needs something that shows it: because="the title of a project that was checked or is out", or a post like p3. "{because}" is neither; <note> keeps an idea that still has to be proven')
+        if not text:
+            raise ValueError("the lesson is empty")
+        if old:
+            old.update({"text": text, "then": seen, "at": at, "doubt": 0})
+            return f"{ident} is confirmed."
+        if len(self.lessons) >= MAX_LESSONS:
+            raise ValueError(f"the handbook has {MAX_LESSONS} lessons, the most there can be; <forget> one that helps least")
+        name = f"L{max((int(n['id'][1:]) for n in self.lessons), default=0) + 1}"
+        self.lessons.append({"id": name, "at": at, "who": who, "because": because, "then": seen, "text": text, "doubt": 0})
+        return f"Lesson {name} is in the handbook, because of {seen}."
+
+    def shaky(self, facts: Callable[[str], str]) -> List[str]:
+        """Lessons whose evidence is not what it was."""
+        return [f'{n["id"]}: {n["text"]} (then: {n["then"]}; now: {facts(n["because"]) or "gone"})' for n in self.lessons if facts(n["because"]) != n["then"]]
+
+    def age(self, facts: Callable[[str], str]) -> List[str]:
+        """Once per sprint: what stays unconfirmed three times is removed. Returns what went."""
+        for n in self.lessons:
+            n["doubt"] = n["doubt"] + 1 if facts(n["because"]) != n["then"] else 0
+        gone = [n["text"] for n in self.lessons if n["doubt"] >= 3]
+        self.lessons = [n for n in self.lessons if n["doubt"] < 3]
+        return gone

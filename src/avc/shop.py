@@ -11,9 +11,9 @@ from typing import Any, Callable, Dict, List, Optional
 
 import httpx
 
-from avc.book import Book, Project
+from avc.book import WEBSITE, Book, Project
 from avc.config import Settings
-from avc.protected import Outside, Refused
+from avc.protected import DISPUTE_CENTS, Outside, Refused, fee
 
 logger = logging.getLogger(__name__)
 
@@ -128,26 +128,34 @@ class Shop:
                 cents = int(next((order[k] for k in ("net_amount", "subtotal_amount", "total_amount", "amount") if order.get(k) is not None), 0))
                 slug, currency = owner.get(product, ""), str(order.get("currency") or "usd").lower()
                 source = re.sub(r"[^\w. -]", "", str((order.get("metadata") or {}).get("utm_source") or ""))[:40]  # which place the buyer came from
-                new += book.add_sale(key, slug, cents, currency, str(order.get("created_at") or ""), source)
+                kept = order.get("platform_fee_amount")
+                took = int(kept) if kept else fee(int(order.get("total_amount") or cents), str((order.get("billing_address") or {}).get("country") or ""))
+                new += book.add_sale(key, slug, cents, currency, str(order.get("created_at") or ""), source, took if cents > 0 else 0)
                 back = int(order.get("refunded_amount") or 0)
                 before = -sum(s["cents"] for s in book.sales if s["key"].startswith(f"{key}:refund:"))
                 if back > before:
                     book.add_sale(f"{key}:refund:{back}", slug, before - back, currency, source=source)
             if page >= int((got.get("pagination") or {}).get("max_page", 1)):
                 break
+        try:
+            for dispute in self._polar("read the disputes", "GET", "/disputes/", params={"limit": "100"}).get("items", []):
+                sold = next((s for s in book.sales if s["key"] == str(dispute.get("order_id"))), {})
+                book.add_sale(f"dispute:{dispute['id']}", sold.get("project", ""), 0, "usd", str(dispute.get("created_at") or ""), fee=DISPUTE_CENTS)
+        except Refused as exc:  # the key may not have the right disputes:read
+            logger.info("disputes: %s", exc)
         return new
 
     # -- what came of it ----------------------------------------------------------------------------------------
     def count_visits(self, book: Book) -> None:
-        """Visitors of each product page in the last 30 days, when the counter is set up."""
+        """Visitors of each product page in the last year, when the counter is set up."""
         code = self.s.goatcounter_code.strip().lower()
         if self.out.dry_run or not re.fullmatch(r"[a-z0-9-]{2,50}", code) or not self.s.goatcounter_api_token:
             return
-        start = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:00:00Z")
+        start = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%dT%H:00:00Z")
         got = self.out.ask("read the visitor counts", "GET", f"https://{code}.goatcounter.com/api/v0/stats/hits",
                            params={"start": start, "limit": "100"}, headers={"Authorization": f"Bearer {self.s.goatcounter_api_token.strip()}"}) or {}
         for project in book.projects:
-            project.visits = sum(int(h.get("count") or 0) for h in got.get("hits", []) if f"/p/{project.slug}/" in str(h.get("path")))
+            project.visits = sum(int(h.get("count") or 0) for h in got.get("hits", []) if (f"/p/{project.slug}/" in str(h.get("path")) if project.slug != WEBSITE else "/p/" not in str(h.get("path"))))
 
 
 def online(url: str, transport: Optional[httpx.BaseTransport] = None) -> bool:

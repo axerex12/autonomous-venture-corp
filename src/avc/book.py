@@ -49,6 +49,7 @@ class Project(BaseModel):
     built_with: str = ""  # the model that made the newest version; another one checks it when there is one
     shop: Dict[str, Any] = Field(default_factory=dict)  # what the shop calls it; kept for ever, buyers depend on it
     url: str = ""
+    copy_of: str = ""  # the older thing this one is nearly the same as
     works: bool = False  # as the program last saw it online
     practice: bool = False  # listed in a practice sprint: nothing is really online
     visits: int = 0
@@ -140,6 +141,7 @@ class Book:
         write_json(self.dir / "projects.json", [p.model_dump() for p in self.projects])
         write_json(self.dir / "notes.json", self.memory.notes)
         write_json(self.dir / "handbook.json", self.memory.handbook)
+        write_json(self.dir / "lessons.json", self.memory.lessons)
         write_json(self.dir / "requests.json", [r.model_dump() for r in self.requests])
 
     # -- projects -----------------------------------------------------------------------------------------------
@@ -180,17 +182,33 @@ class Book:
         lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
         return [json.loads(line) for line in lines if line.strip()]
 
-    def add_sale(self, key: str, slug: str, cents: int, currency: str, at: str = "", source: str = "") -> bool:
-        """One line per payment (or refund, below zero). The same one twice is ignored."""
-        if cents == 0 or any(s["key"] == key for s in self.sales):
+    def add_sale(self, key: str, slug: str, cents: int, currency: str, at: str = "", source: str = "", fee: int = 0) -> bool:
+        """One line per payment (or refund, below zero, or dispute, only a fee). The same one twice is ignored."""
+        if cents == 0 and fee == 0 or any(s["key"] == key for s in self.sales):
             return False
         with (self.dir / "sales.jsonl").open("a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"key": key, "project": slug, "cents": cents, "currency": currency, "at": at or now().isoformat(),
-                                **({"from": source} if source else {})}) + "\n")
+                                **({"from": source} if source else {}), **({"fee": fee} if fee else {})}) + "\n")
         return True
 
     def earned(self, slug: Optional[str] = None) -> int:
         return sum(s["cents"] for s in self.sales if slug is None or s["project"] == slug)
+
+    def left(self, slug: str) -> int:
+        """What is left of a thing's payments after refunds and what the shop keeps."""
+        return sum(s["cents"] - (s["fee"] if "fee" in s else protected.fee(s["cents"])) for s in self.sales if s["project"] == slug)
+
+    def words(self, project: Project) -> str:
+        """Everything a visitor gets, as one text, to see how much two things are alike."""
+        parts = [p.read_text(encoding="utf-8", errors="replace") for p in self.files(project) if p.suffix in (".html", ".js", ".css", ".md", ".txt", ".csv", ".svg") and p.is_relative_to(self.folder(project) / "product")]
+        return "\n".join(parts)
+
+    def find_copies(self) -> None:
+        """Which things are nearly the same as an older one; those do not count."""
+        out = [p for p in self.projects if p.status == "listed" and p.slug != WEBSITE]
+        texts = {p.slug: (p.text, self.words(p)) for p in out}
+        for i, p in enumerate(out):
+            p.copy_of = next((q.title for q in out[:i] if not q.copy_of and protected.alike(texts[p.slug], texts[q.slug])), "")
 
     def score(self) -> Dict[str, int]:
         return protected.score(self.projects, self.sales)

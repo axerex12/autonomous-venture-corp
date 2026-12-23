@@ -34,11 +34,21 @@ TWO THINGS COUNT. The program counts them; nobody can change the numbers.
 LIMITS = """\
 THE ONLY LIMITS
 - Legal and honest: people get exactly what the listing says. No stolen work, no scams, no made-up reviews, numbers or customers, and
-  never pretend to be human. No bulk messages; e-mail only to people who signed up for it.
+  never pretend to be human. No bulk messages; e-mail only to people who signed up for it. Nothing at all for Hacker News, which does not want generated text.
 - Paid things go through the shop, Polar. It does not take: physical goods, human services, donations, ads, reselling other people's work,
   gambling, adult content, medical or get-rich advice, trading bots, crypto, fake reviews, cheats, downloaders for other people's content.
 - Nobody can spend money. If you need an account, money or a tool, leave the owner a request and go on without it; an answer may take
   days or never come."""
+
+# places that do not want what agents write (news.ycombinator.com/newsguidelines.html: no generated or AI-edited text)
+NOT_THERE = re.compile(r"(?i)news\.ycombinator|ycombinator\.com|hacker\s*news|show\s*hn")
+
+
+def not_there(*texts: str) -> None:
+    """Also not as a draft for the owner: the text would still be generated."""
+    if NOT_THERE.search(" ".join(texts)):
+        raise Refused("Hacker News does not want generated text, so the studio posts, writes and prepares nothing for it")
+
 
 # files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
 PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/outsiders.py", "src/avc/browser.py", "src/avc/machines.py",
@@ -89,7 +99,32 @@ def links_away(text: str, public_url: str) -> List[str]:
 
 # -- the score ---------------------------------------------------------------------------------------------------
 def score(projects: Iterable[Any], sales: Iterable[Dict[str, Any]]) -> Dict[str, int]:
-    return {"working": sum(p.status == "listed" and p.works for p in projects), "earned_cents": sum(s["cents"] for s in sales)}
+    """Near-copies of an older thing and things that stopped working do not count."""
+    return {"working": sum(p.status == "listed" and p.works and not p.copy_of for p in projects), "earned_cents": sum(s["cents"] for s in sales)}
+
+
+def _pieces(text: str) -> Set[Tuple[str, ...]]:
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i:i + 4]) for i in range(len(words) - 3)}
+
+
+def alike(a: Tuple[str, str], b: Tuple[str, str]) -> bool:
+    """Two things, each as (listing, content): are they nearly the same? Two thirds of the content in common, or of the listing."""
+    # shortcut: compares words, so the same idea rebuilt from nothing passes; the numbers of visitors and sales deal with those
+    for one, other, least in ((a[1], b[1], 40), (a[0], b[0], 12)):
+        x, y = _pieces(one), _pieces(other)
+        if min(len(x), len(y)) >= least and len(x & y) >= 0.66 * min(len(x), len(y)):
+            return True
+    return False
+
+
+# -- what the shop keeps (polar.sh/docs/merchant-of-record/fees, 2026-12-23) ---------------------------------------
+DISPUTE_CENTS = 1500
+
+
+def fee(cents: int, country: str = "") -> int:
+    """5% and 50 cents of each sale, 1.5% more for cards from outside the US. Nothing comes back with a refund. An estimate, for when the shop does not say."""
+    return round(cents * (0.05 if country == "US" else 0.065)) + 50 if cents > 0 else 0
 
 
 # -- spending ----------------------------------------------------------------------------------------------------

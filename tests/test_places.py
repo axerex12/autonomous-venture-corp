@@ -65,7 +65,7 @@ def test_every_place_gets_its_post_and_only_its_own_key(settings, monkeypatch, c
     assert p.works("nostr") and not sheet and json.loads(relayed[0][1]["content"]) == {"name": "noll", "about": "Small things.", "bot": True}
     p.want("Mira", "forum.example", "Hi", link="https://forum.example/join", rules="https://forum.example/bots",
            connect='<connect url="https://api.forum.example/posts" header="Authorization: Bearer {key}">{"text": "{{text}}", "n": 1}</connect>')
-    assert set(p.open) == {*PLACES, "forum.example"}
+    assert set(p.open) == {*PLACES, "forum.example"} - {"itch.io"}  # only the owner can put something there
     for name in p.open:
         p.post("Mira", name, 'We made "a lamp": {{link}}', title="Lamp", url="https://noll.example/p/lamp/", picture=PNG if name in ("bluesky", "mastodon", "telegram") else b"")
     sent = {(host, re.split(r"[/.]", path)[-1]): body for _, host, path, body in net.asked}
@@ -114,9 +114,9 @@ def test_a_sheet_for_the_owner_names_everything_and_the_place_works_once_the_key
     settings.mastodon_url = settings.mastodon_access_token = settings.avc_place_1_key = ""
     settings.github_repo_slug = "me/studio"
     said, sheet = p.want("Okko", "mastodon", "We make small things.", name="noll", link="https://bots.example/auth/sign_up", why="Its people like odd tools.")
-    for part in ("https://bots.example/auth/sign_up", "Name: noll", "We make small things.", "as MASTODON_ACCESS_TOKEN", "https://github.com/me/studio/settings/secrets/actions/new", "odd tools"):
+    for part in ("https://bots.example/auth/sign_up", "Name: noll", "We make small things.", "avc keys add MASTODON_ACCESS_TOKEN", "odd tools"):
         assert part in sheet, part
-    assert "go on without it" in said and not p.works("mastodon") and "no key yet: mastodon" in p.results()
+    assert "Go on without it" in said and not p.works("mastodon") and "no key yet: mastodon" in p.results()
     with pytest.raises(Refused, match="no working account"):
         p.post("Okko", "mastodon", "Hello")
     settings.mastodon_url, settings.mastodon_access_token = "https://bots.example", "KEY-masto"

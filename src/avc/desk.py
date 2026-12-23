@@ -17,7 +17,7 @@ from avc.book import WEBSITE, Book, Project, now
 from avc.browser import NoBrowser, print_page, quick_check, use_page
 from avc.chat import NoModel, OutOfTime
 from avc.machines import Machines
-from avc.protected import MOST_A_DAY, Refused, Today, links_away
+from avc.protected import MOST_A_DAY, Refused, Today, links_away, not_there
 from avc.places import Places
 from avc.shop import Shop
 from avc.web import Web
@@ -57,7 +57,8 @@ HOW = """\
 <change title="..." file="src/avc/desk.py" why="..."><find>exact old text</find><with>new text</with></change>  propose a change to it; a new file goes in whole. It needs a
    test in tests/. It becomes a branch of its own that is tested, and the owner decides about merging it; nothing changes before that.
 <think>a hard question, or difficult code to work out</think>  think long about it first; you hear what came out
-<note about="subject">something to remember</note>      <handbook part="name">the new text of that part</handbook>
+<note about="subject">something to remember</note>      <handbook part="name">the new text of that part: ways of working, plans</handbook>
+<lesson because="the project or post that shows it">what you learned</lesson>  into the handbook, for everybody
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
 <done>what you did and what is left, for the others</done>  ends your work
 What strangers see or what cannot be undone (publish, retire, post, reply, profile, account) goes out when a teammate who has not read anything from outside agrees that
@@ -77,10 +78,12 @@ Every public page has to say that the studio is run by AI agents. Say it in your
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
 
 
-def note(book: Book, who: str, a: Action) -> str:
+def note(book: Book, who: str, a: Action, facts: Callable[[str], str] = lambda about: "") -> str:
     """What anybody can do with the studio's memory, in the room and at a desk."""
     if a.name == "handbook":
         return book.memory.write(a.args.get("part", ""), a.body)
+    if a.name == "lesson":
+        return book.memory.learn(who, a.body, a.args.get("because", ""), facts, now().strftime("%Y-%m-%d"), a.args.get("id", ""))
     if a.name == "forget":
         return book.memory.change(a.args.get("id", "") or a.body, forget=True)
     if a.args.get("id"):
@@ -102,6 +105,7 @@ class Desk:
         self.project: Optional[Project] = None
         self.think, self.agreed = think, agreed  # agreed: "" when a teammate who read nothing from outside is for it, otherwise why not
         self.today, self.refused = Today(book.dir), {}  # type: ignore[var-annotated]
+        self.facts: Callable[[str], str] = lambda about: ""  # what the program has seen of a project or post
         self.look, self.screen = look, b""  # the screen as the last <try> left it
         self.touched: List[str] = []  # what happened, for the others
         self.pictures: List[bytes] = []  # the newest screenshot, for a model that can see
@@ -154,11 +158,12 @@ class Desk:
         return self.book.recall(a.body, a.args.get("about", ""))
 
     def _note(self, a: Action) -> str:
-        return note(self.book, self.who, a)
+        return note(self.book, self.who, a, self.facts)
 
-    _forget = _handbook = _note
+    _forget = _handbook = _lesson = _note
 
     def _ask(self, a: Action) -> str:
+        not_there(a.args.get("title", ""), a.body)
         return self.tell_owner(self.who, a.args.get("title", "") or a.body.strip()[:60], a.body.strip())
 
     # -- files --------------------------------------------------------------------------------------------------
@@ -499,6 +504,7 @@ class Desk:
         p = self.project
         url = p.url if p and p.status == "listed" else f"{self.public_url}/"
         place = a.args.get("where", "").strip().lower()
+        not_there(place, a.body, a.args.get("title", ""))
         self.places.fits(place, a.body)
         if place != "dev.to":  # an article may name its sources; the teammate hears which
             self._only_own_links(a.body)

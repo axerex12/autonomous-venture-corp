@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
+NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)

@@ -42,6 +42,7 @@ def test_a_field_can_be_filled_in_the_ways_people_write_it(tmp_path):
     from avc.browser import field_and_value, use_page
 
     for line, wanted in {'Email: a@b.c': ("Email", "a@b.c"), '"feeling: x" with Hello world': ("feeling: x", "Hello world"),
+                         'hello into "a phrase, a word..."': ("a phrase, a word...", "hello"),
                          'text box "Your name" = Ann': ("Your name", "Ann"), '"Hello" into Name': ("Name", "Hello"),
                          "input[type=text]: hi": ("input[type=text]", "hi"), "Hello world": ("", "Hello world"), "Hi! in the textarea": ("", "Hi!"), "A cat in the hat": ("", "A cat in the hat")}.items():
         assert field_and_value(line) == wanted

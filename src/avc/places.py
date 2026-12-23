@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 from avc import nostr
 from avc.book import Book, Project, now, write_json
 from avc.config import Settings
-from avc.protected import Outside, Refused
+from avc.protected import Outside, Refused, not_there
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +30,11 @@ logger = logging.getLogger(__name__)
 class Place:
     rules: str  # the site's own rules and what fits there, shown to the agents
     per_day: int
-    keys: Tuple[Tuple[str, str], ...] = ()  # (GitHub secret, what goes in it); empty = the studio can make the account itself
+    keys: Tuple[Tuple[str, str], ...] = ()  # (name of the key, what goes in it); empty = the studio can make the account itself
     pictures: bool = True
     answers: bool = True
     signup: str = ""
+    by_hand: str = ""  # what the owner does for every single thing, where no program may; such a place never posts by itself
 
 
 # Read from the sites' own pages on 2026-12-23; the links are in DESIGN.md.
@@ -53,6 +54,11 @@ PLACES: Dict[str, Place] = {
                       answers=False, signup="https://t.me"),
     "nostr": Place("An open network without a company. The studio can make its account there by itself, marked as a bot. Short texts and links, no pictures. "
                    "Answer only people who answered or mentioned you.", 4, (), pictures=False),
+    "itch.io": Place("For games, tools and art that run in the browser, and for downloads; it has visitors of its own. AI has to be disclosed. Pages made in bulk, near-copies and "
+                     "reskins count as spam and are hidden, so only something with a value of its own, one page for each. A page there can only be made by a person: ask with "
+                     "<account site=\"itch.io\"> once, and then with <ask> for each thing.", 0, pictures=False, answers=False, signup="https://itch.io/register",
+                     by_hand="For each thing the studio asks for: Create new project, kind HTML for something that runs in the browser, upload the zip, and under AI Disclosure say yes "
+                             "(code, text and pictures are made by AI). One page for each thing, never the same thing twice."),
 }
 SLOTS = tuple(f"AVC_PLACE_{i}_KEY" for i in range(1, 6))  # for places the program does not know yet
 OTHER = Place("A place the studio connected itself: keep to the rules you read there.", 1, pictures=False, answers=False)
@@ -83,6 +89,8 @@ class Places:
             return bool(account.get("made")) and bool(self.s.avc_nostr_key or self.out.dry_run)
         if self.out.dry_run and name in ("bluesky", "dev.to"):  # the live studio has these two
             return True
+        if name in PLACES and PLACES[name].by_hand:
+            return False
         if name in PLACES:
             return all(self._key(secret) for secret, _ in PLACES[name].keys)
         return bool(account.get("post") and self._key(account.get("secret", "")))
@@ -92,7 +100,7 @@ class Places:
         return [n for n in [*PLACES, *(a for a in self.data["accounts"] if a not in PLACES)] if self.works(n)]
 
     def rules(self) -> str:
-        return "\n".join(f"- {n} ({'ready' if self.works(n) else 'no account yet'}; at most {self.place(n).per_day} posts a day): {self.place(n).rules}"
+        return "\n".join(f"- {n} ({'the owner makes the pages' if self.place(n).by_hand else 'ready' if self.works(n) else 'no account yet'}{'' if self.place(n).by_hand else '; at most ' + str(self.place(n).per_day) + ' posts a day'}): {self.place(n).rules}"
                          for n in [*PLACES, *(a for a in self.data["accounts"] if a not in PLACES)])
 
     def fits(self, name: str, text: str) -> None:
@@ -337,6 +345,7 @@ class Places:
     # -- accounts ------------------------------------------------------------------------------------------------
     def want(self, who: str, site: str, about: str, *, name: str = "", link: str = "", rules: str = "", key: str = "", why: str = "", picture: str = "", connect: str = "") -> Tuple[str, str]:
         """An account somewhere. Returns (what the agent hears, the sheet for the owner or "")."""
+        not_there(site, link, about, why)
         site = re.sub(r"^https?://(www\.)?", "", site.strip().lower()).strip("/").split("/")[0]
         if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,60}", site):
             raise ValueError("which site? Write its name or address, like site=\"example.com\"")
@@ -372,13 +381,13 @@ class Places:
             account["secret"], keys = slot, ((slot, key.strip()[:300] or "an API key that may post"),)
         accounts[site] = account
         self.save()
-        repo = f"https://github.com/{self.s.github_repo_slug}/settings/secrets/actions/new" if self.s.github_repo_slug else "GitHub > Settings > Secrets and variables > Actions > New repository secret"
         steps = [f"Open {link} and make the account. Say it is a bot if the site asks.", f"Name: {name}", f"Profile text: {about}"] + ([f"Picture: {picture}"] if picture else [])
-        steps += [f"Save on GitHub ({repo}) as {secret}: {what}" for secret, what in keys]
+        steps += [f"In the folder of the live studio, run: .venv\\Scripts\\avc keys add {secret}{' --site ' + (urlparse(account['post']).hostname or '') if account.get('post') else ''}   and type in {what}" for secret, what in keys]
+        steps += [known.by_hand] if known and known.by_hand else []
         steps += [f"The site's rules about bots, as {who} read them: {rules}"] if rules else []
         steps += [f"The program will send posts to {account['post']}"] if account.get("post") else []
-        sheet = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)) + (f"\nWhy: {why.strip()[:500]}" if why.strip() else "") + "\nIt starts working by itself once the key is there."
-        return f"The owner got a sign-up sheet for {site}. It works by itself as soon as the key is there; go on without it.", sheet
+        sheet = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)) + (f"\nWhy: {why.strip()[:500]}" if why.strip() else "") + ("" if known and known.by_hand else "\nIt starts working by itself once the key is there.")
+        return f"The owner got a sign-up sheet for {site}. {'Then ask with <ask> for each thing that should be there.' if known and known.by_hand else 'It works by itself as soon as the key is there.'} Go on without it.", sheet
 
     def profile(self, name: str, about: str, *, title: str = "", picture: bytes = b"") -> str:
         """Change how an account looks."""

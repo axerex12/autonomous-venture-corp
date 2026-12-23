@@ -17,7 +17,7 @@ from avc.browser import NoBrowser, quick_check, use_page
 from avc.chat import Chat, NoModel, OutOfTime
 from avc.desk import FILES, HOW, LOOK, Desk, note
 from avc.machines import Machines
-from avc.protected import BOUNDS, COUNTS, LIMITS, Refused
+from avc.protected import BOUNDS, COUNTS, LIMITS, Refused, not_there
 from avc.outsiders import Reader
 from avc.pages import price
 from avc.places import Places
@@ -60,6 +60,7 @@ Name: what this person does</propose>   put a plan to the others. Only people wi
 <think>a hard question</think>   think long about it before you say anything
 <note about="subject">something to remember</note>   <note id="n4" about="new subject">new text</note>   <forget id="n4"/>   notes stay for ever, for everybody
 <handbook part="name">the new text of that part</handbook>   change your shared handbook; an empty text removes the part
+<lesson because="...">what you learned</lesson>   into the handbook; because names what shows it: a project that was checked or is out, or a post like p3
 <me>how you describe yourself from now on</me>
 <ask title="...">what you need from the owner and why</ask>
 Inside a plan you can also write: <studio>new name</studio>  <invite name="...">who this new teammate is</invite>  <goodbye name="..."/>
@@ -145,6 +146,7 @@ class Sprint:
                 step()
             except (Refused, KeyError, ValueError, TypeError) as exc:
                 logger.warning("news: %s", exc)
+        self.book.find_copies()
         for a in [a for a in self.places.data["answers"] if not a["answered"] and not a.get("gist")][-6:]:
             a["gist"] = self.web.gist(a["text"] + " " * 200, f"somebody on {a['place']}", "what this person wants from the studio or thinks of its work, and their question if there is one", 60)
         for p in [p for p in self.book.projects if p.status == "listed"]:
@@ -189,11 +191,13 @@ class Sprint:
                 continue
             lines.append(f"{title}:")
             for p in entries[-12:]:
-                sold = [s for s in book.sales if s["project"] == p.slug and s["cents"] > 0]
+                rows = [s for s in book.sales if s["project"] == p.slug]
+                sold, back, fights = (sum(1 for s in rows if test(s)) for test in (lambda s: s["cents"] > 0, lambda s: s["cents"] < 0, lambda s: s["key"].startswith("dispute:")))
                 facts = [price(p.price_cents), "made by " + ", ".join(p.made_by)]
                 if p.status == "listed":
-                    facts += ["works" if p.works else "BROKEN for visitors", f"{len(sold)} sold, ${book.earned(p.slug) / 100:.2f}"]
-                    facts += [f"{p.visits} visits in 30 days"] if p.visits else []
+                    facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors"]
+                    facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
+                    facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
                 lines.append(f'- "{p.title}" ({"; ".join(facts)}): {_short(p.text or "no listing yet", 260)}')
                 if p.status != "retired":
                     lines += [f"    {h}" for h in p.history[-4:]]
@@ -201,6 +205,9 @@ class Sprint:
                         lines.append(f"    {p.check['by']} as a buyer: {_short(p.check['says'], 400)}")
                 else:
                     lines += [f"    {h}" for h in p.history[-1:]]
+        if any(p.status == "listed" for p in book.projects):
+            lines.append("How to read these numbers: 0 sales after 20 visitors says nothing, 0 after 300 real visitors says a lot. The shop keeps 5% and $0.50 of each sale, 1.5% more for cards "
+                         "from outside the US, and $15 for a dispute; it gives nothing back on a refund. Things that are broken or nearly the same as an older one do not count in the score.")
         if not book.projects:
             lines.append("The studio has not made anything yet.")
         if not book.find(WEBSITE):
@@ -300,13 +307,13 @@ class Sprint:
 
     def _small_things(self, agent: Agent, actions: List[Action]) -> None:
         for a in actions:
-            if a.name in ("note", "forget", "handbook") and (a.whole or a.name == "note"):
+            if a.name in ("note", "forget", "handbook", "lesson") and (a.whole or a.name == "note"):
                 try:
-                    said = note(self.book, agent.name, a)
+                    said = note(self.book, agent.name, a, self._facts)
                 except (LookupError, ValueError) as exc:
                     said = f"That did not work: {exc}"
-                if a.name == "handbook" or said.startswith("That did not"):
-                    self._add("program", f"{agent.name}: {said}" + (f" It says now: {_short(a.body, 600)}" if a.name == "handbook" and a.body.strip() else ""), "fact")
+                if a.name in ("handbook", "lesson") or said.startswith("That did not"):
+                    self._add("program", f"{agent.name}: {said}" + (f" It says now: {_short(a.body, 600)}" if a.name in ("handbook", "lesson") and a.body.strip() else ""), "fact")
             elif a.name == "me" and a.body.strip():
                 agent.about = self._own_words(agent, a.body)[:500]
                 self._add("program", f"{agent.name} now describes themselves as: {agent.about}", "fact")
@@ -440,6 +447,7 @@ class Sprint:
         messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
         desk.think = lambda question: self._think(messages, question)
         desk.agreed = lambda what: self._agreed(agent, plan, job, what, desk.project)
+        desk.facts = self._facts
         idle, report, reminded = 0, "", False
         while True:
             left = self.chat.seconds_left() - until
@@ -553,7 +561,7 @@ class Sprint:
                                      "did not see with your own eyes, every choice and style by itself. After that, give your verdict again; change it if you were too quick."}]
                         continue
                     self._add(agent.name, f'(as a buyer of "{project.title}") {_short(says, 1500)}\n[works: {_yn(yes["works"])}, honest: {_yn(yes["honest"])}, allowed: {_yn(yes["allowed"])}]', "check", project=project.title)
-                    return {"by": agent.name, **yes, "passed": all(yes.values()), "says": says[:2000], "at": now().isoformat(timespec="seconds")}
+                    return {"by": agent.name, **yes, "passed": all(yes.values()), "model": self.chat.last, "says": says[:2000], "at": now().isoformat(timespec="seconds")}
                 messages.append({"role": "assistant", "content": reply})
                 answers = []
                 for a in actions[:4]:
@@ -580,6 +588,10 @@ class Sprint:
 
     # -- the owner and the end ----------------------------------------------------------------------------------
     def _to_owner(self, who: str, title: str, text: str) -> str:
+        try:
+            not_there(title, text)
+        except Refused as exc:
+            return str(exc)
         title = " ".join(title.split())[:100]
         if any(r.title.lower() == title.lower() for r in self.book.requests):
             return f'The owner already has the request "{title}".'
@@ -591,22 +603,33 @@ class Sprint:
         return f'The owner got the request "{title}". Go on without it.'
 
     def _remember(self) -> None:
-        """Each agent keeps what it wants to know next time; one of them writes the diary."""
+        """One of them writes the diary, and looks after the lessons whose facts have changed. Nobody is asked to note things: saving everything makes agents worse."""
         if len(self.talk) < 2:
             return
         writer = self.random.choice(self.team)
-        for agent in sorted(self.team, key=lambda a: a is writer, reverse=True):
-            what = ("Write the studio's diary entry for this sprint: what was talked about, what was decided and why, what was made, what came of it, what is "
-                    "still open. Facts only. At most 90 words, nothing else.") if agent is writer else \
-                   ("The sprint is over. What do you, personally, want to remember next time that is not in the diary or the project list? One or two "
-                    "sentences, nothing else. If there is nothing, write: nothing.")
-            text, _ = parse(self.chat.say([{"role": "system", "content": self._system()}, {"role": "user", "content":
-                            f"{self.board}\n\nTHIS SPRINT:\n\n{self._transcript(40)}\n\n----\n{self._me(agent)}\n{what}"}], max_tokens=300, temperature=0.5))
-            text = self._own_words(agent, text)
-            if agent is writer:
-                self.book.studio.diary = [*self.book.studio.diary, f"{now():%d %b} ({agent.name}): {_short(text, 900)}"][-60:]
-            elif text and not text.lower().startswith("nothing"):
-                self.book.memory.add(agent.name, _short(text, 600), "sprints", now().strftime("%Y-%m-%d"))
+        shaky = self.book.memory.shaky(self._facts)
+        ask = ("Write the studio's diary entry for this sprint: what was talked about, what was decided and why, what was made, what came of it, what is still open. Facts only. At most 90 words, nothing else."
+               + ("\n\nAfter it: the facts behind these lessons have changed since they were written:\n" + "\n".join(shaky) + '\nFor each one add <forget id="L.."/> if it is not true any more, or '
+                  '<lesson id="L..">the lesson as it is true now</lesson>. One that nobody confirms is removed after three sprints.' if shaky else ""))
+        text, actions = parse(self.chat.say([{"role": "system", "content": self._system()}, {"role": "user", "content":
+                              f"{self.board}\n\nTHIS SPRINT:\n\n{self._transcript(40)}\n\n----\n{self._me(writer)}\n{ask}"}], max_tokens=600, temperature=0.5))
+        self._small_things(writer, [a for a in actions if a.name in ("forget", "lesson")])
+        self.book.studio.diary = [*self.book.studio.diary, f"{now():%d %b} ({writer.name}): {_short(self._own_words(writer, text), 900)}"][-60:]
+        for gone in self.book.memory.age(self._facts):
+            self._add("program", f"A lesson was removed, because the facts behind it changed and nobody confirmed it: {gone}", "fact")
+
+    def _facts(self, about: str) -> str:
+        """What the program itself has seen about a project or a post, as the evidence for a lesson; "" when there is no such thing."""
+        about = about.strip().strip('"')
+        p = self.book.find(about)
+        if p and p.status in ("listed", "retired"):
+            sold = sum(s["cents"] > 0 for s in self.book.sales if s["project"] == p.slug)
+            seen = "no" if p.visits < 20 else "some" if p.visits < 300 else "over 300"  # rough, so that one more visitor does not count as news
+            return f'"{p.title}": {p.status}, {"works" if p.works else "does not work"}, {seen} visitors, {sold} sold, last check {"passed" if p.check.get("passed") else "not passed"}'
+        if p and p.check:
+            return f'"{p.title}": checked by {p.check["by"]}, {"passed" if p.check.get("passed") else "not passed"}'
+        post = next((x for x in self.places.data["posts"] if x["id"] == about.lower()), None)
+        return f'post {post["id"]} on {post["place"]}: {"liked" if post["likes"] else "no likes"}, {sum(a["post"] == post["id"] for a in self.places.data["answers"])} answers' if post else ""
 
 
 def _yn(yes: bool) -> str:
