@@ -329,7 +329,7 @@ class Places:
             answers = sum(a["place"] == name and a["at"] >= since for a in self.data["answers"])
             sold = [s for s in sales if s["from"] == name]
             if self.out.dry_run and not (self.data["visits"].get(name) or answers or sold or any(p["likes"] for p in posts)):
-                lines.append(f"- {name}: {len(posts)} posts; nobody has counted yet what they brought")
+                lines.append(f"- {name}: {len(posts)} posts, all sent; their numbers have not come in yet, and searching the web for them finds nothing this early")
                 lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}"' for p in sorted(posts, key=lambda p: p["at"])[-2:]]
                 continue
             lines.append(f"- {name}: {len(posts)} posts, {self.data['visits'].get(name, 0)} visits, {answers} answers, {sum(p['likes'] for p in posts)} likes and reposts, "

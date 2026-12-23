@@ -566,7 +566,7 @@ class Desk:
         if p:
             p.log(f"{self.who} posted about it on {place}")
         self.touched.append(f"posted on {place}")
-        return f"Posted: {where}"
+        return f"Posted: {where}. The program keeps an eye on it: answers, likes and visits come on the board by themselves, so nobody has to look for it."
 
     def _reply(self, a: Action) -> str:
         self._only_own_links(a.body)
