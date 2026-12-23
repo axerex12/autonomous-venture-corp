@@ -49,6 +49,11 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
         if settings.moved and settings.docs != old_site and pages.move(old_site, settings.docs, live_url):
             for p in book.projects:
                 if p.status == "listed" and p.url:
+                    same = {v for v in (p.digest, p.check.get("digest")) if v == book.digest(p)}
+                    pages.readdress([*book.files(p), *settings.docs.rglob("*.html")], p.url.removesuffix(f"p/{p.slug}/"), f"{live_url}/")
+                    p.text = p.text.replace(p.url.removesuffix(f"p/{p.slug}/"), f"{live_url}/")
+                    new = book.digest(p)  # still the version that was checked and is online
+                    p.digest, p.check = new if p.digest in same else p.digest, {**p.check, **({"digest": new} if p.check.get("digest") in same else {})}
                     p.url = f"{live_url}/" if p.slug == WEBSITE else f"{live_url}/p/{p.slug}/"
             book.save()
         outside = Outside(dry_run=settings.dry_run, transport=net, state=settings.state)

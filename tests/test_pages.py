@@ -67,14 +67,18 @@ def test_a_sprint_moves_the_website_once_and_keeps_it(tmp_path):
     book = Book(state)
     p = book.start("Lamp", "Mira")
     p.status, p.url, p.practice, p.works = "listed", "https://me.github.io/studio/p/lamp/", True, True
-    (book.folder(p) / "product").mkdir(parents=True), (book.folder(p) / "product/index.html").write_text("<!doctype html><title>Lamp</title><p>A lamp that you can look at.</p>")
+    (book.folder(p) / "product").mkdir(parents=True), (book.folder(p) / "product/index.html").write_text("<!doctype html><title>Lamp</title><p>A lamp that you can look at. <a href='https://me.github.io/studio/'>More</a></p>")
+    p.digest, p.check = book.digest(p), {"passed": True, "digest": book.digest(p)}
     book.save()
     s = Settings(_env_file=None, root_dir=tmp_path, dry_run_dir=tmp_path / "practice", AVC_STOREFRONT_BASE_URL="https://noll.pages.dev", AVC_SPRINT_SECONDS=300)
     assert s.docs == tmp_path / "site"
     assert sprint(s, mock=True) == 0
     copy = s.state.parent
     assert (copy / "site/p/lamp/index.html").is_file() and (copy / "site/_headers").is_file() and "moved" in (copy / "docs/p/lamp/index.html").read_text()
-    assert next(q for q in Book(s.state).projects if q.title == "Lamp").url in ("https://noll.pages.dev/p/lamp/", "")
+    moved = Book(s.state)
+    lamp = next(q for q in moved.projects if q.title == "Lamp")
+    page = (moved.folder(lamp) / "product/index.html").read_text()
+    assert lamp.url == "https://noll.pages.dev/p/lamp/" and "github.io" not in page and "https://noll.pages.dev/" in page
     assert (tmp_path / "docs/p/lamp/index.html").read_text() == "<p>lamp</p>" and not (tmp_path / "site").exists()  # practice leaves the real ones alone
 
 

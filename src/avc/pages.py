@@ -9,7 +9,7 @@ import re
 import shutil
 import zipfile
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 from avc.book import WEBSITE, Book, Project
 
@@ -214,6 +214,12 @@ _AWAY_ANY = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title
 var parts = location.pathname.split('/').slice(2).join('/'); location.replace({js} + '/' + parts + location.search + location.hash);
 </script></head><body><p>This website has moved: <a href="{to}/">{to}</a></p></body></html>
 """
+
+
+def readdress(files: Iterable[Path], old: str, new: str) -> None:
+    for f in files:
+        if f.suffix in (".html", ".js", ".css", ".txt", ".md", ".svg", ".json") and old.encode() in f.read_bytes():
+            f.write_bytes(f.read_bytes().replace(old.encode(), new.encode()))
 
 
 def move(old: Path, web: Path, url: str) -> bool:
