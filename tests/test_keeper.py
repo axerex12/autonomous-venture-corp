@@ -165,3 +165,16 @@ def test_a_stand_in_written_in_a_post_never_becomes_the_key(kept):
         assert words in request.content.decode() and not any(v in request.content.decode() for k, v in KEYS.items() if len(v) > 8 and "SITE" not in k)
     with pytest.raises(Refused):  # nor in an address, where a site could show it
         out.ask("x", "POST", f"https://api.example.com/posts?text={stand_in('AVC_PLACE_1_KEY')}", json={})
+
+
+def test_git_never_changes_what_the_agents_made(tmp_path):
+    """Windows turns line endings around on a fresh clone; then a checked product would look changed."""
+    from pathlib import Path
+
+    git = lambda *a, at=tmp_path / "a": subprocess.run(["git", "-C", str(at), "-c", "core.autocrlf=true", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)  # noqa: E731
+    (tmp_path / "a/state/artifacts/lamp").mkdir(parents=True)
+    (tmp_path / "a/state/artifacts/lamp/index.html").write_bytes(b"<p>\none\r\ntwo\n</p>")
+    (tmp_path / "a/.gitattributes").write_bytes((Path(__file__).parents[1] / ".gitattributes").read_bytes())
+    git("init", "-q"), git("add", "-A"), git("commit", "-qm", "x")
+    git("clone", "-q", str(tmp_path / "a"), str(tmp_path / "b"), at=tmp_path)
+    assert (tmp_path / "b/state/artifacts/lamp/index.html").read_bytes() == b"<p>\none\r\ntwo\n</p>"
