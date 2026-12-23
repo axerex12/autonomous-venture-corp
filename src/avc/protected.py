@@ -65,7 +65,7 @@ def is_protected(path: str) -> bool:
 
 
 # -- the most there can be in one day (UTC), so that a sprint that was tricked or went mad does little harm --------
-MOST_A_DAY = {"new thing": 4, "new version": 20, "price": 5, "retire": 2, "post": 10, "reply": 20, "profile": 4, "account": 5}
+MOST_A_DAY = {"new thing": 8, "new version": 30, "price": 5, "retire": 2, "post": 10, "reply": 20, "profile": 4, "account": 5}
 
 
 class Today:
