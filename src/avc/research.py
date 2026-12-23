@@ -39,6 +39,7 @@ THREAD_MAX_REPLIES = 80
 THREAD_KEPT_REPLIES = 40  # the likeliest needs; 6 threads kept whole were 43% of the corpus on 2026-12-21
 THREAD_REREAD_DAYS = 7  # a thread read this recently is skipped, so the time goes to one AVC has not read
 STALE_AFTER_SPRINTS = 12  # about 2 days: after that a record gives its place in the prompt to newer ones
+OUTSIDE_POST_DAYS = 7  # how long a post from state/external_evidence.json (Muse) keeps a reserved place in the prompt
 # More places where people state a need, all free with no account or key (owner's choice, 2026-12-12). Their
 # records are pain_search records like Ask HN posts, so every demand-gate check applies to them unchanged.
 # GitHub's unauthenticated search allows 10 requests a minute: keep this list short.
@@ -327,7 +328,8 @@ def _created_at(value: object) -> Optional[datetime]:
         if isinstance(value, (int, float)) and value > 0:
             return datetime.fromtimestamp(value, tz=timezone.utc)
         if isinstance(value, str) and value.strip():
-            return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)  # a bare date is compared too
     except (ValueError, OverflowError, OSError):
         return None
     return None
@@ -973,16 +975,32 @@ class LiveMarketDigest(BaseModel):
         text = "\n".join(lines)
         return text[:max_chars] if max_chars > 0 else text  # hard cap: corpus size can never grow the prompt
 
+    def _outside_posts(self, limit: int) -> List[MarketSignalItem]:
+        """The outside researcher's (Muse's) newest posts: first the problems with 2+ people, side by side. They have
+        no title or votes, so among 2,000 others none of the 31 was shown in six sprints (checked 2026-12-23)."""
+        since = utc_now() - timedelta(days=OUTSIDE_POST_DAYS)
+        posts = [r for r in self.evidence_sources().values() if "external_evidence" in r.tags
+                 and r.retrieved_at is not None and r.retrieved_at >= since and not record_disqualifier(r)]
+        by_problem: Dict[str, List[MarketSignalItem]] = {}
+        for r in sorted(posts, key=lambda r: r.retrieved_at or since, reverse=True):
+            people = by_problem.setdefault(r.problem_hint.strip().casefold() or r.source_id, [])
+            if normalize_author(r.author) not in {normalize_author(p.author) for p in people}:
+                people.append(r)
+        groups = sorted(by_problem.values(), key=lambda g: len(g) < 2)
+        return [r for g in groups for r in g[:3]][:limit]  # 3 people show a problem; the rest go to other problems
+
     def select_pain_records(self, limit: int = 20) -> List[MarketSignalItem]:
-        """Up to `limit` pain records: up to a third by the chosen audience, then multi-author threads ranked by
-        distinct need-stating authors first (mean overall_quality_score breaks ties), then remaining singletons by
-        site-interleaved round-robin on rank score (pre_score + quality bonus)."""
+        """Up to `limit` pain records: up to an eighth from the outside researcher and a third by the chosen
+        audience, then multi-author threads ranked by distinct need-stating authors first (mean overall_quality_score
+        breaks ties), then remaining singletons by site-interleaved round-robin on rank score (pre_score + quality
+        bonus)."""
         if limit <= 0:
             return []
         quality = self._ensure_quality()
+        outside = self._outside_posts(limit // 8)
         records = list(self.evidence_sources().values())
         # single posts get about 10 places between all sources: the chosen people would hardly be heard
-        fresh = self.audience_ids - self.stale_ids
+        fresh = self.audience_ids - self.stale_ids - {r.source_id for r in outside}
         by_sub: Dict[Tuple[bool, str], List[MarketSignalItem]] = {}
         for r in records:
             if r.source_id in fresh and not record_disqualifier(r):  # an advert never counts as demand
@@ -994,17 +1012,16 @@ class LiveMarketDigest(BaseModel):
                       for (other, _), group in by_sub.items() if other is rest]
             # in turn: a busy subreddit must not take every place
             own += [r for turn in zip_longest(*ranked) for r in turn if r is not None]
-        own = own[:limit // 3]
-        limit -= len(own)
-        own_ids = {r.source_id for r in own}
-        records = [r for r in records if r.source_id not in own_ids]
+        placed = outside + own[:limit // 3]
+        limit -= len(placed)
+        placed_ids = {r.source_id for r in placed}
         by_thread: Dict[str, List[MarketSignalItem]] = {}
         singletons: List[MarketSignalItem] = []
         for r in records:
             tid = thread_id_of(r)
-            if tid:
+            if tid:  # a placed post still counts here: the second person in its thread must not lose their place
                 by_thread.setdefault(tid, []).append(r)
-            else:
+            elif r.source_id not in placed_ids:
                 singletons.append(r)
 
         multi_threads: List[Tuple[Dict[str, Any], List[MarketSignalItem]]] = []
@@ -1013,7 +1030,7 @@ class LiveMarketDigest(BaseModel):
             if stats["distinct_authors"] >= 2:
                 multi_threads.append((stats, group))
             else:
-                singletons.extend(group)
+                singletons.extend(r for r in group if r.source_id not in placed_ids)
 
         def _newest_first(pool: List[MarketSignalItem], n: int) -> List[MarketSignalItem]:
             fresh = _round_robin_pain_records([r for r in pool if r.source_id not in self.stale_ids], n, quality)
@@ -1021,7 +1038,7 @@ class LiveMarketDigest(BaseModel):
                 [r for r in pool if r.source_id in self.stale_ids], n - len(fresh), quality)
 
         if not multi_threads:
-            return own + _newest_first(singletons, limit)
+            return placed + _newest_first(singletons, limit)
 
         def _mean_quality(group: List[MarketSignalItem]) -> float:
             scores = [quality[r.source_id] for r in group if r.source_id in quality]
@@ -1051,7 +1068,8 @@ class LiveMarketDigest(BaseModel):
                 break
             cap = min(MAX_RECORDS_PER_THREAD, remaining)
             chosen: List[MarketSignalItem] = []
-            used_authors: set[str] = set()
+            used_authors: set[str] = {normalize_author(r.author) for r in group if r.source_id in placed_ids} - {""}
+            group = [r for r in group if r.source_id not in placed_ids]
             opener = next((r for r in group if r.title), None)
             if opener is not None:
                 chosen.append(opener)
@@ -1075,7 +1093,7 @@ class LiveMarketDigest(BaseModel):
 
         remaining_slots = limit - len(picked_threads)
         singleton_pool = [r for r in singletons if r.source_id not in picked_ids]
-        return own + picked_threads + _newest_first(singleton_pool, remaining_slots)
+        return placed + picked_threads + _newest_first(singleton_pool, remaining_slots)
 
     def funnel_metrics(self) -> Dict[str, Dict[str, int]]:
         """Per-origin deterministic funnel counts: fetched -> verbatim-citable -> need-stating ->
@@ -1179,10 +1197,19 @@ class LiveMarketDigest(BaseModel):
                 rendered_any_thread = False
                 singles = [r for r in source_items if thread_id_of(r) not in multi_set]
                 printed: set[str] = set()
-                for item in singles:  # the chosen people first, in a third of the text: what comes last can be cut
+                # what comes last can be cut, so first the outside researcher's posts (6 short quotes at most) ...
+                kept_ids = {r.source_id for r in self._outside_posts(max_items // 8)}
+                heading = ["Posts an outside researcher found, those about one problem side by side:"]
+                for item in singles:
+                    if item.source_id in kept_ids and _append_block(heading + [_pain_line(item)]):
+                        printed.add(item.source_id)
+                        heading = []
+                found, start = len(printed), used_chars
+                singles = [r for r in singles if r.source_id not in printed]
+                for item in singles:  # ... then the chosen people, in a third of the text
                     if item.source_id in self.audience_ids - self.stale_ids and (
-                            max_chars <= 0 or used_chars + len(_pain_line(item)) <= max_chars // 3):
-                        if not printed:
+                            max_chars <= 0 or used_chars - start + len(_pain_line(item)) <= max_chars // 3):
+                        if len(printed) == found:
                             _append_block(["Posts by the people you chose to listen to:"])
                         _append_block([_pain_line(item)])
                         printed.add(item.source_id)

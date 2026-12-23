@@ -14,7 +14,7 @@ from avc.llm import LocalLLMInvalidOutput, MockLLMClient, SprintDeadlineExceeded
 from avc.models import BoardroomDecision, HumanRequestStatus, SprintMeeting, VentureType, utc_now
 from avc.research import (
     _TITLE_ASKS_RE, STARTER_SUBREDDITS, LiveMarketDigest, MarketResearchScraper, MarketSignalItem,
-    MockMarketResearchScraper)
+    MockMarketResearchScraper, external_evidence_items)
 from avc.state import StateStore
 from avc.telegram_bot import TelegramController
 from avc.treasury import TreasuryManager
@@ -136,6 +136,14 @@ def test_each_chosen_subreddit_is_searched_and_its_posts_reach_the_researcher() 
     [endless] = [i.source_id for i in digest.items if i.author == "endless"]
     digest.audience_ids.add(endless)
     assert endless in [r.source_id for r in digest.select_pain_records(48)[:3]]
+    alone = digest.to_prompt_text(48, max_chars=9216).split("Thread: ")[0].count("(https://www.reddit.com/")
+    digest.add_items(external_evidence_items([{
+        "quote": f"I lose {n} hours a week on seating plans. " * 8, "url": f"https://forum.example.org/t/x/5/{n}",
+        "author": f"found{n}", "source": "muse", "fetched_at": utc_now().isoformat()} for n in range(1, 4)])[0])
+    text = digest.to_prompt_text(48, max_chars=9216)  # what Muse found does not cost the chosen people their room
+    assert text.count("(https://forum.example.org/") == 3
+    assert text.split("Thread: ")[0].count("(https://www.reddit.com/") >= alone > 0
+    digest.items = [i for i in digest.items if not i.author.startswith("found")]
     for room in (9216, 36_000):  # the local model's and the cloud's
         text = digest.to_prompt_text(48, max_chars=room)
         own, threads = text.index("Posts by the people you chose"), text.index("Thread: ")
