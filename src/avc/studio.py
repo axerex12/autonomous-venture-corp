@@ -47,7 +47,7 @@ THE ONLY LIMITS
 
 WHAT IS POSSIBLE
 Anything that is made of files you can write as text, plus PDF and PNG files made from a page. It goes online on the studio's own website,
-free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.
+free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
 Publishing, selling, posting, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
 Each project is separate and has its own page; the website can link to all of them."""
 
@@ -191,7 +191,9 @@ class Sprint:
         return next((a for a in self.team if a.name.lower() == name.strip().lower()), None)
 
     def _system(self) -> str:
-        return WHO_WE_ARE.format(studio=self.book.studio.name or "a small studio without a name", names=", ".join(a.name for a in self.team))
+        eyes = "" if self.chat.sees else ("\nNone of you can see pictures. When you try something in a browser you get its text, its controls, its errors and "
+                                          "measurements such as contrast and overlap; how a drawing looks you can only work out.")
+        return WHO_WE_ARE.format(eyes=eyes, studio=self.book.studio.name or "a small studio without a name", names=", ".join(a.name for a in self.team))
 
     def _me(self, a: Agent) -> str:
         notes = "\nYour own notes from before:\n" + "\n".join(f"- {n}" for n in a.notes[-8:]) if a.notes else ""
