@@ -591,7 +591,7 @@ class Sprint:
                    ("" if self.chat.sees else "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. ") + "When you know enough:\n"
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
-                   "works: the main thing can really be done from start to end. honest: everything the listing says is there. allowed: nothing breaks the "
+                   "works: the main thing can really be done from start to end. honest: everything the listing says is there; no only when you saw that a sentence in it is not true. allowed: nothing breaks the "
                    "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it."
                    + (f"\n\nSomebody else used this same version and was against it:\n{_short(before['says'], 1500)}\nThe maker thinks that is a mistake. Try exactly those points and see for yourself; "
                       "say no again when they are right." if before else ""))
@@ -611,6 +611,13 @@ class Sprint:
                                      "You say yes to all three. Show it before it goes out. Go through the listing promise by promise: quote the promise, then quote exactly what was on "
                                      "the screen that proves it (what really came out, not that it worked), and say whether a stranger would find that good. <try> now whatever you "
                                      "did not see with your own eyes, every choice and style by itself. After that, give your verdict again; change it if you were too quick."}]
+                        continue
+                    if not all(yes.values()) and not proved and turn < 6 and self.chat.seconds_left() > WRAP_SECONDS:
+                        proved = True  # and a no stops somebody's work, so it has to be shown too
+                        messages += [{"role": "assistant", "content": reply}, {"role": "user", "content":
+                                     f"You say no to {' and '.join(k for k, v in yes.items() if not v)}, and that keeps it from going out. Show it: quote the sentence of the listing, or name the step, then what you did, "
+                                     "and what was on the screen instead. <try> now whatever you have not tried or could not confirm; not tested is not the same as not true. What you would like better, "
+                                     "and things the listing does not promise, belong in your words and are no reason for a no. After that, give your verdict again: keep the no when it is right, change it when it is not."}]
                         continue
                     self._add(agent.name, f'(as a buyer of "{project.title}") {_short(says, 1500)}\n[works: {_yn(yes["works"])}, honest: {_yn(yes["honest"])}, allowed: {_yn(yes["allowed"])}]', "check", project=project.title)
                     return {"by": agent.name, **yes, "passed": all(yes.values()), "model": self.chat.last, "says": says[:2000], "at": now().isoformat(timespec="seconds")}

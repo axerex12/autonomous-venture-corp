@@ -278,7 +278,7 @@ def test_a_wrong_no_gets_one_second_opinion_from_somebody_else(settings):
     said = desk.do(Action("ready"))
     first = p.check["by"]
     assert "NOT PASSED" in said and "one second opinion" in said and "against it" not in heard[0]
-    assert "It glows" in s.chat.prompts[1][-1]["content"]  # an address with something after the ? can be tried
+    assert any("It glows" in m["content"] for m in s.chat.prompts[1])  # an address with something after the ? can be tried
     assert "PASSED" in desk.do(Action("ready")) and p.check["by"] not in (first, "Mira") and p.check["passed"] and "It does not glow" in heard[1]
     p.check["passed"] = False
     assert "already checked twice" in desk.do(Action("ready")) and len(heard) == 2
@@ -358,3 +358,24 @@ def test_thinking_aloud_is_no_message():
     said, actions = parse_talk("Thinking Process: hm, a lamp. <propose>Make a lamp.</propose>")
     assert said == "" and actions[0].body == "Make a lamp."
     assert parse_talk("My thinking process: slow.")[0] == "My thinking process: slow."
+
+
+def test_a_no_has_to_be_shown_once_and_stays_when_it_is_right(settings):
+    """2026-12-23: five of six buyers said no because of something they had not tested or that nobody had promised."""
+    asked = []
+
+    def play(right):
+        def answer(first, last):
+            if "You say no to honest" in last:
+                asked.append(last)
+                return f'<verdict works="yes" honest="{"no" if right else "yes"}" allowed="yes">I tried it now.</verdict>'
+            if "Show it before it goes out" in last:
+                return '<verdict works="yes" honest="yes" allowed="yes">Shown.</verdict>'
+            return '<verdict works="yes" honest="no" allowed="yes">I did not test the glow.</verdict>' if "A lamp" in last and "THE LISTING" not in last else '<try file="index.html">look</try>'
+        return answer
+
+    for right in (True, False):
+        s = sprint(settings, play(right))
+        s.book = Book(settings.state.parent / f"right-{right}")
+        assert s._buyer(lamp(s), "Mira")["passed"] is not right
+    assert len(asked) == 2 and "not tested is not the same as not true" in asked[0]
