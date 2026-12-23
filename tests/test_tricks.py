@@ -171,3 +171,14 @@ def test_a_takedown_or_new_price_has_to_be_in_the_plan(settings):
     assert "is out" in desk.do(Action("publish")) and p.sold_at == 100
     desk.do(Action("retire", "nobody uses it"))
     assert p.status == "retired"
+
+
+def test_the_studio_can_read_its_own_website(settings):
+    (settings.docs / "p" / "lamp").mkdir(parents=True)
+    (settings.docs / "p" / "lamp" / "index.html").write_text("<title>Lamp</title><p>It glows.</p>")
+    (settings.docs.parent / "secret.html").write_text("secret")
+    r = Reader(EvilWeb(), None, "https://noll.pages.dev", settings.docs)
+    assert "It glows." in r.read("https://noll.pages.dev/p/lamp/?ref=bluesky") and "nothing at that address" in r.read("https://noll.pages.dev/p/other/")
+    assert "nothing at that address" in r.read("https://noll.pages.dev/../secret.html")
+    with pytest.raises(AttributeError):  # another site goes the long way, past the reader (there is none here)
+        r.read("https://noll.pages.dev.evil.example/")

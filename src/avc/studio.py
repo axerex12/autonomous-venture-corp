@@ -78,7 +78,7 @@ def _short(text: str, size: int) -> str:
 class Sprint:
     def __init__(self, book: Book, chat: Chat, shop: Shop, web: Web, docs: Path, *, public_url: str,
                  tell: Callable[[str], Any] = lambda text: None, seed: Optional[int] = None) -> None:
-        self.book, self.chat, self.shop, self.web, self.docs = book, chat, shop, Reader(web, chat), Path(docs)
+        self.book, self.chat, self.shop, self.web, self.docs = book, chat, shop, Reader(web, chat, public_url, Path(docs)), Path(docs)
         self.public_url, self.tell = public_url or "https://example.github.io/studio", tell
         self.places, self.machines = Places(shop.s, shop.out, book), Machines(shop.s, shop.out, book)
         self.random = random.Random(seed)
