@@ -99,3 +99,13 @@ def test_the_tool_format_a_model_was_trained_on_is_understood():
         said, actions = parse_talk(text)
         assert [(a.name, a.body, a.args) for a in actions] == [wanted] and "tool_call" not in said and "function" not in said, text
     assert parse_talk("I will look.<tool_call>") == ("I will look.", [])
+
+
+def test_a_link_that_is_only_a_picture_has_a_name(tmp_path):
+    from avc.browser import use_page
+
+    png = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+    (tmp_path / "a.html").write_text(f'<a href="b.html"><img src="{png}" alt="Lamp" width=50 height=50></a> <a href="c.html"><img src="{png}" width=50 height=50></a>')
+    (tmp_path / "b.html").write_text("<p>arrived</p>")
+    seen = use_page(tmp_path, "a.html", "")[0]
+    assert 'link "Lamp"; link without a name to c.html' in seen and "arrived" in use_page(tmp_path, "a.html", "click Lamp")[0]

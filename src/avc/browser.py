@@ -36,7 +36,7 @@ _LOOK_JS = r"""
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.02; };
   const name = e => (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) ||
-    (e.matches('input,textarea,select') ? '' : e.innerText) || e.placeholder || e.title || e.value || e.name || e.id || e.alt || '')
+    (e.matches('input,textarea,select') ? '' : e.innerText) || e.placeholder || e.title || e.value || e.name || e.id || e.alt || (e.querySelector('img[alt]') || {}).alt || '')
     .trim().replace(/\s+/g, ' ').slice(0, 60);
   const all = [...document.querySelectorAll('button,a[href],input,select,textarea,summary,canvas,audio,video,[role=button],[onclick],[tabindex],[contenteditable=true]')]
     .filter(e => seen(e) && e.type !== 'hidden');
@@ -45,6 +45,7 @@ _LOOK_JS = r"""
     if (tag === 'select') return `choice "${n}" of ${[...e.options].slice(0,8).map(o => o.text.trim()).join(' / ')} = "${e.selectedOptions[0] ? e.selectedOptions[0].text.trim() : ''}"`;
     if (tag === 'textarea') return `text box "${n}"` + (e.value ? ` = "${e.value.slice(0,60)}"` : '');
     if (tag === 'canvas') { const r = e.getBoundingClientRect(); return `canvas ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`; }
+    if (tag === 'a' && !n) return `link without a name to ${e.getAttribute('href').slice(0, 60)}`;
     return `${tag === 'a' ? 'link' : tag === 'button' || e.getAttribute('role') === 'button' ? 'button' : tag} "${n}"` + (e.disabled ? ' (disabled)' : ''); };
   const broken = [...document.images].filter(i => i.getAttribute('src') && i.complete && !i.naturalWidth).map(i => i.getAttribute('src'));
   return { title: document.title, text: document.body ? document.body.innerText.replace(/\n{3,}/g, '\n\n') : '',
@@ -109,7 +110,7 @@ _FIND_JS = r"""
   const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase(), raw = want.trim(); want = norm(want);
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden'; };
   const names = e => [e.getAttribute('aria-label'), e.labels && e.labels[0] && e.labels[0].innerText, e.innerText, e.placeholder,
-    e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, e.getAttribute('data-name'), field ? e.tagName : ''].map(norm).filter(Boolean);
+    e.title, e.matches('input[type=button],input[type=submit]') ? e.value : '', e.name, e.id, e.alt, (e.querySelector('img[alt]') || {}).alt, e.getAttribute('data-name'), field ? e.tagName : ''].map(norm).filter(Boolean);
   const sel = field ? 'input,textarea,select,[contenteditable=true]'
     : 'button,a,input,select,textarea,summary,label,[role],[onclick],[tabindex],canvas,svg,img,li,td,div,span,p,h1,h2,h3';
   let found;
