@@ -478,11 +478,13 @@ class Sprint:
                 logger.info("%s at the desk: %s", agent.name, " ".join(r.split())[:400])
             if done:
                 report = done.body.strip()
-                p = desk.project
-                if p and p.check.get("passed") and p.digest != p.check["digest"] and not reminded and left > 60:
+                waiting = [(p, p.check.get("passed") and p.check["digest"] == now_is) for p in desk.changed.values()
+                           if (now_is := self.book.digest(p)) != p.digest and (p.status == "listed" or p.check.get("passed") and p.check["digest"] == now_is)]
+                if waiting and not reminded and left > 60:
                     reminded = True  # easily forgotten; not publishing is fine too
-                    messages.append({"role": "user", "content": f'"{p.title}" passed its check but this version is not online. <publish/> puts it out. '
-                                     "If you want to leave it, say <done>...</done> again."})
+                    messages.append({"role": "user", "content": "Visitors do not get this yet:\n" + "\n".join(
+                                     f'- "{p.title}": ' + ("passed its check; <publish/> puts it out" if passed else "the changes are not online; <ready/> and then <publish/> put them out") for p, passed in waiting)
+                                     + '\n<project>Title</project> opens another one. You can do all of that yourself, now. If you want to leave it, say <done>...</done> again.'})
                     continue
                 break
             idle = 0 if actions else idle + 1
@@ -531,7 +533,8 @@ class Sprint:
     # -- a teammate as the buyer --------------------------------------------------------------------------------
     def _buyer(self, project: Project, maker: str) -> Dict[str, Any]:
         """A teammate who did not make it uses exactly what a visitor and a buyer would get."""
-        outsiders = [a for a in self.team if a.name not in project.made_by and a.name != maker] or [a for a in self.team if a.name != maker] or self.team
+        before = project.check if project.check.get("disputed") else {}  # somebody already said no to this version
+        outsiders = [a for a in self.team if a.name not in project.made_by and a.name not in (maker, before.get("by"))] or [a for a in self.team if a.name not in (maker, before.get("by"))] or self.team
         agent = self.random.choice(outsiders)
         folder = self.book.folder(project)
         shown = folder.parent / f".{project.slug}-check"
@@ -554,7 +557,9 @@ class Sprint:
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
                    "works: the main thing can really be done from start to end. honest: everything the listing says is there. allowed: nothing breaks the "
-                   "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it.")
+                   "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it."
+                   + (f"\n\nSomebody else used this same version and was against it:\n{_short(before['says'], 1500)}\nThe maker thinks that is a mistake. Try exactly those points and see for yourself; "
+                      "say no again when they are right." if before else ""))
             messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
             used, proved = 0, False
             for turn in range(9):
@@ -577,7 +582,7 @@ class Sprint:
                 messages.append({"role": "assistant", "content": reply})
                 answers = []
                 for a in actions[:4]:
-                    name = (a.args.get("file") or "index.html").strip().removeprefix("product/")
+                    name, _, asked = (a.args.get("file") or "index.html").strip().removeprefix("product/").partition("?")
                     public = name.startswith("page:") or project.slug == WEBSITE
                     root = shown / "web" if public else folder / "product"
                     path = (root / (Path(page).parent if public else "") / name.removeprefix("page:")).resolve()
@@ -588,7 +593,7 @@ class Sprint:
                     elif a.name == "view":
                         answers.append(path.read_text(encoding="utf-8", errors="replace")[:12000])
                     else:
-                        said, picture, errors = use_page(root, path.relative_to(root.resolve()).as_posix(), a.body)
+                        said, picture, errors = use_page(root, path.relative_to(root.resolve()).as_posix() + (f"?{asked}" if asked else ""), a.body)
                         used += 1
                         answers.append(said)
                 heard = "\n\n".join(answers) or ("Use it first, then give your verdict." if verdict else "Nothing happened. Use <try>, <view> or <verdict>.")

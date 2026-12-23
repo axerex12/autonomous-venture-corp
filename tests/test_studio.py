@@ -249,3 +249,46 @@ def test_silence_is_not_put_in_the_conversation_and_ends(settings):
     s.book.studio.settings["messages"] = 6
     s.board = s._board()
     assert s._converse() is None and [m["who"] for m in s.talk] == ["program"]
+
+
+def lamp(s, page="<!doctype html><meta name=viewport content=width=device-width><title>Lamp</title><p id=o>A lamp</p><script>if (new URLSearchParams(location.search).get('on')) o.textContent = 'It glows'</script>"):
+    p = s.book.start("Lamp", "Mira")
+    p.text = "A lamp that glows."
+    (s.book.folder(p) / "product").mkdir(parents=True)
+    (s.book.folder(p) / "product" / "index.html").write_text(page)
+    return p
+
+
+def test_a_wrong_no_gets_one_second_opinion_from_somebody_else(settings):
+    """2026-12-23: a buyer said no to a feature that worked, and that version could never be checked again."""
+    heard, says = [], ["no", "yes", "yes"]
+
+    def play(first, last):
+        if "THE LISTING" in last:
+            heard.append(last)
+            return '<try file="index.html?on=1">look</try>'
+        return f'<verdict works="{says[len(heard) - 1]}" honest="yes" allowed="yes">It does not glow.</verdict>'
+
+    from avc.actions import Action
+    from avc.desk import Desk
+    s = sprint(settings, play)
+    p = lamp(s)
+    desk = Desk(s.book, s.shop, None, s.docs, "Mira", public_url="", have_checked=s._buyer, tell_owner=None)
+    desk.project = p
+    said = desk.do(Action("ready"))
+    first = p.check["by"]
+    assert "NOT PASSED" in said and "one second opinion" in said and "against it" not in heard[0]
+    assert "It glows" in s.chat.prompts[1][-1]["content"]  # an address with something after the ? can be tried
+    assert "PASSED" in desk.do(Action("ready")) and p.check["by"] not in (first, "Mira") and p.check["passed"] and "It does not glow" in heard[1]
+    p.check["passed"] = False
+    assert "already checked twice" in desk.do(Action("ready")) and len(heard) == 2
+
+
+def test_whoever_changes_three_things_hears_which_are_not_online(settings):
+    replies = iter(["<project>Lamp</project><edit file=\"product/index.html\"><find>A lamp</find><with>A good lamp</with></edit>", "<project>Song</project>", "<done>All fixed.</done>", "<done>Really.</done>"])
+    s = sprint(settings, lambda f, l: next(replies))
+    p = lamp(s)
+    p.status, p.digest = "listed", s.book.digest(p)
+    s._at_desk(s.team[0], "Fix the lamp.", "fix it", s.chat.seconds_left() - 900)
+    told = next(m["content"] for m in s.chat.prompts[-1] if "Visitors do not get" in m["content"])
+    assert '"Lamp": the changes are not online' in told and "Song" not in told

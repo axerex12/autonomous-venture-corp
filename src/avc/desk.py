@@ -108,6 +108,7 @@ class Desk:
         self.think, self.agreed = think, agreed  # agreed: "" when a teammate who read nothing from outside is for it, otherwise why not
         self.decided: Optional[str] = None  # what the studio agreed on, when it did
         self.today, self.refused = Today(book.dir), {}  # type: ignore[var-annotated]
+        self.changed: Dict[str, Project] = {}  # what was worked on at this desk
         self.facts: Callable[[str], str] = lambda about: ""  # what the program has seen of a project or post
         self.look, self.screen = look, b""  # the screen as the last <try> left it
         self.touched: List[str] = []  # what happened, for the others
@@ -197,6 +198,7 @@ class Desk:
 
     def _changed(self) -> None:
         p = self._open()
+        self.changed[p.slug] = p
         if p.slug == WEBSITE:  # the program writes these; an own copy would hide the real ones
             for name in pages.OWN:
                 path = self.book.folder(p) / "product" / name
@@ -303,13 +305,14 @@ class Desk:
 
     # -- using it -----------------------------------------------------------------------------------------------
     def _try(self, a: Action) -> str:
-        path = self._path(a.args.get("file", "") or "product/index.html")
+        name, _, asked = (a.args.get("file", "") or "product/index.html").partition("?")
+        path = self._path(name)
         if not path.is_file():
             raise LookupError(f"there is no file {self._name(path)}")
         folder = self.book.folder(self._open()) / self._name(path).split("/")[0]
         file = path.relative_to(folder.resolve()).as_posix()
         with self._around(folder) as folder:
-            report, picture, _ = use_page(folder, file, a.body)
+            report, picture, _ = use_page(folder, file + (f"?{asked}" if asked else ""), a.body)
         self.pictures, self.screen = [picture] if picture else [], picture
         return report
 
@@ -462,21 +465,24 @@ class Desk:
     def _ready(self, a: Action) -> str:
         p = self._open()
         pages.licence(self.book, p)
-        if p.check.get("digest") == self.book.digest(p):
-            return f"This version was already checked: {self.about()}"
+        again = p.check.get("digest") == self.book.digest(p)
+        if again and (p.check.get("passed") or p.check.get("second")):
+            return f"This version was already checked{' twice' if p.check.get('second') else ''}: {self.about()}"
+        p.check = {**p.check, "disputed": True} if again else p.check
         found = self.problems()
         if found:
             return "Not ready for a buyer yet:\n- " + "\n- ".join(found[:12])
         result = self.have_checked(p, self.who)
         if not result["says"]:
             return f"{result['by']} came to no verdict. That says nothing about it: ask again with <ready/>."
-        p.check = {**result, "digest": self.book.digest(p)}
+        p.check = {**result, "digest": self.book.digest(p), **({"second": True} if again else {})}
         passed = result["passed"]
         p.status = p.status if p.status == "listed" else "checked" if passed else "making"
         p.log(f"{result['by']} used it like a buyer: {'it works and is what the listing says' if passed else 'not good yet'}")
         self.touched.append(f'"{p.title}" was checked by {result["by"]}: {"passed" if passed else "not passed"}')
         return f"{result['by']} used it like a buyer. {'PASSED' if passed else 'NOT PASSED'}.\n{result['says']}" \
-               + ("\nThis version can go out with <publish/>, or you can make it better first." if passed else "")
+               + ("\nThis version can go out with <publish/>, or you can make it better first." if passed else
+                  "\nChange what is wrong and ask again." + ("" if again else " If it is not true, <ready/> without a change gets you one second opinion, from somebody else."))
 
     def _publish(self, a: Action) -> str:
         p, dry = self._open(), self.shop.out.dry_run
