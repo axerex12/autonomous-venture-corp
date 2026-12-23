@@ -368,7 +368,7 @@ class Sprint:
             told = text
             if proposal:
                 body = re.sub(r"</?propose>", "", proposal.body).strip()
-                plan = {"by": agent.name, "text": body, "yes": {agent.name}, "no": set()}
+                plan = {"by": agent.name, "text": body, "yes": {agent.name}, "no": set(), "since": len(self.talk) + silent}
                 told = f"{text}\n[proposes] {body}".strip()
             elif plan:
                 kinds = [a.name for a in actions]
@@ -387,6 +387,10 @@ class Sprint:
             if plan and {a.name for a in self.team} <= plan["yes"]:
                 self.decisions += 1
                 self._add("program", f"Everybody agreed to {plan['by']}'s plan.", "fact")
+                return self._settle(plan["text"], plan["by"])
+            if plan and not plan["no"] and 2 * len(plan["yes"]) > len(self.team) and len(self.talk) + silent - plan["since"] > 2 * len(self.team):
+                self.decisions += 1  # two rounds, most are for it and nobody is against it: waiting for the last word helps nobody
+                self._add("program", f"{', '.join(sorted(plan['yes']))} are for {plan['by']}'s plan and nobody is against it, so it starts.", "fact")
                 return self._settle(plan["text"], plan["by"])
         self._add("program", "Time to stop talking. Nothing was agreed; the conversation can go on next sprint.", "fact")
         return None
@@ -446,13 +450,22 @@ class Sprint:
             self._at_desk(agent, plan, job, before - share)
             self._took("one visit to a desk", before - self.chat.seconds_left())
 
+    def _named(self, words: str) -> Optional[Project]:
+        """The project that is named first in a text, by its name as whole words."""
+        found = []
+        for p in self.book.projects:
+            name = re.escape(p.title) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
+            if p.status != "retired" and (m := re.search(rf"(?i)(?<!\w)(?:{name})(?!\w)", words)):
+                found.append((m.start(), -len(m.group()), p))
+        return min(found, key=lambda f: f[:2])[2] if found else None
+
     def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
                     have_checked=self._buyer, tell_owner=self._to_owner, places=self.places, machines=self.machines, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
         # the project they talked about lies open on the desk; another one is a <project> away
-        desk.project = next((p for words in ([plan] if job.startswith("what the plan says") else [job]) for p in self.book.projects if p.title.lower() in words.lower() or p.slug == WEBSITE and "website" in words.lower()), None)
-        opened = f"This project is open (something new needs its own <project>Title</project> first): {desk.about()}\n\n" if desk.project else ""
+        desk.project = self._named(plan if job.startswith("what the plan says") else job)
+        opened = f"This project is open (something new needs its own <project>its name</project> first): {desk.about()}\n\n" if desk.project else ""
         ask = (f"{self.board}\n\nWHAT WAS SAID:\n\n{self._transcript(24)}\n\n----\n{self._me(agent)}\n\nThe studio agreed on this:\n{plan}\n\nYour part: {job}\n\n"
                f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '').replace('{machines}', made + chr(10) if (made := self.machines.how()) else '')}\n\n{FILES}\n\nWHERE YOU CAN SPEAK IN PUBLIC, with each site's own rules:\n{self.places.rules()}\n\n{opened}"
                "Your handbook says how you work. After each message you hear what came of it. Start.")
@@ -484,7 +497,7 @@ class Sprint:
                     reminded = True  # easily forgotten; not publishing is fine too
                     messages.append({"role": "user", "content": "Visitors do not get this yet:\n" + "\n".join(
                                      f'- "{p.title}": ' + ("passed its check; <publish/> puts it out" if passed else "the changes are not online; <ready/> and then <publish/> put them out") for p, passed in waiting)
-                                     + '\n<project>Title</project> opens another one. You can do all of that yourself, now. If you want to leave it, say <done>...</done> again.'})
+                                     + '\n<project>its name</project> opens another one. You can do all of that yourself, now. If you want to leave it, say <done>...</done> again.'})
                     continue
                 break
             idle = 0 if actions else idle + 1

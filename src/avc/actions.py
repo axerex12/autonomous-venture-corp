@@ -33,6 +33,8 @@ _BRACKETS = ((re.compile(r"\[(?:i )?agrees?(?: to (?:the|this) plan)?\]", re.IGN
 
 def parse_talk(text: str) -> Tuple[str, List[Action]]:
     """Like `parse`, and it understands the way the room writes votes and plans down, because agents copy that."""
+    text = re.sub(r"(?im)^[\s*_]*`<\s*(agree|disagree)\s*/?>`(?=[\s*_.!]*$)", r"<\1/>", text)  # a vote by itself, only dressed up
+    text = re.sub(r"(?i)\*\*\s*<?\s*(agree|disagree)\s*/\s*>?\s*\*\*|(?m:^)\s*(agree|disagree)/(?=\s)", lambda m: f"<{(m[1] or m[2]).lower()}/>", text)
     text = re.sub(r"`<\s*/?\s*([\w-]+)[^`\n]*>`", r"\1", text)  # only talking about an action, not using it
     if "<propose" not in text:
         for pattern, tag in _BRACKETS:

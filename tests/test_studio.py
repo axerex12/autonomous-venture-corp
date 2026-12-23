@@ -292,3 +292,42 @@ def test_whoever_changes_three_things_hears_which_are_not_online(settings):
     s._at_desk(s.team[0], "Fix the lamp.", "fix it", s.chat.seconds_left() - 900)
     told = next(m["content"] for m in s.chat.prompts[-1] if "Visitors do not get" in m["content"])
     assert '"Lamp": the changes are not online' in told and "Song" not in told
+
+
+def test_votes_in_other_clothes_count():
+    """2026-12-23: the room said **agree/** twelve times and nothing started."""
+    from avc.actions import parse_talk
+    for text, vote in {"**agree/**": "agree", "**agree/** \u2014 but only because I trust you.": "agree", "**disagree/**": "disagree", "`<agree/>`": "agree", "agree/ and go": "agree", "**<agree/>**": "agree"}.items():
+        assert [a.name for a in parse_talk(text)[1]] == [vote], text
+    for text in ("I could write `<agree/>` but I will not.", "We agree/disagree a lot.", "They agree with that."):
+        assert parse_talk(text)[1] == [], text
+
+
+def test_a_plan_nobody_is_against_starts_after_two_rounds(settings):
+    said = []
+
+    def play(first, last):
+        me = last.rsplit("You are ", 1)[1].split(".")[0].split(",")[0]
+        said.append(me)
+        if len(said) == 1:
+            return "Let us. <propose>Make a lamp.\nMira: makes it</propose>"
+        return "Sure. <agree/>" if me in ("Mira", "Tove", "Jules") else "I am still thinking."
+
+    s = sprint(settings, play)
+    s.board = s._board()
+    plan, jobs = s._converse()
+    assert "Make a lamp." in plan and [a.name for a, _ in jobs] == ["Mira"]
+    assert "nobody is against it" in s.talk[-1]["text"] or "Everybody agreed" in s.talk[-1]["text"]
+
+
+def test_the_right_project_lies_open(settings):
+    """2026-12-23: a project called Title was opened for every plan with the word title in it."""
+    s = sprint(settings, lambda f, l: "")
+    for title in ("Title", "Palette", "Palette Pattern", "Our website"):
+        s.book.start(title, "Mira")
+    assert s._named("fixes the og:titles on the homepage and links Palette Pattern").slug == "website"
+    assert s._named("tries Palette Pattern on a phone").title == "Palette Pattern" and s._named("makes something new") is None
+    from avc.actions import Action
+    from avc.desk import Desk
+    desk = Desk(Book(settings.state.parent / "other"), s.shop, None, s.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
+    assert "needs a name of its own" in desk.do(Action("project", "Title")) and desk.book.projects == []

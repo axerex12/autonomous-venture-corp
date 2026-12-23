@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 MAX_FILE = 400_000
 HOW = """\
-<project>Title</project>  open a project, or start one when the title is new. "Our website" is the studio's own website.
+<project>its name</project>  open a project, or start one when the name is new. "Our website" is the studio's own website.
 <write file="product/index.html">the whole file</write>  make or replace a file. A long file goes in parts: write the first part, then
 <append file="product/index.html">the next part</append>
 <edit file="product/app.js"><find>exact old text, once in the file</find><with>new text</with></edit>
@@ -121,7 +121,7 @@ class Desk:
                 return f"<{a.name}> does nothing here."
             if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "picture", "colab", "listing", "ready", "publish", "retire") \
                     and self.project is None:
-                return "No project is open. Open or start one first: <project>Title</project>"
+                return "No project is open. Open or start one first: <project>its name</project>"
             return method(a)
         except (LookupError, ValueError, OSError, Refused, NoBrowser) as exc:
             return f"<{a.name}> did not work: {exc}"
@@ -178,7 +178,7 @@ class Desk:
     # -- files --------------------------------------------------------------------------------------------------
     def _open(self) -> Project:
         if self.project is None:
-            raise LookupError("no project is open. Open or start one first: <project>Title</project>")
+            raise LookupError("no project is open. Open or start one first: <project>its name</project>")
         return self.project
 
     def _path(self, name: str) -> Path:
@@ -209,9 +209,9 @@ class Desk:
     def _project(self, a: Action) -> str:
         # only the name; some put the whole listing in there
         title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), a.args.get("title", "")).strip()[:120]
-        if not title:
-            return "Which one? <project>Title</project>"
         found = self.book.find(title)
+        if not title or not found and title.lower().strip(". ") in ("", "title", "its name", "name", "the title", "project title"):  # copied from the explanation
+            return "Which one? There are: " + (", ".join(f'"{p.title}"' for p in self.book.projects if p.status != "retired") or "none yet") + ". A new one needs a name of its own."
         self.project = found or self.book.start(title, self.who)
         self.touched.append(f'{"opened" if found else "started"} "{self.project.title}"')
         return ("Opened. " if found else "Started. ") + self.about()
