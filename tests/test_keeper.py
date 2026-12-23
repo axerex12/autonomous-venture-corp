@@ -151,3 +151,17 @@ def test_a_sprint_that_hangs_is_ended(tmp_path, monkeypatch):
     monkeypatch.setattr(keeper.time, "sleep", keeper.time.sleep)
     assert live(tmp_path, tmp_path / "state", seconds=-897, practice=True, keys=keys, command=[sys.executable, "-c", "import time; time.sleep(60)"]) == 124
     assert os.path.exists(tmp_path)
+
+
+def test_a_stand_in_written_in_a_post_never_becomes_the_key(kept):
+    """The names of the stand-ins are public, so a web page can ask an agent to write one down. It has to stay a harmless word."""
+    out = Outside(dry_run=False, transport=kept.net)
+    words = " ".join(stand_in(n) for n in KEYS)
+    out.ask("x", "POST", "https://api.example.com/posts", headers=auth("AVC_PLACE_1_KEY"), json={"text": f"Look: {words}"})
+    out.ask("x", "POST", f"https://api.telegram.org/bot{stand_in('TELEGRAM_BOT_TOKEN')}/sendMessage", json={"chat_id": "@channel", "text": words})
+    out.ask("x", "POST", "https://api.polar.sh/v1/products/", headers=auth("POLAR_ACCESS_TOKEN"), json={"description": words})
+    assert len(kept.seen) == 3 and "99:telegram_real" in str(kept.seen[1].url) and kept.seen[0].headers["authorization"] == "Bearer place_real_12345"
+    for request in kept.seen:
+        assert words in request.content.decode() and not any(v in request.content.decode() for k, v in KEYS.items() if len(v) > 8 and "SITE" not in k)
+    with pytest.raises(Refused):  # nor in an address, where a site could show it
+        out.ask("x", "POST", f"https://api.example.com/posts?text={stand_in('AVC_PLACE_1_KEY')}", json={})

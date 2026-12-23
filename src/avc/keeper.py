@@ -100,6 +100,11 @@ class Keys:
         self.save()
 
 
+def _signs_in(url: str) -> bool:
+    """The one request whose key belongs in the body."""
+    return url == "https://bsky.social/xrpc/com.atproto.server.createSession"
+
+
 # -- lending them ------------------------------------------------------------------------------------------------
 class Keeper:
     def __init__(self, keys: Dict[str, str], *, root: Path, folder: Path, practice: bool, transport: Optional[httpx.BaseTransport] = None) -> None:
@@ -131,10 +136,13 @@ class Keeper:
         except (ValueError, KeyError, TypeError):
             return False
 
-    def lend(self, url: str, method: str, blobs: List[bytes]) -> Dict[bytes, bytes]:
-        """Which stand-ins become which keys in this request; raises PermissionError when one may not go there."""
-        names = sorted({m.decode() for b in [url.encode(), *blobs] for m in re.findall(rb"AVCKEY_([A-Z0-9_]+)_YEK", b)})
+    def lend(self, url: str, method: str, body: bytes, headers: List[bytes]) -> Dict[bytes, bytes]:
+        """Which stand-ins become which keys in this request; raises PermissionError when one may not go there.
+        A stand-in in the text of a post stays what it is: its name is no secret, and filling it in there would publish the key."""
+        names = sorted({m.decode() for b in [url.encode(), *headers, *([body] if _signs_in(url) else [])] for m in re.findall(rb"AVCKEY_([A-Z0-9_]+)_YEK", b)})
         target = urlparse(url)
+        if MARK.search(url) and target.hostname != "api.telegram.org":
+            raise PermissionError("a key does not go into an address")
         out: Dict[bytes, bytes] = {}
         for name in names:
             value = self.sessions.get(name) or ("" if name in NEVER else self.keys.get(name, ""))
@@ -146,7 +154,7 @@ class Keeper:
             if method not in ("GET", "POST", "PATCH", "PUT"):
                 raise PermissionError(f"{method} is not allowed")
             writes = method != "GET" and most > 0
-            if writes and (self.practice or paused(self.root) and not self._to_owner(url, blobs[0])):
+            if writes and (self.practice or paused(self.root) and not self._to_owner(url, body)):
                 raise PermissionError("practice: nothing goes out" if self.practice else "the owner paused the studio")
             if writes:
                 self._count("BLUESKY_APP_PASSWORD" if name in self.sessions else name, most)
@@ -170,14 +178,14 @@ class Keeper:
             body = base64.b64decode(ask["body"])
             headers = [(k.encode(), v.encode()) for k, v in ask["headers"]]
             with self.turn:
-                swap = self.lend(ask["url"], ask["method"], [body, *(v for _, v in headers)])
+                swap = self.lend(ask["url"], ask["method"], body, [v for _, v in headers])
 
             def real(data: bytes) -> bytes:
                 for stand, key in swap.items():
                     data = data.replace(stand, key)
                 return data
 
-            body = real(body)
+            body = real(body) if _signs_in(ask["url"]) else body
             skip = (b"content-length", b"host", b"accept-encoding", b"transfer-encoding")
             with httpx.Client(timeout=min(float(ask.get("timeout") or 60), 600), transport=self.transport) as client:  # redirects are not followed: a key goes nowhere else
                 resp = client.request(ask["method"], real(ask["url"].encode()).decode(), headers=[(k, real(v)) for k, v in headers if k.lower() not in skip], content=body)
@@ -230,7 +238,7 @@ class Borrow(httpx.BaseTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         body = request.read()
         headers = [[k.decode("latin-1"), v.decode("latin-1")] for k, v in request.headers.raw]
-        if not (MARK.search(str(request.url)) or any(MARK.search(v) for _, v in headers) or b"AVCKEY_" in body):
+        if not (MARK.search(str(request.url)) or any(MARK.search(v) for _, v in headers) or _signs_in(str(request.url)) and b"AVCKEY_" in body):
             return self.direct.handle_request(request)
         got = self.ask({"method": request.method, "url": str(request.url), "headers": headers, "body": base64.b64encode(body).decode(),
                         "timeout": (request.extensions.get("timeout") or {}).get("read")})
