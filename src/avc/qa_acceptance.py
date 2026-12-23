@@ -45,7 +45,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from avc.qa_journey import normalise, walk
+from avc.qa_journey import find_button, normalise, walk
 
 _STOP = {
     "the", "and", "for", "with", "that", "this", "then", "than", "into",
@@ -91,12 +91,23 @@ def extract_inputs(test_text: str) -> List[str]:
     return inputs[:4]
 
 
+_THEN = re.compile(r"\b(?:then|after|afterwards|next(?! to)|finally|later|followed by)\b|->|\u2192", re.I)
+
+
 def expected_observable(expected: str) -> Dict[str, Any]:
     # "shows '42', not 'NaN'": the text after "not" is no result to wait for
     text = re.sub(r"\b(?:not|never|instead of|no longer)\s+['\"`][^'\"`]*['\"`]", " ", expected or "")
     quoted = [q.strip() for q in _QUOTED.findall(text) if q.strip()]
     numbers = _NUMBER.findall(_plain_numbers(text))
-    return {"quoted": quoted, "numbers": numbers, "tokens": _tokens(text)}
+    # "'Playing' then 'Paused'": an order word between two texts means the second may replace the first
+    groups: List[List[str]] = [[]]
+    end = 0
+    for m in _QUOTED.finditer(text):
+        if groups[-1] and _THEN.search(text[end:m.start()]):
+            groups.append([])
+        groups[-1] += [m.group(1).strip()] if m.group(1).strip() else []
+        end = m.end()
+    return {"quoted": quoted, "groups": groups, "numbers": numbers, "tokens": _tokens(text)}
 
 
 _PLACEHOLDER = re.compile(r"[\[{<][A-Za-z][A-Za-z _#-]+[\]}>]|:\s*(?:\.\.\.|\u2026)|(?:[$#:]\s?|\b(?i:floor|level|score|round|day|step|"
@@ -161,16 +172,26 @@ def corrected_expectation(expected: str, calculation: str) -> str:
     return expected[:start] + f"{value:{',' if ',' in written else ''}.{digits}f}" + expected[start + len(written):]
 
 
-def assertion_met(expected: str, before: str, after: str) -> Tuple[bool, str]:
+def assertion_met(expected: str, before: str, after: str, looks: Sequence[str] = ()) -> Tuple[bool, str]:
     """Every expected text or value must be observable in executed output, and
     at least one must be new: static text already present before the workflow
-    ran proves nothing."""
+    ran proves nothing.
+    `looks`: the output after each earlier step. "'Playing' then 'Paused'" is one status line that changes: a text
+    with "then" behind it may come from an earlier look, in that order. Texts without an order word must be there
+    together, the last ones at the end."""
     obs = expected_observable(expected)
     after_n, before_n = _plain_numbers(after), _plain_numbers(before)
     if obs["quoted"]:
         def _phrase(text: str, q: str) -> bool:
             return re.search(r"(?<![a-z0-9])" + re.escape(_plain_numbers(q)) + r"(?![a-z0-9]|\.\d)", text) is not None
-        missing = [q for q in obs["quoted"] if not _phrase(after_n, q)]
+        seen, at, missing = [*map(_plain_numbers, looks), after_n], 0, []
+        for n, group in enumerate(obs["groups"], 1):
+            start = len(seen) - 1 if n == len(obs["groups"]) else at
+            found = next((i for i in range(start, len(seen)) if all(_phrase(seen[i], q) for q in group)), None)
+            if found is None:
+                missing += [q for q in group if not _phrase(after_n, q)]
+            else:
+                at = found
         if missing:
             return False, f"expected text not observed in output: {missing}"
         new = [q for q in obs["quoted"] if not _phrase(before_n, q)]
@@ -491,6 +512,7 @@ function loadScripts(){parseHtml();
 // Async flush: MV3 promise-style chrome.* (and any top-level .then)
 // resolves before a real user could click; the harness must yield to
 // the microtask/macrotask queue after load and after interactions.
+const CLICKS=['click','mousedown','pointerdown'];
 const flush=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))};
 (async()=>{
 loadScripts();await flush();
@@ -506,32 +528,40 @@ const buttons=()=>elements.filter(e=>['BUTTON','A'].includes(e.tagName)
 // shortcut: every option on the page is offered to every select; the shim has no tree to tell them apart
 const options=()=>elements.filter(e=>e.tagName==='OPTION').map(e=>[e.value||e.textContent.trim(),e.textContent.trim()]);
 const nameOf=e=>labels[e.id]||labels[e.name]||'';
+// what a user can click that is no button: a timeline, a board, a canvas
+const areas=()=>elements.filter(e=>CLICKS.some(t=>(e._listeners[t]||[]).length)
+ &&!['BUTTON','A','INPUT','SELECT','TEXTAREA','FORM','BODY','HTML'].includes(e.tagName));
 const describe=()=>({fields:fields().map(f=>({names:[nameOf(f),f._attrs['aria-label']||'',f._attrs.placeholder||'',
   f.id+' '+f.name],kind:f.tagName==='SELECT'?'select':kindOf(f)==='number'?'number':'text',
   options:f.tagName==='SELECT'?options():[]})),
  buttons:buttons().map(b=>({name:b.textContent.trim()||(kindOf(b)==='checkbox'||kindOf(b)==='radio'?nameOf(b):b.value)
   ||b._attrs['aria-label']||b.id,
-  kind:b.tagName==='A'?'link':['checkbox','radio'].includes(kindOf(b))?'toggle':'button'}))});
+  kind:b.tagName==='A'?'link':['checkbox','radio'].includes(kindOf(b))?'toggle':'button'}))
+  .concat(areas().map(e=>({name:[e._attrs['aria-label']||'',e.id,e.tagName==='CANVAS'?'canvas':'',
+   e.textContent.trim().slice(0,60)].join(' '),kind:'area'})))});
+const looks=[];
 for(const step of steps){
  for(const [i,v] of step.fill||[]){const f=fields()[i];if(f){f.value=v;fire(f,'input');fire(f,'change')}}
- const targets=buttons();
+ const targets=buttons().concat(areas());
  for(const i of step.click||[]){const b=targets[i];if(!b)continue;
   if(['checkbox','radio'].includes(kindOf(b))){b.checked=!b.checked;fire(b,'click');fire(b,'change')}else fire(b,'click')}
  if(step.click||step.key)for(const f of elements.filter(e=>e.tagName==='FORM'))fire(f,'submit');
- await flush()}
+ await flush();looks.push(snapshot())}
 await flush();
 const after=snapshot(), page=describe();
 // reload: scripts re-run, localStorage persists
 loadScripts();await flush();
 const afterReload=snapshot();
-console.log(JSON.stringify({before,after,afterReload,errors,storage:storageData,page}));
+const again=process.argv[5]&&buttons().find(b=>(b.textContent.trim()||b.value).toLowerCase()===process.argv[5].toLowerCase());
+if(again){fire(again,'click');await flush()}
+console.log(JSON.stringify({before,after,afterReload,afterLoad:again?snapshot():null,looks,errors,storage:storageData,page}));
 })().catch(e=>{console.log(JSON.stringify({before:'',after:'',afterReload:'',
  errors:[String(e&&e.message||e)],storage:storageData,page:{fields:[],buttons:[]}}))});
 """
 
 
 def _web_journey_node(root: Path, test_text: str, blank_all: bool, timeout: int,
-                      *, script_boundary: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+                      *, script_boundary: Optional[Path] = None, load_button: str = "") -> Optional[Dict[str, Any]]:
     node = shutil.which("node")
     if not node or not (root / "index.html").is_file():
         return None
@@ -542,7 +572,8 @@ def _web_journey_node(root: Path, test_text: str, blank_all: bool, timeout: int,
 
         def replay() -> Dict[str, Any]:
             """The shim page does not outlive its process, so each look at it repeats the steps so far."""
-            rc, out, err = _run([node, str(harness), str(root), json.dumps(steps), str(script_boundary or root)],
+            rc, out, err = _run([node, str(harness), str(root), json.dumps(steps), str(script_boundary or root),
+                                 load_button],
                                 cwd=root, timeout=timeout)
             if rc != 0:
                 raise RuntimeError(f"node journey failed rc={rc}: {(err or out)[:300]}")
@@ -639,6 +670,16 @@ _DESCRIBE_JS = r"""() => {
  const fields=all('input,textarea,select').filter(e=>!skip.includes(e.type)&&!e.readOnly&&!e.disabled);
  const buttons=all('button,a,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],'
   +'[role=button],[role=tab]');
+ // what a user can click that is no button: a timeline, a canvas ("area"), or a cell of a board that listens as a
+ // whole ("inner")
+ const words=e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data.trim()).filter(Boolean).join(' ');
+ const hears=e=>window.__qaClickable?.has(e)||e.onclick||e.onmousedown||e.onpointerdown;
+ const other=all('body *').filter(e=>e.tagName!=='FORM'
+  &&!e.closest('button,a,input,select,textarea,label,[role=button],[role=tab]'));
+ const areas=other.filter(e=>e.tagName==='CANVAS'||hears(e)), direct=new Set(areas);
+ const page=[window,document,document.documentElement,document.body].some(hears);
+ areas.push(...other.filter(e=>!direct.has(e)&&words(e)&&words(e).length<60
+  &&(page||[...direct].some(a=>a.contains(e)))));
  return {fields:fields.map((e,i)=>{e.setAttribute('data-avc-qa','f'+i);const p=e.previousElementSibling;
    return {names:[label(e),e.getAttribute('aria-label')||'',e.placeholder||'',(e.id||'')+' '+(e.name||''),
      p&&!label(e)&&p.textContent.length<60?p.textContent:''],
@@ -646,7 +687,11 @@ _DESCRIBE_JS = r"""() => {
     options:e.tagName==='SELECT'?[...e.options].map(o=>[o.value,o.text]):[]}}),
   buttons:buttons.map((e,i)=>{e.setAttribute('data-avc-qa','b'+i);const t=['checkbox','radio'].includes(e.type);
    return {name:(t?label(e):e.innerText||e.value||'').trim()||e.getAttribute('aria-label')||e.title||e.id||'',
-    kind:t?'toggle':e.tagName==='A'?'link':'button'}})}}"""
+    kind:t?'toggle':e.tagName==='A'?'link':'button'}}).concat(areas.map((e,i)=>{
+   e.setAttribute('data-avc-qa','b'+(buttons.length+i));const p=e.previousElementSibling;
+   return direct.has(e)?{name:[e.getAttribute('aria-label')||'',e.id,e.tagName==='CANVAS'?'canvas':'',
+     words(e).slice(0,60),p&&p.textContent.length<60?p.textContent:''].join(' '),kind:'area'}
+    :{name:words(e),kind:'inner'}}))}}"""
 # Read-only boxes count as output; a box the runner typed in does not, or every echo of the input would pass.
 # innerText runs neighbours together ("Quote42"), so each visible piece of text is listed on its own as well.
 _VISIBLE_TEXT_JS = r"""() => (document.body?document.body.innerText:'')+'\n'
@@ -660,8 +705,10 @@ _VISIBLE_TEXT_JS = r"""() => (document.body?document.body.innerText:'')+'\n'
 
 def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                             timeout: int, *, serve_root: Optional[Path] = None,
-                            entry_name: str = "index.html", expected: str = "") -> Optional[Dict[str, Any]]:
-    """Real browser journey; None when Playwright/browser unavailable."""
+                            entry_name: str = "index.html", expected: str = "",
+                            load_button: str = "") -> Optional[Dict[str, Any]]:
+    """Real browser journey; None when Playwright/browser unavailable.
+    `load_button`: clicked once more on the reloaded page, to see whether saved data really comes back."""
     try:
         from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
     except ImportError:
@@ -694,12 +741,24 @@ def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
 
                 page.on("dialog", on_dialog)
                 page.add_init_script(
-                    "window.__qaDownloads=[];const _B=window.Blob;"
+                    "{window.__qaDownloads=[];const _B=window.Blob;"
                     "window.Blob=function(parts,opts){window.__qaDownloads.push((parts||[]).join(' '));"
-                    "return new _B(parts,opts)};")
+                    "return new _B(parts,opts)};"
+                    "window.__qaClickable=new WeakSet();const _L=EventTarget.prototype.addEventListener;"
+                    "EventTarget.prototype.addEventListener=function(t,...a){"
+                    "if(['click','mousedown','pointerdown'].includes(t))window.__qaClickable.add(this);"
+                    "return _L.call(this,t,...a)}}")
                 page.goto(f"http://127.0.0.1:{port}{entry_url}", wait_until="load")
                 page.wait_for_timeout(1000)  # text that comes up by itself is no result of the steps
                 before = page.evaluate(_VISIBLE_TEXT_JS)
+                in_steps = len(expected_observable(expected)["quoted"]) > 1
+
+                def look() -> str:
+                    return (page.evaluate(_VISIBLE_TEXT_JS) + "\nALERTS:" + " ".join(alerts) + "\nDOWNLOADS:"
+                            + str(page.evaluate("() => (window.__qaDownloads || []).join(' ')")) + " "
+                            + " ".join(downloads))
+
+                looks = [look()]
 
                 def element(mark: str) -> Any:
                     found = page.locator(f'[data-avc-qa="{mark}"]')
@@ -726,18 +785,30 @@ def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
                     if step.get("key"):
                         page.keyboard.press(step["key"])
                     page.wait_for_timeout(100)
+                    if in_steps:
+                        now = look()
+                        for _ in range(4 if step else 0):  # a message may take a moment, and the next step replaces it
+                            if now != looks[-1]:
+                                break
+                            page.wait_for_timeout(100)
+                            now = look()
+                        looks.append(now)
 
                 notes = walk(test_text, lambda: page.evaluate(_DESCRIBE_JS), act, blank_all=blank_all, patience=20)
                 for _ in range(15):  # an animation may take a moment before the result shows
                     page.wait_for_timeout(200)
-                    after = (page.evaluate(_VISIBLE_TEXT_JS) + "\nALERTS:" + " ".join(alerts) + "\nDOWNLOADS:"
-                             + str(page.evaluate("() => (window.__qaDownloads || []).join(' ')")) + " "
-                             + " ".join(downloads))
-                    if assertion_met(expected, before, after)[0]:
+                    after = look()
+                    if assertion_met(expected, before, after, looks)[0]:
                         break
                 page.reload(wait_until="load")
                 page.wait_for_timeout(200)
-                return {"before": before, "after": after, "afterReload": page.evaluate(_VISIBLE_TEXT_JS),
+                reloaded, loaded = page.evaluate(_VISIBLE_TEXT_JS), None
+                again = find_button(load_button, page.evaluate(_DESCRIBE_JS)["buttons"]) if load_button else None
+                if again is not None:
+                    act({"click": [again]})
+                    page.wait_for_timeout(1000)
+                    loaded = look()
+                return {"before": before, "after": after, "afterReload": reloaded, "afterLoad": loaded, "looks": looks,
                         "errors": errors, "notes": notes + failed, "engine": "playwright"}
             finally:
                 browser.close()
@@ -747,6 +818,34 @@ def _web_journey_playwright(root: Path, test_text: str, blank_all: bool,
         server.__exit__(None, None, None)
 
 
+_PERSIST = re.compile(r"\b(persist|reload|refresh|reopen|(?:local|session)?storage|remember|(?:is|are|stays?) saved"
+                      r"|(?:keep|stor|restor)\w* saved|between (?:visits|sessions)|next (?:time|visit))", re.I)
+
+
+def _load_button(steps: str) -> str:
+    """The button the test uses to bring saved data back: 'Load', 'Open drawing', 'Restore'."""
+    names = [q for q in _QUOTED.findall(normalise(steps)) if re.search(r"\b(?:(?:re)?(?:load|open)|restore)\b", q, re.I)]
+    return names[-1] if names else ""
+
+
+def _kept_after_reload(expected: str, steps: str, journey: Dict[str, Any]) -> bool:
+    """For a promise to keep data whose messages ('Saved') are gone on the reloaded page. The last texts must be there,
+    or come up when the test's own 'Load' button is clicked there while the browser holds what was saved."""
+    before, after, reloaded = (journey.get(k) or "" for k in ("before", "after", "afterReload"))
+
+    def stored(text: str) -> str:  # shortcut: localStorage only, add IndexedDB when a product saves there
+        return text.rpartition("\nSTORAGE:")[2].split("\n")[0]
+
+    final = reloaded
+    if journey.get("afterLoad") is not None:
+        final = journey["afterLoad"] if stored(reloaded) not in ("{}", stored(before)) else ""
+    elif not _PERSIST.search(_QUOTED.sub(" ", f"{steps} {expected}")):
+        return False  # only the promise speaks of keeping: every text must be on the reloaded page
+    last = " ".join(f"'{q}'" for q in expected_observable(expected)["groups"][-1])
+    return (bool(last) and assertion_met(last, before, final)[0]
+            and assertion_met(expected, before, final, [*(journey.get("looks") or []), after])[0])
+
+
 def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
                timeout: int, meta: Dict[str, Any],
                serve_root: Optional[Path] = None) -> Dict[str, Any]:
@@ -754,18 +853,18 @@ def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
     test_text = f"{steps} {entry.get('capability','')}"
     # used only when the test gives no value to type: "submit empty input", "rejects missing fields"
     blank_all = bool(re.search(r"\b(invalid|empty|blank|missing|error|reject)", test_text, re.I))
-    persist = bool(re.search(r"\b(persist|reload|refresh|reopen|(?:local|session)?storage|remember|(?:is|are|stays?) saved"
-                             r"|(?:keep|stor|restor)\w* saved|between (?:visits|sessions)|next (?:time|visit))",
-                             test_text, re.I))
+    persist = bool(_PERSIST.search(test_text))
+    load_button = _load_button(steps) if persist else ""
     journey = _web_journey_playwright(root, steps, blank_all, timeout, serve_root=serve_root or root,
-                                      expected=entry.get("expected_result", ""))
+                                      expected=entry.get("expected_result", ""), load_button=load_button)
     engine = "playwright_journey"
     if journey is None:
         meta["browser_unavailable"] = True
         if require_browser:
             return _entry(entry["capability"], "failed", "playwright_journey",
                           "mandatory browser journey could not run: Playwright/browser unavailable")
-        journey = _web_journey_node(root, steps, blank_all, timeout, script_boundary=serve_root or root)
+        journey = _web_journey_node(root, steps, blank_all, timeout, script_boundary=serve_root or root,
+                                    load_button=load_button)
         engine = "node_dom_journey"
     if not journey:
         return _entry(entry["capability"], "failed", engine,
@@ -777,9 +876,13 @@ def _check_web(root: Path, entry: Dict[str, str], *, require_browser: bool,
                       f"runtime errors during workflow: {journey['errors'][:3]}",
                       journey.get("after", ""))
     after = journey.get("afterReload") if persist else journey.get("after", "")
-    ok, detail = assertion_met(entry.get("expected_result", ""), journey.get("before", ""), after or "")
-    if ok and persist:
-        detail += " (verified after reload)"
+    expected = entry.get("expected_result", "")
+    ok, detail = assertion_met(expected, journey.get("before", ""), after or "",
+                               () if persist else journey.get("looks") or ())
+    if persist:
+        if not ok and _kept_after_reload(expected, steps, journey):
+            ok, detail = True, "expected texts observed, and the saved data comes back"
+        detail += " (verified after reload)" if ok else " (looked after a page reload)"
     if not ok and journey.get("notes"):
         detail += "; " + "; ".join(journey["notes"][:3])
     return _entry(entry["capability"], "passed" if ok else "failed", engine, detail, after or "")

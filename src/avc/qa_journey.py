@@ -5,7 +5,8 @@ and one button. The page says which quoted words are names and which are values,
 the fields and buttons that are on the page at that moment. Pure text work: qa_acceptance.py drives the page.
 
 A field is {"names": [label, placeholder, ...], "kind": "text"|"number"|"select", "options": [[value, text], ...]}.
-A button is {"name": str, "kind": "button"|"link"|"toggle"}.
+A button is {"name": str, "kind": "button"|"link"|"toggle"|"area"|"inner"}; an area is any other thing that
+reacts to a click, "inner" is a text inside one.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ _CLICK = re.compile(
     r"switch to)(?:s|es|ing)?\b(?! that\b)\s*(?:on\s+)?(?:the\s+|a\s+)?"
     r"(?:(?:[\w-]+\s+){0,3}?(?:button|tab|link|checkbox|option)\s+(?:(?:label+ed|named|called|marked|titled|saying|reading|"
     r"(?:that|which)\s+(?:says|reads)|with\s+(?:the\s+)?(?:text|label|name))\s+)?(?='))?"  # the button labeled 'Go'
+    r"(?:(?:[\w-]+\s+){1,2}?(?:label+ed|named|called|marked|titled)\s+(?=')|"  # the area labeled 'Timeline'
+    r"(?:area|cell|tile|card|square|shape|item|icon|image|box)\s+(?='))?"  # the cell 'A1'
     r"(?:'([^']{1,60})'|([A-Za-z0-9][\w&+/ -]{0,50}?)"
     r"(?=\s*\b(?:button|tab|link|checkbox|option|and|then|to|with|after|again|twice|once|for|in)\b|\s*[.,;:()']|\s*$))?",
     re.I)
@@ -68,6 +71,22 @@ def _find_button(phrase: str, buttons: Sequence[Dict[str, Any]], kinds: Sequence
     return min(close)[1] if close else None
 
 
+_AREAS = ("area", "inner")
+
+
+def find_button(phrase: str, buttons: Sequence[Dict[str, Any]]) -> Optional[int]:
+    return _find_button(phrase, buttons, ("button", "link", "toggle"))
+
+
+def _find_area(phrase: str, buttons: Sequence[Dict[str, Any]]) -> Optional[int]:
+    """The clickable area whose name has all these words; else the text inside one that says just this."""
+    want = _words(phrase)
+    close = [(b["kind"] == "inner", len(_words(b["name"]) - want), i) for i, b in enumerate(buttons)
+             if want and (b["kind"] == "area" and want <= _words(b["name"])
+                          or b["kind"] == "inner" and want == _words(b["name"]))]
+    return min(close)[2] if close else None
+
+
 @dataclass
 class Step:
     fills: List[Tuple[int, str]] = field(default_factory=list)
@@ -86,6 +105,11 @@ def next_step(text: str, fields: Sequence[Dict[str, Any]], buttons: Sequence[Dic
         verb, phrase = m.group(1).lower(), (m.group(2) or m.group(3) or "").strip()
         sure = verb in _SURE_CLICK
         found = _find_button(phrase, buttons, ("toggle",) if verb in _TOGGLES else ("button", "link", "toggle"))
+        if sure and _words(phrase) and any(_words(phrase) == _words(n) for f in fields for n in f["names"]) and (
+                found is None or _words(buttons[found]["name"]) != _words(phrase)):
+            continue  # "click the field labeled 'Email' and type ..." is part of filling it in
+        if found is None and sure:
+            found = _find_area(phrase, buttons)
         if found is None and not sure:
             continue  # "select 'Weekly'" picks a list option; "check the total" is only looking
         if found is not None:
@@ -119,7 +143,8 @@ def _fills(text: str, fields: Sequence[Dict[str, Any]], buttons: Sequence[Dict[s
                     rf"(?<!\w)(?:{named})'?\s*(?:=|:|is|to)?\s*'?{re.escape(label.strip())}(?!\w)", text, re.I)):
                 chosen[i] = value
 
-    names = [_words(n) for f in fields for n in f["names"]] + [_words(b["name"]) for b in buttons]
+    names = [_words(n) for f in fields for n in f["names"]] + [
+        _words(b["name"]) for b in buttons if b["kind"] not in _AREAS]
     values: List[Tuple[int, int, str, bool]] = []  # start, end, value, is it a bare number
     for m in _VALUE.finditer(text):
         value = (m.group(1) or m.group(2) or m.group(3) or "").replace(_APOSTROPHE, "'").strip()
@@ -205,8 +230,9 @@ def walk(text: str, observe: Callable[[], Dict[str, Any]], act: Callable[[Dict[s
             act({"fill": [list(f) for f in step.fills]})
         names = [b["name"] for b in page["buttons"]]
         if step.missing:
+            shown = [b["name"] for b in page["buttons"] if b["kind"] not in _AREAS]
             notes.append(f"the test names a button {step.missing!r} that the page does not have "
-                         f"(it has: {names[:8]})")
+                         f"(it has: {shown[:8]})")
         if step.click is not None:
             name = names[step.click]
             clicked = clicked or page["buttons"][step.click]["kind"] != "toggle"

@@ -212,3 +212,109 @@ function wire(){{document.getElementById('q').addEventListener('input',()=>{{{sc
                                          encoding="utf-8")
     errors, _, _ = check_playwright_render(tmp_path / "index.html", require_playwright=True)
     assert any("focus loss" in e for e in errors) is loses, errors
+
+
+_MUSIC_BOX = """<!doctype html><html><head><title>Music box</title></head><body><h1>Music box</h1>
+<button id="circle">Circle</button><div id="timeline" style="height:90px">Click Timeline to add notes</div>
+<button id="play">Play</button><button id="pause">Pause</button><button id="save">Save</button>
+<button id="load">Load</button><p id="status"></p><script>const $=i=>document.getElementById(i);let shape='',notes=[];
+const on=(i,f)=>$(i).addEventListener('click',f),say=t=>{$('status').textContent=t};
+on('circle',()=>{shape='Circle'});on('timeline',()=>{if(shape){notes.push(shape);say('Note added: '+shape)}});
+on('play',()=>say('Playing'));on('pause',()=>say('Paused'));
+on('save',()=>{localStorage.setItem('notes',JSON.stringify(notes));say('Composition saved')});
+on('load',()=>{const s=localStorage.getItem('notes');say(s?'Composition loaded':'Nothing saved yet')});
+</script></body></html>"""
+_AREA = ("Places shapes on a timeline", "Click the button labeled 'Circle', then click on the area labeled 'Timeline'. Verify "
+         "that the text 'Note added: Circle' appears.", "'Note added: Circle'")
+_STATUS = ("Plays and pauses", "Click the button labeled 'Play' and verify that the text 'Playing' appears. Then click the "
+           "button labeled 'Pause' and verify that the text 'Paused' appears.", "'Playing' then 'Paused'")
+_SAVE = ("Save and reload compositions in the browser", "Click 'Save' and verify that 'Composition saved' appears. Then click "
+         "'Load' and verify that 'Composition loaded' appears.", "'Composition saved' and then 'Composition loaded'")
+_VISIT = ("Keeps compositions", "Click 'Save' and verify that 'Composition saved' appears. Reload the page and verify that "
+          "'Composition loaded' is shown.", "'Composition saved', after the reload 'Composition loaded'")
+_RESTORES = "if(localStorage.getItem('notes'))say('Composition loaded');"
+
+
+@pytest.mark.parametrize("sample, change, passes", [
+    (_AREA, ("", ""), True), (_AREA, ("say('Note added: '+shape)", "0"), False),
+    (_STATUS, ("", ""), True), (_STATUS, ("say('Playing')", "0"), False), (_STATUS, ("say('Paused')", "0"), False),
+    (_STATUS, ("say('Playing')", "say('Paused')"), False),
+    (_SAVE, ("", ""), True), (_SAVE, ("localStorage.setItem('notes',JSON.stringify(notes))", "0"), False),
+    (_SAVE, ("const s=localStorage.getItem('notes')", "const s=notes.length"), False),  # Load reads memory, not storage
+    (_SAVE, ("localStorage.setItem('notes',JSON.stringify(notes))", "window.kept=1"), False),
+    ((_SAVE[0], _SAVE[1].replace("'Load'", "'Reload'"), _SAVE[2]), (">Load<", ">Reload<"), True),
+    (_VISIT, ("</script>", _RESTORES + "</script>"), True), (_VISIT, ("", ""), False),
+])
+def test_a_status_line_that_changes_is_read_after_every_step(tmp_path: Path, browser: bool, sample, change, passes) -> None:
+    """Fairground Echoes, the first product the team built, was stopped on 2026-12-23 by tests no page could pass."""
+    capability, steps, expected = sample
+    (tmp_path / "index.html").write_text(_MUSIC_BOX.replace(*change) if change[0] else _MUSIC_BOX, encoding="utf-8")
+    entry = {"capability": capability, "acceptance_test": steps, "expected_result": expected}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=browser)["entries"]
+    assert (res["status"] == "passed") is passes and "runtime errors" not in res["detail"], res["detail"]
+
+
+def test_texts_from_earlier_looks_count_only_in_the_order_told() -> None:
+    looks = ["Ready", "Playing"]
+    assert qa.assertion_met("'Playing' then 'Paused'", "Ready", "Paused", looks)[0]
+    assert not qa.assertion_met("'Paused' then 'Playing'", "Ready", "Paused", looks)[0]
+    assert not qa.assertion_met("'Playing' then 'Paused'", "Ready", "Ready", looks)[0]
+    assert not qa.assertion_met("'Playing' then 'Paused'", "Ready", "Paused")[0]
+    assert not qa.assertion_met("'Playing' and 'Paused'", "Ready", "Paused", looks)[0]  # no order told: both at once
+
+
+_LIST = ("<label for='item'>Item</label><input id='item'><button id='add'>Add</button><ul id='l'></ul>",
+         "let k=JSON.parse(localStorage.getItem('k')||'[]');const r=()=>{$('l').textContent=k.join(', ')};r();"
+         "$('add').addEventListener('click',()=>{k.push($('item').value);localStorage.setItem('k',JSON.stringify(k));r()});")
+_ADD = "Enter 'Milk' in 'Item', click 'Add', enter 'Eggs' in 'Item' and click 'Add'."
+_FORM = ("<label for='n'>Name</label><input id='n'><label for='e'>Email</label><input id='e'><button id='go'>Submit</button>",
+         "$('go').addEventListener('click',()=>say('Sent to '+$('n').value+' at '+$('e').value))")
+_LOAD = ("<button id='a'>Save</button><button id='b'>Load</button>",
+         "$('a').addEventListener('click',()=>{localStorage.setItem('x','1');say('Saved')});"
+         "$('b').addEventListener('click',()=>say(localStorage.getItem('x')?'Loaded':'Nothing to load'));")
+
+
+@pytest.mark.parametrize("page, change, steps, expected, passes", [
+    (_LIST, ("", ""), _ADD, "Shows 'Milk' and 'Eggs'", True),
+    (_LIST, ("k.push($('item').value)", "k=[$('item').value]"), _ADD, "Shows 'Milk' and 'Eggs'", False),  # the second overwrites the first
+    (_LIST, ("", ""), _ADD + " Reload the page.", "'Milk' and 'Eggs' are shown", True),
+    (_LIST, ("stringify(k)", "stringify(k.slice(-1))"), _ADD + " Reload the page.", "'Milk' and 'Eggs' are shown", False),
+    (_LOAD, ("", ""), "Click 'Save', refresh the page, click the button labeled 'Load'.", "'Loaded'", True),
+    (_LOAD, ("localStorage.setItem('x','1')", "0"), "Click 'Save', refresh the page, click 'Load'.", "'Loaded'", False),
+    (_FORM, ("", ""), "Click the field labeled 'Name' and type 'Bob'. Click the field labeled 'Email' and type 'b@x.com'. "
+     "Click 'Submit'.", "'Sent to Bob at b@x.com'", True),
+])
+def test_data_that_is_lost_does_not_pass(tmp_path: Path, browser: bool, page, change, steps: str, expected: str,
+                                         passes: bool) -> None:
+    body, script = page
+    (tmp_path / "index.html").write_text(f"""<!doctype html><html><body>{body}<p id="s"></p><script>
+const $=i=>document.getElementById(i),say=t=>{{$('s').textContent=t}};
+{script.replace(*change) if change[0] else script}</script></body></html>""", encoding="utf-8")
+    entry = {"capability": "x", "acceptance_test": steps, "expected_result": expected}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=browser)["entries"]
+    assert (res["status"] == "passed") is passes and "runtime errors" not in res["detail"], res["detail"]
+
+
+_CELLS = "<div id='grid'>" + "".join(f"<div class='cell'>{n}</div>" for n in ("A1", "B2", "C3")) + "</div>"
+
+
+@pytest.mark.parametrize("body, script, steps, expected, passes", [
+    (_CELLS, "$('grid').addEventListener('click',e=>say('Chosen: '+e.target.textContent))", "Click the cell 'C3'.",
+     "'Chosen: C3'", True),
+    (_CELLS, "$('grid').addEventListener('click',()=>say('Chosen: A1'))", "Click the cell 'C3'.", "'Chosen: C3'", False),
+    ("<h2>Track</h2><div aria-label='Track' id='t' style='height:50px'></div>", "document.addEventListener('click',()=>0);"
+     "$('t').onclick=()=>say('Note added')", "Click on the area labeled 'Track'.", "'Note added'", True),
+    ("<h2>Play a tune</h2><button id='p' aria-label='Play'>&#9654;</button>", "document.addEventListener('click',()=>0);"
+     "$('p').onclick=()=>say('Playing')", "Click 'Play'.", "'Playing'", True),
+    ("<button id='a'>Play</button><button id='b'>Stop</button>", "$('a').onclick=()=>setTimeout(()=>say('Playing'),300);"
+     "$('b').onclick=()=>say('Stopped')", "Click 'Play', then click 'Stop'.", "'Playing' then 'Stopped'", True),
+])
+def test_boards_and_slow_messages_in_a_real_browser(tmp_path: Path, body: str, script: str, steps: str, expected: str,
+                                                    passes: bool) -> None:
+    if not _has_browser():
+        pytest.skip("no Playwright browser here")
+    (tmp_path / "index.html").write_text(f"""<!doctype html><html><body>{body}<p id="s"></p><script>
+const $=i=>document.getElementById(i),say=t=>{{$('s').textContent=t}};{script}</script></body></html>""", encoding="utf-8")
+    entry = {"capability": "x", "acceptance_test": steps, "expected_result": expected}
+    [res] = qa.run_acceptance_tests(tmp_path, {"capability_acceptance_tests": [entry]}, require_browser=True)["entries"]
+    assert (res["status"] == "passed") is passes, res["detail"]
