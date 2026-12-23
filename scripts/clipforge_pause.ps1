@@ -1,6 +1,6 @@
 # ClipForge (the owner's clip app on this PC) shares the GPU and the LM Studio server with AVC. Its own Pause button
 # writes work\pause.json; while that says paused, ClipForge unloads its models ("lms unload --all" plus Ollama) and
-# puts renders to sleep. watch_sprint.ps1 dot-sources these two functions to pause it around a sprint.
+# puts renders to sleep. llm_tunnel_proxy.py uses these two functions to pause it while the model is needed.
 
 function Suspend-ClipForge([string]$File) {
   # returns $true when AVC set the pause (and must undo it); the owner's own pause is left alone

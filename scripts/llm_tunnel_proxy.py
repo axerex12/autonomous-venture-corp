@@ -1,7 +1,7 @@
 """Loopback-only GPU & ClipForge guard proxy for Cloudflare Tunnel -> LM Studio.
 
 When a cloud sprint falls back to this PC via Cloudflare Tunnel, this proxy:
-1. Refuses to interrupt if `watch_sprint.ps1` holds a fresh `.avc-dryrun/watch.lock`.
+1. Refuses to interrupt if `watch_sprint.ps1` has left a fresh `.avc-dryrun/watch.lock` (only an old version makes one).
 2. Suspends ClipForge (`scripts/clipforge_pause.ps1`) and waits briefly for VRAM to drop,
    then stops the ClipForge autopilot + watchdog task so its RAM and GPU are freed.
 3. Checks if the GPU is still busy (e.g. a game is running); if so, restores ClipForge and

@@ -30,9 +30,8 @@ Everything else is in [src/avc/config.py](src/avc/config.py); an example is [.en
 - **Selling:** `POLAR_ACCESS_TOKEN`, and `AVC_ARTIFACT_KEY` (encrypts the files of paid products, because the repository is public).
 - **Posting:** `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD`, `DEVTO_API_KEY`. More places, each on as soon as its key is there: `MASTODON_URL` + `MASTODON_ACCESS_TOKEN`,
   `TELEGRAM_CHANNEL`, and five free slots `AVC_PLACE_1_KEY` to `AVC_PLACE_5_KEY` for accounts the agents ask for (their sign-up sheet names the slot). Nostr needs nothing.
-- **Pictures and Colab:** pictures use the Cloudflare key. Colab needs the secret `COLAB_ADC_JSON`: run
-  `gcloud auth application-default login --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory`
-  once and save the file it makes (`%APPDATA%\gcloud\application_default_credentials.json`) as that secret. The file also opens the owner's Google Cloud projects.
+- **Pictures and Colab:** pictures use the Cloudflare key. Colab is off for sprints on Windows, because Google's program only exists for Linux; under Linux it needs
+  `COLAB_ADC_JSON` (the file that `gcloud auth application-default login` makes, with the `colaboratory` scope). That file also opens the owner's Google Cloud projects.
 - **A local model that sees:** a model whose name ends in `-eyes`, or `AVC_LOCAL_EYES_MODEL`.
 - **Visitors:** `AVC_GOATCOUNTER_CODE` + `GOATCOUNTER_API_TOKEN`.
 - **Browser:** any Chrome, Chromium or Edge; `AVC_BROWSER` names one.
@@ -48,4 +47,4 @@ delete the branch. They cannot propose changes to what holds the limits, the sco
 ## What is kept
 `state/sales.jsonl` (every payment and refund, only ever added to), `state/projects.json` (with the shop's product numbers, so buyers keep their downloads),
 `state/artifacts/` (project files), `state/talks/` (every conversation), `state/studio.json` (team, settings, diary),
-`state/notes.json` and `state/handbook.json` (what they learned and how they work), `state/marketing.json` (accounts and posts, never a key).
+`state/notes.json`, `state/handbook.json` and `state/lessons.json` (what they learned and how they work), `state/marketing.json` (accounts and posts, never a key).
