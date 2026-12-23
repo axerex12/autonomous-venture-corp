@@ -46,7 +46,7 @@ _LOOK_JS = r"""
     if (tag === 'textarea') return `text box "${n}"` + (e.value ? ` = "${e.value.slice(0,60)}"` : '');
     if (tag === 'canvas') { const r = e.getBoundingClientRect(); return `canvas ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`; }
     return `${tag === 'a' ? 'link' : tag === 'button' || e.getAttribute('role') === 'button' ? 'button' : tag} "${n}"` + (e.disabled ? ' (disabled)' : ''); };
-  const broken = [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.getAttribute('src'));
+  const broken = [...document.images].filter(i => i.getAttribute('src') && i.complete && !i.naturalWidth).map(i => i.getAttribute('src'));
   return { title: document.title, text: document.body ? document.body.innerText.replace(/\n{3,}/g, '\n\n') : '',
     controls: [...new Set(all.map(label))].slice(0, 60), broken,
     wide: document.documentElement.scrollWidth > (screen.width < 500 ? screen.width : innerWidth) + 4, height: document.documentElement.scrollHeight };

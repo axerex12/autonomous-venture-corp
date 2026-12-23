@@ -80,3 +80,13 @@ def test_they_can_read_the_program(desk, program):
     assert do(desk, '<source file="src/avc/desk.py" lines="2-2"/>') == ["2 B = 2"]
     assert "not one of" in do(desk, '<source file="../../.env"/>')[0] and "not one of" in do(desk, '<source file=".env"/>')[0]
     assert json.dumps(desk.workshop.tools) == "{}"
+
+
+def test_an_empty_preview_picture_is_not_a_broken_one(tmp_path):
+    from avc.browser import quick_check
+
+    page = '<!doctype html><title>x</title><p>Drop a picture here and see its colours in the page.</p><img id="preview" alt="">'
+    (tmp_path / "index.html").write_text(page)
+    assert not [p for p in quick_check(tmp_path, "index.html")[0] if "picture" in p]
+    (tmp_path / "index.html").write_text(page + '<img src="gone.png" alt="">')
+    assert [p for p in quick_check(tmp_path, "index.html")[0] if "broken picture: gone.png" in p]

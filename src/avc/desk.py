@@ -31,7 +31,7 @@ HOW = """\
 <append file="product/index.html">the next part</append>
 <edit file="product/app.js"><find>exact old text, once in the file</find><with>new text</with></edit>
 <view file="product/app.js"/>  read a file (lines="40-120" for a part)      <delete file="product/old.js"/>
-<try file="product/index.html">steps, one per line</try>  open it in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
+<try file="product/index.html">steps, one per line</try>  open it fresh in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
    type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / upload png (gives the page a test file: png, txt, csv or json) / wait 2 / phone (small screen) / look
    (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
    You get the text, the controls, every error and what looks wrong.
