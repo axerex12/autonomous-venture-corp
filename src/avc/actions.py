@@ -40,8 +40,17 @@ def parse_talk(text: str) -> Tuple[str, List[Action]]:
     return parse(text)
 
 
+def _own_format(text: str) -> str:
+    """Some models slip into the tool format they were trained on: <tool_call><function=read>...</function></tool_call>."""
+    if "<tool_call>" not in text and "<function=" not in text:
+        return text
+    text = re.sub(r"<function=([\w-]+)([^>]*)>((?:(?!<function=).)*?)</function>", lambda m: f"<{m[1]}{m[2]}>" + re.sub(r"\s*</?parameter[^>]*>\s*", "", m[3]) + f"</{m[1]}>", text, flags=re.DOTALL)
+    return re.sub(r"</?tool_call>|</function>", "", re.sub(r"<function=([\w-]+)", r"<\1", text))
+
+
 def parse(text: str) -> Tuple[str, List[Action]]:
     """(what is said, the actions in order). What is inside one action is never read as another."""
+    text = _own_format(text)
     said, actions, at = [], [], 0
     while match := _OPEN.search(text, at):
         said.append(text[at:match.start()])

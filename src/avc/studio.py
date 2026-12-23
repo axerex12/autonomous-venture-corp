@@ -78,7 +78,7 @@ def _short(text: str, size: int) -> str:
 class Sprint:
     def __init__(self, book: Book, chat: Chat, shop: Shop, web: Web, docs: Path, *, public_url: str,
                  tell: Callable[[str], Any] = lambda text: None, seed: Optional[int] = None) -> None:
-        self.book, self.chat, self.shop, self.web, self.docs = book, chat, shop, Reader(web, chat, public_url, Path(docs)), Path(docs)
+        self.book, self.chat, self.shop, self.web, self.docs = book, chat, shop, Reader(web, chat, public_url or "https://example.github.io/studio", Path(docs)), Path(docs)
         self.public_url, self.tell = public_url or "https://example.github.io/studio", tell
         self.places, self.machines = Places(shop.s, shop.out, book), Machines(shop.s, shop.out, book)
         self.random = random.Random(seed)
@@ -195,6 +195,7 @@ class Sprint:
                 sold, back, fights = (sum(1 for s in rows if test(s)) for test in (lambda s: s["cents"] > 0, lambda s: s["cents"] < 0, lambda s: s["key"].startswith("dispute:")))
                 facts = [price(p.price_cents), "made by " + ", ".join(p.made_by)]
                 if p.status == "listed":
+                    facts += [p.url] if p.url else []
                     facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self.shop.counts_visitors else "nobody counts the visitors yet"]
                     facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
                     facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
@@ -212,6 +213,7 @@ class Sprint:
             lines.append("The studio has not made anything yet.")
         if not book.find(WEBSITE):
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
+        lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets.")
         if told := self.places.results():
             lines += ["TELLING PEOPLE, the last 30 days:", told]
         if book.studio.diary:

@@ -89,3 +89,13 @@ def test_a_control_can_be_clicked_with_the_name_from_the_list(tmp_path):
         assert "arrived" in use_page(tmp_path, "a.html", step)[0], step
     for step in ('click button "Add one" x3', 'click "Add one" x3', "click Add one x3"):
         assert "3" in use_page(tmp_path, "a.html", step)[0].split("Things to press")[0].splitlines(), step
+
+
+def test_the_tool_format_a_model_was_trained_on_is_understood():
+    """Seen with the local model on 2026-12-23."""
+    for text, wanted in {'Let me look.<tool_call>\n<function=recall about="svg"/>': ("recall", "", {"about": "svg"}), '<tool_call>\n<function=recall about="svg"/>\n</s>': ("recall", "", {"about": "svg"}),
+                         '<tool_call>\n<function=read for="the state">noll.pages.dev</read>': ("read", "noll.pages.dev", {"for": "the state"}),
+                         "<tool_call>\n<function=search>\n<parameter=query>\nlamp prices\n</parameter>\n</function>\n</tool_call>": ("search", "lamp prices", {})}.items():
+        said, actions = parse_talk(text)
+        assert [(a.name, a.body, a.args) for a in actions] == [wanted] and "tool_call" not in said and "function" not in said, text
+    assert parse_talk("I will look.<tool_call>") == ("I will look.", [])
