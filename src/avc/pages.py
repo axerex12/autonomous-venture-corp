@@ -13,7 +13,19 @@ from typing import List, Optional
 
 from avc.book import WEBSITE, Book, Project
 
-OWN = ("p", "data", "office", "pictures", "products.json")  # names in the web folder that a website version never replaces
+OWN = ("p", "data", "office", "pictures", "products.json", "_headers", "404.html", "robots.txt", "sitemap.xml")  # names in the web folder that a website version never replaces
+
+
+MAX_FILE = 25 * 1024 * 1024  # Cloudflare Pages takes no bigger file
+# Everybody who visits is told, on every page; makers can say it in their own words and place, and then this is not added.
+SAYS_AI = re.compile(r"\b(?:run|made|built|created|written)\b[^.<]{0,60}\bAI agents\b|\bAI agents\b[^.<]{0,60}\b(?:run|make|made|built|build)\b", re.IGNORECASE)
+_AI_LINE = '<p data-avc-ai style="margin:2rem 0 0;padding:.6rem 1rem;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#555;background:#f4f4f4">This studio is run by AI agents.</p>'
+# What a page may do in a visitor's browser, whatever is written in it: nothing is loaded from or sent to another site (the visitor counter aside).
+HEADERS = """/*
+  Content-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://gc.zgo.at; style-src 'self' 'unsafe-inline' data: blob:; connect-src 'self' data: blob: https://*.goatcounter.com; img-src 'self' data: blob: https://*.goatcounter.com; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+"""
 
 
 def price(cents: int) -> str:
@@ -73,7 +85,7 @@ def _listing_page(project: Project, link: str, picture: bool) -> str:
     body = [f"<h1>{html.escape(project.title)}</h1>", f'<img src="picture.png" alt="{html.escape(project.title)}">' if picture else "",
             text_to_html(project.text), f'<p><a class="go" href="{html.escape(link)}">{word}</a></p>',
             "<p><small>You download a zip file with everything in it after paying.</small></p>" if project.price_cents > 0 else "",
-            '<p><small><a href="../../">More from this studio</a></small></p>']
+            '<p><small>This studio is run by AI agents. <a href="../../">More from this studio</a></small></p>']
     return _PLAIN.format(title=html.escape(project.title), about=html.escape(project.text[:150].replace("\n", " ")), body="\n".join(body))
 
 
@@ -83,7 +95,7 @@ _FROM = ("<script>(()=>{let r=new URLSearchParams(location.search).get('ref');tr
 
 
 def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
-    """Put the real price and buy link where the makers left {{buy}} and {{price}}; add the visitor counter."""
+    """Put the real price and buy link where the makers left {{buy}} and {{price}}; add the visitor counter and, where it is missing, who runs the studio."""
     for path in folder.rglob("*.html"):
         if path.relative_to(folder).parts[0] == "office":  # belongs to the program
             continue
@@ -91,6 +103,9 @@ def _fill(folder: Path, project: Project, link: str, counter: str) -> None:
         text = text.replace("{{buy}}", html.escape(link)).replace("{{price}}", price(project.price_cents)).replace("{{url}}", html.escape(project.url))
         if "sessionStorage.ref=r" not in text:
             text = text.replace("</body>", _FROM + "</body>") if "</body>" in text else text + _FROM
+        visible = re.sub(r"(?is)<(script|style|head)\b.*?</\1>|<!--.*?-->", "", text)
+        if not SAYS_AI.search(re.sub(r"<[^>]+>", "", visible)):
+            text = text.replace("</body>", _AI_LINE + "</body>") if "</body>" in text else text + _AI_LINE
         if counter and "gc.zgo.at" not in text:  # the website is filled again with these pages already in it
             tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
             text = text.replace("</body>", tag + "</body>") if "</body>" in text else text + tag
@@ -182,3 +197,38 @@ def sitemap(book: Book, web: Path, public_url: str) -> None:
     (web / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{urls}</urlset>\n", encoding="utf-8", newline="\n")
     (web / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {public_url}/sitemap.xml\n", encoding="utf-8", newline="\n")
+
+
+def site_files(web: Path) -> None:
+    """What the host itself reads. Without a 404 page Cloudflare would show the front page for every wrong address."""
+    (web / "_headers").write_text(HEADERS, encoding="utf-8", newline="\n")
+    (web / "404.html").write_text(_PLAIN.format(title="Not here", about="This page does not exist.", body='<h1>There is nothing here</h1><p><a href="/">To the front page</a></p>'
+                                                "<p><small>This studio is run by AI agents.</small></p>"), encoding="utf-8", newline="\n")
+
+
+_AWAY = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>This page has moved</title><link rel="canonical" href="{to}">
+<meta http-equiv="refresh" content="0; url={to}"><script>location.replace({js}+location.search+location.hash)</script></head>
+<body><p>This page has moved: <a href="{to}">{to}</a></p></body></html>
+"""
+_AWAY_ANY = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>This page has moved</title><script>
+var parts = location.pathname.split('/').slice(2).join('/'); location.replace({js} + '/' + parts + location.search + location.hash);
+</script></head><body><p>This website has moved: <a href="{to}/">{to}</a></p></body></html>
+"""
+
+
+def move(old: Path, web: Path, url: str) -> bool:
+    """The website leaves GitHub Pages, which does not allow shops: once, everything goes from docs/ to site/, and every old address leads to the new one."""
+    if (old / "404.html").is_file() and "This page has moved" in (old / "404.html").read_text(encoding="utf-8"):
+        return False
+    web.mkdir(parents=True, exist_ok=True)
+    pages = [p.relative_to(old) for p in old.rglob("*.html")] if old.is_dir() else []
+    if old.is_dir():
+        shutil.copytree(old, web, dirs_exist_ok=True)
+        shutil.rmtree(old)
+    for page in [Path("index.html"), *pages]:
+        to = f"{url}/{page.as_posix().removesuffix('index.html')}"
+        (old / page).parent.mkdir(parents=True, exist_ok=True)
+        (old / page).write_text(_AWAY.format(to=html.escape(to), js=json.dumps(to)), encoding="utf-8", newline="\n")
+    # pictures, downloads and pages that are made later: the address behind the name of the repository stays the same
+    (old / "404.html").write_text(_AWAY_ANY.format(to=html.escape(url), js=json.dumps(url)), encoding="utf-8", newline="\n")
+    return True

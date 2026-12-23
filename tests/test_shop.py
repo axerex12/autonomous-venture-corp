@@ -53,7 +53,7 @@ class Polar:
 @pytest.fixture
 def live(settings):
     polar = Polar()
-    s = settings.model_copy(update={"polar_access_token": "k", "vault_ready": True})
+    s = settings.model_copy(update={"polar_access_token": "k", "vault_ready": True, "site_url": "https://noll.pages.dev"})
     return polar, Shop(s, Outside(dry_run=False, transport=httpx.MockTransport(polar))), Project(slug="x", title="X", text="An x.", price_cents=700)
 
 
@@ -166,3 +166,10 @@ def test_visits_are_counted_once_however_often_the_website_changes(tmp_path):
         pages.build(book, p, web, counter="studio")
     for page in ("index.html", "p/game/index.html"):
         assert (web / page).read_text().count("gc.zgo.at") == 1, page
+
+
+def test_no_shop_on_github_pages(settings):
+    keys = {"polar_access_token": "k", "vault_ready": True}
+    assert Shop(settings.model_copy(update={**keys, "site_url": "https://noll.pages.dev"}), Outside(dry_run=False)).can_sell
+    for home in ({"github_repo_slug": "me/studio"}, {"site_url": "https://me.github.io/studio"}, {}):
+        assert not Shop(settings.model_copy(update={**keys, **home}), Outside(dry_run=False)).can_sell

@@ -71,6 +71,7 @@ link to the thing), {{price}} by the price and {{url}} by the page's own public 
 post/ is for pictures you post; nobody else gets it.
 For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
 (title, text, price, url, picture), and office/ shows the studio at work.
+Every public page has to say that the studio is run by AI agents. Say it in your own words and place; where it is missing, the program adds a line at the end.
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
 
 
@@ -381,6 +382,7 @@ class Desk:
         found = [] if files else ["there are no files in product/"]
         if not p.text.strip() and p.slug != WEBSITE:
             found.append("there is no <listing> yet")
+        found += [f"{f.relative_to(folder).as_posix()} is over 25 MB, more than the website takes" for f in files if f.stat().st_size > pages.MAX_FILE]
         if p.slug == WEBSITE and not (folder / "product" / "index.html").is_file():
             found.append("the website needs product/index.html")
         for part in ("product", "page"):

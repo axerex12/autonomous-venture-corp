@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from avc import keeper, pages
-from avc.book import Book
+from avc.book import WEBSITE, Book
 from avc.chat import Chat, NoModel, build_eyes, build_providers
 from avc.config import Settings
 from avc.dryrun import practice_copy
@@ -43,8 +43,14 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
     try:
         if settings.dry_run:
             print(f"PRACTICE: nothing is published, sold or sent. Outputs: {practice_copy(settings)}")
-        migrate(settings.state, settings.docs)
+        old_site = settings.docs.parent / "docs"
+        migrate(settings.state, old_site if settings.moved and old_site.is_dir() else settings.docs)
         book = Book(settings.state)
+        if settings.moved and settings.docs != old_site and pages.move(old_site, settings.docs, live_url):
+            for p in book.projects:
+                if p.status == "listed" and p.url:
+                    p.url = f"{live_url}/" if p.slug == WEBSITE else f"{live_url}/p/{p.slug}/"
+            book.save()
         outside = Outside(dry_run=settings.dry_run, transport=net, state=settings.state)
         telegram = Telegram(settings, outside)
         telegram.read(book)
@@ -67,6 +73,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             (settings.docs / f"{key}.txt").write_text(key, encoding="utf-8")
         run.places.save()
         pages.sitemap(book, settings.docs, live_url)
+        pages.site_files(settings.docs)
         telegram.send(report(book, run, ended, live_url))
     except NoModel as exc:
         print(f"No sprint: {exc}", file=sys.stderr)

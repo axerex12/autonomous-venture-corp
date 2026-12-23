@@ -1,7 +1,7 @@
 # AVC (autonomous-venture-corp)
 
 Python 3.11 package in `src/avc/` (about 2,000 lines), tests in `tests/`, CLI `avc` (`src/avc/cli.py`). How it works: DESIGN.md.
-Live sprints run in the cloud workflow (`.github/workflows/sprint.yml`, started by dispatch).
+Live sprints run on this PC with `avc live` (`scripts/live_sprint.ps1`); GitHub's machines only test the program.
 
 ## Commands
 - Tests: `.venv/Scripts/python -m pytest -q` (one file: append `tests/test_x.py`)

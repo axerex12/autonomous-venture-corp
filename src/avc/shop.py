@@ -25,7 +25,8 @@ class Shop:
 
     @property
     def can_sell(self) -> bool:
-        return self.out.dry_run or bool(self.s.polar_access_token and self.s.vault_ready)
+        """Not from GitHub Pages: its rules do not allow a shop there."""
+        return self.out.dry_run or bool(self.s.polar_access_token and self.s.vault_ready and (self.s.moved or "sandbox" in self.base))
 
     def _polar(self, what: str, method: str, path: str, **kwargs: Any) -> Dict[str, Any]:
         headers = {"Authorization": f"Bearer {self.s.polar_access_token}", "Polar-Version": self.s.polar_api_version}
@@ -56,7 +57,7 @@ class Shop:
             self.out.would_have.append(f'put "{project.title}" on sale for ${cents / 100:.2f} ({len(zipped) // 1024} KB zip)')
             return f"https://buy.polar.sh/practice/{project.slug}"
         if not self.can_sell:
-            raise Refused("The shop is not connected (POLAR_ACCESS_TOKEN or AVC_ARTIFACT_KEY is missing).")
+            raise Refused("The shop is not connected (POLAR_ACCESS_TOKEN or AVC_ARTIFACT_KEY is missing, or the website is still on GitHub Pages, where no shop is allowed).")
 
         def keep(**found: Any) -> None:
             shop.update(found)
