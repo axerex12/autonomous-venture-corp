@@ -8,7 +8,7 @@ from typing import List
 
 from avc.book import Book
 from avc.config import Settings
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 
 logger = logging.getLogger(__name__)
 _KEY = re.compile(r"\b(?:AIza|sk_|gh[ps]_|polar_|gsk_|hf_|nvapi-|\d{8,}:)[\w-]{16,}")  # the state folder is public

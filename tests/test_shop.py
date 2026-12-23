@@ -6,7 +6,7 @@ import pytest
 
 from avc.artifact_vault import lock, unlock
 from avc.book import Book, Project
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 from avc.shop import Shop
 
 

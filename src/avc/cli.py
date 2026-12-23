@@ -19,7 +19,7 @@ from avc.locking import SprintProcessLock
 from avc.migrate import migrate
 from avc.mock import MockChat
 from avc.office import write_office
-from avc.outside import Outside
+from avc.protected import HideKeys, Outside, remember_keys
 from avc.shop import Shop
 from avc.studio import Sprint
 from avc.telegram import Telegram, command
@@ -48,6 +48,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             return 0
         chat = MockChat(seed=zlib.crc32(str(settings.state).encode()), seconds=settings.seconds) if mock else Chat(
             build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings))
+        chat.limit(book.studio.settings["minutes"] * 60)
         shop = Shop(settings, outside)
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]
         ended = run.run()
@@ -97,7 +98,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         getattr(stream, "reconfigure", lambda **k: None)(line_buffering=True, encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(HideKeys())
     settings = Settings()
+    remember_keys(settings)
     if args.command == "sprint":
         if args.dry_run or args.live:
             settings.dry_run = args.dry_run

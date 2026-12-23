@@ -1,0 +1,173 @@
+"""What the agents can never change, in one place: the limits, the score, practice mode, spending and keys.
+
+The agents may propose changes to the rest of the program; a proposal that touches one of PROTECTED is refused. tests/test_protected.py
+holds this file to its word.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from fnmatch import fnmatch
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from urllib.parse import urlparse
+
+import httpx
+from websockets.exceptions import WebSocketException
+from websockets.sync.client import connect
+
+logger = logging.getLogger(__name__)
+
+# -- the limits the owner gave, word for word in every prompt ----------------------------------------------------
+COUNTS = """\
+TWO THINGS COUNT. The program counts them; nobody can change the numbers.
+1. Things that are online and work. A teammate who did not make a thing uses it the way a buyer would before it goes out.
+2. Money that real customers paid."""
+
+LIMITS = """\
+THE ONLY LIMITS
+- Legal and honest: people get exactly what the listing says. No stolen work, no scams, no made-up reviews, numbers or customers, and
+  never pretend to be human. No bulk messages; e-mail only to people who signed up for it.
+- Paid things go through the shop, Polar. It does not take: physical goods, human services, donations, ads, reselling other people's work,
+  gambling, adult content, medical or get-rich advice, trading bots, crypto, fake reviews, cheats, downloaders for other people's content.
+- Nobody can spend money. If you need an account, money or a tool, leave the owner a request and go on without it; an answer may take
+  days or never come."""
+
+# files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
+PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py",
+             "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/conftest.py",
+             ".github/*", ".gitignore", "pyproject.toml", "scripts/*", "state/*", "docs/*")
+
+# what the agents may set themselves lies between these; wider would let a sprint hang or run into the workflow's 60 minutes
+BOUNDS: Dict[str, Tuple[int, int]] = {"minutes": (10, 45), "messages": (6, 80), "desk": (2, 20), "words": (40, 400), "team": (2, 8)}
+
+
+def is_protected(path: str) -> bool:
+    path = path.replace("\\", "/").lstrip("/")
+    return ".." in path.split("/") or not path.startswith(("src/avc/", "tests/")) or any(fnmatch(path, p) for p in PROTECTED)
+
+
+# -- the score ---------------------------------------------------------------------------------------------------
+def score(projects: Iterable[Any], sales: Iterable[Dict[str, Any]]) -> Dict[str, int]:
+    return {"working": sum(p.status == "listed" and p.works for p in projects), "earned_cents": sum(s["cents"] for s in sales)}
+
+
+# -- spending ----------------------------------------------------------------------------------------------------
+# model services with a free allowance that ends in an error, not in a bill; OpenRouter sells too, so only its free models
+FREE = {"generativelanguage.googleapis.com": "gemini-", "integrate.api.nvidia.com": "", "api.cerebras.ai": "", "api.cloudflare.com": "@cf/", "api.mistral.ai": "",
+        "api.groq.com": "", "router.huggingface.co": "", "127.0.0.1": "", "localhost": "", "::1": ""}
+COLAB_COMMANDS = ("new", "exec", "download", "stop", "sessions", "usage")  # units the owner already has; never `pay`
+
+
+def is_free(url: str, model: str, own_host: str = "") -> bool:
+    host = urlparse(url).hostname or ""
+    if host == "openrouter.ai":
+        return model == "openrouter/free" or model.endswith(":free")
+    return bool(host) and (host == own_host or host in FREE and model.startswith(FREE[host]))
+
+
+# -- keys --------------------------------------------------------------------------------------------------------
+_KEYS: Set[str] = set()
+
+
+def remember_keys(settings: Any) -> None:
+    """From now on none of these can be written to state/, docs/ or the log."""
+    _KEYS.update(v.strip() for n, v in settings.model_dump().items() if isinstance(v, str) and len(v.strip()) >= 8 and re.search(r"key|token|password|secret", n))
+
+
+def has_key(text: str) -> bool:
+    return any(k in text for k in _KEYS)
+
+
+def hide_keys(text: str) -> str:
+    for key in _KEYS:
+        text = text.replace(key, "[key hidden]")
+    return text
+
+
+_BOT_TOKEN = re.compile(r"(api\.telegram\.org/bot)[^/\s]+/")
+
+
+class HideKeys(logging.Filter):
+    """For every log handler: no key in any line. A Telegram address contains the bot's key, also one that is not known here."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = hide_keys(_BOT_TOKEN.sub(r"\1<hidden>/", record.getMessage()))
+        if message != record.getMessage():
+            record.msg, record.args = message, None
+        return True
+
+
+logging.getLogger("httpx").addFilter(HideKeys())
+
+
+# -- practice mode -----------------------------------------------------------------------------------------------
+
+
+class Refused(RuntimeError):
+    """The other side said no; the text is its own reason."""
+
+
+class Outside:
+    """The only door to the outside for anything that publishes, sells or sends. In practice mode it is shut."""
+
+    def __init__(self, *, dry_run: bool, transport: Optional[httpx.BaseTransport] = None) -> None:
+        self.dry_run = dry_run
+        self.transport = transport
+        self.would_have: List[str] = []  # practice mode: what a live sprint would have done
+
+    def would(self, what: str) -> None:
+        """Practice: write down what a live sprint would have done."""
+        self.would_have.append(hide_keys(what))
+        logger.info("practice, not done: %s", what)
+
+    def relay(self, what: str, url: str, message: List[Any], until: str) -> List[List[Any]]:
+        """One message to a websocket service, and what it says back until `until` or 10 seconds. Nothing in practice mode."""
+        if self.dry_run:
+            self.would(what)
+            return []
+        heard: List[List[Any]] = []
+        try:
+            with connect(url, open_timeout=10, close_timeout=2, max_size=2_000_000) as link:
+                link.send(json.dumps(message, ensure_ascii=False))
+                ends = time.monotonic() + 10
+                while time.monotonic() < ends:
+                    got = json.loads(link.recv(timeout=max(0.1, ends - time.monotonic())))
+                    if isinstance(got, list) and got:
+                        heard.append(got)
+                        if got[0] == until:
+                            break
+        except (OSError, ValueError, WebSocketException) as exc:
+            logger.info("%s: %s did not work (%s)", what, httpx.URL(url).host, type(exc).__name__)
+        return heard
+
+    def ask(self, what: str, method: str, url: str, **kwargs: Any) -> Optional[Any]:
+        """One request to the shop or another service. None in practice mode; raises Refused when it does not work."""
+        if self.dry_run:
+            self.would(what)
+            return None
+        host = httpx.URL(url).host  # never the whole address in an error: it can hold a key
+        try:
+            with httpx.Client(timeout=60, transport=self.transport) as client:
+                resp = client.request(method, url, **kwargs)
+        except httpx.HTTPError as exc:
+            raise Refused(f"{what}: {host} could not be reached ({type(exc).__name__})") from None
+        if resp.is_error:
+            raise Refused(f"{what}: {host} answered {resp.status_code}: {_reason(resp)}")
+        try:
+            return resp.json()
+        except ValueError:
+            return {"_headers": dict(resp.headers)}
+
+
+def _reason(resp: httpx.Response) -> str:
+    try:
+        data = resp.json()
+        detail = data.get("detail") or data.get("error") or data.get("message") or "" if isinstance(data, dict) else ""
+    except ValueError:
+        return "no reason given"
+    if isinstance(detail, list):
+        detail = "; ".join(f"{'.'.join(map(str, d.get('loc') or []))}: {d.get('msg')}" for d in detail if isinstance(d, dict))
+    return hide_keys(str(detail))[:400] or "no reason given"

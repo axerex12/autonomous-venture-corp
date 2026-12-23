@@ -24,7 +24,7 @@ import httpx  # noqa: E402
 from avc import pages  # noqa: E402
 from avc.book import Book, Project  # noqa: E402
 from avc.config import Settings  # noqa: E402
-from avc.outside import Outside, Refused  # noqa: E402
+from avc.protected import Outside, Refused  # noqa: E402
 from avc.shop import Shop  # noqa: E402
 
 SANDBOX = "https://sandbox-api.polar.sh/v1"  # never the real shop: this script must not be able to sell anything

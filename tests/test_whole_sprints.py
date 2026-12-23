@@ -3,7 +3,7 @@ import pytest
 
 from avc.book import Book
 from avc.mock import MockChat
-from avc.outside import Outside
+from avc.protected import Outside
 from avc.shop import Shop
 from avc.studio import Sprint
 

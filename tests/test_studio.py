@@ -4,7 +4,7 @@ import re
 from avc.actions import Action
 from avc.book import Book, Project
 from avc.desk import Desk
-from avc.outside import Outside
+from avc.protected import Outside
 from avc.shop import Shop
 from avc.studio import TALK, WHO_WE_ARE, Sprint
 
@@ -19,6 +19,9 @@ class Script:
 
     def seconds_left(self):
         return self.left
+
+    def limit(self, seconds):
+        pass
 
     def calls_left(self):
         return 1000

@@ -1,7 +1,7 @@
 """Things that cannot be written as text: pictures from Cloudflare's free allowance, and jobs on the owner's Google Colab units.
 
 Colab costs units the owner already has. This file can start a machine, run a script on it, fetch files and release it.
-It cannot buy anything: only the commands in ALLOWED are ever run, and never with --keep.
+It cannot buy anything: only the COLAB_COMMANDS in protected.py are ever run, and never with --keep.
 """
 
 from __future__ import annotations
@@ -24,12 +24,11 @@ import httpx
 
 from avc.book import Book, now, write_json
 from avc.config import Settings
-from avc.outside import Outside, Refused
+from avc.protected import COLAB_COMMANDS, Outside, Refused, has_key, remember_keys
 
 logger = logging.getLogger(__name__)
 
 COLAB = ["colab"]  # the tests put a pretend one here
-ALLOWED = ("new", "exec", "download", "stop", "sessions", "usage")
 GPUS = ("T4", "L4", "G4", "A100", "H100")
 MARK = "avc-studio-"  # only machines with this name are ever stopped; the owner's own are left alone
 PICTURES_A_DAY = 60  # each takes about 58 of Cloudflare's 10,000 free units a day, which the language models there use too
@@ -44,6 +43,7 @@ _END = "\n\nimport shutil as _s\n_s.make_archive('/content/avc_out', 'zip', '/co
 class Machines:
     def __init__(self, settings: Settings, outside: Outside, book: Book, transport: Optional[httpx.BaseTransport] = None) -> None:
         self.s, self.out, self.book, self.transport = settings, outside, book, transport
+        remember_keys(settings)
         path = book.dir / "machines.json"
         self.data: Dict[str, Any] = {"jobs": [], "pictures": {}, "balance": None, **(json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {})}
 
@@ -85,7 +85,7 @@ class Machines:
 
     def _colab(self, *args: str, seconds: float = 120) -> Tuple[int, str]:
         """One command of Google's own tool. It gets its own sign-in and nothing else from this program's environment."""
-        if args[0] not in ALLOWED or any(a.startswith("--keep") for a in args):
+        if args[0] not in COLAB_COMMANDS or any(a.startswith("--keep") for a in args):
             raise Refused(f"colab {args[0]} is not allowed here")
         if self.out.dry_run:
             raise Refused("practice never starts a Colab machine")
@@ -127,7 +127,8 @@ class Machines:
             raise ValueError(f"the machines are: none, {', '.join(GPUS)}")
         if self.balance() is not None and self.data["balance"] <= 0:
             raise Refused("the units are used up; go on without Colab")
-        self._no_keys(script + models)
+        if has_key(script + models):  # the agents never see one; checked because Colab is somebody else's computer
+            raise Refused("there is a key in that script; keys never go to Colab")
         self._may_sell(script, models)
         minutes, name = min(max(minutes, 1), 45), f"{MARK}{int(time.time())}"
         before, started = self.data["balance"], time.monotonic()
@@ -173,12 +174,6 @@ class Machines:
             return []
         _, said = self._colab("sessions")
         return [n for n in sorted(set(re.findall(rf"{MARK}\d+", said))) if not self._release(n)]
-
-    def _no_keys(self, text: str) -> None:
-        """The agents never see a key, so this should never happen; it is checked because Colab is somebody else's computer."""
-        keys = [v for n, v in self.s.model_dump().items() if isinstance(v, str) and len(v) >= 12 and re.search(r"key|token|password|secret", n)]
-        if any(k in text for k in keys):
-            raise Refused("there is a key in that script; keys never go to Colab")
 
     def _may_sell(self, script: str, models: str) -> None:
         """Every Hugging Face model the script names has to have a licence that lets the studio sell the result."""

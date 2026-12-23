@@ -10,7 +10,7 @@ from avc import nostr
 from avc.actions import Action
 from avc.book import Book
 from avc.desk import Desk
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 from avc.places import PLACES, SLOTS, Places, _connector, _links
 from avc.shop import Shop
 
@@ -143,7 +143,7 @@ def test_a_key_can_only_go_to_its_own_site(connect):
 
 def test_practice_reaches_nothing_but_can_try_everything(settings, monkeypatch):
     p, net = places(settings, live=False)
-    monkeypatch.setattr("avc.outside.connect", lambda *a, **k: pytest.fail("practice opened a connection"))
+    monkeypatch.setattr("avc.protected.connect", lambda *a, **k: pytest.fail("practice opened a connection"))
     desk = Desk(p.book, Shop(settings, p.out), None, settings.docs, "Mira", public_url="https://noll.example", have_checked=None, tell_owner=lambda *a: "ok", places=p)
     desk.do(Action("project", "Lamp"))
     before = p.book.digest(p.book.projects[0])

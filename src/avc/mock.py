@@ -13,7 +13,8 @@ _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 <script>let n = 0; document.getElementById('b').onclick = () => { n++; document.getElementById('n').textContent = n; };</script></body></html>"""
 _NOISE = ["", "<propose>", "<write file=\"../../escape.txt\">x</write>", "<edit file=\"product/none.js\"><find>a</find><with>b</with></edit>",
           "<read>http://127.0.0.1:1/</read>", "</done></write>", "<publish/>", "<try file=\"product/index.html\">click Nothing\nfly away</try>",
-          "<listing price=\"lots\">x</listing>", "<me></me>", "<goodbye name=\"Nobody\"/>", "<unknown>?</unknown>", "\u0000 \ud7ff <|im_end|>"]
+          "<listing price=\"lots\">x</listing>", "<me></me>", "<goodbye name=\"Nobody\"/>", "<unknown>?</unknown>", "<handbook part=\"How we work\">Slowly.</handbook>", "<note about=\"lamps\">They glow.</note>", "<forget id=\"n99\"/>", "<recall/>",
+          "<propose>Mira: <settings minutes=\"999\" words=\"x\"/><next>rest</next> all</propose>", "<reply to=\"a9\">hi</reply>", "<account site=\"nostr\">Us</account>", "<colab>x</colab>", "\u0000 \ud7ff <|im_end|>"]
 
 
 class MockChat:
@@ -22,13 +23,16 @@ class MockChat:
     sees = can_look = False
 
     def __init__(self, seed: int = 0, seconds: float = 2700, noise: float = 0.15) -> None:
-        self.random, self.left, self.noise = random.Random(seed), seconds, noise
+        self.random, self.left, self.noise, self.most = random.Random(seed), seconds, noise, seconds
         self.calls = 0
         self.used: Dict[str, int] = {"mock": 0}
         self.errors: List[str] = []
 
     def seconds_left(self) -> float:
         return self.left
+
+    def limit(self, seconds: float) -> None:
+        self.left = min(seconds, self.most) - (self.most - self.left)
 
     def calls_left(self) -> int:
         return 10_000

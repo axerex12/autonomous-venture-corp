@@ -13,7 +13,7 @@ from avc.actions import Action
 from avc.book import Book
 from avc.desk import Desk
 from avc.machines import MARK, Machines, _unzip
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 from avc.shop import Shop
 
 FAKE = '''

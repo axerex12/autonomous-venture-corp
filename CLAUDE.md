@@ -9,7 +9,7 @@ Live sprints run in the cloud workflow (`.github/workflows/sprint.yml`, started 
 
 ## Rules
 - The agents decide everything themselves. Prompts say what they can do, never what to make: no ideas, target prices, banned types or owner preferences.
-- Anything that publishes, sells or sends goes through `outside.py`, which is shut in practice mode (`tests/test_dry_run_safety.py` proves it).
+- Anything that publishes, sells or sends goes through `protected.py`, which is shut in practice mode (`tests/test_dry_run_safety.py` proves it).
 - `state/` and `docs/` belong to the agents: change them only when the task is about them. Never delete `state/sales.jsonl` or a project's `shop` numbers.
 - Free LLM providers and the local model only. No paid API without the owner's yes; ask before adding a key. Never read or print `.env`.
 - No commit or push unless the user asks.

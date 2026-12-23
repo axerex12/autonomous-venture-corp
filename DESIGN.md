@@ -16,7 +16,7 @@ buyer, and put it up for sale. The program gives them tools and reports facts. I
 | `chat.py` | Talks to the models: local, self-hosted, or free cloud pool. A long reply is fetched in pieces. |
 | `web.py` | Search and read web pages. |
 | `browser.py` | Opens a product in a headless browser: click, type, look, screenshot, print. No internet inside. |
-| `outside.py` | The only door for anything that publishes, sells or sends. In practice mode it is shut. |
+| `protected.py` | What the agents can never change: limits, score, the only door for anything that publishes, sells or sends (shut in practice mode), free models only, keys. |
 | `shop.py` | Polar products and sales, the public pages, posts. |
 | `book.py` | What is remembered: team, projects, talks, sales, requests, score. |
 | `studio.py` | The sprint: talk until everybody agrees, do the work, talk again. |

@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from avc.config import Settings
+from avc.protected import is_free
 
 logger = logging.getLogger(__name__)
 
@@ -93,13 +94,18 @@ class Chat:
         self.providers = providers
         self.eyes = eyes  # a second model on this PC, only asked to look at pictures
         self.clock, self.sleep = clock, sleep
-        self.ends_at = clock() + seconds
+        self.began, self.most = clock(), seconds
+        self.ends_at = self.began + seconds
         self.max_calls = max_calls
         self.calls = 0
         self.tokens = 0
         self.used: Dict[str, int] = {}
         self.errors: List[str] = []
         self.http = httpx.Client(transport=transport, trust_env=not all(p.local for p in providers))
+
+    def limit(self, seconds: float) -> None:
+        """The whole sprint takes this long at most, and never longer than the program allowed at the start."""
+        self.ends_at = self.began + min(seconds, self.most)
 
     # -- time ---------------------------------------------------------------------------------------------------
     def seconds_left(self) -> float:
@@ -272,7 +278,8 @@ def build_providers(s: Settings) -> List[Provider]:
     if s.hf_api_token:
         pool += [Provider("huggingface", "https://router.huggingface.co/v1/chat/completions",
                           "meta-llama/Llama-3.3-70B-Instruct", s.hf_api_token, piece=8000, max_prompt_chars=90_000)]
-    return [p for p in pool if p]
+    own = urlparse(s.self_hosted_llm_url).hostname or ""
+    return [p for p in pool if p and is_free(p.url, p.model, own)]
 
 
 def build_eyes(s: Settings) -> Optional[Provider]:

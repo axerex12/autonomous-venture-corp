@@ -14,6 +14,9 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from avc import protected
+from avc.memory import Memory
+
 WEBSITE = "website"  # the project that is the studio's own website
 
 
@@ -73,6 +76,10 @@ class Studio(BaseModel):
     last_sprint: str = ""
     paused: bool = False
     telegram_offset: int = 0
+    # what the agents set themselves, together, inside the bounds of protected.py
+    settings: Dict[str, int] = Field(default_factory=lambda: {"minutes": 40, "messages": 40, "desk": 10, "words": 100})
+    purpose: str = ""  # what they said the next sprint is for
+    took: Dict[str, float] = Field(default_factory=dict)  # seconds that things took lately
 
 
 FIRST_TEAM = [
@@ -89,7 +96,7 @@ def write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp_")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        f.write(protected.hide_keys(json.dumps(data, indent=2, ensure_ascii=False)) + "\n")
     for attempt in range(6):
         try:
             os.replace(tmp, path)
@@ -112,6 +119,11 @@ class Book:
         if not self.studio.team:
             self.studio.team = [a.model_copy(deep=True) for a in FIRST_TEAM]
         self.projects = [Project.model_validate(p) for p in self._read("projects.json", [])]
+        self.memory = Memory(self.dir)
+        for agent in self.studio.team:  # until 2026-12-23 every agent kept its own last few
+            for note in agent.notes:
+                self.memory.add(agent.name, note)
+            agent.notes = []
         self.requests = [Request.model_validate(r) for r in self._read("requests.json", [])]
 
     def _read(self, name: str, empty: Any) -> Any:
@@ -122,6 +134,8 @@ class Book:
     def save(self) -> None:
         write_json(self.dir / "studio.json", self.studio.model_dump())
         write_json(self.dir / "projects.json", [p.model_dump() for p in self.projects])
+        write_json(self.dir / "notes.json", self.memory.notes)
+        write_json(self.dir / "handbook.json", self.memory.handbook)
         write_json(self.dir / "requests.json", [r.model_dump() for r in self.requests])
 
     # -- projects -----------------------------------------------------------------------------------------------
@@ -175,7 +189,7 @@ class Book:
         return sum(s["cents"] for s in self.sales if slug is None or s["project"] == slug)
 
     def score(self) -> Dict[str, int]:
-        return {"working": sum(p.status == "listed" and p.works for p in self.projects), "earned_cents": self.earned()}
+        return protected.score(self.projects, self.sales)
 
     # -- talks --------------------------------------------------------------------------------------------------
     def save_talk(self, sprint: str, talk: List[Dict[str, Any]], **about: Any) -> None:
@@ -185,15 +199,8 @@ class Book:
         files = sorted((self.dir / "talks").glob("*.json"))[-last:]
         return [json.loads(f.read_text(encoding="utf-8")) for f in files]
 
-    def recall(self, words: str, limit: int = 8) -> str:
-        """Old messages and diary lines that share the most words with the question."""
-        want = {w for w in re.findall(r"\w{4,}", words.lower())}
-        found = []
-        for t in self.talks():
-            for m in t["talk"]:
-                hits = len(want & set(re.findall(r"\w{4,}", m["text"].lower())))
-                if hits:
-                    found.append((hits, t["sprint"], f"{t['sprint'][:8]} {m['who']}: {m['text'][:400]}"))
-        found += [(len(want & set(re.findall(r"\w{4,}", d.lower()))), "", f"diary: {d}") for d in self.studio.diary]
-        found = sorted((f for f in found if f[0]), key=lambda f: (-f[0], f[1]))[:limit]
-        return "\n".join(f[2] for f in found) or "Nothing about that in earlier talks."
+    def recall(self, words: str, about: str = "") -> str:
+        """Search everything the studio knows: notes, handbook, old talks, the diary and what happened to each project."""
+        extra = [(f"{t['sprint'][:8]} {m['who']}", m["text"]) for t in self.talks() for m in t["talk"]]
+        extra += [("diary", d) for d in self.studio.diary] + [(f'project "{p.title}"', h) for p in self.projects for h in p.history]
+        return self.memory.search(words, extra, about)

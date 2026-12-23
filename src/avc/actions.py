@@ -6,13 +6,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "me", "ask", "studio", "invite", "goodbye",
+NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "settings", "next", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
-_EMPTY = {"agree", "ready", "publish", "pass", "disagree"}  # these mean something without a body
+_EMPTY = {"agree", "ready", "publish", "pass", "disagree", "settings", "forget"}  # these mean something without a body
 
 
 @dataclass

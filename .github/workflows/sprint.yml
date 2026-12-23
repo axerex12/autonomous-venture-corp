@@ -126,7 +126,7 @@ jobs:
           GOATCOUNTER_API_TOKEN: ${{ secrets.GOATCOUNTER_API_TOKEN }}
           PYTHONUNBUFFERED: "1"
           GITHUB_REPO_SLUG: ${{ github.repository }}
-          AVC_SPRINT_SECONDS: ${{ vars.AVC_SPRINT_SECONDS || '2400' }}
+          AVC_SPRINT_SECONDS: ${{ vars.AVC_SPRINT_SECONDS || '2700' }}
           AVC_SPRINT_CALLS: ${{ vars.AVC_SPRINT_CALLS || '300' }}
         run: |
           if [ "${{ inputs.mock_llm }}" = "true" ]; then avc sprint --mock-llm; else avc sprint; fi

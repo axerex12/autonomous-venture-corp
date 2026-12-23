@@ -13,7 +13,7 @@ import httpx
 
 from avc.book import Book, Project
 from avc.config import Settings
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 
 logger = logging.getLogger(__name__)
 

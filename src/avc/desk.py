@@ -13,10 +13,10 @@ from typing import Callable, Dict, Iterator, List, Optional
 
 from avc import pages
 from avc.actions import Action, file_body
-from avc.book import WEBSITE, Book, Project
+from avc.book import WEBSITE, Book, Project, now
 from avc.browser import NoBrowser, print_page, quick_check, use_page
 from avc.machines import Machines
-from avc.outside import Refused
+from avc.protected import Refused
 from avc.places import Places
 from avc.shop import Shop
 from avc.web import Web
@@ -47,8 +47,8 @@ HOW = """\
    picture="post/me.png">the profile text</account>  an account of your own. Where a site lets a program sign up, it is there at once; everywhere else the owner
    gets a ready sheet and the place works by itself once the key is there. For a site that is not in the list below, add inside it how to post there:
    <connect url="https://api.thesite.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>
-<search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search the studio's old talks
-<note>something you want to remember next time</note>
+<search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search everything the studio knows
+<note about="subject">something to remember</note>      <handbook part="name">the new text of that part</handbook>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
 <done>what you did and what is left, for the others</done>  ends your work"""
 
@@ -63,6 +63,18 @@ post/ is for pictures you post; nobody else gets it.
 For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
 (title, text, price, url, picture), and office/ shows the studio at work.
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
+
+
+def note(book: Book, who: str, a: Action) -> str:
+    """What anybody can do with the studio's memory, in the room and at a desk."""
+    if a.name == "handbook":
+        return book.memory.write(a.args.get("part", ""), a.body)
+    if a.name == "forget":
+        return book.memory.change(a.args.get("id", "") or a.body, forget=True)
+    if a.args.get("id"):
+        return book.memory.change(a.args["id"], text=a.body, about=a.args.get("about", ""))
+    ident = book.memory.add(who, a.body, a.args.get("about", ""), now().strftime("%Y-%m-%d"))
+    return f"Noted as {ident}." if ident else "That was already noted."
 
 
 class Desk:
@@ -101,13 +113,12 @@ class Desk:
         return self.web.read(a.body)
 
     def _recall(self, a: Action) -> str:
-        return self.book.recall(a.body)
+        return self.book.recall(a.body, a.args.get("about", ""))
 
     def _note(self, a: Action) -> str:
-        agent = next((x for x in self.book.studio.team if x.name == self.who), None)
-        if agent and a.body.strip():
-            agent.notes = [*agent.notes, a.body.strip()[:400]][-12:]
-        return "Noted."
+        return note(self.book, self.who, a)
+
+    _forget = _handbook = _note
 
     def _ask(self, a: Action) -> str:
         return self.tell_owner(self.who, a.args.get("title", "") or a.body.strip()[:60], a.body.strip())

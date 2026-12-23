@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 from avc import nostr
 from avc.book import Book, Project, now, write_json
 from avc.config import Settings
-from avc.outside import Outside, Refused
+from avc.protected import Outside, Refused
 
 logger = logging.getLogger(__name__)
 
