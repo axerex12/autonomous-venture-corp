@@ -636,10 +636,13 @@ FREE_CHOICE_RULES = (
     "strange instrument, a little mystery, a generator, a daily ritual, a useful thing with an unusual idea in it: "
     "surprise people. Boring is the only wrong answer: no calculator, tracker, dashboard, planner, habit or focus app, "
     "prompt tool or AI assistant.\n"
-    "What it is made of: files that open in a browser on a computer or phone, with no server, account, network access, "
-    "outside library, picture or sound file (draw and synthesize instead). One idea done really well in a few hundred "
-    "lines beats many features. A visitor does something fun or useful within ten seconds, it remembers them next time, "
-    "and they can download something they made or reached.\n"
+    "What you can make by yourselves today: files that open in a browser on a computer or phone, with no server, "
+    "account, network access, outside library, picture or sound file (draw and synthesize instead). One idea done really "
+    "well in a few hundred lines beats many features. A visitor does something fun or useful within ten seconds, it "
+    "remembers them next time, and they can download something they made or reached.\n"
+    "You may want more than that: a phone app, a game on Steam, a song to release, a program, a printed thing, anything. "
+    "Then choose it and ask the owner for exactly what is missing: an account, money, a tool or skill the studio does "
+    "not have, or a pair of hands. Never ask for a password, or for something you can do yourselves.\n"
     "Never: real people, brands or characters someone else owns, health, legal or money advice, gambling, anything "
     "sexual or hateful, or a promise the product cannot keep."
 )
@@ -1111,7 +1114,8 @@ class DebateParticipant:
             prompt=(
                 f"You are the {self.role.value} of the studio. Pitch ONE product. Start from this and go wherever it takes "
                 f"you: {spark}.\nsummary: its name and the idea in one sentence. proposal_or_critique: what a visitor "
-                "sees and does, and why they show it to a friend. recommended_action: its price, free up to $19.\n\n"
+                "sees and does, and why they show it to a friend. recommended_action: its price, free up to $19, and what "
+                "you need from the owner, if anything.\n\n"
                 f"{context}"),
             response_model=DebateTurn,
             fast=True,
@@ -1200,11 +1204,16 @@ class CEOAgent:
             return self.llm.generate_structured(
                 system_instruction=FREE_CHOICE_RULES,
                 prompt=(
-                    "You are the CEO of the studio. Pick the pitch you most want to exist and that a few hundred lines can "
-                    "do really well, and sharpen it. Answer with action launch_venture and: title, thesis (what it is and "
+                    "You are the CEO of the studio. Pick the pitch you most want to exist, and sharpen it.\n"
+                    "If files in a browser can do it really well in a few hundred lines, answer with action "
+                    "launch_venture and: title, thesis (what it is and "
                     "what makes it special), target_audience (who will enjoy it), product_capabilities (3 to 5 things a "
                     "visitor can do in it, each one short, checkable action), price_cents (0 for free, or 100 to 1900 if "
-                    "people would gladly pay) and rationale.\n\n"
+                    "people would gladly pay) and rationale.\n"
+                    "If you need the owner for it, answer with action request_human_help and: title, thesis, help_title "
+                    "(what you need, in a few words), help_why (what you will make with it, and why that is worth the "
+                    "owner's time and money) and help_instructions (numbered steps for the owner, each with its cost, or "
+                    "'price unknown').\n\n"
                     f"{context}"),
                 response_model=BoardroomDecision,
                 fast=False,

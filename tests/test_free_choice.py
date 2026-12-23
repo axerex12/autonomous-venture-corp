@@ -25,7 +25,7 @@ from avc.models import (
     utc_now,
 )
 from avc.orchestration.demand_gate import (
-    FREE_CHOICE_REQUEST, demand_approval_gap, demand_approval_record, free_choice_evidence,
+    FREE_CHOICE_REQUEST, FREE_CHOICE_WISH, demand_approval_gap, demand_approval_record, free_choice_evidence,
 )
 from avc.portfolio import evaluate_allocation
 from avc.research import MockMarketResearchScraper
@@ -35,6 +35,9 @@ from avc.treasury import TreasuryManager
 
 PICK = dict(title="Moss Kingdom", thesis="Grow a tiny kingdom on a stone.", target_audience="people on a coffee break",
             product_capabilities=list(MOCK_PRODUCT_CAPABILITIES), price_cents=0)
+WISH = dict(action="request_human_help", title="Tide Radio", thesis="A phone app that plays the sea near you.",
+            help_title="a Google Play account", help_why="It has to run while the phone is locked.",
+            help_instructions="1. Open the account (price unknown).")
 
 
 class _LLM(MockLLMClient):
@@ -50,7 +53,7 @@ class _LLM(MockLLMClient):
             pick = self.picks.pop(0) if len(self.picks) > 1 else self.picks[0]
             if isinstance(pick, Exception):
                 raise pick
-            return BoardroomDecision(action="launch_venture", **pick)
+            return BoardroomDecision(**{"action": "launch_venture", **pick})
         return super().generate_structured(response_model=response_model, prompt=prompt, **kwargs)
 
 
@@ -189,6 +192,52 @@ def test_an_impossible_pick_gets_one_more_try(tmp_path: Path, bad: dict) -> None
     _, orch = _company(tmp_path, llm)
     assert orch._free_choice_idea(SprintMeeting(sprint_id="s")).title == PICK["title"]
     assert "is not possible" in llm.prompts[1]
+
+
+def _wishes(store: StateStore) -> list:
+    return [r for r in store.load_human_requests() if r.dedupe_key.startswith(f"{FREE_CHOICE_WISH}:")]
+
+
+def test_an_idea_that_needs_the_owner_becomes_a_question_and_nothing_else(tmp_path: Path) -> None:
+    store, orch = _company(tmp_path, _LLM({**WISH, "help_instructions": "x" * 9000, "help_why": "y" * 9000,
+                                           "spend_vendor": "gemini_api", "spend_amount_cents": 500,
+                                           "hire_specialist_name": "Sea Expert"}))
+    sprint = orch.run_sprint()
+    [wish] = _wishes(store)
+    assert wish.title == "Tide Radio: a Google Play account" and store.load_ventures() == []
+    assert (sprint.decision.spend_amount_cents, sprint.decision.hire_specialist_name) == (0, "")
+    [alert] = [m for m in orch.telegram.suppressed if "I need you: Tide Radio" in m]
+    assert "Never put a password or key in your note" in alert and f"/decline {wish.request_id}" in alert
+
+
+def test_the_team_builds_something_itself_while_it_waits_for_an_answer(tmp_path: Path) -> None:
+    store, orch = _company(tmp_path, _LLM(WISH, {**WISH, "title": "Moss Vinyl"}, PICK))
+    orch.run_sprint()
+    assert orch.run_sprint().decision.title == PICK["title"]
+    [venture] = store.load_ventures()
+    assert is_free_choice(venture.metadata) and len(_wishes(store)) == 1
+    assert "Tide Radio: a Google Play account: no answer yet" in orch.llm.prompts[1]
+    assert "choose what you can make by yourselves" in orch.llm.prompts[2]
+
+
+@pytest.mark.parametrize("status, reply, heard", [
+    (HumanRequestStatus.RESOLVED, "account is ready", "yes. account is ready"),
+    (HumanRequestStatus.RESOLVED, "kill it", "no. kill it"), (HumanRequestStatus.DECLINED, "too expensive", "no. too expensive")])
+def test_the_team_hears_the_answer_and_never_asks_again(tmp_path: Path, status, reply: str, heard: str) -> None:
+    store, orch = _company(tmp_path, _LLM(WISH))
+    orch.run_sprint()
+    [wish] = _wishes(store)
+    wish.status, wish.human_reply, wish.created_at = status, reply, utc_now() - timedelta(days=2)
+    store.upsert_human_request(wish)
+    assert orch._free_choice_idea(SprintMeeting(sprint_id="s")) is None
+    assert heard in orch.llm.prompts[1]
+    orch.llm.picks = [{**WISH, "title": "Moss Vinyl"}]
+    assert orch._free_choice_idea(SprintMeeting(sprint_id="s")).help_title == "Moss Vinyl: a Google Play account"
+
+
+def test_a_question_that_does_not_say_what_is_needed_is_not_sent(tmp_path: Path) -> None:
+    _, orch = _company(tmp_path, _LLM({**WISH, "help_instructions": ""}, PICK))
+    assert orch._free_choice_idea(SprintMeeting(sprint_id="s")).title == PICK["title"]
 
 
 def test_a_failed_pick_costs_nothing_but_an_ordinary_sprint(tmp_path: Path) -> None:

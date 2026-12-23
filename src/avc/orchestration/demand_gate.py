@@ -1181,6 +1181,7 @@ def _verify_demand_evidence_impl(
 
 FREE_CHOICE_MAX_PRICE_CENTS = 1900
 FREE_CHOICE_REQUEST = "free_choice_publish"
+FREE_CHOICE_WISH = "studio_wish"  # the agents want to make something they need the owner for
 
 
 def free_choice_evidence(title: str, thesis: str, price_cents: int, capabilities: Any) -> Dict[str, Any]:

@@ -212,6 +212,7 @@ from avc.checkout_integrity import is_free_choice, is_free_tool
 from avc.orchestration.demand_gate import (
     FREE_CHOICE_MAX_PRICE_CENTS,
     FREE_CHOICE_REQUEST,
+    FREE_CHOICE_WISH,
     FREE_TOOL_REQUEST,
     free_tool_key,
     DEMAND_APPROVAL_POLICY,
@@ -1631,6 +1632,14 @@ class BoardroomOrchestrator:
         made = [f"- {v.title}: {v.status.value}. {v.qa_feedback[:200]}" for v in ventures[-12:]]
         context = ("Made before, never again under any name; learn from how it went:\n" + fence_untrusted(
             "earlier products", "\n".join(made))) if made else "This is the studio's first free choice."
+        wishes = [r for r in requests if r.dedupe_key.startswith(f"{FREE_CHOICE_WISH}:")]
+        if wishes:
+            context += (
+                "\n\nWhat the studio asked the owner for, and the answers. A yes means the owner arranges it; use it only "
+                "once it is in the list of what you can make by yourselves:\n" + fence_untrusted("requests", "\n".join(
+                    f"- {r.title}: " + ("no answer yet" if r.status == HumanRequestStatus.OPEN
+                                        else "no" if r.status == HumanRequestStatus.DECLINED or owner_rejections([r])
+                                        else "yes") + f". {r.human_reply[:300]}" for r in wishes[-12:])))
         try:
             for participant, spark in zip(self.debaters, random.sample(FREE_CHOICE_SPARKS, len(self.debaters))):
                 msg = participant.pitch(context, spark)
@@ -1639,18 +1648,33 @@ class BoardroomOrchestrator:
                                  mood="excited", title=f"Free choice: {msg.speaker_label}", text=msg.summary,
                                  detail=msg.proposal_or_critique, metadata={"round": 1, "summary": msg.summary})
             context += "\n\nThe pitches:\n" + fence_untrusted("pitches", "\n\n".join(
-                f"{m.speaker_label}: {m.summary}\n{m.proposal_or_critique}\nPrice: {m.recommended_action}"
+                f"{m.speaker_label}: {m.summary}\n{m.proposal_or_critique}\nPrice and needs: {m.recommended_action}"
                 for m in sprint.messages))
             for _ in range(2):
                 pick = self.ceo.choose_freely(context)
+                asks = pick.action == "request_human_help"
                 capabilities = concrete_capabilities(pick.product_capabilities)
                 promise = undeliverable_capability(VentureType.DIGITAL_PRODUCT, capabilities)
                 problem = (
                     "it has no title or idea" if not pick.title.strip() or not pick.thesis.strip()
+                    else "the owner rejected this idea" if owner_rejection(pick.title, requests)
+                    else self._wish_problem(pick, wishes) if asks
                     else "product_capabilities names fewer than 2 things a visitor can do" if len(capabilities) < 2
                     else f"files in a browser cannot do this: {promise}" if promise
-                    else "it was made before" if find_duplicate_venture(pick.title, ventures)
-                    else "the owner rejected this idea" if owner_rejection(pick.title, requests) else "")
+                    else "it was made before" if find_duplicate_venture(pick.title, ventures) else "")
+                if not problem and asks:
+                    # the model's text is cut, so that Telegram's length limit never cuts off AVC's own lines after it
+                    return BoardroomDecision(
+                        action="request_human_help", title=pick.title.strip(), thesis=pick.thesis,
+                        help_title=f"{pick.title.strip()[:80]}: {pick.help_title.strip()[:120]}",
+                        help_why=f"{pick.thesis.strip()[:600]}\n\n{pick.help_why.strip()[:900]}".strip(),
+                        help_instructions=(
+                            f"{pick.help_instructions.strip()[:1200]}\n\n"
+                            "The team wrote these steps and prices itself: check them before you pay or sign up.\n"
+                            "Yes means you will arrange it. AVC cannot use a new account, store or tool until it is built "
+                            "in: paste this message into Claude Code for that.\n"
+                            "Never put a password or key in your note: it is saved in the public repository."),
+                        rationale=f"The team's own free choice. {pick.rationale}".strip())
                 if not problem:
                     # only the idea itself: a hire, a payment or another action in the answer goes nowhere
                     return BoardroomDecision(
@@ -1665,6 +1689,17 @@ class BoardroomOrchestrator:
         except Exception as exc:  # noqa: BLE001 - a failed pick must never cost the sprint
             logger.warning("Free choice failed (an ordinary sprint instead): %s", exc)
         return None
+
+    @staticmethod
+    def _wish_problem(pick: BoardroomDecision, wishes: List[HumanRequest]) -> str:
+        """Why the agents may not ask the owner for this now ('' = they may): one open question and one a day."""
+        if not pick.help_title.strip() or not pick.help_instructions.strip():
+            return "help_title or help_instructions does not say what you need from the owner"
+        if any(r.title.casefold().startswith(f"{pick.title.strip()[:80].casefold()}:") for r in wishes):
+            return "you asked the owner about it before"
+        if any(r.status == HumanRequestStatus.OPEN or utc_now() - r.created_at < timedelta(days=1) for r in wishes):
+            return "you asked the owner for something else just now, so choose what you can make by yourselves"
+        return ""
 
     def _tryout_request(self, venture: VentureRecord) -> Optional[HumanRequest]:
         """The question whether exactly this free-choice product may go online; None when it was never asked."""
@@ -5198,7 +5233,7 @@ class BoardroomOrchestrator:
         research: Optional[LiveMarketDigest] = None,
         free_choice: bool = False,
     ) -> str:
-        """free_choice: the launch comes from _free_choice_idea, so it needs no demand evidence. Never set from a
+        """free_choice: the decision comes from _free_choice_idea, so a launch needs no demand evidence. Never set from a
         model's answer."""
         guard = self._probe_failure_guard(decision)
         if guard:
@@ -5231,7 +5266,7 @@ class BoardroomOrchestrator:
 
         if decision.action == "request_human_help":
             title = decision.help_title or "Owner Input Needed"
-            dedupe_key = f"ceo_help:{title.lower().strip()}"
+            dedupe_key = f"{FREE_CHOICE_WISH if free_choice else 'ceo_help'}:{title.lower().strip()}"
             req, created = self.state_store.create_or_get_open_request(
                 dedupe_key=dedupe_key,
                 category=decision.help_category or HumanRequestCategory.OTHER,
