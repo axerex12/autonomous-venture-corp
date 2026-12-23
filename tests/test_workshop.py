@@ -90,3 +90,13 @@ def test_an_empty_preview_picture_is_not_a_broken_one(tmp_path):
     assert not [p for p in quick_check(tmp_path, "index.html")[0] if "picture" in p]
     (tmp_path / "index.html").write_text(page + '<img src="gone.png" alt="">')
     assert [p for p in quick_check(tmp_path, "index.html")[0] if "broken picture: gone.png" in p]
+
+
+def test_copy_buttons_work_without_touching_the_real_clipboard(tmp_path):
+    from avc.browser import use_page
+
+    (tmp_path / "index.html").write_text("""<!doctype html><title>x</title><textarea id="t">old way</textarea>
+<button onclick="navigator.clipboard.writeText('new way').then(() => this.textContent = 'Copied')">A</button>
+<button onclick="t.select(); document.execCommand('copy')">B</button>""")
+    report, _, errors = use_page(tmp_path, "index.html", "click A\nclick B")
+    assert "Copied to the clipboard: 'new way' | 'old way'" in report and 'button "Copied"' in report and not errors

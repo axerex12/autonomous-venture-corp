@@ -54,6 +54,21 @@ _LOOK_JS = r"""
 """
 
 # What somebody with eyes would notice at once, for agents that cannot see pictures.
+# a clipboard of its own: pages can copy as they would for a visitor, and the clipboard of this PC is left alone
+_CLIPBOARD_JS = """(() => {
+  let kept = ''; window.__copied = [];
+  const keep = t => { kept = String(t); window.__copied.push(kept.slice(0, 200)); };
+  const clip = {writeText: async t => keep(t), readText: async () => kept, read: async () => [],
+    write: async items => { for (const i of items) { const text = i.types.find(t => t.startsWith('text/plain')); keep(text ? await (await i.getType(text)).text() : '[' + i.types.join(', ') + ']'); } }};
+  Object.defineProperty(navigator, 'clipboard', {value: clip, configurable: true});
+  const old = document.execCommand.bind(document);
+  Document.prototype.execCommand = (name, ...rest) => {
+    if (!/^(copy|cut)$/i.test(name)) return old(name, ...rest);
+    const e = document.activeElement;
+    keep(e && 'selectionStart' in e && e.selectionEnd > e.selectionStart ? e.value.slice(e.selectionStart, e.selectionEnd) : String(getSelection()));
+    return true;
+  };
+})()"""
 _FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
   ["a picture (meta property=og:image)", document.querySelector("meta[property='og:image']")?.content]].filter(x => !x[1]).map(x => x[0])"""
 _EYES_JS = r"""
@@ -218,6 +233,7 @@ class Browser:
             self._send(f"{domain}.enable")
         self._send("Fetch.enable", patterns=[{"urlPattern": "*"}])
         self._send("Page.setInterceptFileChooserDialog", enabled=True)
+        self._send("Page.addScriptToEvaluateOnNewDocument", source=_CLIPBOARD_JS)
         self._send("Browser.setDownloadBehavior", behavior="deny", eventsEnabled=True)
         self.size(self.width, self.height)
 
@@ -469,7 +485,7 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
         lines.append("Search engines and people who share the link do not get: " + ", ".join(missing))
     if page["wide"]:
         lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
-    for title, items in (("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),
+    for title, items in (("Copied to the clipboard", [repr(t) for t in b.js("window.__copied") or []]), ("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),
                          ("It wanted things from the internet, which were blocked in this test", b.outside)):
         if items:
             lines.append(f"{title}: " + " | ".join(items[:8]))
