@@ -479,9 +479,9 @@ class Sprint:
                         said, picture, errors = use_page(root, path.relative_to(root.resolve()).as_posix(), a.body)
                         used += 1
                         answers.append(said)
-                messages.append({"role": "user", "content": "\n\n".join(answers) or (
-                    "Use it first, then give your verdict." if verdict else "Nothing happened. Use <try>, <view> or <verdict>.")
-                    + ("\n\nThat was the last look. Write your <verdict works=\"...\" honest=\"...\" allowed=\"...\">...</verdict> now, from what you saw." if turn >= 6 else "")})
+                heard = "\n\n".join(answers) or ("Use it first, then give your verdict." if verdict else "Nothing happened. Use <try>, <view> or <verdict>.")
+                last = ('\n\nThat was the last look. Write your <verdict works="..." honest="..." allowed="...">...</verdict> now, from what you saw.' if turn >= 5 else "")
+                messages.append({"role": "user", "content": heard + last})
         finally:
             shutil.rmtree(shown, ignore_errors=True)
         return {"by": agent.name, "passed": False, "says": ""}  # no verdict

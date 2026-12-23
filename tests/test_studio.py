@@ -194,3 +194,16 @@ def test_a_buyer_without_a_verdict_blocks_nothing(settings):
         desk.do(a)
     assert "no verdict" in desk.do(Action("ready")) and not book.projects[0].check
     assert "PASSED" in desk.do(Action("ready")) and "is out" in desk.do(Action("publish"))
+
+
+def test_a_buyer_that_keeps_trying_is_asked_for_its_verdict(settings):
+    """It used to hear that only when nothing had happened, and so never came to one."""
+    def play(first, last):
+        return '<verdict works="yes" honest="yes" allowed="yes">It lights up.</verdict>' if "That was the last look" in last else '<try file="index.html">look</try>'
+
+    s = sprint(settings, play)
+    p = s.book.start("Lamp", "Mira")
+    p.text = "A lamp."
+    (s.book.folder(p) / "product").mkdir(parents=True)
+    (s.book.folder(p) / "product" / "index.html").write_text("<p>Light</p>")
+    assert s._buyer(p, "Mira")["passed"]
