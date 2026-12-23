@@ -49,7 +49,7 @@ _LOOK_JS = r"""
   const broken = [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.getAttribute('src'));
   return { title: document.title, text: document.body ? document.body.innerText.replace(/\n{3,}/g, '\n\n') : '',
     controls: [...new Set(all.map(label))].slice(0, 60), broken,
-    wide: document.documentElement.scrollWidth > innerWidth + 4, height: document.documentElement.scrollHeight };
+    wide: document.documentElement.scrollWidth > (screen.width < 500 ? screen.width : innerWidth) + 4, height: document.documentElement.scrollHeight };
 })()
 """
 
@@ -159,7 +159,8 @@ class Browser:
                 raise NoBrowser("the browser did not start")
             time.sleep(0.05)
         port, path = port_file.read_text().split()[:2]
-        self._ws = connect(f"ws://127.0.0.1:{port}{path}", max_size=None, open_timeout=20, proxy=None)
+        self._link = connect(f"ws://127.0.0.1:{port}{path}", max_size=None, open_timeout=20, proxy=None)
+        self._ws = self._link.__enter__()
         self._session = ""
         target = self._send("Target.createTarget", url="about:blank")["targetId"]
         self._session = self._send("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
@@ -171,7 +172,7 @@ class Browser:
         self.size(self.width, self.height)
 
     def __exit__(self, *exc: Any) -> None:
-        for close in (lambda: self._ws.close(), lambda: (self._process.kill(), self._process.wait(10)), lambda: self._server.shutdown(),
+        for close in (lambda: self._link.__exit__(None, None, None), lambda: (self._process.kill(), self._process.wait(10)), lambda: self._server.shutdown(),
                       lambda: self._server.server_close(), lambda: shutil.rmtree(self._profile, ignore_errors=True)):
             try:
                 close()
@@ -252,7 +253,8 @@ class Browser:
     # -- what a customer does -----------------------------------------------------------------------------------
     def size(self, width: int, height: int, phone: bool = False) -> None:
         self.width, self.height = width, height
-        self._send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=phone)
+        self._send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=phone,
+                   screenWidth=width, screenHeight=height)
 
     def open(self, file: str) -> None:
         self.errors.clear(), self.outside.clear(), self.downloads.clear(), self.dialogs.clear()
@@ -432,7 +434,9 @@ def quick_check(folder: Path, file: str) -> Tuple[List[str], bytes, Optional[Dic
                 problems.append("the page is empty")
             b.size(390, 800, phone=True)
             b.wait(0.3)
-            if b.look()["wide"]:
+            if not b.js("!!document.querySelector('meta[name=viewport]')"):
+                problems.append('on a phone everything is tiny: <meta name="viewport" content="width=device-width, initial-scale=1"> is missing')
+            elif b.look()["wide"]:
                 problems.append("on a phone the page is wider than the screen")
             return problems, picture, page
     except (TimeoutError, ConnectionClosed, OSError, RuntimeError) as exc:

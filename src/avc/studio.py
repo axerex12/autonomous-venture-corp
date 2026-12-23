@@ -208,7 +208,8 @@ class Sprint:
         thoughts: List[Tuple[Agent, str, List[Action], List[str]]] = []
         for agent in self.random.sample(self.team, len(self.team)):
             ask = (f"{self.board}\n\n{TALK}\n\n{self._me(agent)}\nThe others are not here yet, and you do not know what they think. "
-                   f"There are {self._minutes()} in this sprint. What is on your mind for the studio? If you are curious about something, look it "
+                   f"This sprint has {self._minutes()}, and "
+                   "work can go on for as many sprints as it needs. What is on your mind for the studio? If you are curious about something, look it "
                    "up first. Then write what you want to say when the others come in: what you would like and why, in your own voice, "
                    "at most 120 words. No plan yet.")
             text, actions, looked = self._speak(agent, ask)
@@ -257,18 +258,18 @@ class Sprint:
                 self._add("program", self._to_owner(agent.name, a.args.get("title", "") or a.body.strip()[:60], a.body.strip()), "fact")
 
     def _next(self, plan: Optional[Dict[str, Any]], spoke: Dict[str, int]) -> Agent:
-        """Whoever was spoken to answers. Otherwise somebody who has not said yes or no to the plan, or was silent longest."""
+        """Whoever was spoken to answers. Otherwise somebody who has not said yes or no to the plan, then whoever was silent longest."""
         last = self.talk[-1]
         quiet = sorted((a for a in self.team if a.name != last["who"]), key=lambda a: (spoke.get(a.name, -1), self.random.random()))
         if not quiet:
             return self.team[0]
         if last["kind"] == "talk":
             called = [(m.start(), a) for a in quiet for m in [re.search(rf"\b{re.escape(a.name)}\b", last["text"])] if m]
-            fresh = [(at, a) for at, a in called if len(self.talk) - spoke.get(a.name, -1) > 2]  # not the same two for ever
+            fresh = [(at, a) for at, a in called if len(self.talk) - spoke.get(a.name, -9) > 2]  # not the same two for ever
             if fresh:
                 return min(fresh, key=lambda c: c[0])[1]
         if plan:
-            waiting = [a for a in quiet if a.name not in plan["yes"]]
+            waiting = [a for a in quiet if a.name not in plan["yes"] | plan["no"]]
             if waiting:
                 return waiting[0]
         return quiet[0]
@@ -286,7 +287,7 @@ class Sprint:
             else:
                 table = "There is no plan on the table yet."
             ask = (f"{self.board}\n\n{TALK}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint, "
-                   f"and making something takes time too.\n\n{self._me(agent)}\nWrite your next message in the conversation. Answer what was said to you or "
+                   f"and making something takes time too; big things can take several sprints.\n\n{self._me(agent)}\nWrite your next message in the conversation. Answer what was said to you or "
                    "what you have an opinion on; do not go over everything. Say what you really think, and give a reason that has not been said yet. "
                    "If you think something is wrong or weak, say it. If somebody convinced you, say what did it. Do not repeat or praise. If the "
                    "conversation needs a fact, look it up. When you are ready to do something together, propose it; agree only to what you "
@@ -360,7 +361,7 @@ class Sprint:
                "Use what you make yourself with <try>, the way somebody would who has never seen it: do the main thing from start to end, do it "
                "wrong once, look on a phone. Fix what bothers you. Be as good as what people already use. Start.")
         messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
-        idle, report = 0, ""
+        idle, report, reminded = 0, "", False
         while True:
             left = self.chat.seconds_left() - until
             if left < 25 or self.chat.calls_left() <= 8:
@@ -372,8 +373,16 @@ class Sprint:
             done = next((a for a in actions if a.name == "done"), None)
             results = [f"[{a.name}{' ' + a.args['file'] if a.args.get('file') else ''}] {desk.do(a)}" for a in actions if a.name != "done"][:12]
             self.book.save()
+            for r in results:
+                logger.info("%s at the desk: %s", agent.name, " ".join(r.split())[:400])
             if done:
                 report = done.body.strip()
+                p = desk.project
+                if p and p.check.get("passed") and p.digest != p.check["digest"] and not reminded and left > 60:
+                    reminded = True  # easily forgotten; not publishing is fine too
+                    messages.append({"role": "user", "content": f'"{p.title}" passed its check but this version is not online. <publish/> puts it out. '
+                                     "If you want to leave it, say <done>...</done> again."})
+                    continue
                 break
             idle = 0 if actions else idle + 1
             if idle >= 3:

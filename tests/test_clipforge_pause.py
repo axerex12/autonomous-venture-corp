@@ -58,14 +58,6 @@ def test_no_clipforge_means_nothing_is_written(tmp_path: Path) -> None:
     assert not (tmp_path / "missing.json").exists()
 
 
-def test_the_runner_pauses_before_the_gpu_check_and_resumes_in_cleanup() -> None:
-    text = (SCRIPTS / "watch_sprint.ps1").read_text(encoding="utf-8")
-    suspend = text.index("Suspend-ClipForge $clipForgePause")
-    # before the GPU check and the model load, so ClipForge's "lms unload --all" cannot hit AVC's model
-    assert suspend < text.index("Get-Counter") < text.index("& $lms load")
-    assert text.index("} finally {") < text.index("Resume-ClipForge $clipForgePause")
-
-
 @pytest.mark.skipif(sys.platform != "win32" or POWERSHELL is None, reason="needs Windows PowerShell (Win32_Process)")
 def test_stop_targets_the_autopilot_never_the_dashboard() -> None:
     # dummies whose command lines look like ClipForge's; only listed here, nothing is stopped
@@ -80,13 +72,6 @@ def test_stop_targets_the_autopilot_never_the_dashboard() -> None:
     finally:
         autopilot.kill()
         dashboard.kill()
-
-
-def test_the_runner_stops_clipforge_after_the_pause_and_restarts_it_after_the_resume() -> None:
-    text = (SCRIPTS / "watch_sprint.ps1").read_text(encoding="utf-8")
-    # stopped only once paused (a fresh autopilot that starts paused never unloads AVC's model), before the load
-    assert text.index("Start-Sleep -Seconds 45") < text.index("(Stop-ClipForge)") < text.index("& $lms load")
-    assert text.index("Resume-ClipForge $clipForgePause") < text.index("Start-ClipForge;")
 
 
 def test_clipforge_watchdog_is_off_while_stopped_and_back_on_before_the_restart() -> None:

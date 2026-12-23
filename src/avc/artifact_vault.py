@@ -1,8 +1,7 @@
-"""Keeps product files out of public view: the repo that carries them between cloud sprints is public.
-Not covered: the try-out page of a paid browser app (docs/products/<slug>/demo) holds the whole app behind a switch.
+"""Keeps product files out of public view: the repository that carries them between sprints is public.
 
-Git ignores the plain folders state/artifacts/<venture>/. Before the commit `lock` stores each one as a single file:
-encrypted for anything that is or may be for sale, a plain zip for a free tool. `unlock` puts the folders back.
+Git ignores the plain folders state/artifacts/<project>/. Before the commit `lock` stores each one as a single file:
+encrypted, or a plain zip when the project is out for free anyway. `unlock` puts the folders back.
 Usage: python -m avc.artifact_vault lock|unlock  (key: AVC_ARTIFACT_KEY, any random text of 32 characters or more)
 """
 
@@ -19,9 +18,8 @@ from typing import List, Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from avc.checkout_integrity import is_free_choice, is_free_tool
+from avc.book import Book
 from avc.config import Settings
-from avc.state import StateStore
 
 KEY_ENV = "AVC_ARTIFACT_KEY"
 
@@ -44,28 +42,30 @@ def _zip(folder: Path) -> bytes:
     return buffer.getvalue()
 
 
-def lock(store: StateStore, secret: str) -> List[str]:
-    """Store every product folder; returns the ventures that could not be stored because the key is missing."""
-    cipher, unsaved = _cipher(secret), []
-    # a free choice stays private, also at price 0: the owner has not agreed to publish it yet
-    free = {v.venture_id for v in store.load_ventures() if is_free_tool(v.metadata) and not is_free_choice(v.metadata)}
-    for folder in sorted(p for p in store.artifacts_dir.iterdir() if p.is_dir() and any(p.iterdir())):
-        data = _zip(folder)
-        plain, locked = (store.artifacts_dir / f"{folder.name}{end}" for end in (".zip", ".zip.enc"))
-        if folder.name in free:
+def lock(state: Path, secret: str) -> List[str]:
+    """Store every project folder; returns the ones that could not be stored because the key is missing."""
+    cipher, unsaved, vault = _cipher(secret), [], Path(state) / "artifacts"
+    # only what everybody can already download is stored readable; a project that never had a price is not enough
+    public = {p.slug for p in Book(state).projects if p.status == "listed" and p.price_cents <= 0 and not p.shop.get("product")}
+    for folder in sorted(p for p in vault.glob("*") if p.is_dir() and not p.name.startswith(".") and any(p.iterdir())):
+        data, plain, locked = _zip(folder), vault / f"{folder.name}.zip", vault / f"{folder.name}.zip.enc"
+        if folder.name in public:
             plain.write_bytes(data)
+            locked.unlink(missing_ok=True)
         elif cipher is None:
             unsaved.append(folder.name)
-        elif not locked.exists() or cipher.decrypt(locked.read_bytes()) != data:
-            locked.write_bytes(cipher.encrypt(data))
+        else:
+            if not locked.exists() or cipher.decrypt(locked.read_bytes()) != data:
+                locked.write_bytes(cipher.encrypt(data))
+            plain.unlink(missing_ok=True)
     return unsaved
 
 
-def unlock(store: StateStore, secret: str) -> int:
+def unlock(state: Path, secret: str) -> int:
     """Put the stored folders back. A folder that is already there is newer than its stored copy and stays."""
-    cipher, restored = _cipher(secret), 0
-    for stored in sorted(store.artifacts_dir.glob("*.zip*")):
-        folder = store.artifacts_dir / stored.name.split(".zip")[0]
+    cipher, restored, vault = _cipher(secret), 0, Path(state) / "artifacts"
+    for stored in sorted(vault.glob("*.zip*")):
+        folder = vault / stored.name.split(".zip")[0]
         if folder.is_dir() and any(folder.iterdir()):
             continue
         data = stored.read_bytes()
@@ -86,13 +86,11 @@ def main(argv: List[str]) -> int:
     if argv not in (["lock"], ["unlock"]):
         print(__doc__)
         return 2
-    settings = Settings()
-    store = StateStore(settings.resolved_state_dir, settings.resolved_docs_dir)
-    secret = os.environ.get(KEY_ENV, "")
+    state, secret = Settings().state, os.environ.get(KEY_ENV, "")
     if argv == ["unlock"]:
-        print(f"{unlock(store, secret)} product folder(s) restored.")
+        print(f"{unlock(state, secret)} project folder(s) restored.")
         return 0
-    unsaved = lock(store, secret)
+    unsaved = lock(state, secret)
     if unsaved:
         print(f"::error::Not saved, because {KEY_ENV} is missing: {', '.join(unsaved)}")
     return 1 if unsaved else 0

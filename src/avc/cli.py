@@ -16,6 +16,7 @@ from avc.chat import Chat, NoModel, build_providers
 from avc.config import Settings
 from avc.dryrun import practice_copy
 from avc.locking import SprintProcessLock
+from avc.migrate import migrate
 from avc.mock import MockChat
 from avc.outside import Outside
 from avc.shop import Shop
@@ -35,6 +36,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
     try:
         if settings.dry_run:
             print(f"PRACTICE: nothing is published, sold or sent. Outputs: {practice_copy(settings)}")
+        migrate(settings.state, settings.docs)
         book = Book(settings.state)
         outside = Outside(dry_run=settings.dry_run)
         telegram = Telegram(settings, outside)
@@ -43,7 +45,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             book.save()
             print("The studio is paused.")
             return 0
-        chat = MockChat(seed=zlib.crc32(str(settings.state).encode())) if mock else Chat(
+        chat = MockChat(seed=zlib.crc32(str(settings.state).encode()), seconds=settings.seconds) if mock else Chat(
             build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls)
         shop = Shop(settings, outside)
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]

@@ -1,0 +1,164 @@
+"""Whole sprints and conversations with pretend models."""
+import re
+
+import pytest
+
+from avc.actions import Action
+from avc.book import Book
+from avc.desk import Desk
+from avc.mock import MockChat
+from avc.outside import Outside
+from avc.shop import Shop
+from avc.studio import TALK, WHO_WE_ARE, Sprint
+
+
+class Script:
+    """Answers with what `play` returns for each prompt."""
+
+    sees, used = False, {}
+
+    def __init__(self, play, seconds=2700):
+        self.play, self.left, self.prompts = play, seconds, []
+
+    def seconds_left(self):
+        return self.left
+
+    def calls_left(self):
+        return 1000
+
+    def say(self, messages, **kw):
+        self.left -= 10
+        self.prompts.append(messages)
+        return self.play(messages[1]["content"], messages[-1]["content"])
+
+
+class NoWeb:
+    def search(self, words):
+        return f"1. About {words}\n   https://a.example/\n   A FACT"
+
+    def read(self, url):
+        return "page"
+
+
+def sprint(settings, play, **kw):
+    book = Book(settings.state)
+    return Sprint(book, Script(play, **kw), Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, public_url="https://s.example", seed=1)
+
+
+def me(prompt):
+    return re.findall(r"You are (\w+)\. How", prompt)[-1]
+
+
+def test_talk_goes_on_until_everybody_agrees(settings):
+    """Two change their mind only after a better plan; there is no fixed number or order of messages."""
+    def play(first, last):
+        who = me(first)
+        if "The others are not here yet" in first:
+            return f"{who} thinks alone."
+        if "no plan on the table" in first:
+            return "Let us. <propose>A big thing\nMira: all of it</propose>"
+        if "A big thing" in first.split("----")[1] and "For it" in first:
+            return "Smaller! <propose>A small thing\nTove: make it\nOkko: write about it</propose>" if who == "Tove" else "No, too big. <disagree/>"
+        return "Yes, because it is small. <agree/>"
+
+    s = sprint(settings, play)
+    s._first_thoughts()
+    plan, jobs = s._converse()
+    assert plan.startswith("A small thing") and [(a.name, job) for a, job in jobs] == [("Tove", "make it"), ("Okko", "write about it")]
+    assert s.talk[-1]["text"] == "Everybody agreed to Tove's plan."
+
+
+def test_first_thoughts_are_written_without_seeing_the_others(settings):
+    s = sprint(settings, lambda first, last: f"UNIQUE-{me(first)}")
+    s._first_thoughts()
+    assert len(s.talk) == 4 and not any("UNIQUE" in m[1]["content"] for m in s.chat.prompts)
+
+
+def test_what_was_looked_up_is_there_before_the_agent_speaks(settings):
+    s = sprint(settings, lambda first, last: "<search>boxes</search>" if "A FACT" not in last else "I read A FACT about boxes.")
+    text, _, looked = s._speak(s.team[0], "Talk.")
+    assert text == "I read A FACT about boxes." and looked == ["search: boxes"]
+
+
+def test_who_is_spoken_to_answers_next(settings):
+    s = sprint(settings, lambda f, l: "")
+    s._add("Mira", "Okko, is that true?")
+    assert s._next(None, {"Mira": 0}).name == "Okko"
+    s._add("Okko", "Yes, Mira.")
+    assert s._next(None, {"Mira": 0, "Okko": 1}).name in ("Tove", "Jules")  # not the same two for ever
+
+
+def test_an_agent_does_not_speak_for_others(settings):
+    s = sprint(settings, lambda f, l: "")
+    assert s._own_words(s.team[0], "Mira: I like it.\n\nTove: Me too!\nJules: And me.") == "I like it."
+
+
+def test_a_plan_can_change_the_team_and_the_name(settings):
+    s = sprint(settings, lambda f, l: "")
+    s._settle('<studio>Night Shift</studio><invite name="Bo">I draw.</invite><goodbye name="Tove"/>\nBo: draw', "Mira")
+    assert s.book.studio.name == "Night Shift" and [a.name for a in s.team] == ["Mira", "Jules", "Okko", "Bo"]
+
+
+def test_no_agreement_ends_when_time_does(settings):
+    s = sprint(settings, lambda f, l: "I am not sure." if "For it" not in f else "<disagree/>", seconds=700)
+    assert s.run() == "done" and s.decisions == 0
+    assert "Nothing was agreed" in " ".join(m["text"] for m in s.talk)
+
+
+def test_prompts_do_not_say_what_to_make():
+    """The rule of this version: prompts say what agents can do, never what to make."""
+    text = (WHO_WE_ARE + TALK).lower()
+    for steer in ("boring", "target", "for example, a", "you should make", "profitable niche", "$19", "demand evidence", "the owner wants", "the owner likes"):
+        assert steer not in text
+
+
+def test_the_program_not_the_agent_counts(settings):
+    book = Book(settings.state)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
+                have_checked=lambda p, w: {"by": "Tove", "passed": False, "says": "It does nothing."}, tell_owner=lambda *a: "")
+    desk.do(Action("project", "Thing"))
+    desk.do(Action("write", "<title>T</title><p>hello there</p>", {"file": "product/index.html"}))
+    desk.do(Action("listing", "It says hello.", {"title": "Thing", "price": "4"}))
+    assert "has not passed" in desk.do(Action("publish"))
+    assert "NOT PASSED" in desk.do(Action("ready")) and "has not passed" in desk.do(Action("publish"))
+    assert book.score() == {"working": 0, "earned_cents": 0}
+
+
+def test_a_change_after_the_check_needs_a_new_check(settings):
+    book = Book(settings.state)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
+                have_checked=lambda p, w: {"by": "Tove", "passed": True, "says": "Good."}, tell_owner=lambda *a: "")
+    for a in (Action("project", "Thing"), Action("write", "<title>T</title><p>hello there</p>", {"file": "index.html"}),
+              Action("listing", "It says hello.", {"price": "4"}), Action("ready")):
+        desk.do(a)
+    desk.do(Action("edit", "<find>hello</find><with>goodbye</with>", {"file": "product/index.html"}))
+    assert "has not passed" in desk.do(Action("publish"))
+    desk.do(Action("ready"))
+    assert "is out" in desk.do(Action("publish")) and book.projects[0].status == "listed"
+    assert "Buy for $4" in (settings.docs / "p/thing/index.html").read_text(encoding="utf-8")
+    assert not (settings.docs / "p/thing/app").exists() and "hello" not in "".join(f.read_text(encoding="utf-8") for f in settings.docs.rglob("*.html") if "goodbye" in f.read_text(encoding="utf-8"))
+
+
+def test_files_stay_inside_the_project(settings):
+    desk = Desk(Book(settings.state), Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
+    desk.do(Action("project", "Thing"))
+    for name in ("../../../x.txt", "product/../../x.txt", "C:/x.txt", "product/a:b", ""):
+        assert "did not work" in desk.do(Action("write", "x", {"file": name})), name
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_whole_practice_sprints_survive_nonsense(settings, seed):
+    """The pretend model sends broken actions on purpose."""
+    book = Book(settings.state)
+    s = Sprint(book, MockChat(seed=seed, seconds=900, noise=0.4), Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, public_url="https://s.example", seed=seed)
+    assert s.run() in ("done", "time was up")
+    assert Book(settings.state).talks()[-1]["messages"] >= 4 and book.studio.diary
+
+
+def test_later_sprints_remember(settings):
+    s = sprint(settings, lambda f, l: "We made the lighthouse." if "diary entry" in f else "Hello.", seconds=500)
+    s.run()
+    later = sprint(settings, lambda f, l: "")
+    later.book.studio.sprints += 1
+    assert "We made the lighthouse." in later._board()
+    assert "Hello." in later.book.recall("hello everyone")

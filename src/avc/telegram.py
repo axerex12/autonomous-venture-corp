@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import List
 
 from avc.book import Book
@@ -10,6 +11,7 @@ from avc.config import Settings
 from avc.outside import Outside, Refused
 
 logger = logging.getLogger(__name__)
+_KEY = re.compile(r"\b(?:AIza|sk_|gh[ps]_|polar_|gsk_|hf_|nvapi-|\d{8,}:)[\w-]{16,}")  # the state folder is public
 
 
 class Telegram:
@@ -62,6 +64,6 @@ def command(book: Book, name: str, request_id: str = "", note: str = "") -> str:
         request = next((r for r in book.requests if r.id == request_id), None)
         if not request:
             return f"There is no request {request_id or '(add its number, like r3)'}. /requests shows the open ones."
-        request.status, request.answer = ("yes" if name in ("/yes", "/resolve") else "no"), note.strip()[:1000]
+        request.status, request.answer = ("yes" if name in ("/yes", "/resolve") else "no"), _KEY.sub("[key removed]", note.strip())[:1000]
         return f"The studio will read it next sprint: {request.status} to \"{request.title}\"."
     return ""
