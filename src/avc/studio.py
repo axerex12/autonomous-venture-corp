@@ -22,6 +22,7 @@ from avc.pages import price
 from avc.places import Places
 from avc.shop import Shop, online
 from avc.web import Web
+from avc.workshop import Workshop
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +176,8 @@ class Sprint:
             lines += ["MODELS you can choose from, all free, and how they did on the same small jobs:", trials.told(book, self.chat.providers),
                       "Who does what now: " + ", ".join(f"{j}={book.studio.models.get(j) or 'the first that answers'}" for j in JOBS)
                       + ". A model never checks its own work when another one is there."]
+        if own := Workshop(book).told():
+            lines.append(own)
         for title, status in (("ONLINE", ("listed",)), ("NOT OUT YET", ("making", "checked")), ("DROPPED OR TAKEN OFFLINE", ("retired",))):
             entries = [p for p in book.projects if p.status in status]
             if not entries:

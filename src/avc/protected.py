@@ -36,7 +36,7 @@ THE ONLY LIMITS
   days or never come."""
 
 # files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
-PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py",
+PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/browser.py", "src/avc/machines.py",
              "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/conftest.py",
              ".github/*", ".gitignore", "pyproject.toml", "scripts/*", "state/*", "docs/*")
 

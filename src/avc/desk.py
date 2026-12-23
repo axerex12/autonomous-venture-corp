@@ -20,6 +20,7 @@ from avc.protected import Refused
 from avc.places import Places
 from avc.shop import Shop
 from avc.web import Web
+from avc.workshop import Workshop
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,12 @@ HOW = """\
    gets a ready sheet and the place works by itself once the key is there. For a site that is not in the list below, add inside it how to post there:
    <connect url="https://api.thesite.com/posts" header="Authorization: Bearer {key}">{"text": "{{text}}"}</connect>
 <search>words</search>  <read>address</read>  <recall>words</recall>  search the web, read a page, search everything the studio knows
+<tool name="..." about="what it does">JavaScript that gets `input` (text) and returns text, or a data: address for a picture or sound</tool>  keep a tool of your own,
+   for everybody and for every sprint. It runs in a closed browser (canvas and Web Audio work; no internet). An empty one removes it.
+<use tool="..." to="product/sound.wav">input</use>  use one (from="product/x.txt" takes a file as input; to= is optional and saves what comes out)
+<source file="src/avc/desk.py" lines="1-80"/>  read the program you run in (without file: the list)
+<change title="..." file="src/avc/desk.py" why="..."><find>exact old text</find><with>new text</with></change>  propose a change to it; a new file goes in whole. It needs a
+   test in tests/. It becomes a branch of its own that is tested, and the owner decides about merging it; nothing changes before that.
 <think>a hard question, or difficult code to work out</think>  think long about it first; you hear what came out
 <note about="subject">something to remember</note>      <handbook part="name">the new text of that part</handbook>
 <ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
@@ -85,6 +92,7 @@ class Desk:
         self.book, self.shop, self.web, self.docs, self.who = book, shop, web, docs, who
         self.public_url = public_url
         self.places = places or Places(shop.s, shop.out, book)
+        self.workshop = Workshop(book)
         self.machines = machines or Machines(shop.s, shop.out, book)
         self.have_checked, self.tell_owner = have_checked, tell_owner
         self.project: Optional[Project] = None
@@ -290,6 +298,28 @@ class Desk:
         print_page(folder, source.relative_to(folder.resolve()).as_posix(), target, width=width, height=height)
         self._changed()
         return f"{self._name(target)} made ({target.stat().st_size:,} bytes)."
+
+    def _tool(self, a: Action) -> str:
+        return self.workshop.keep(self.who, a)
+
+    def _use(self, a: Action) -> str:
+        given = self._path(a.args["from"]).read_text(encoding="utf-8") if a.args.get("from") else a.body.strip()
+        try:
+            text, data = self.workshop.use(a.args.get("tool", ""), given)
+        except RuntimeError as exc:
+            return f"The tool stopped with an error: {exc}"
+        if not a.args.get("to"):
+            return f"It returned:\n{text[:4000]}"
+        path = self._path(a.args["to"])
+        self._keep(path, data)
+        self.touched.append(f"made {self._name(path)} with the tool {a.args.get('tool', '')}")
+        return f"{self._name(path)} made ({len(data):,} bytes)."
+
+    def _source(self, a: Action) -> str:
+        return self.workshop.source(a.args.get("file", "") or a.body, a.args.get("lines", ""))
+
+    def _change(self, a: Action) -> str:
+        return self.workshop.propose(self.who, a)
 
     def _keep(self, path: Path, data: bytes) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

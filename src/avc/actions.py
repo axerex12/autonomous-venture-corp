@@ -8,11 +8,14 @@ from typing import Dict, List, Tuple
 
 NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
-         "post", "reply", "profile", "account", "picture", "colab", "say", "done", "verdict", "pass")
+         "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
-_EMPTY = {"agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget"}  # these mean something without a body
+_EMPTY = {"agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
+
+
+RAW = ("write", "append", "edit", "tool", "change")  # code: nothing in it is touched
 
 
 @dataclass
@@ -54,10 +57,10 @@ def parse(text: str) -> Tuple[str, List[Action]]:
         elif name in _EMPTY:
             body, at, whole = "", match.end(), True
         else:  # forgotten closing tag: up to the next action, but a file never ends at something that looks like one
-            following = None if name in ("write", "append", "edit") else _OPEN.search(text, match.end())
+            following = None if name in RAW else _OPEN.search(text, match.end())
             at = following.start() if following else len(text)
             body, whole = text[match.end():at], False
-        actions.append(Action(name, body if name in ("write", "append", "edit") else _STRAY.sub("", body), args, whole))
+        actions.append(Action(name, body if name in RAW else _STRAY.sub("", body), args, whole))
     said.append(text[at:])
     words = _STRAY.sub("", "".join(said))
     return re.sub(r"\n{3,}", "\n\n", words).strip(), actions

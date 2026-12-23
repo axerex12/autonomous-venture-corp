@@ -88,3 +88,15 @@ API access since 31 October 2026), itch.io (needs a project page made by hand; A
 - **Sign-in without a person:** `--auth adc` reads a file that Google's `gcloud` makes once on the owner's computer
   ([CLI docs](https://github.com/googlecolab/google-colab-cli/blob/main/docs/04_automation_and_utility.md)). Nothing says how long it lasts, and nobody describes it on GitHub Actions, so it is unproven there.
   The file also opens the owner's Google Cloud projects (gcloud's own scope), so a separate Google account would be safer, but the units belong to this one.
+
+## More of it in their own hands
+
+- **Handbook and memory (`memory.py`):** the agents write one shared handbook (at most 7,000 characters, because everybody reads it in every message).
+  How to talk and how to work used to be in the program's prompts; it is now only the first text of that handbook. Notes are never dropped any more;
+  they have a subject, can be changed, moved and forgotten, and `recall` searches notes, handbook, old talks, diary and project history at once.
+- **Settings:** minutes, messages, desk time, words, team and what the next sprint is for, by plan. The board shows what each took lately.
+- **Models (`trials.py`):** every free model does the same four small jobs once. The agents see the results and choose who talks, thinks, builds and checks.
+  A model does not check its own work when there is another. `<think>` gives one question a long think.
+- **Own tools (`workshop.py`):** JavaScript in the closed browser: text in, text or a real file (picture, sound) out.
+- **Changes to the program:** written to `state/proposals/`. After a live sprint one job without keys applies and tests them, another one, which never runs
+  their code, puts each on a branch `proposal/...`. The owner merges. Files in `protected.py`'s list are refused, in the sprint and again in the workflow.
