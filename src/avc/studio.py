@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 import logging
 import random
 import re
@@ -667,12 +669,19 @@ class Sprint:
             return
         writer = self.random.choice(self.team)
         shaky = self.book.memory.shaky(self._facts)
-        ask = ("Write the studio's diary entry for this sprint: what was talked about, what was decided and why, what was made, what came of it, what is still open. Facts only. At most 90 words, nothing else."
+        ask = ("Write the studio's diary entry for this sprint: what was talked about, what was decided and why, what was made, what came of it, what is still open. Facts only, in plain sentences. At most 90 words, nothing else."
+               + ("" if self.book.studio.name else "\n\nThe program does not know a name for the studio yet. If all of you use one already, add <studio>that name</studio>.")
                + ("\n\nAfter it: the facts behind these lessons have changed since they were written:\n" + "\n".join(shaky) + '\nFor each one add <forget id="L.."/> if it is not true any more, or '
                   '<lesson id="L..">the lesson as it is true now</lesson>. One that nobody confirms is removed after three sprints.' if shaky else ""))
         text, actions = parse(self.chat.say([{"role": "system", "content": self._system()}, {"role": "user", "content":
                               f"{self.board}\n\nTHIS SPRINT:\n\n{self._transcript(40, whole=True)}\n\n----\n{self._me(writer)}\n{ask}"}], max_tokens=600, temperature=0.5))
         self._small_things(writer, [a for a in actions if a.name in ("forget", "lesson")])
+        named = next((" ".join(a.body.split())[:60] for a in actions if a.name == "studio" and a.body.strip()), "")
+        if named and not self.book.studio.name and {named.lower()} <= {w.lower() for m in self.talk if m["kind"] == "talk" for w in re.findall(rf"(?i)(?<!\w){re.escape(named)}(?!\w)", m["text"])}:
+            self.book.studio.name = named  # only a name the others have used too
+            self._add("program", f"The studio is called {named} from now on.", "fact")
+        with contextlib.suppress(ValueError, AttributeError):  # some models answer with JSON
+            text = str(json.loads(text).get("diary") or text)
         self.book.studio.diary = [*self.book.studio.diary, f"{now():%d %b} ({writer.name}): {_short(self._own_words(writer, text), 900)}"][-60:]
         for gone in self.book.memory.age(self._facts):
             self._add("program", f"A lesson was removed, because the facts behind it changed and nobody confirmed it: {gone}", "fact")

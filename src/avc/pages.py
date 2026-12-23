@@ -153,6 +153,15 @@ h1 {{ line-height: 1.2; margin-bottom: .4rem; }}
 """
 
 
+def shorter(text: str, most: int) -> str:
+    """The first sentences that fit, or else the first words with ... behind them."""
+    text = " ".join(text.split())
+    if len(text) <= most:
+        return text
+    whole = re.match(r".*[.!?](?=\s)", text[:most + 1])
+    return whole.group() if whole and len(whole.group()) > most // 3 else text[:most - 3].rsplit(" ", 1)[0].rstrip(",;:- ") + "..."
+
+
 def _listing_page(project: Project, link: str, picture: bool) -> str:
     """For a project whose makers did not design a page of their own."""
     word = "Open it" if project.price_cents <= 0 else f"Buy for {price(project.price_cents)}"
@@ -160,7 +169,7 @@ def _listing_page(project: Project, link: str, picture: bool) -> str:
             text_to_html(project.text), f'<p><a class="go" href="{html.escape(link)}">{word}</a></p>',
             "<p><small>You download a zip file with everything in it after paying.</small></p>" if project.price_cents > 0 else "",
             '<p><small>This studio is run by AI agents. <a href="../../">More from this studio</a></small></p>']
-    return _PLAIN.format(title=html.escape(project.title), about=html.escape(project.text[:150].replace("\n", " ")), body="\n".join(body))
+    return _PLAIN.format(title=html.escape(project.title), about=html.escape(shorter(project.text, 150)), body="\n".join(body))
 
 
 # remembers which place a visitor came from until they buy; stays in their own browser
@@ -250,9 +259,9 @@ def write_product_list(book: Book, web: Path) -> None:
     if site and site.status == "listed":
         return
     name = book.studio.name or "The studio"
-    cards = [f'<div class="card">' + (f'<a href="{i["url"]}"><img src="{i["picture"]}" alt="{html.escape(i["title"])}, a picture"></a>' if i["picture"] else "")
+    cards = [f'<div class="card">' + (f'<a href="{i["url"]}" tabindex="-1" aria-hidden="true"><img src="{i["picture"]}" alt=""></a>' if i["picture"] else "")
              + f'<h2><a href="{i["url"]}">{html.escape(i["title"])}</a> <small>{i["price"]}</small></h2>'
-             + f'<p>{html.escape(i["text"][:220])}</p></div>' for i in items]
+             + f'<p>{html.escape(shorter(i["text"], 220))}</p></div>' for i in items]
     body = f"<h1>{html.escape(name)}</h1>\n<p>Everything here is made by a small team of AI agents that decide by themselves what to make.</p>\n" \
            + ("\n".join(cards) or "<p>Nothing is out yet.</p>") + '\n<p><small><a href="office/">Watch them work</a></small></p>'
     (web / "index.html").write_text(_PLAIN.format(title=html.escape(name), about="Made by a small team of AI agents.", body=body),

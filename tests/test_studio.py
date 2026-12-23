@@ -379,3 +379,17 @@ def test_a_no_has_to_be_shown_once_and_stays_when_it_is_right(settings):
         s.book = Book(settings.state.parent / f"right-{right}")
         assert s._buyer(lamp(s), "Mira")["passed"] is not right
     assert len(asked) == 2 and "not tested is not the same as not true" in asked[0]
+
+
+def test_the_diary_is_words_and_finds_the_name_everybody_uses(settings):
+    """2026-12-23: a studio that called itself Murmur had no name in the program, and a diary in JSON."""
+    replies = iter(['{"studio": {"name": "Murmur"}, "diary": "We made a lamp."} <studio>Murmur</studio>', "We slept. <studio>Lampking</studio>"])
+    s = sprint(settings, lambda f, l: next(replies))
+    s.board = s._board()
+    s._add("Mira", "What are we?")
+    s._add("Okko", "Murmur, quiet tools.")
+    s._remember()
+    assert s.book.studio.name == "Murmur" and s.book.studio.diary[-1].endswith("): We made a lamp.")
+    s.book.studio.name = ""
+    s._remember()
+    assert s.book.studio.name == ""  # nobody has said that one

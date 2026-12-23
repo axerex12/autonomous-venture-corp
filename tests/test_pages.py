@@ -112,3 +112,10 @@ def test_the_starter_page_for_cloudflare_does_not_stop_the_move(tmp_path):
     old, web = tmp_path / "docs", tmp_path / "site"
     old.mkdir(), web.mkdir(), (old / "index.html").write_text("the real site"), (web / "index.html").write_text("moving in")
     assert pages.move(old, web, "https://noll.pages.dev") and (web / "index.html").read_text() == "the real site"
+
+
+def test_the_plain_page_never_stops_in_the_middle_of_a_sentence():
+    """2026-12-23: the agents found "subtle animation. Pure" on their own front page."""
+    from avc.pages import shorter
+    assert shorter("One word, one place. It moves a little. Pure mathematics.", 45) == "One word, one place. It moves a little."
+    assert shorter("a very long sentence without any end at all", 20) == "a very long..." and shorter("Short.\nTwo", 20) == "Short. Two"
