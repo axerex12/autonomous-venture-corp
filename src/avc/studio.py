@@ -40,7 +40,8 @@ something or start something completely different.
 {limits}
 
 WHAT IS POSSIBLE
-Anything that is made of files you can write as text, plus PDF and PNG files made from a page. It goes online on the studio's own website,
+Anything that is made of files: texts and tables of every kind, pages, programs that run in a browser, pictures and sounds that code makes,
+PDF and PNG files made from a page. It goes online on the studio's own website,
 free or with a price. A visitor's browser can run it; there is no server behind it. The studio can search and read the web.{eyes}
 Something free is simply on the website; only something with a price gets a page in the shop.
 Publishing, selling, posting and answering in public, getting accounts, changing the website: you do it yourselves, during the sprint, and it is out at once. Nobody approves it.
@@ -163,7 +164,7 @@ class Sprint:
     def _board(self) -> str:
         book, score = self.book, self.book.score()
         s, took = book.studio.settings, book.studio.took
-        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet'}.",
+        lines = [f"Today is {now():%A %d %B %Y}. This is sprint {book.studio.sprints} of {book.studio.name or 'the studio, which has no name yet (a plan with <studio>name</studio> in it gives it one)'}.",
                  f"SCORE: {score['working']} thing{'' if score['working'] == 1 else 's'} online and working. ${score['earned_cents'] / 100:.2f} from customers."]
         if book.studio.purpose:
             lines.append(f"What you said this sprint is for: {book.studio.purpose}")
