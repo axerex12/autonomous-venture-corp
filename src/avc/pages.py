@@ -122,6 +122,19 @@ def build(book: Book, project: Project, web: Path, *, link: str = "", counter: s
     return target
 
 
+def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#buy") -> str:
+    """A copy of the public site as it would be with this project in it. Returns the project's page in there."""
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    if project.slug == WEBSITE:  # its links lead to the other pages, so those have to be there
+        for name in ("p", "office"):
+            if (docs / name).is_dir():
+                shutil.copytree(docs / name, target / name)
+        write_product_list(book, target)
+    build(book, project, target, link=link)
+    return "index.html" if project.slug == WEBSITE else f"p/{project.slug}/index.html"
+
+
 def _fill_site(web: Path, counter: str) -> None:
     for path in web.glob("*.html"):
         if counter:
@@ -129,12 +142,16 @@ def _fill_site(web: Path, counter: str) -> None:
             return
 
 
+def product_list(book: Book, web: Path) -> List[dict]:
+    return [{"title": p.title, "text": p.text, "price": price(p.price_cents), "url": f"p/{p.slug}/",
+             "picture": f"p/{p.slug}/picture.png" if (web / "p" / p.slug / "picture.png").is_file() else ""}
+            for p in book.projects if p.status == "listed" and p.slug != WEBSITE]
+
+
 def write_product_list(book: Book, web: Path) -> None:
     """products.json for the studio's own website, and a plain front page while the studio has not made one."""
-    listed = [p for p in book.projects if p.status == "listed" and p.slug != WEBSITE]
     web.mkdir(parents=True, exist_ok=True)
-    items = [{"title": p.title, "text": p.text, "price": price(p.price_cents), "url": f"p/{p.slug}/",
-              "picture": f"p/{p.slug}/picture.png" if (web / "p" / p.slug / "picture.png").is_file() else ""} for p in listed]
+    items = product_list(book, web)
     (web / "products.json").write_text(json.dumps(items, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     site = book.find(WEBSITE)
     if site and site.status == "listed":

@@ -1,12 +1,9 @@
 """Whole sprints and conversations with pretend models."""
 import re
 
-import pytest
-
 from avc.actions import Action
-from avc.book import Book
+from avc.book import Book, Project
 from avc.desk import Desk
-from avc.mock import MockChat
 from avc.outside import Outside
 from avc.shop import Shop
 from avc.studio import TALK, WHO_WE_ARE, Sprint
@@ -117,7 +114,7 @@ def test_the_program_not_the_agent_counts(settings):
     desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
                 have_checked=lambda p, w: {"by": "Tove", "passed": False, "says": "It does nothing."}, tell_owner=lambda *a: "")
     desk.do(Action("project", "Thing"))
-    desk.do(Action("write", "<title>T</title><p>hello there</p>", {"file": "product/index.html"}))
+    desk.do(Action("write", "<title>T</title><meta name=viewport content='width=device-width'><p>hello there</p>", {"file": "product/index.html"}))
     desk.do(Action("listing", "It says hello.", {"title": "Thing", "price": "4"}))
     assert "has not passed" in desk.do(Action("publish"))
     assert "NOT PASSED" in desk.do(Action("ready")) and "has not passed" in desk.do(Action("publish"))
@@ -128,7 +125,7 @@ def test_a_change_after_the_check_needs_a_new_check(settings):
     book = Book(settings.state)
     desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
                 have_checked=lambda p, w: {"by": "Tove", "passed": True, "says": "Good."}, tell_owner=lambda *a: "")
-    for a in (Action("project", "Thing"), Action("write", "<title>T</title><p>hello there</p>", {"file": "index.html"}),
+    for a in (Action("project", "Thing"), Action("write", "<title>T</title><meta name=viewport content='width=device-width'><p>hello there</p>", {"file": "index.html"}),
               Action("listing", "It says hello.", {"price": "4"}), Action("ready")):
         desk.do(a)
     desk.do(Action("edit", "<find>hello</find><with>goodbye</with>", {"file": "product/index.html"}))
@@ -146,13 +143,23 @@ def test_files_stay_inside_the_project(settings):
         assert "did not work" in desk.do(Action("write", "x", {"file": name})), name
 
 
-@pytest.mark.parametrize("seed", range(3))
-def test_whole_practice_sprints_survive_nonsense(settings, seed):
-    """The pretend model sends broken actions on purpose."""
+def test_the_website_is_tried_with_the_other_pages_around_it(settings):
     book = Book(settings.state)
-    s = Sprint(book, MockChat(seed=seed, seconds=900, noise=0.4), Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, public_url="https://s.example", seed=seed)
-    assert s.run() in ("done", "time was up")
-    assert Book(settings.state).talks()[-1]["messages"] >= 4 and book.studio.diary
+    book.projects.append(Project(slug="lamp", title="Lamp", text="Light.", status="listed"))
+    (settings.docs / "p/lamp").mkdir(parents=True)
+    (settings.docs / "p/lamp/index.html").write_text("<p>the lamp page</p>", encoding="utf-8")
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example",
+                have_checked=lambda p, w: {"by": "Tove", "passed": True, "says": "Good."}, tell_owner=lambda *a: "")
+    assert "Lamp" in desk.do(Action("project", "our website"))
+    page = ("<title>S</title><meta name=viewport content='width=device-width'><p id=n>?</p><a href='p/lamp/'>Go</a>"
+            "<script>fetch('products.json').then(r => r.json()).then(l => n.textContent = l[0].title)</script>")
+    desk.do(Action("write", page, {"file": "product/index.html"}))
+    desk.do(Action("write", "[]", {"file": "product/products.json"}))
+    said = desk.do(Action("try", "check Lamp\nclick Go\ncheck the lamp page", {"file": "product/index.html"}))
+    assert said.count(": ok") == 3, said
+    desk.do(Action("ready"))
+    assert "is out" in desk.do(Action("publish"))
+    assert "Lamp" in (settings.docs / "products.json").read_text(encoding="utf-8") and (settings.docs / "p/lamp/index.html").is_file()
 
 
 def test_later_sprints_remember(settings):

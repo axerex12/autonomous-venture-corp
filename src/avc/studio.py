@@ -403,15 +403,11 @@ class Sprint:
         agent = self.random.choice(outsiders)
         folder = self.book.folder(project)
         shown = folder.parent / f".{project.slug}-check"
-        shutil.rmtree(shown, ignore_errors=True)
-        public = pages.build(self.book, project, shown / "web", link="#buy")
-        (shown / "web" / "products.json").write_text("[]", encoding="utf-8")
+        page = pages.stage(self.book, project, self.docs, shown / "web")
         got = "\n".join(f"- {f.relative_to(folder / 'product').as_posix()} ({f.stat().st_size:,} bytes)" for f in self.book.files(project) if f.is_relative_to(folder / "product"))
-        page = public.relative_to(shown / "web").as_posix()
-        page = "" if page == "." else page + "/"
         paid = project.price_cents > 0
         try:
-            report, picture, errors = use_page(shown / "web", page + "index.html", "")
+            report, picture, errors = use_page(shown / "web", page, "")
             ask = (f"{self._me(agent)}\n\nFor now you are not a maker. You are somebody who just found this online and knows nothing about it, except what "
                    f'is on the page.\n\nTHE LISTING\nTitle: {project.title}\nPrice: {price(project.price_cents)}\n{project.text or "(none)"}\n\nTHE PUBLIC PAGE as you open it:\n{report}\n\n'
                    f"WHAT YOU GET {'AFTER PAYING, as a zip' if paid else '(all of it is online)'}:\n{got}\n\n"
@@ -440,8 +436,9 @@ class Sprint:
                 answers = []
                 for a in actions[:4]:
                     name = (a.args.get("file") or "index.html").strip().removeprefix("product/")
-                    root = shown / "web" / page if name.startswith("page:") else folder / "product"
-                    path = (root / name.removeprefix("page:")).resolve()
+                    public = name.startswith("page:") or project.slug == WEBSITE
+                    root = shown / "web" if public else folder / "product"
+                    path = (root / (Path(page).parent if public else "") / name.removeprefix("page:")).resolve()
                     if a.name not in ("try", "view"):
                         continue
                     if not path.is_relative_to(root.resolve()) or not path.is_file():

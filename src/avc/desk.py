@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 import logging
 import re
+import shutil
+import tempfile
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, Iterator, List, Optional
 
 from avc import pages
 from avc.actions import Action, file_body
@@ -111,6 +115,10 @@ class Desk:
 
     def _changed(self) -> None:
         p = self._open()
+        if p.slug == WEBSITE:  # the program writes these; an own copy would hide the real ones
+            for name in pages.OWN:
+                path = self.book.folder(p) / "product" / name
+                shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
         if self.who not in p.made_by:
             p.made_by.append(self.who)
 
@@ -131,6 +139,9 @@ class Desk:
         if p.check:
             lines.append(f"Last check by {p.check['by']}: {'passed' if p.check['passed'] else 'NOT passed'}. {p.check['says'][:900]}"
                          + ("" if p.check["digest"] == self.book.digest(p) else " (it was changed after that)"))
+        if p.slug == WEBSITE:
+            lines.append("products.json is written by the program, do not make it yourself. Right now it holds: "
+                         + json.dumps(pages.product_list(self.book, self.docs), ensure_ascii=False)[:2500])
         return "\n".join(lines + (["History: " + " / ".join(p.history[-6:])] if p.history else []))
 
     def _write(self, a: Action) -> str:
@@ -211,9 +222,22 @@ class Desk:
         if not path.is_file():
             raise LookupError(f"there is no file {self._name(path)}")
         folder = self.book.folder(self._open()) / self._name(path).split("/")[0]
-        report, picture, _ = use_page(folder, path.relative_to(folder.resolve()).as_posix(), a.body)
+        file = path.relative_to(folder.resolve()).as_posix()
+        with self._around(folder) as folder:
+            report, picture, _ = use_page(folder, file, a.body)
         self.pictures = [picture] if picture else []
         return report
+
+    @contextlib.contextmanager
+    def _around(self, folder: Path) -> Iterator[Path]:
+        """The website is opened with the other pages around it, as visitors will see it; anything else as it is."""
+        p = self._open()
+        if p.slug != WEBSITE:
+            yield folder
+            return
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            pages.stage(self.book, p, self.docs, Path(tmp) / "web")
+            yield Path(tmp) / "web"
 
     def _print(self, a: Action) -> str:
         source, target = self._path(a.args.get("from", "")), self._path(a.args.get("to", ""))
@@ -265,8 +289,9 @@ class Desk:
                 if part == "page" and (folder / "page").is_dir() and any((folder / "page").iterdir()):
                     found.append("page/ needs an index.html")
                 continue
-            wrong, picture, _ = quick_check(folder / part, "index.html")
-            found += [f"{part}/index.html: {w}" for w in wrong if not (p.slug == WEBSITE and "products.json" in w)]
+            with self._around(folder / part) as shown:
+                wrong, picture, _ = quick_check(shown, "index.html")
+            found += [f"{part}/index.html: {w}" for w in wrong]
             if picture:
                 (folder / "picture.png").write_bytes(picture)
         page = folder / "page" / "index.html"

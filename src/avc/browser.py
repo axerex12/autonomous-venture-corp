@@ -81,6 +81,10 @@ _FIND_JS = r"""
 """
 
 
+_PLAIN_ENV = {"PATH", "HOME", "LANG", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "LOCALAPPDATA", "APPDATA", "USERPROFILE",
+              "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "DISPLAY", "XDG_RUNTIME_DIR"}
+
+
 class NoBrowser(RuntimeError):
     """No usable browser on this computer."""
 
@@ -141,11 +145,20 @@ class Browser:
                 # nothing but this folder's own server can be reached
                 "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--proxy-server=direct://",
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-color-profile=srgb"]
-        if sys.platform.startswith("linux"):
-            args += ["--disable-dev-shm-usage"] + (["--no-sandbox"] if os.environ.get("GITHUB_ACTIONS") else [])
+        # the pages are written by a model: their browser gets no keys from this program's environment
+        env = {k: v for k, v in os.environ.items() if k.upper() in _PLAIN_ENV}
+        tries = [args + ["--disable-dev-shm-usage"]] if sys.platform.startswith("linux") else [args]
+        if os.environ.get("GITHUB_ACTIONS"):
+            tries.append(tries[0] + ["--no-sandbox"])  # some of its machines cannot start the browser's own sandbox
         try:
-            self._process = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self._connect()
+            for i, command in enumerate(tries):
+                self._process = subprocess.Popen(command + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+                try:
+                    self._connect()
+                    break
+                except NoBrowser:
+                    if i == len(tries) - 1:
+                        raise
         except BaseException:
             self.__exit__()
             raise

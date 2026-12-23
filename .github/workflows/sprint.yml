@@ -23,7 +23,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 # One sprint at a time: a scheduled and a dispatched run must never both commit to main.
 concurrency:
@@ -33,7 +32,7 @@ concurrency:
 jobs:
   run-sprint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       # Execution mode for every step. Live needs an explicit "false" (dispatch input or repo variable);
       # scheduled runs have no inputs. A mock-LLM run is always dry.
@@ -49,18 +48,11 @@ jobs:
           cache: "pip"
 
       - name: Install Autonomous Venture Corp
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e .
+        run: pip install -e .
 
-      - name: Playwright Setup (Headless Render QA)
-        run: |
-          if [ "${{ env.AVC_DRY_RUN }}" = "false" ]; then
-            pip install playwright
-            playwright install chromium
-          else
-            pip install playwright && playwright install chromium || echo "Playwright setup skipped in dry-run"
-          fi
+      - name: Find the browser that products are tried in
+        # already on GitHub's machines; a live sprint must not start without it
+        run: google-chrome --version
 
       - name: Restore product files
         # stored by the previous sprint (src/avc/artifact_vault.py); a wrong or missing key stops the run here
@@ -68,9 +60,10 @@ jobs:
           AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
         run: python -m avc.artifact_vault unlock
 
-      - name: Run Boardroom Sprint
+      - name: Run the sprint
+        id: sprint
         env:
-          # only whether the key exists: the sprint itself never sees it. Without it no paid product is started.
+          # only whether the key exists: the sprint itself never sees it. Without it nothing with a price goes out.
           AVC_ARTIFACT_VAULT_READY: ${{ secrets.AVC_ARTIFACT_KEY != '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -78,7 +71,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SELF_HOSTED_LLM_URL: ${{ secrets.SELF_HOSTED_LLM_URL }}
-          SELF_HOSTED_LLM_MODEL: ${{ vars.SELF_HOSTED_LLM_MODEL || 'qwen2.5:14b' }}
+          SELF_HOSTED_LLM_MODEL: ${{ vars.SELF_HOSTED_LLM_MODEL || 'qwen4-35b-a3b' }}
           SELF_HOSTED_LLM_API_KEY: ${{ secrets.SELF_HOSTED_LLM_API_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
@@ -90,162 +83,42 @@ jobs:
           AVC_FALLBACK_MODEL: ${{ vars.AVC_FALLBACK_MODEL || 'gemini-3.6-flash' }}
           AVC_FAST_MODEL: ${{ vars.AVC_FAST_MODEL || 'gemini-3.1-flash-lite' }}
           AVC_NVIDIA_SMART_MODEL: ${{ vars.AVC_NVIDIA_SMART_MODEL || 'moonshotai/kimi-k3.1-pro' }}
-          AVC_NVIDIA_FAST_MODEL: ${{ vars.AVC_NVIDIA_FAST_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b' }}
-          AVC_MAX_DEBATE_ROUNDS: ${{ vars.AVC_MAX_DEBATE_ROUNDS || '2' }}
-          AVC_DAILY_CALL_BUDGET: ${{ vars.AVC_DAILY_CALL_BUDGET || '300' }}
-          AVC_SMART_MODEL_DAILY_CAP: ${{ vars.AVC_SMART_MODEL_DAILY_CAP || '18' }}
-          AVC_MULTI_SPRINT_MODE: ${{ vars.AVC_MULTI_SPRINT_MODE || 'true' }}
-          AVC_MAX_REPAIR_PASSES: ${{ vars.AVC_MAX_REPAIR_PASSES || '2' }}
-          AVC_ENABLE_LIVE_RESEARCH: ${{ vars.AVC_ENABLE_LIVE_RESEARCH || 'true' }}
-          AVC_ENABLE_PLAYWRIGHT_CHECK: ${{ vars.AVC_ENABLE_PLAYWRIGHT_CHECK || 'true' }}
-          AVC_REQUIRE_PLAYWRIGHT_QA: ${{ env.AVC_DRY_RUN == 'false' && 'true' || vars.AVC_REQUIRE_PLAYWRIGHT_QA || 'false' }}
-          AVC_QA_ACCEPTANCE_REQUIRED: ${{ vars.AVC_QA_ACCEPTANCE_REQUIRED || 'true' }}
-          AVC_QA_ACCEPTANCE_TIMEOUT_SECONDS: ${{ vars.AVC_QA_ACCEPTANCE_TIMEOUT_SECONDS || '30' }}
-          AVC_USE_SEARCH_GROUNDING: ${{ vars.AVC_USE_SEARCH_GROUNDING || 'false' }}
-          AVC_ENABLE_ITERATIVE_BUILDER: ${{ vars.AVC_ENABLE_ITERATIVE_BUILDER || 'true' }}
-          AVC_PHASES_PER_SPRINT: ${{ vars.AVC_PHASES_PER_SPRINT || '2' }}
-          AVC_ENABLE_CROSS_MODEL_REVIEW: ${{ vars.AVC_ENABLE_CROSS_MODEL_REVIEW || 'true' }}
-          AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE: ${{ vars.AVC_SKIP_DEBATE_WHEN_UNLAUNCHABLE || 'true' }}
-          AVC_PROBE_GATE_ENABLED: ${{ vars.AVC_PROBE_GATE_ENABLED || 'true' }}
-          AVC_PROBE_MIN_QUALIFIED_SOURCES: ${{ vars.AVC_PROBE_MIN_QUALIFIED_SOURCES || '1' }}
-          AVC_PROBE_WAITLIST_TARGET: ${{ vars.AVC_PROBE_WAITLIST_TARGET || '5' }}
-          AVC_PROBE_PAGE_ENABLED: ${{ vars.AVC_PROBE_PAGE_ENABLED || 'true' }}
-          AVC_GATE_COMMERCIAL_REQUIRED: ${{ vars.AVC_GATE_COMMERCIAL_REQUIRED || 'false' }}
-          AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED: ${{ vars.AVC_CRO_LIVE_PRICING_EXPERIMENTS_ENABLED || 'false' }}
-          AVC_CRO_MIN_SAMPLE_PER_VARIANT: ${{ vars.AVC_CRO_MIN_SAMPLE_PER_VARIANT || '100' }}
-          AVC_PREDICTION_REQUIRED: ${{ vars.AVC_PREDICTION_REQUIRED || 'true' }}
-          AVC_CALIBRATION_MIN_SAMPLES: ${{ vars.AVC_CALIBRATION_MIN_SAMPLES || '5' }}
-          AVC_PLAYBOOK_LESSON_STALE_DAYS: ${{ vars.AVC_PLAYBOOK_LESSON_STALE_DAYS || '90' }}
-          AVC_PORTFOLIO_ALLOCATION_ENABLED: ${{ vars.AVC_PORTFOLIO_ALLOCATION_ENABLED || 'true' }}
-          AVC_FREE_CHOICE_ENABLED: ${{ vars.AVC_FREE_CHOICE_ENABLED || 'true' }}
-          AVC_PORTFOLIO_WINDOW: ${{ vars.AVC_PORTFOLIO_WINDOW || '10' }}
-          AVC_PORTFOLIO_MIN_WINDOW: ${{ vars.AVC_PORTFOLIO_MIN_WINDOW || '4' }}
-          AVC_PORTFOLIO_EXPLOIT_TARGET_SHARE: ${{ vars.AVC_PORTFOLIO_EXPLOIT_TARGET_SHARE || '0.7' }}
-          AVC_PORTFOLIO_EXPLORE_TARGET_SHARE: ${{ vars.AVC_PORTFOLIO_EXPLORE_TARGET_SHARE || '0.2' }}
-          AVC_PORTFOLIO_WILDCARD_TARGET_SHARE: ${{ vars.AVC_PORTFOLIO_WILDCARD_TARGET_SHARE || '0.1' }}
-          AVC_PORTFOLIO_WILDCARD_MAX_SHARE: ${{ vars.AVC_PORTFOLIO_WILDCARD_MAX_SHARE || '0.3' }}
-          AVC_PORTFOLIO_EXPLORE_MAX_SHARE: ${{ vars.AVC_PORTFOLIO_EXPLORE_MAX_SHARE || '0.5' }}
-          AVC_PORTFOLIO_MAX_VENTURE_TYPE_SHARE: ${{ vars.AVC_PORTFOLIO_MAX_VENTURE_TYPE_SHARE || '0.6' }}
-          AVC_PORTFOLIO_MAX_SAME_CHANNEL: ${{ vars.AVC_PORTFOLIO_MAX_SAME_CHANNEL || '3' }}
-          AVC_PORTFOLIO_MAX_CONCURRENT_BUILDS: ${{ vars.AVC_PORTFOLIO_MAX_CONCURRENT_BUILDS || '3' }}
-          AVC_PORTFOLIO_MAX_PROBING: ${{ vars.AVC_PORTFOLIO_MAX_PROBING || '5' }}
-          AVC_PORTFOLIO_MAX_BUILD_HOURS: ${{ vars.AVC_PORTFOLIO_MAX_BUILD_HOURS || '40' }}
-          AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS: ${{ vars.AVC_PORTFOLIO_MAX_VENTURE_BUDGET_CENTS }}
-          AVC_CONTEXT_BUDGET_CEO_TOKENS: ${{ vars.AVC_CONTEXT_BUDGET_CEO_TOKENS || '24000' }}
-          AVC_CONTEXT_BUDGET_BUILDER_TOKENS: ${{ vars.AVC_CONTEXT_BUDGET_BUILDER_TOKENS || '24000' }}
-          AVC_CONTEXT_BUDGET_RESEARCHER_TOKENS: ${{ vars.AVC_CONTEXT_BUDGET_RESEARCHER_TOKENS || '20000' }}
-          AVC_ROUTING_METRICS_ENABLED: ${{ vars.AVC_ROUTING_METRICS_ENABLED || 'true' }}
-          AVC_ROUTING_MIN_SAMPLES: ${{ vars.AVC_ROUTING_MIN_SAMPLES || '20' }}
-          AVC_SMART_CAP_PACING_ENABLED: ${{ vars.AVC_SMART_CAP_PACING_ENABLED || 'true' }}
-          AVC_PROBE_WINDOW_DAYS: ${{ vars.AVC_PROBE_WINDOW_DAYS || '14' }}
-          AVC_PROBE_MIN_VISITS_FOR_VERDICT: ${{ vars.AVC_PROBE_MIN_VISITS_FOR_VERDICT || '50' }}
-          AVC_PROBE_COMMITMENT_TARGET: ${{ vars.AVC_PROBE_COMMITMENT_TARGET || '1' }}
-          # Probe read-back/verification + buyer-community research: all default
-          # OFF; enabling any of them is an explicit owner repo-variable change.
-          AVC_PROBE_READBACK_ENABLED: ${{ vars.AVC_PROBE_READBACK_ENABLED || 'false' }}
-          AVC_PROBE_READBACK_PROVIDER: ${{ vars.AVC_PROBE_READBACK_PROVIDER }}
-          AVC_PROBE_READBACK_ENDPOINT: ${{ vars.AVC_PROBE_READBACK_ENDPOINT }}
-          AVC_PROBE_READBACK_FORM_ID: ${{ vars.AVC_PROBE_READBACK_FORM_ID }}
-          AVC_PROBE_READBACK_TOKEN_ENV: ${{ vars.AVC_PROBE_READBACK_TOKEN_ENV || 'AVC_PROBE_READBACK_TOKEN' }}
-          AVC_PROBE_READBACK_TOKEN: ${{ secrets.AVC_PROBE_READBACK_TOKEN }}
-          FORMSPREE_API_KEY: ${{ secrets.FORMSPREE_API_KEY }}
-          AVC_PROBE_READBACK_SIGNUPS_PROVIDER: ${{ vars.AVC_PROBE_READBACK_SIGNUPS_PROVIDER }}
-          AVC_PROBE_READBACK_VISITS_PROVIDER: ${{ vars.AVC_PROBE_READBACK_VISITS_PROVIDER }}
-          AVC_PROBE_READBACK_SIGNUPS_ENDPOINT: ${{ vars.AVC_PROBE_READBACK_SIGNUPS_ENDPOINT }}
-          AVC_PROBE_READBACK_VISITS_ENDPOINT: ${{ vars.AVC_PROBE_READBACK_VISITS_ENDPOINT }}
-          AVC_PROBE_READBACK_SIGNUPS_FORM_ID: ${{ vars.AVC_PROBE_READBACK_SIGNUPS_FORM_ID }}
-          AVC_PROBE_READBACK_SIGNUPS_TOKEN_ENV: ${{ vars.AVC_PROBE_READBACK_SIGNUPS_TOKEN_ENV }}
-          AVC_PROBE_READBACK_VISITS_TOKEN_ENV: ${{ vars.AVC_PROBE_READBACK_VISITS_TOKEN_ENV }}
-          AVC_PROBE_VERIFY_ENABLED: ${{ vars.AVC_PROBE_VERIFY_ENABLED || 'false' }}
-          AVC_PROBE_VERIFY_GRACE_MINUTES: ${{ vars.AVC_PROBE_VERIFY_GRACE_MINUTES || '60' }}
-          AVC_RESEARCH_BUYER_COMMUNITIES_ENABLED: ${{ vars.AVC_RESEARCH_BUYER_COMMUNITIES_ENABLED || 'true' }}
-          AVC_RESEARCH_BUYER_MAX_FORUMS: ${{ vars.AVC_RESEARCH_BUYER_MAX_FORUMS || '3' }}
-          AVC_GATE_BANK_EVIDENCE: ${{ vars.AVC_GATE_BANK_EVIDENCE || 'true' }}
-          AVC_GATE_INFRA_FAILURES_COUNT: ${{ vars.AVC_GATE_INFRA_FAILURES_COUNT || 'false' }}
-          AVC_GATE_COMPETITOR_REQUIRED: ${{ vars.AVC_GATE_COMPETITOR_REQUIRED || 'true' }}
-          AVC_GATE_MAX_DEMAND_POSTPONEMENTS: ${{ vars.AVC_GATE_MAX_DEMAND_POSTPONEMENTS || '3' }}
-          AVC_RESEARCH_CORPUS_ENABLED: ${{ vars.AVC_RESEARCH_CORPUS_ENABLED || 'true' }}
-          AVC_RESEARCH_CORPUS_MAX_RECORDS: ${{ vars.AVC_RESEARCH_CORPUS_MAX_RECORDS || '2000' }}
-          AVC_RESEARCH_WATCH_DAYS: ${{ vars.AVC_RESEARCH_WATCH_DAYS || '30' }}
-          AVC_RESEARCH_MAX_WATCH_QUERIES: ${{ vars.AVC_RESEARCH_MAX_WATCH_QUERIES || '12' }}
-          AVC_RESEARCH_QUERY_VARIANTS_ENABLED: ${{ vars.AVC_RESEARCH_QUERY_VARIANTS_ENABLED || 'true' }}
-          AVC_RESEARCH_PROMPT_MAX_RECORDS: ${{ vars.AVC_RESEARCH_PROMPT_MAX_RECORDS || '48' }}
-          AVC_RESEARCH_PROMPT_MAX_CHARS: ${{ vars.AVC_RESEARCH_PROMPT_MAX_CHARS || '36000' }}
-          AVC_RESEARCH_DISCOURSE_TOPICS_PER_FORUM: ${{ vars.AVC_RESEARCH_DISCOURSE_TOPICS_PER_FORUM || '5' }}
-          AVC_RESEARCH_DISCOURSE_POSTS_PER_TOPIC: ${{ vars.AVC_RESEARCH_DISCOURSE_POSTS_PER_TOPIC || '30' }}
-          AVC_RESEARCH_FUNNEL_METRICS_ENABLED: ${{ vars.AVC_RESEARCH_FUNNEL_METRICS_ENABLED || 'true' }}
-          AVC_EXTERNAL_EVIDENCE_ENABLED: ${{ vars.AVC_EXTERNAL_EVIDENCE_ENABLED || 'true' }}
-          AVC_PRESCREEN_LOCAL_ENABLED: ${{ vars.AVC_PRESCREEN_LOCAL_ENABLED || 'false' }}
-          AVC_PROVIDER_HEALTH_ENABLED: ${{ vars.AVC_PROVIDER_HEALTH_ENABLED || 'true' }}
-          AVC_PROVIDER_COOLDOWN_BASE_SECONDS: ${{ vars.AVC_PROVIDER_COOLDOWN_BASE_SECONDS || '1800' }}
-          AVC_PROVIDER_COOLDOWN_CAP_SECONDS: ${{ vars.AVC_PROVIDER_COOLDOWN_CAP_SECONDS || '21600' }}
-          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
-          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
           POLAR_ACCESS_TOKEN: ${{ secrets.POLAR_ACCESS_TOKEN }}
           AVC_POLAR_CURRENCY: ${{ vars.AVC_POLAR_CURRENCY || 'usd' }}
           AVC_STOREFRONT_BASE_URL: ${{ vars.AVC_STOREFRONT_BASE_URL }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          AVC_STRIPE_CURRENCY: ${{ vars.AVC_STRIPE_CURRENCY || 'usd' }}
-          LEMONSQUEEZY_API_KEY: ${{ secrets.LEMONSQUEEZY_API_KEY }}
-          LEMONSQUEEZY_STORE_ID: ${{ secrets.LEMONSQUEEZY_STORE_ID }}
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          MODAL_ENDPOINT_URL: ${{ secrets.MODAL_ENDPOINT_URL }}
-          MODAL_AUTH_TOKEN: ${{ secrets.MODAL_AUTH_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-          HASHNODE_API_TOKEN: ${{ secrets.HASHNODE_API_TOKEN }}
-          HASHNODE_PUBLICATION_ID: ${{ vars.HASHNODE_PUBLICATION_ID }}
-          AVC_EMAIL_CAPTURE_ENDPOINT: ${{ vars.AVC_EMAIL_CAPTURE_ENDPOINT }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           AVC_GOATCOUNTER_CODE: ${{ vars.AVC_GOATCOUNTER_CODE }}
           GOATCOUNTER_API_TOKEN: ${{ secrets.GOATCOUNTER_API_TOKEN }}
-          AVC_GOATCOUNTER_VERIFIED: ${{ vars.AVC_GOATCOUNTER_VERIFIED || 'false' }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           GITHUB_REPO_SLUG: ${{ github.repository }}
+          AVC_SPRINT_SECONDS: ${{ vars.AVC_SPRINT_SECONDS || '2400' }}
+          AVC_SPRINT_CALLS: ${{ vars.AVC_SPRINT_CALLS || '300' }}
         run: |
-          if [ "${{ inputs.mock_llm }}" = "true" ]; then
-            avc sprint --mock-llm
-          elif [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ] && [ -z "$NVIDIA_API_KEY" ] && [ -z "$MISTRAL_API_KEY" ] && [ -z "$HF_API_TOKEN" ] && [ -z "$CLOUDFLARE_API_TOKEN" ] && [ -z "$SELF_HOSTED_LLM_URL" ]; then
-            echo "No LLM provider key configured yet. Add GEMINI_API_KEY (or another free provider key) in Settings -> Secrets."
-            exit 0
-          else
-            avc sprint
-          fi
+          if [ "${{ inputs.mock_llm }}" = "true" ]; then avc sprint --mock-llm; else avc sprint; fi
 
-      - name: Dry-run summary (nothing committed, pushed or deployed)
+      - name: Practice summary (nothing committed, pushed or deployed)
         if: ${{ env.AVC_DRY_RUN != 'false' }}
-        run: |
-          echo "DRY-RUN: skipped the commit, the push to main and the GitHub Pages deploy it triggers." | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Production state/ and docs/ were only read; outputs went to .avc-dryrun/ on this runner and are discarded." | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "PRACTICE - nothing was committed, pushed or deployed; the outputs in .avc-dryrun/ are thrown away." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Store product files (paid ones encrypted)
         # this repo is public and git ignores the plain folders, so a paid product can never be committed readable
-        if: ${{ always() && env.AVC_DRY_RUN == 'false' }}
+        if: ${{ always() && env.AVC_DRY_RUN == 'false' && steps.sprint.outcome != 'skipped' }}
         env:
           AVC_ARTIFACT_KEY: ${{ secrets.AVC_ARTIFACT_KEY }}
         run: python -m avc.artifact_vault lock
 
       - name: Commit & Push Updated State
-        # the only step that writes to the repo (and so triggers GitHub Pages): live mode only;
-        # always() ensures probe pages, sprint error records, and provider_health still persist on exit 1
-        if: ${{ always() && env.AVC_DRY_RUN == 'false' }}
+        # the only step that writes to the repo (and so updates the website): live only; also after a failed sprint,
+        # because something may have gone on sale before it failed
+        if: ${{ always() && env.AVC_DRY_RUN == 'false' && steps.sprint.outcome != 'skipped' }}
         run: |
           git config user.name "avc-bot"
           git config user.email "avc-bot@users.noreply.github.com"
-          git add state/ docs/data/dashboard.json
-          if [ -d docs/products ]; then git add docs/products/; fi
-          if [ -d docs/experiments ]; then git add docs/experiments/; fi
-          if [ -d docs/probes ]; then git add docs/probes/; fi
-          if [ -f docs/sitemap.xml ]; then git add docs/sitemap.xml; fi
-          if [ -f docs/robots.txt ]; then git add docs/robots.txt; fi
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(sprint): update autonomous venture state"
-            git push
-          else
-            echo "No state changes to commit."
-          fi
+          git add -A state docs
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -q -m "chore(sprint): update the studio"
+          git push || { git pull --rebase && git push; }
