@@ -6,13 +6,15 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-NAMES = ("done", "search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
+NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
-_EMPTY = {"done", "agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
+# <read for="the price" https://a.example/>: on 2026-12-24 a whole sprint could not read one page, because the address was inside the tag
+_ADDRESS = re.compile(r"""<read((?:\s+(?:for|about)\s*=\s*(?:"[^"]*"|'[^']*'))*)\s+(?:(?:url|href|address|page|src)\s*=\s*)?["']?(https?://[^\s>"']+?)["']?((?:\s+for\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*/?>(?:\s*</read\s*>)?""", re.IGNORECASE)
+_EMPTY = {"agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
 
 
 RAW = ("write", "append", "edit", "tool", "change")  # code: nothing in it is touched
@@ -68,7 +70,7 @@ def _own_format(text: str) -> str:
 
 def parse(text: str) -> Tuple[str, List[Action]]:
     """(what is said, the actions in order). What is inside one action is never read as another."""
-    text = _own_format(text)
+    text = _ADDRESS.sub(r"<read\1\3>\2</read>", _own_format(text))
     said, actions, at = [], [], 0
     while match := _OPEN.search(text, at):
         said.append(text[at:match.start()])

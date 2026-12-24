@@ -73,6 +73,9 @@ _CLIPBOARD_JS = """(() => {
 })()"""
 _FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
  ].filter(x => !x[1]).map(x => x[0])"""
+# without this, three agents who read their own sales page were sure that it had no picture (2026-12-24)
+_PICTURES_JS = r"""[...document.images].map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => e.naturalWidth && r.width > 15 && r.height > 15)
+  .map(([e, r]) => `"${(e.alt || (e.src.startsWith('data:') ? 'no description' : e.src.split('/').pop())).trim().slice(0, 80)}" ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top + scrollY)}`)"""
 _EYES_JS = r"""
 (() => {
   const out = [], say = (what, e) => out.push(`${what}: "${(e.innerText || e.value || e.placeholder || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)}"`);
@@ -534,6 +537,8 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
     text = page["text"].strip()
     lines = [f'Page title: "{page["title"]}"', "Text on the page:\n" + (text[:chars] + ("\n[more text]" if len(text) > chars else "") or "(none)"),
              "Things to press or fill in: " + ("; ".join(page["controls"]) or "none")]
+    if pictures := b.js(_PICTURES_JS):
+        lines.append("Pictures on the page: " + "; ".join(pictures[:8]) + (f"; and {len(pictures) - 8} more" if len(pictures) > 8 else ""))
     if page["broken"]:
         lines.append("Broken pictures: " + ", ".join(map(str, page["broken"][:5])))
     if ugly := b.js(_EYES_JS):

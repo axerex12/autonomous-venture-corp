@@ -182,3 +182,17 @@ def test_more_steps_from_real_sprints(tmp_path):
                              ("a", "clear the words and type: ocean (then press Enter) ember", "ocean ember"), ("a", "run this javascript in the console: o.textContent = 'ran2'", "ran2")):
         said = use_page(tmp_path, f"{page}.html", step)[0]
         assert "FAILED" not in said and seen in said.split("Text on the page:")[1].split("Things to press")[0].splitlines(), (step, said)
+
+
+def test_an_address_inside_the_read_tag_is_understood():
+    for text in ('Look.<read for="the price" https://a.example/x>\nThen on.', 'Look.<read for="the price" url="https://a.example/x"/>\nThen on.', 'Look.<read https://a.example/x for="the price"></read>\nThen on.'):
+        said, (a,) = parse(text)
+        assert (a.name, a.body, a.args) == ("read", "https://a.example/x", {"for": "the price"}) and said == "Look.\nThen on."
+
+
+def test_who_cannot_see_hears_which_pictures_there_are(tmp_path):
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<p>x</p><img alt='Three prints on a wall' src='a.svg'><img src='gone.png'>")
+    (tmp_path / "a.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="9" height="9"/></svg>')
+    said = use_page(tmp_path, "a.html", "")[0]
+    assert '"Three prints on a wall" 300x200' in said and '"gone.png"' not in said
