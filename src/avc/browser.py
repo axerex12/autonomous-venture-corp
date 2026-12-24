@@ -466,6 +466,10 @@ class Browser:
         elif word in ("press", "hold"):
             name = re.split(r"\s+(?:x\s?)?\d", rest)[0].strip("\"' ")
             many = int(re.search(r"x\s?(\d+)$", rest).group(1)) if re.search(r"x\s?(\d+)$", rest) else 1  # type: ignore[union-attr]
+            plain = re.sub(r"(?i)^(?:the )?(?:arrow ?)?|(?: ?arrow)?(?: key| bar)?$", "", name).lower()
+            name = {"return": "enter", "esc": "escape", "del": "delete"}.get(plain, plain if plain in KEYS else name)
+            if word == "press" and len(name) > 1 and name.lower() not in KEYS:  # press Generate: a button, not a key
+                return self.do(f"click {line}")
             for _ in range(min(many, 100)):
                 self._key(name, min(numbers[-1], 10) if word == "hold" and numbers else 0.03)
         elif word == "drag" and len(numbers) >= 4:

@@ -514,3 +514,15 @@ def test_the_time_is_told_in_measured_facts(settings):
     assert s._pace() == ""
     s.book.studio.took.update({"one visit to a desk": 88.2, "one check": 130.0})
     assert s._pace() == "Lately one visit to a desk took about 1.5 minutes and one check by a buyer took about 2 minutes. "
+
+
+def test_the_board_says_when_visitors_still_get_the_older_version(settings):
+    """2026-12-24: a new front page had passed its check, nobody put it online, and the agents wrote seven notes about broken publishing."""
+    s = sprint(settings, lambda f, l: "")
+    p = lamp(s)
+    p.status, p.digest = "listed", s.book.digest(p)
+    assert "OLDER VERSION" not in s._board()
+    p.text = "A lamp that glows and hums."
+    assert "OLDER VERSION: the new one needs <ready/>" in s._board()
+    p.check = {"passed": True, "by": "Tove", "says": "Good.", "digest": s.book.digest(p)}
+    assert "OLDER VERSION: the new one passed its check and only needs <publish/>" in s._board()

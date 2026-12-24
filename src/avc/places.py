@@ -329,13 +329,13 @@ class Places:
             answers = sum(a["place"] == name and a["at"] >= since for a in self.data["answers"])
             sold = [s for s in sales if s["from"] == name]
             if self.out.dry_run and not (self.data["visits"].get(name) or answers or sold or any(p["likes"] for p in posts)):
-                lines.append(f"- {name}: {len(posts)} posts, all sent; their numbers have not come in yet, and searching the web for them finds nothing this early")
+                lines.append(f"- {name}: {len(posts)} posts, all sent; their numbers have not come in yet. This is a rehearsal: posts go out for real later, so nobody can find them on the web now. That says nothing about the place")
                 lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}"' for p in sorted(posts, key=lambda p: p["at"])[-2:]]
                 continue
             lines.append(f"- {name}: {len(posts)} posts, {self.data['visits'].get(name, 0)} visits, {answers} answers, {sum(p['likes'] for p in posts)} likes and reposts, "
                          f"{len(sold)} sales (${sum(s['cents'] for s in sold) / 100:.2f})")
             best = sorted(posts, key=lambda p: p["at"])[-2:]
-            lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}" ({p["likes"]} likes)' for p in best]
+            lines += [f'    {ago(p["at"])} ago {p["who"]}: "{p["said"][:140]}" ({p["likes"]} likes)' + (f' {p["where"]}' if str(p.get("where", "")).startswith("http") else "") for p in best]
         others = [f"{k} {v}" for k, v in self.data["visits"].items() if k not in PLACES and k not in self.data["accounts"]][:6]
         lines += [f"- visits from elsewhere: {', '.join(others)}"] if others else []
         waiting = [n for n, a in self.data["accounts"].items() if not self.works(n)]

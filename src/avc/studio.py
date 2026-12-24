@@ -217,6 +217,9 @@ class Sprint:
                     facts += [p.url] if p.url else []
                     facts += [f"online for {age}"] if (age := ago(p.listed)) else []
                     facts += ["works" if p.works else "BROKEN for visitors, so it does not count", f"{p.visits} visitors" if self._counted(p) else "nobody counts the visitors yet"]
+                    if p.digest and (now_is := book.digest(p)) != p.digest:  # without this, eight agents blamed "broken publishing" for two sprints (2026-12-24)
+                        facts += ["VISITORS STILL GET THE OLDER VERSION: the new one " + ("passed its check and only needs <publish/>" if p.check.get("passed") and p.check.get("digest") == now_is
+                                                                                          else "needs <ready/> and then <publish/>")]
                     facts += [f'nearly the same as "{p.copy_of}", so it does not count'] if p.copy_of else []
                     facts += [f"{sold} sold, {back} refunded" + (f", {fights} disputes" if fights else "") + f", ${book.left(p.slug) / 100:.2f} left after refunds and what the shop keeps"] if p.price_cents or rows else []
                 lines.append(f'- "{p.title}" ({"; ".join(facts)}): {_short(p.text or "no listing yet", 260)}')
@@ -292,7 +295,7 @@ class Sprint:
             ask = (f"{self.board}\n\n{self._how_to_talk()}\n\n{self._me(agent)}\n{before_you}"
                    f"This sprint has {self._minutes()}, and "
                    "work can go on for as many sprints as it needs. What is on your mind for the studio? If you are curious about something, look it "
-                   "up first. Then write what you want to say when the others come in: what you would like and why, in your own voice, "
+                   "up first. Then write the message itself that the others read when they come in, nothing around it: what you would like and why, in your own voice, "
                    f"at most {self.book.studio.settings['words'] + 20} words. No plan yet.")
             before = self.chat.seconds_left()
             text, actions, looked = self._speak(agent, ask)

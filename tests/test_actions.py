@@ -203,3 +203,10 @@ def test_the_only_text_field_beside_a_choice_is_found(tmp_path):
     from avc.browser import use_page
     (tmp_path / "a.html").write_text("<textarea placeholder='warm autumn leaves' oninput='o.textContent = value'></textarea><select><option>5<option>6</select><input type=checkbox><p id=o></p>")
     assert "in the only field there is" in (said := use_page(tmp_path, "a.html", "type words: dawn")[0]) and "dawn" in said.split("Text on the page:")[1].split("Things to press")[0]
+
+
+def test_press_works_for_keys_and_for_buttons(tmp_path):
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<button onclick='o.textContent += ` made`'>Generate</button><p id=o></p><script>onkeydown = e => { o.textContent += ` ${e.key}` }</script>")
+    said = use_page(tmp_path, "a.html", "press Generate\npress ArrowUp\npress the left arrow key\npress a\npress Esc")[0]
+    assert "made ArrowUp ArrowLeft a Escape" in said and "FAILED" not in said
