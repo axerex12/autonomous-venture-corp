@@ -543,6 +543,8 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
         lines.append("Broken pictures: " + ", ".join(map(str, page["broken"][:5])))
     if ugly := b.js(_EYES_JS):
         lines.append("How it looks on this screen: " + "; ".join(ugly[:8]) + (f"; and {len(ugly) - 8} more" if len(ugly) > 8 else ""))
+    if about := b.js("document.querySelector('meta[name=description]')?.content"):
+        lines.append(f'What search engines show about it (meta description): "{about.strip()[:300]}"')
     if missing := b.js(_FOUND_JS):
         lines.append("Search engines and people who share the link do not get: " + ", ".join(missing))
     if page["wide"]:

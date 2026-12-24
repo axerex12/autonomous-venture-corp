@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import html
 import json
 import logging
 import re
@@ -32,6 +33,7 @@ HOW = """\
 <append file="product/index.html">the next part</append>
 <edit file="product/app.js"><find>exact old text, once in the file</find><with>new text</with></edit>
 <view file="product/app.js"/>  read a file (lines="40-120" for a part)      <delete file="product/old.js"/>
+<undo/>  put back the files of the open project as they are online now; for something free that is out
 <try file="product/index.html">steps, one per line</try>  open it fresh in a real browser and use it. Steps: click Start / click Add x3 / click at 200,150 /
    type Name: Ann / choose Size: Large / press Space / hold Right 1.5 / drag 10,10 to 200,80 / scroll 600 / upload png (gives the page a test file: png, txt, csv or json) / wait 2 / phone (small screen) / look
    (tells what is on the page now) / run some javascript (tells its value; for something that takes time: run, then wait 1, then another run).
@@ -123,7 +125,7 @@ class Desk:
             method = getattr(self, "_picture_file" if a.name == "picture" else f"_{a.name}", None)
             if method is None:
                 return f"<{a.name}> does nothing here."
-            if a.name in ("write", "append", "edit", "view", "delete", "try", "print", "picture", "colab", "listing", "ready", "publish", "retire") \
+            if a.name in ("write", "append", "edit", "view", "delete", "undo", "try", "print", "picture", "colab", "listing", "ready", "publish", "retire") \
                     and self.project is None:
                 return "No project is open. Open or start one first: <project>its name</project>"
             return method(a)
@@ -213,6 +215,7 @@ class Desk:
     def _project(self, a: Action) -> str:
         # only the name; some put the whole listing in there
         title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), a.args.get("title", "")).strip()[:120]
+        title = html.unescape(title)
         found = self.book.find(title)
         if not title or not found and title.lower().strip(". ") in ("", "title", "its name", "name", "the title", "project title"):  # copied from the explanation
             return "Which one? There are: " + (", ".join(f'"{p.title}"' for p in self.book.projects if p.status != "retired") or "none yet") + ". A new one needs a name of its own."
@@ -239,12 +242,15 @@ class Desk:
             return "That file is too large."
         if wrong := _not_what_it_says(path.name, text.encode()):
             raise ValueError(wrong)
+        old = len(path.read_text(encoding="utf-8", errors="replace").splitlines()) if path.is_file() else 0
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
         self._changed()
         self.touched.append(f"wrote {self._name(path)}")
+        # on 2026-12-24 a new product was written over the free tool that happened to be open
+        of = f' of "{self._open().title}"' + (f", in place of the {old} lines that were there" if old else "")
         cut = "" if a.whole else " Your message stopped before </write>, so the end is missing: go on with <append>."
-        return f"{self._name(path)} saved: {len(text.splitlines())} lines.{cut}" + _smells(path, text)
+        return f"{self._name(path)}{of} saved: {len(text.splitlines())} lines.{cut}" + _smells(path, text)
 
     def _append(self, a: Action) -> str:
         path = self._path(a.args.get("file", ""))
@@ -306,6 +312,19 @@ class Desk:
         path.unlink()
         self._changed()
         return f"{self._name(path)} is gone."
+
+    def _undo(self, a: Action) -> str:
+        p = self._open()
+        online = self.docs if p.slug == WEBSITE else self.docs / "p" / p.slug
+        online = online / "app" if (online / "app").is_dir() else online
+        if p.status != "listed" or p.price_cents or not online.is_dir():
+            return "Only for something free that is online now; of anything else there is no readable older copy."
+        mine = self.book.folder(p) / "product"
+        not_mine = pages.OWN if p.slug == WEBSITE else () if online.name == "app" else ("picture.png",)
+        shutil.rmtree(mine, ignore_errors=True)
+        shutil.copytree(online, mine, ignore=lambda d, names: [n for n in names if n in not_mine and Path(d) == online])
+        self._changed()
+        return f'The files in product/ of "{p.title}" are again as they are online: ' + ", ".join(self._name(f) for f in sorted(mine.rglob("*")) if f.is_file())
 
     # -- using it -----------------------------------------------------------------------------------------------
     def _try(self, a: Action) -> str:

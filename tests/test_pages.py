@@ -161,3 +161,36 @@ def test_the_program_sees_what_the_front_page_does_not_lead_to(settings):
     assert not_linked(book, web) == ["Clock"]
     book.find("Our website").status = "making"
     assert not_linked(book, web) == []
+
+
+def test_a_file_written_into_the_wrong_project_is_seen_and_can_be_undone(settings):
+    """2026-12-24: a new paid product was written over the free tool that was open; nobody noticed for three sprints."""
+    from avc import pages
+    from avc.actions import parse
+    from avc.book import Book
+    from avc.desk import Desk
+    from avc.protected import Outside
+    from avc.shop import Shop
+    book = Book(settings.state)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="https://noll.pages.dev", have_checked=None, tell_owner=None)
+    do = lambda text: desk.do(parse(text)[1][0])  # noqa: E731
+    do("<project>Lamp &amp; Oil</project>")
+    assert [p.title for p in book.projects] == ["Lamp & Oil"]
+    do('<write file="product/index.html"><p>A lamp</p></write>'), do('<write file="product/lamp.js">let on = 1</write>')
+    assert "Only for something free" in do("<undo/>")
+    lamp = book.projects[0]
+    pages.build(book, lamp, settings.docs)
+    lamp.status = "listed"
+    said = do('<write file="product/index.html"><p>Something else</p></write>')
+    assert 'of "Lamp & Oil", in place of the 1 lines' in said
+    do('<delete file="product/lamp.js"/>')
+    assert "lamp.js" in do("<undo/>") and "A lamp" in (book.folder(lamp) / "product" / "index.html").read_text()
+    lamp.price_cents = 500
+    assert "Only for something free" in do("<undo/>")
+
+
+def test_the_search_description_is_told(tmp_path):
+    """2026-12-24: agents could not tell whether their own description was online."""
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<title>x</title><meta name=description content='Lamps that sing'><p>x</p>")
+    assert '"Lamps that sing"' in use_page(tmp_path, "a.html", "")[0]
