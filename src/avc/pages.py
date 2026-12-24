@@ -296,7 +296,7 @@ def write_product_list(book: Book, web: Path) -> None:
     if site and site.status == "listed":
         return
     name = book.studio.name or "The studio"
-    cards = [f'<div class="card">' + (f'<a href="{i["url"]}" tabindex="-1" aria-hidden="true"><img src="{i["picture"]}" alt=""></a>' if i["picture"] else "")
+    cards = ['<div class="card">' + (f'<a href="{i["url"]}" tabindex="-1" aria-hidden="true"><img src="{i["picture"]}" alt=""></a>' if i["picture"] else "")
              + f'<h2><a href="{i["url"]}">{html.escape(i["title"])}</a> <small>{i["price"]}</small></h2>'
              + f'<p>{html.escape(shorter(i["text"], 220))}</p></div>' for i in items]
     body = f"<h1>{html.escape(name)}</h1>\n<p>Everything here is made by a small team of AI agents that decide by themselves what to make.</p>\n" \

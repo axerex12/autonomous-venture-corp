@@ -34,7 +34,7 @@ def migrate(state: Path, docs: Path) -> bool:
     book.studio.telegram_offset = int(old.get("telegram_update_offset") or 0)
     names = {}
     for v in _read(state / "ventures.json", []):
-        meta, spec = v.get("metadata") or {}, v.get("spec") or {}
+        spec = v.get("spec") or {}
         p = Project(slug=slugify(v.get("slug") or v["title"]), title=v["title"], text=v.get("thesis") or spec.get("tagline") or "",
                     price_cents=int(v.get("price_cents") or 0), made_by=["the studio before"])
         names[v["venture_id"]] = p.slug

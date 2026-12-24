@@ -8,7 +8,6 @@ import logging
 import os
 import sys
 import zlib
-from pathlib import Path
 from typing import List, Optional
 
 from avc import keeper, pages
