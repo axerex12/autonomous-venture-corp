@@ -134,6 +134,19 @@ class Sprint:
         old = self.book.studio.took.get(what)
         self.book.studio.took[what] = round(seconds if old is None else 0.7 * old + 0.3 * seconds, 1)
 
+    def _pace(self) -> str:
+        """Measured, not felt: on 2026-12-24 four agents talked for ten minutes about having no time for something that took them 90 seconds."""
+        took = self.book.studio.took
+        facts = [f"{what} took about {max(0.5, round(took[key] / 30) / 2):g} minutes" for key, what in (("one visit to a desk", "one visit to a desk"), ("one check", "one check by a buyer")) if key in took]
+        return f"Lately {' and '.join(facts)}. " if facts else ""
+
+    def _checked(self, project: Project, maker: str) -> Dict[str, Any]:
+        before = self.chat.seconds_left()
+        found = self._buyer(project, maker)
+        if (seconds := before - self.chat.seconds_left()) > 5:  # 0: there was nothing new to check
+            self._took("one check", seconds)
+        return found
+
     def _save_talk(self, ended: str = "") -> None:
         self.book.save_talk(self.id, self.talk, ended=ended, messages=sum(m["kind"] == "talk" for m in self.talk),
                             decisions=self.decisions, published=self.published, score=self.book.score(), models=self.chat.used)
@@ -373,8 +386,8 @@ class Sprint:
                                                                                           if agent.name not in plan["yes"] | plan["no"] else ""))
             else:
                 table = "There is no plan on the table yet."
-            ask = (f"{self.board}\n\n{self._how_to_talk()}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint, "
-                   f"and making something takes time too; big things can take several sprints.\n\n{self._me(agent)}\nWrite your next message in the conversation, the way your handbook says. "
+            ask = (f"{self.board}\n\n{self._how_to_talk()}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint. {self._pace()}"
+                   f"Big things can take several sprints.\n\n{self._me(agent)}\nWrite your next message in the conversation, the way your handbook says. "
                    f"If it needs a fact, look it up. When you are ready to do something together, propose it. Under {self.book.studio.settings['words']} words, in your own voice.")
             before = self.chat.seconds_left()
             text, actions, looked = self._speak(agent, ask)
@@ -503,7 +516,7 @@ class Sprint:
     def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
-                    have_checked=self._buyer, tell_owner=self._to_owner, places=self.places, machines=self.machines, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
+                    have_checked=self._checked, tell_owner=self._to_owner, places=self.places, machines=self.machines, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
         # the project they talked about lies open on the desk; another one is a <project> away
         desk.project = self._named(plan if job.startswith("what the plan says") else job)
         opened = f"This project is open (something new needs its own <project>its name</project> first): {desk.about()}\n\n" if desk.project else ""

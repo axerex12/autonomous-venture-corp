@@ -507,3 +507,10 @@ def test_who_builds_gets_more_time_than_an_equal_part(settings):
     s.chat.left = 1500
     s._work("plan", [(a, "job") for a in s.team])
     assert got[0] == s.book.studio.settings["desk"] * 60 and min(got) >= 150
+
+
+def test_the_time_is_told_in_measured_facts(settings):
+    s = sprint(settings, lambda f, l: "")
+    assert s._pace() == ""
+    s.book.studio.took.update({"one visit to a desk": 88.2, "one check": 130.0})
+    assert s._pace() == "Lately one visit to a desk took about 1.5 minutes and one check by a buyer took about 2 minutes. "

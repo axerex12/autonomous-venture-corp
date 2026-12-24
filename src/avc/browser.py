@@ -110,7 +110,7 @@ _EYES_JS = r"""
 """
 
 _ONE_FIELD_JS = """(all => all.length === 1 && !/^(checkbox|radio|file|button|submit|range|color)$/.test(all[0].type))(
-  [...document.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; }))"""
+  [...document.querySelectorAll('input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=submit],[type=range],[type=color]),textarea,[contenteditable=true]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; }))"""
 # "resolution 1200x900" fits "1200 \u00d7 900 px": the last words of the line are the first words of an option
 _CHOICE_JS = r"""(line => { const plain = w => w.toLowerCase().replace(/\u00d7/g, 'x').replace(/[^a-z0-9]/g, ''), said = line.trim().split(/\s+/);
   for (let i = 0; i < said.length; i++) for (const e of document.querySelectorAll('select')) for (const o of e.options) {
@@ -128,7 +128,11 @@ _FIND_JS = r"""
   let found;
   try { if (/^[a-z]*[#.\[]/i.test(raw)) found = document.querySelector(raw); } catch (e) {}
   const all = [...document.querySelectorAll(sel)].filter(seen);
-  if (field && !want && all.length === 1) found = all[0];
+  if (field && !want) {  // the one to type in, also with choices and boxes to tick around it; never just any field
+    const text = all.filter(e => !e.matches('select,[type=checkbox],[type=radio],[type=file],[type=button],[type=submit],[type=range],[type=color]'));
+    found = text.length === 1 ? text[0] : all.length === 1 ? all[0] : null;
+    if (!found) return null;
+  }
   for (const test of [n => n === want, n => n.startsWith(want), n => n.includes(want)]) {
     if (found) break;
     const hits = all.filter(e => names(e).some(test));
@@ -371,7 +375,7 @@ class Browser:
         hit = self.js(f"{_FIND_JS}({json.dumps(what)}, {json.dumps(field)})")
         if not hit:
             if field and not what:
-                raise LookupError("there is no field on the page. With a field: write it as  fill name of the field: the text")
+                raise LookupError("there is no field on the page, or more than one. Write it as  fill name of the field: the text")
             raise LookupError(f'there is no {"field" if field else "thing"} called "{what}" on the page')
         return hit
 

@@ -197,3 +197,9 @@ def test_who_cannot_see_hears_which_pictures_there_are(tmp_path):
     (tmp_path / "a.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="9" height="9"/></svg>')
     said = use_page(tmp_path, "a.html", "")[0]
     assert '"Three prints on a wall" 300x200' in said and '"gone.png"' not in said
+
+
+def test_the_only_text_field_beside_a_choice_is_found(tmp_path):
+    from avc.browser import use_page
+    (tmp_path / "a.html").write_text("<textarea placeholder='warm autumn leaves' oninput='o.textContent = value'></textarea><select><option>5<option>6</select><input type=checkbox><p id=o></p>")
+    assert "in the only field there is" in (said := use_page(tmp_path, "a.html", "type words: dawn")[0]) and "dawn" in said.split("Text on the page:")[1].split("Things to press")[0]
