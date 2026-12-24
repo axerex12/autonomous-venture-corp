@@ -611,7 +611,7 @@ class Sprint:
                    ("" if self.chat.sees else "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. ") + "When you know enough:\n"
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
-                   "works: the main thing can really be done from start to end, in the way the listing says it is done; that you would like another way better is no reason for a no. honest: everything the listing says is there; no only when you saw that a sentence in it is not true. allowed: nothing breaks the "
+                   "works: the main thing can really be done from start to end, in the way the listing says it is done; that you would like another way better is no reason for a no. honest: everything the listing and the public page say is there, and a picture they show as a sample is what really comes out; no only when you saw that something in them is not true. allowed: nothing breaks the "
                    "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it."
                    + (f"\n\nSomebody else used this same version and was against it:\n{_short(before['says'], 1500)}\nThe maker thinks that is a mistake. Try exactly those points and see for yourself; "
                       "say no again when they are right." if before else ""))
