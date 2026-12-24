@@ -67,7 +67,7 @@ You can use these in a message:
 <handbook part="name">the new text of that part</handbook>   change your shared handbook; an empty text removes the part
 <lesson because="...">what you learned</lesson>   into the handbook; because names what shows it: a project that was checked or is out, or a post like p3
 <me>how you describe yourself from now on</me>
-<ask title="...">what you need from the owner and why</ask>
+<ask title="...">something only the owner can give you, such as an account or a tool, and why</ask>   what you make and where the studio goes is for you to decide, not for the owner
 Inside a plan you can also write: <studio>new name</studio>  <invite name="...">who this new teammate is</invite>  <goodbye name="..."/>
    <settings minutes="40" messages="40" desk="10" words="100"/>  <next>what the next sprint is for</next>
    <models talk="..." think="..." build="..." check="..." read="..."/>  which model does which job

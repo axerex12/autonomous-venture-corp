@@ -62,7 +62,7 @@ HOW = """\
 <think>a hard question, or difficult code to work out</think>  think long about it first; you hear what came out
 <note about="subject">something to remember</note>      <handbook part="name">the new text of that part: ways of working, plans</handbook>
 <lesson because="the project or post that shows it">what you learned</lesson>  into the handbook, for everybody
-<ask title="...">what you need from the owner and why</ask>  the owner may answer some day; go on without it
+<ask title="...">something only the owner can give you, and why</ask>  the owner may answer some day; go on without it
 <done>what you did and what is left, for the others</done>  ends your work
 What strangers see or what cannot be undone (publish, retire, post, reply, profile, account) goes out when a teammate who has not read anything from outside agrees that
 it fits what the studio decided. The most in one day: """ + ", ".join(f"{k} {v}" for k, v in MOST_A_DAY.items()) + "."
