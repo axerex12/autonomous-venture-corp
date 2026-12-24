@@ -175,6 +175,17 @@ def test_a_whole_live_sprint_from_git_to_git(tmp_path, monkeypatch):
     assert live(here, here / "state", practice=True, **run) == 0 and git(away, "rev-parse", "main") == before
 
 
+def test_trying_it_out_tells_that_the_vault_key_is_wrong(tmp_path, capsys):
+    from avc.artifact_vault import lock
+    (tmp_path / "state/artifacts/lamp").mkdir(parents=True), (tmp_path / "state/artifacts/lamp/a.txt").write_text("a")
+    lock(tmp_path / "state", "o" * 40)
+    keys = Keys(tmp_path / "k")
+    for key, code in (("", 6), ("n" * 40, 6), ("o" * 40, 0)):
+        keys.all = {"AVC_ARTIFACT_KEY": key}
+        assert live(tmp_path, tmp_path / "state", seconds=60, practice=True, keys=keys, command=[sys.executable, "-c", ""]) == code
+        assert ("lamp.zip.enc" in capsys.readouterr().err) is (code == 6)
+
+
 def test_a_sprint_that_hangs_is_ended(tmp_path, monkeypatch):
     keys = Keys(tmp_path / "k")
     monkeypatch.setattr(keeper.time, "sleep", keeper.time.sleep)

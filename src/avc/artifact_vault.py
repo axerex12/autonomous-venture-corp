@@ -49,6 +49,12 @@ def _opened(cipher: Fernet, locked: Path) -> Optional[bytes]:
         return None
 
 
+def closed(state: Path, secret: str) -> List[str]:
+    """The stored files this key does not open; one of them is enough to stop every live sprint."""
+    cipher = _cipher(secret)
+    return [p.name for p in sorted((Path(state) / "artifacts").glob("*.zip.enc")) if cipher is None or _opened(cipher, p) is None]
+
+
 def lock(state: Path, secret: str) -> List[str]:
     """Store every project folder; returns the ones that could not be stored because the key is missing."""
     cipher, unsaved, vault = _cipher(secret), [], Path(state) / "artifacts"

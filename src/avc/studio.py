@@ -59,7 +59,8 @@ You can use these in a message:
    (notes, handbook, old talks, diary, projects). <recall about="subject"/> gives all notes on one subject.
    You get the answer before the others see your message, so look first and then talk about what you found.
 <propose>what the studio does now
-{lines}</propose>   put a plan to the others. Only people with a line get to work, in that order. A newer plan replaces an older one.
+{lines}</propose>   put a plan to the others. Only people with a line get to work, one after another in that order:
+   what somebody makes is there for whoever comes later, not for whoever came before. A newer plan replaces an older one.
 <agree/>  you are for the plan on the table, as it is        <disagree/>  you are against it; say why
 <done/>   you want nothing more this sprint; when everybody says so, it ends, however much time is left
 <think>a hard question</think>   to think about it longer first
@@ -504,7 +505,9 @@ class Sprint:
             there, others = self.chat.seconds_left() - WRAP_SECONDS, len(jobs) - i - 1
             share = min(self.book.studio.settings["desk"] * 60, max(there / (others + 1), there - others * 150))
             before = self.chat.seconds_left()
-            self._at_desk(agent, plan, job, before - share)
+            later = " and ".join(dict.fromkeys(a.name for a, _ in jobs[i + 1:] if a is not agent))
+            turn = f"\n(Everybody works one after another. {later} did not start yet, so nothing of their part is there now.)" if later else ""
+            self._at_desk(agent, plan, job + turn, before - share)
             self._took("one visit to a desk", before - self.chat.seconds_left())
 
     def _named(self, words: str) -> Optional[Project]:

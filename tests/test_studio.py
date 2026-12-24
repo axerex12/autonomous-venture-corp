@@ -533,3 +533,12 @@ def test_after_a_plan_the_way_to_end_the_sprint_is_told(settings):
     s = sprint(settings, lambda f, l: asked.append(f.split("----")[-1]) or "I am done. <done/>")
     s.board, s.decisions = s._board(), 1
     assert s._converse() is None and "So far: nobody" in asked[0] and f"So far: {s.talk[0]['who']}." in asked[1]
+
+
+def test_whoever_works_first_knows_that_the_others_did_not_start(settings):
+    """2026-12-24: Tove checked Jules's change before Jules had made it, and the studio stopped trusting its own publishing."""
+    asked = []
+    s = sprint(settings, lambda f, l: asked.append(f) or "<done>ok</done>")
+    s.board = s._board()
+    s._work("plan", [(a, "job") for a in s.team[:2]])
+    assert f"{s.team[1].name} did not start yet" in asked[0] and not any("did not start yet" in a for a in asked[1:])
