@@ -542,3 +542,13 @@ def test_whoever_works_first_knows_that_the_others_did_not_start(settings):
     s.board = s._board()
     s._work("plan", [(a, "job") for a in s.team[:2]])
     assert f"{s.team[1].name} did not start yet" in asked[0] and not any("did not start yet" in a for a in asked[1:])
+
+
+def test_whoever_makes_the_website_sees_every_product_with_its_price(settings):
+    """2026-12-24: the paid ones fell off the end of the list, and the homepage said $$5."""
+    book = Book(settings.state)
+    for i in range(12):
+        p = book.start(f"Lamp {i}", "Mira")
+        p.status, p.text, p.price_cents, p.url = "listed", "A lamp that glows. " * 40, 500 if i == 11 else 0, f"https://s.example/p/lamp-{i}/"
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example", have_checked=None, tell_owner=None)
+    assert '"title": "Lamp 11"' in (seen := desk.do(Action("project", "Our website"))) and '"price": "$5"' in seen

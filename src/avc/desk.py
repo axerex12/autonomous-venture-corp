@@ -79,7 +79,7 @@ page/ is optional: your own public page about it (page/index.html), where {{buy}
 link to the thing), {{price}} by the price and {{url}} by the page's own public address. Without it the program makes a plain page from the listing and a screenshot.
 post/ is for pictures you post; nobody else gets it.
 For "Our website", product/ is the whole site; products.json beside its index.html lists everything that is out
-(title, text, price, url, picture), and office/ shows the studio at work.
+(title, text, price such as "$5" or "free", url, picture), and office/ shows the studio at work.
 The program adds what is missing for sharing a page: og:image, with that screenshot.
 Every public page has to say that the studio is run by AI agents. Say it in your own words and place; where it is missing, the program adds a line at the end.
 Pages run in a visitor's browser. There is no server, and nothing may be loaded from other sites."""
@@ -234,8 +234,8 @@ class Desk:
             lines.append(f"Last check by {p.check['by']}: {'passed' if p.check['passed'] else 'NOT passed'}. {p.check['says'][:900]}"
                          + ("" if p.check["digest"] == self.book.digest(p) else " (it was changed after that)"))
         if p.slug == WEBSITE:
-            lines.append("products.json is written by the program, do not make it yourself. Right now it holds: "
-                         + json.dumps(pages.product_list(self.book, self.docs), ensure_ascii=False)[:2500])
+            lines.append("products.json is written by the program, do not make it yourself. Right now it holds (each text is whole in the file): "
+                         + json.dumps([{**item, "text": item["text"][:40] + "..."} for item in pages.product_list(self.book, self.docs)], ensure_ascii=False)[:5000])
         return "\n".join(lines + (["History: " + " / ".join(p.history[-6:])] if p.history else []))
 
     def _write(self, a: Action) -> str:
