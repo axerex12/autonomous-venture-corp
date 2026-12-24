@@ -509,6 +509,7 @@ class Sprint:
             turn = f"\n(Everybody works one after another. {later} did not start yet, so nothing of their part is there now.)" if later else ""
             self._at_desk(agent, plan, job + turn, before - share)
             self._took("one visit to a desk", before - self.chat.seconds_left())
+            self.board = self._board()  # with the old one, 2026-12-24, they decided three times to drop what was already gone
 
     def _named(self, words: str) -> Optional[Project]:
         """The project that is named first in a text, by its name as whole words."""

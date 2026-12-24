@@ -573,3 +573,18 @@ def test_a_price_with_two_dollar_signs_is_seen_before_visitors_see_it(settings):
     assert "$$5, with two dollar signs" in desk.do(Action("ready"))
     desk.do(Action("write", page % "5", {"file": "product/index.html"}))
     assert "PASSED" in desk.do(Action("ready"))
+
+
+def test_after_work_everybody_sees_what_changed(settings):
+    s = sprint(settings, lambda f, l: "")
+    p = s.book.start("Ghost lamp", s.team[0].name)
+    s.board = s._board()
+    seen = []
+
+    def at_desk(agent, *rest):
+        seen.append(s.board.split("Ghost lamp")[0].rsplit("\n\n", 1)[-1])
+        p.status = "retired"
+
+    s._at_desk = at_desk
+    s._work("plan", [(a, "job") for a in s.team[:2]])
+    assert "NOT OUT YET" in seen[0] and "DROPPED OR TAKEN OFFLINE" in seen[1] and "NOT OUT YET" not in s.board
