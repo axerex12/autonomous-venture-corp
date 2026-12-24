@@ -591,6 +591,8 @@ class Desk:
         if p:
             p.log(f"{self.who} posted about it on {place}")
         self.touched.append(f"posted on {place}")
+        if self.shop.out.dry_run:  # agents who looked for their post on the web called three working places dead
+            return f"Posted: {where}. This sprint is a rehearsal: the post counts as sent but stays on this computer, so nobody, you included, can find it or a profile on the web. That says nothing about the place."
         return f"Posted: {where}. The program keeps an eye on it: answers, likes and visits come on the board by themselves, so nobody has to look for it."
 
     def _reply(self, a: Action) -> str:

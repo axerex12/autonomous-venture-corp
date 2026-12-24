@@ -368,7 +368,7 @@ class Places:
                 self._relay("make the studio's own Nostr account", self.out.signed(self.s.avc_nostr_key, 0, json.dumps(profile, ensure_ascii=False), []))
             accounts[site] = {"name": name, "about": about, "made": True}
             self.save()
-            return "The account on nostr is there; you can post now.", ""
+            return "The account on nostr is there; you can post now." + (" (A rehearsal: it is not on the web yet.)" if self.out.dry_run else ""), ""
         if self.works(site):
             return f"The studio already has a working account on {site}. <profile where=\"{site}\"> changes how it looks.", ""
         account = {"name": name, "about": about, "asked": old.get("asked") or now().strftime("%Y-%m-%d"), "who": who}

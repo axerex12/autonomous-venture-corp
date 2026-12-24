@@ -152,7 +152,7 @@ def test_practice_reaches_nothing_but_can_try_everything(settings, monkeypatch):
     assert before == p.book.digest(p.book.projects[0]), "a picture for a post must not undo the buyer check"
     assert "Posted" in desk.do(Action("post", "We are at work: {{link}}", {"where": "bluesky", "picture": "post/card.png", "alt": "Hi"}))
     assert "is there" in desk.do(Action("account", "Small things.", {"site": "nostr", "name": "noll", "picture": "post/card.png"}))
-    assert (settings.docs / "pictures" / "nostr.png").is_file() and "Posted" in desk.do(Action("post", "Hello", {"where": "nostr"}))
+    assert (settings.docs / "pictures" / "nostr.png").is_file() and "rehearsal: the post counts as sent" in desk.do(Action("post", "Hello", {"where": "nostr"}))
     assert "changed" in desk.do(Action("profile", "We make lamps.", {"where": "bluesky", "name": "noll"}))
     p.news()
     assert net.asked == [] and len(p.out.would_have) == 4
