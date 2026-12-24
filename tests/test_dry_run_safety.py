@@ -93,7 +93,7 @@ def test_there_is_no_way_to_spend_or_push():
     code = "\n".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.py") if p.name != "keeper.py")  # only `avc live` pushes, after the sprint (test_keeper.py)
     for call in ("git push", '"push"', "gh pr", "payouts", "os.system", "shell=True"):
         assert call not in code
-    assert [p.name for p in SRC.glob("*.py") if "subprocess" in p.read_text(encoding="utf-8")] == ["browser.py", "keeper.py", "machines.py"]  # git and the sprint itself, the closed browser, and Google's colab program, which protected.py limits
+    assert sorted(p.name for p in SRC.glob("*.py") if "subprocess" in p.read_text(encoding="utf-8")) == ["browser.py", "keeper.py", "machines.py"]  # git and the sprint itself, the closed browser, and Google's colab program, which protected.py limits
 
 
 def test_the_practice_folder_may_not_be_inside_the_real_one(tmp_path):
