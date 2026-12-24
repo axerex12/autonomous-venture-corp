@@ -388,7 +388,7 @@ class Sprint:
                          f"Against it: {', '.join(sorted(plan['no'])) or 'nobody'}. " + ("You have not said yes or no yet: <agree/>, <disagree/> or a plan of your own."
                                                                                           if agent.name not in plan["yes"] | plan["no"] else ""))
             else:
-                table = "There is no plan on the table yet."
+                table = "There is no plan on the table yet." + (f" Go on with something, or end this sprint: that happens when everybody has said <done/>. So far: {', '.join(sorted(done)) or 'nobody'}." if self.decisions else "")
             ask = (f"{self.board}\n\n{self._how_to_talk()}\n\nTHE CONVERSATION SO FAR:\n\n{self._transcript()}\n\n----\n{table}\n{self._minutes()} left in this sprint. {self._pace()}"
                    f"Big things can take several sprints.\n\n{self._me(agent)}\nWrite your next message in the conversation, the way your handbook says. "
                    f"If it needs a fact, look it up. When you are ready to do something together, propose it. Under {self.book.studio.settings['words']} words, in your own voice.")

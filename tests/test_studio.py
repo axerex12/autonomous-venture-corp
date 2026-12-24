@@ -526,3 +526,10 @@ def test_the_board_says_when_visitors_still_get_the_older_version(settings):
     assert "OLDER VERSION: the new one needs <ready/>" in s._board()
     p.check = {"passed": True, "by": "Tove", "says": "Good.", "digest": s.book.digest(p)}
     assert "OLDER VERSION: the new one passed its check and only needs <publish/>" in s._board()
+
+
+def test_after_a_plan_the_way_to_end_the_sprint_is_told(settings):
+    asked = []
+    s = sprint(settings, lambda f, l: asked.append(f.split("----")[-1]) or "I am done. <done/>")
+    s.board, s.decisions = s._board(), 1
+    assert s._converse() is None and "So far: nobody" in asked[0] and f"So far: {s.talk[0]['who']}." in asked[1]
