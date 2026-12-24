@@ -552,3 +552,10 @@ def test_whoever_makes_the_website_sees_every_product_with_its_price(settings):
         p.status, p.text, p.price_cents, p.url = "listed", "A lamp that glows. " * 40, 500 if i == 11 else 0, f"https://s.example/p/lamp-{i}/"
     desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example", have_checked=None, tell_owner=None)
     assert '"title": "Lamp 11"' in (seen := desk.do(Action("project", "Our website"))) and '"price": "$5"' in seen
+
+
+def test_a_title_written_the_html_way_is_the_same_title(settings):
+    book = Book(settings.state)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example", have_checked=None, tell_owner=None)
+    desk.do(Action("project", "Seeds &amp; Flow")), desk.do(Action("listing", "A guide.", {"title": "Seeds &amp; Flow", "price": "0"}))
+    assert [p.title for p in book.projects] == ["Seeds & Flow"]

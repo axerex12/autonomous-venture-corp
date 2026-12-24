@@ -431,7 +431,7 @@ class Desk:
             raise ValueError("the shop takes prices from $1; 0 means free")
         if p.slug == WEBSITE and cents:
             raise ValueError("the studio's own website has no price")
-        title = " ".join(a.args.get("title", "").split())[:80]
+        title = " ".join(html.unescape(a.args.get("title", "")).split())[:80]
         if title and p.slug != WEBSITE:
             other = self.book.find(title)
             if other and other is not p:
