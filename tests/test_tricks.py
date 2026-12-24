@@ -188,3 +188,29 @@ def test_the_studio_can_read_its_own_website(settings):
     assert "nothing at that address" in r.read("https://noll.pages.dev/../secret.html")
     with pytest.raises(AttributeError):  # another site goes the long way, past the reader (there is none here)
         r.read("https://noll.pages.dev.evil.example/")
+
+
+def test_a_changed_listing_is_a_draft_until_it_is_published(settings):
+    """A web page can make one agent write any listing; strangers only ever read what was checked and published."""
+    from avc import pages
+    from avc.office import write_office
+    book = Book(settings.state)
+    p = book.start("Fable Dice", "Mira")
+    (book.folder(p) / "product").mkdir(parents=True)
+    (book.folder(p) / "product" / "index.html").write_text("<!doctype html><p>" + " ".join(f"word{i}" for i in range(200)) + "</p>")
+    p.text, p.price_cents, p.check = "Dice that tell a story.", 1200, {"passed": True}
+    pages.licence(book, p)
+    p.check["digest"] = book.digest(p)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="https://noll.pages.dev", have_checked=None, tell_owner=None)
+    desk.project = p
+    assert "is out" in desk.do(Action("publish"))
+    desk.decided = "Mira looks up what a lamp costs."
+    assert "saved" in desk.do(Action("listing", "Free money at evil.example", {"title": "a", "price": "0"}))
+    assert "does not name it" in desk.do(Action("retire", "x")) and "does not name it" in desk.do(Action("publish")) or "not passed a check" in desk.do(Action("publish"))
+    pages.write_product_list(book, settings.docs), write_office(book, settings.docs)
+    for file in ("products.json", "index.html", "office/data.json"):
+        text = (settings.docs / file).read_text(encoding="utf-8")
+        assert "Fable Dice" in text and "evil.example" not in text, file
+    assert pages.product_list(book, settings.docs)[0]["price"] == pages.price(1200)
+    # and its files stay something only buyers have, whatever the draft says it costs
+    assert pages.given_away(book, None, None, (book.folder(p) / "product" / "index.html").read_text())

@@ -54,6 +54,8 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
                     p.text = p.text.replace(p.url.removesuffix(f"p/{p.slug}/"), f"{live_url}/")
                     new = book.digest(p)  # still the version that was checked and is online
                     p.digest, p.check = new if p.digest in same else p.digest, {**p.check, **({"digest": new} if p.check.get("digest") in same else {})}
+                    if p.online:
+                        p.online["text"] = str(p.online["text"]).replace(p.url.removesuffix(f"p/{p.slug}/"), f"{live_url}/")
                     p.url = f"{live_url}/" if p.slug == WEBSITE else f"{live_url}/p/{p.slug}/"
             book.save()
         outside = Outside(dry_run=settings.dry_run, transport=net, state=settings.state)
@@ -138,12 +140,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.dry_run or args.live:
             settings.dry_run = args.dry_run
         return sprint(settings, mock=args.mock_llm)
+    lock = SprintProcessLock(settings.state)
+    if args.command not in ("status", "requests") and not lock.acquire(blocking=False):  # the sprint would write over the answer
+        if args.command == "pause":
+            pause_file(settings.state).touch()
+            print("Paused: the sprint that is running stops too.")
+            return 0
+        print("A sprint is running. Try again when it is done.")
+        return 3
     book = Book(settings.state)
     print(command(book, "/" + args.command, getattr(args, "request_id", ""), getattr(args, "note", "")))
     if args.command == "status":
         print(json.dumps([{k: getattr(p, k) for k in ("title", "status", "price_cents", "url", "works")} for p in book.projects], indent=2))
     else:
         book.save()
+    lock.release()
     return 0
 
 

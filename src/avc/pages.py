@@ -101,7 +101,7 @@ def given_away(book: Book, project: Optional[Project], public: Optional[Path], p
     shortcut: compares words and files. A full-size picture saved again, or a book as PDF that is also on the page as text, passes;
     the teammate who checks it as a buyer is asked about that.
     """
-    paid = [p for p in book.projects if p.price_cents > 0 and p.status != "retired" and p.slug != WEBSITE and (post or p is project or p.status in ("checked", "listed"))]
+    paid = [p for p in book.projects if (p.price_cents > 0 or p.sold_at > 0 and p is not project) and p.status != "retired" and p.slug != WEBSITE and (post or p is project or p.status in ("checked", "listed"))]
     if not paid:
         return []
     tools = book.dir / "tools.json"  # the agents' own tools: in the repository, so readable for everybody
@@ -282,7 +282,7 @@ def not_linked(book: Book, web: Path) -> List[str]:
 
 
 def product_list(book: Book, web: Path) -> List[dict]:
-    return [{"title": p.title, "text": p.text, "price": price(p.price_cents), "url": f"p/{p.slug}/",
+    return [{"title": p.public["title"], "text": p.public["text"], "price": price(p.public["price_cents"]), "url": f"p/{p.slug}/",
              "picture": f"p/{p.slug}/picture.png" if (web / "p" / p.slug / "picture.png").is_file() else ""}
             for p in book.projects if p.status == "listed" and p.slug != WEBSITE]
 

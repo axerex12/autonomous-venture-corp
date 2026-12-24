@@ -42,6 +42,7 @@ def migrate(state: Path, docs: Path) -> bool:
         if sold:  # it is in the real shop: its numbers are needed to book its sales and to keep its buyers' downloads
             p.shop = {"product": v["external_id"], "attached": True, "old_venture": v["venture_id"]}
             p.status, p.url, p.works = "listed", v.get("published_url") or "", True
+            p.online = {"title": p.title, "text": p.text, "price_cents": p.price_cents}
         p.log(f"made by an earlier version of the studio; it was {v.get('status')}")
         before, after = state / "artifacts" / v["venture_id"], state / "artifacts" / p.slug
         if before.is_dir() and not after.exists():

@@ -19,7 +19,7 @@ def write_office(book: Book, docs: Path) -> None:
     write_json(Path(docs) / "office" / "data.json", {
         "updated": now().isoformat(timespec="seconds"), "name": book.studio.name, "score": book.score(),
         "team": [{"name": a.name, "about": a.about, "joined": a.joined} for a in book.studio.team],
-        "projects": [{"title": p.title, "text": p.text[:400], "status": p.status, "price": price(p.price_cents),
+        "projects": [{"title": p.public["title"], "text": p.public["text"][:400], "status": p.status, "price": price(p.public["price_cents"]),
                       "path": "../" if p.slug == WEBSITE else f"../p/{p.slug}/", "check": p.check.get("says", "")[:400]} for p in book.projects],
         "diary": book.studio.diary[-20:],
         "requests": [{"title": r.title, "who": r.who, "text": r.text[:500], "status": r.status} for r in book.requests[-20:]],

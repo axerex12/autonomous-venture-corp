@@ -1,7 +1,7 @@
 """Keeps product files out of public view: the repository that carries them between sprints is public.
 
 Git ignores the plain folders state/artifacts/<project>/. Before the commit `lock` stores each one as a single file:
-encrypted, or a plain zip when the project is out for free anyway. `unlock` puts the folders back.
+encrypted, or, without a key, as a plain zip when exactly these files are out for free anyway. `unlock` puts the folders back.
 Usage: python -m avc.artifact_vault lock|unlock  (key: AVC_ARTIFACT_KEY, any random text of 32 characters or more)
 """
 
@@ -42,20 +42,29 @@ def _zip(folder: Path) -> bytes:
     return buffer.getvalue()
 
 
+def _opened(cipher: Fernet, locked: Path) -> Optional[bytes]:
+    try:
+        return cipher.decrypt(locked.read_bytes())
+    except InvalidToken:  # stored with a key from before; the folder beside it is the newer copy
+        return None
+
+
 def lock(state: Path, secret: str) -> List[str]:
     """Store every project folder; returns the ones that could not be stored because the key is missing."""
     cipher, unsaved, vault = _cipher(secret), [], Path(state) / "artifacts"
-    # only what everybody can already download is stored readable; a project that never had a price is not enough
-    public = {p.slug for p in Book(state).projects if p.status == "listed" and p.price_cents <= 0 and not p.shop.get("product")}
+    # without a key, only what everybody can already download is stored, readable. A changed version of a free thing is not that:
+    # it can be the start of something paid, and what is once in the public repository stays in its history
+    book = Book(state)
+    public = {p.slug for p in book.projects if p.status == "listed" and p.price_cents <= 0 and p.sold_at <= 0 and not p.shop.get("product") and p.digest == book.digest(p)}
     for folder in sorted(p for p in vault.glob("*") if p.is_dir() and not p.name.startswith(".") and any(p.iterdir())):
         data, plain, locked = _zip(folder), vault / f"{folder.name}.zip", vault / f"{folder.name}.zip.enc"
-        if folder.name in public:
+        if cipher is None and folder.name in public:
             plain.write_bytes(data)
             locked.unlink(missing_ok=True)
         elif cipher is None:
             unsaved.append(folder.name)
         else:
-            if not locked.exists() or cipher.decrypt(locked.read_bytes()) != data:
+            if not locked.exists() or _opened(cipher, locked) != data:
                 locked.write_bytes(cipher.encrypt(data))
             plain.unlink(missing_ok=True)
     return unsaved

@@ -8,6 +8,7 @@ key in and sends it. So neither a model nor anything the agents make can ever se
 from __future__ import annotations
 
 import base64
+import contextlib
 import getpass
 import json
 import logging
@@ -25,6 +26,7 @@ from urllib.parse import urlparse
 import httpx
 
 from avc import artifact_vault, nostr
+from avc.locking import SprintProcessLock
 from avc.protected import clean_env
 
 logger = logging.getLogger(__name__)
@@ -285,17 +287,79 @@ def sprint_env(keys: Dict[str, str], address: str, knock: str) -> Dict[str, str]
     return {**env, "AVC_ARTIFACT_VAULT_READY": "true" if keys.get("AVC_ARTIFACT_KEY") else "false", "AVC_KEEPER": address, "AVC_KEEPER_KNOCK": knock}
 
 
+RECORDS = ("state", "docs", "site")  # what a sprint makes; everything else in the folder is the program
+
+
+def _store(root: Path) -> None:
+    """Commit what sprints made here, also what a crash or a command of the owner left behind."""
+    _git(root, "add", "-A", *(n for n in RECORDS if (root / n).is_dir()))
+    if _git(root, "diff", "--cached", "--name-only"):
+        _git(root, "commit", "-q", "-m", "chore(sprint): update the studio")
+
+
+def _pull(root: Path) -> None:
+    try:
+        _git(root, "pull", "-q", "--rebase")
+    except RuntimeError:
+        with contextlib.suppress(RuntimeError):  # both sides changed the same file: put this side back as it was
+            _git(root, "rebase", "--abort")
+        raise
+
+
+def _tell(keys: Dict[str, str], text: str, transport: Optional[httpx.BaseTransport]) -> None:
+    """The sprint itself could not start or be stored, so it cannot tell the owner; a log file nobody reads is not enough."""
+    print(text, file=sys.stderr)
+    token, chat = keys.get("TELEGRAM_BOT_TOKEN", ""), keys.get("TELEGRAM_CHAT_ID", "")
+    if token and chat:
+        with contextlib.suppress(httpx.HTTPError), httpx.Client(transport=transport, timeout=20) as net:
+            net.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat, "text": f"The live sprint needs you: {text}"[:4096]})
+
+
 def live(root: Path, state: Path, *, seconds: int, practice: bool = False, keys: Optional[Keys] = None, command: Optional[List[str]] = None,
          transport: Optional[httpx.BaseTransport] = None) -> int:
     """Fetch the newest state, run one sprint without keys, store and publish what came of it."""
     keys = keys or Keys()
+    if practice:
+        return _run(root, seconds, True, keys, command, transport)
+    keys.folder.mkdir(parents=True, exist_ok=True)
+    lock = SprintProcessLock(keys.folder, lock_filename=".live.lock")  # around everything: a second one would store the first one's half-finished work
+    if not lock.acquire(blocking=False):
+        print("Another live sprint is running.", file=sys.stderr)
+        return 3
     vault_key = keys.all.get("AVC_ARTIFACT_KEY", "")
-    if not practice:
-        if _git(root, "status", "--porcelain", "--untracked-files=no"):
-            print("There are changes that are not committed in this folder; a live sprint needs a clean one.", file=sys.stderr)
+    try:
+        if _git(root, "status", "--porcelain", "--untracked-files=no", "--", ".", *(f":(exclude){n}" for n in RECORDS)):
+            _tell(keys.all, "there are changes in the program's own files that are not committed; a live sprint needs a clean folder.", transport)
             return 4
-        _git(root, "pull", "-q", "--ff-only")
+        _store(root)
+        _pull(root)
         artifact_vault.unlock(state, vault_key)
+        code = _run(root, seconds, False, keys, command, transport)
+        if code == 3:  # another sprint is at work in this folder
+            return code
+        # also after a failed sprint: something may have gone on sale before it failed
+        if unsaved := artifact_vault.lock(state, vault_key):
+            _tell(keys.all, f"not stored, because AVC_ARTIFACT_KEY is missing: {', '.join(unsaved)}", transport)
+            code = code or 1
+        _store(root)
+        if paused(root):  # nothing goes out, the website included; the first sprint after /resume sends it
+            print("The studio is paused: everything is stored here and nothing was put online.")
+            return code
+        try:
+            _git(root, "push", "-q")
+        except RuntimeError:  # somebody else pushed meanwhile
+            _pull(root)
+            _git(root, "push", "-q")
+        return code
+    except (RuntimeError, SystemExit, subprocess.TimeoutExpired) as exc:
+        _tell(keys.all, str(exc), transport)
+        return 6
+    finally:
+        lock.release()
+
+
+def _run(root: Path, seconds: int, practice: bool, keys: Keys, command: Optional[List[str]], transport: Optional[httpx.BaseTransport]) -> int:
+    """The sprint in a process of its own that never has a key."""
     keeper = Keeper(keys.all, root=root, folder=keys.folder, practice=practice, transport=transport)
     keys.folder.mkdir(parents=True, exist_ok=True)
     knock = os.urandom(32).hex()
@@ -304,28 +368,13 @@ def live(root: Path, state: Path, *, seconds: int, practice: bool = False, keys:
     env = {**sprint_env(keys.all, str(listener.address), knock), "AVC_DRY_RUN": "true" if practice else "false", "AVC_PROPOSALS": "" if practice else _proposals(root)}
     child = subprocess.Popen(command or [sys.executable, "-m", "avc.cli", "sprint", "--dry-run" if practice else "--live"], cwd=root, env=env)
     try:
-        code = child.wait(timeout=seconds + 900)
+        return child.wait(timeout=seconds + 900)
     except subprocess.TimeoutExpired:
-        code = 124
         _end(child)
+        return 124
     finally:
         listener.avc_closed = True  # type: ignore[attr-defined]
         listener.close()
-    if practice:
-        return code
-    # also after a failed sprint: something may have gone on sale before it failed
-    if unsaved := artifact_vault.lock(state, vault_key):
-        print(f"Not stored, because AVC_ARTIFACT_KEY is missing: {', '.join(unsaved)}", file=sys.stderr)
-        code = code or 1
-    _git(root, "add", "-A", *(n for n in ("state", "docs", "site") if (root / n).is_dir()))
-    if _git(root, "diff", "--cached", "--name-only"):
-        _git(root, "commit", "-q", "-m", "chore(sprint): update the studio")
-        try:
-            _git(root, "push", "-q")
-        except RuntimeError:  # somebody else pushed meanwhile
-            _git(root, "pull", "-q", "--rebase")
-            _git(root, "push", "-q")
-    return code
 
 
 def _end(child: subprocess.Popen) -> None:

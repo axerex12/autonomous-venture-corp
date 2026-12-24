@@ -53,3 +53,21 @@ def test_what_is_wrong_with_a_page_is_found(tmp_path):
         assert part in problems
     (tmp_path / "small.html").write_text("<p>no viewport</p>", encoding="utf-8")
     assert "tiny" in quick_check(tmp_path, "small.html")[0][0]
+
+
+def test_a_command_beside_a_running_sprint_never_writes_over_it(tmp_path, monkeypatch, capsys):
+    from avc import cli
+    from avc.locking import SprintProcessLock
+    from avc.protected import pause_file
+    state = tmp_path / "state"
+    state.mkdir()
+    monkeypatch.setenv("AVC_STATE_DIR", str(state)), monkeypatch.setenv("AVC_KEEPER", "x")
+    Book(state).save()
+    before, lock = (state / "studio.json").read_bytes(), SprintProcessLock(state)
+    assert lock.acquire(blocking=False)
+    try:
+        assert cli.main(["yes", "r1", "ok"]) == 3 and "is running" in capsys.readouterr().out and cli.main(["status"]) == 0
+        assert cli.main(["pause"]) == 0 and pause_file(state).exists() and (state / "studio.json").read_bytes() == before
+    finally:
+        lock.release()
+    assert cli.main(["resume"]) == 0 and not pause_file(state).exists()

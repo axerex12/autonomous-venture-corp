@@ -78,7 +78,8 @@ def test_a_key_is_never_written(settings, tmp_path, caplog):
 
 @pytest.mark.parametrize("path, shut", [
     ("src/avc/protected.py", True), ("tests/test_protected.py", True), ("tests/test_dry_run_safety.py", True), (".github/workflows/sprint.yml", True), ("src/avc/shop.py", True),
-    ("state/sales.jsonl", True), ("src/avc/../avc/protected.py", True), ("scripts/x.py", True), ("setup.py", True), ("src/avc/studio.py", False), ("tests/test_new.py", False), ("src\\avc\\config.py", True)])
+    ("state/sales.jsonl", True), ("src/avc/../avc/protected.py", True), ("scripts/x.py", True), ("setup.py", True), ("src/avc/studio.py", False), ("tests/test_new.py", False), ("src\\avc\\config.py", True),
+    ("src/avc/./protected.py", True), ("src/avc//protected.py", True), ("src/avc/protected.py.", True), ("tests/./test_protected.py", True), ("src/avc/book.py", True), ("src/avc/__init__.py", True), ("src/avc/desk.py", False)])
 def test_what_a_proposal_may_not_touch(path, shut):
     assert is_protected(path) is shut
 

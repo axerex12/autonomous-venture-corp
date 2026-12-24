@@ -51,8 +51,8 @@ def not_there(*texts: str) -> None:
 
 
 # files a proposal of the agents may not touch: this one, what guards practice mode, keys and money, their tests, and the workflows
-PROTECTED = ("src/avc/protected.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/outsiders.py", "src/avc/browser.py", "src/avc/machines.py",
-             "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/conftest.py",
+PROTECTED = ("src/avc/protected.py", "src/avc/__init__.py", "src/avc/book.py", "src/avc/memory.py", "src/avc/locking.py", "src/avc/dryrun.py", "src/avc/artifact_vault.py", "src/avc/config.py", "src/avc/cli.py", "src/avc/shop.py", "src/avc/migrate.py", "src/avc/workshop.py", "src/avc/keeper.py", "src/avc/telegram.py", "src/avc/chat.py", "src/avc/web.py", "src/avc/nostr.py", "src/avc/outsiders.py", "src/avc/browser.py", "src/avc/machines.py",
+             "tests/test_protected.py", "tests/test_dry_run_safety.py", "tests/test_workflow_safety.py", "tests/test_shop.py", "tests/test_keeper.py", "tests/test_tricks.py", "tests/test_paid.py", "tests/conftest.py",
              ".github/*", ".gitignore", "pyproject.toml", "scripts/*", "state/*", "docs/*")
 
 # what the agents may set themselves lies between these; wider would let a sprint hang or run into the workflow's 60 minutes
@@ -60,8 +60,8 @@ BOUNDS: Dict[str, Tuple[int, int]] = {"minutes": (10, 45), "messages": (6, 80), 
 
 
 def is_protected(path: str) -> bool:
-    path = path.replace("\\", "/").lstrip("/")
-    return ".." in path.split("/") or not path.startswith(("src/avc/", "tests/")) or any(fnmatch(path, p) for p in PROTECTED)
+    # one way to write a path: "src/avc/./protected.py" and "src/avc/protected.py." are the same file to Windows
+    return not re.fullmatch(r"(?:src/avc|tests)(?:/[a-z0-9_]+)+\.[a-z0-9]+", path) or any(fnmatch(path, p) for p in PROTECTED)
 
 
 # -- the most there can be in one day (UTC), so that a sprint that was tricked or went mad does little harm --------

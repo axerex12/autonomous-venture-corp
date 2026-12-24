@@ -69,7 +69,7 @@ class Shop:
         if not shop.get("benefit"):
             made = self._polar("make the download", "POST", "/benefits/", json={
                 "type": "downloadables", "description": f"{project.title} (download)"[:42], "properties": {"files": shop["files"]}})
-            keep(benefit=made["id"], benefit_files=len(shop["files"]))
+            keep(benefit=made["id"], benefit_files=len(shop["files"]), attached=False)
         elif shop.get("benefit_files") != len(shop["files"]):  # the old files stay too: nobody loses what they paid for
             self._polar("add the new version to the download", "PATCH", f"/benefits/{shop['benefit']}",
                         json={"type": "downloadables", "properties": {"files": shop["files"]}})
@@ -89,7 +89,9 @@ class Shop:
         if _fixed_price(product) != cents:
             raise Refused(f"The shop would charge {_fixed_price(product)} cents instead of {cents}; not listed.")
         if not shop.get("attached"):
-            self._polar("attach the download", "POST", f"/products/{shop['product']}/benefits", json={"benefits": [shop["benefit"]]})
+            # the list replaces the one that is there: downloads from before this version of the program stay in it
+            there = [str(b["id"]) for b in product.get("benefits") or []]
+            self._polar("attach the download", "POST", f"/products/{shop['product']}/benefits", json={"benefits": list(dict.fromkeys([*there, shop["benefit"]]))})
             keep(attached=True)
         if not shop.get("buy"):
             made = self._polar("make the buy link", "POST", "/checkout-links/", json={

@@ -42,6 +42,7 @@ class Polar:
             self.products["p1"].update(body)
             return httpx.Response(200, json=self.products["p1"])
         if path == "/products/p1/benefits":
+            self.products["p1"]["benefits"] = [{"id": b} for b in body["benefits"]]
             return httpx.Response(200, json={})
         if path == "/checkout-links/":
             return httpx.Response(201, json={"url": "https://buy.polar.sh/x"})
@@ -64,6 +65,16 @@ def test_sell_then_update_keeps_old_files_for_buyers(live):
     shop.put_on_sale(p, b"two", "https://s.example/p/x/", lambda: None)
     assert polar.benefits["b1"] == ["f2", "f1"] and polar.products["p1"]["prices"][0]["price_amount"] == 900
     assert polar.calls.count("POST /products/") == 1 and polar.calls.count("POST /checkout-links/") == 1
+
+
+def test_a_product_of_the_version_before_keeps_its_download_and_gets_the_new_one(live):
+    polar, shop, p = live
+    polar.products["p1"] = {"id": "p1", "benefits": [{"id": "from-before"}]}
+    p.shop = {"product": "p1", "attached": True, "old_venture": "ven_1"}  # as migrate leaves it
+    shop.put_on_sale(p, b"new", "https://s.example/p/x/", lambda: None)
+    assert [b["id"] for b in polar.products["p1"]["benefits"]] == ["from-before", "b1"]
+    shop.put_on_sale(p, b"newer", "https://s.example/p/x/", lambda: None)
+    assert polar.calls.count("POST /products/p1/benefits") == 1 and polar.benefits["b1"] == ["f2", "f1"]
 
 
 def test_a_try_that_broke_halfway_goes_on_without_a_second_product(live):
@@ -118,11 +129,15 @@ def test_the_vault_keeps_paid_files_unreadable_and_gives_them_back(settings):
         book.projects.append(Project(slug=slug, title=slug, status=status, price_cents=cents))
         (settings.state / "artifacts" / slug / "product").mkdir(parents=True)
         (settings.state / "artifacts" / slug / "product" / "index.html").write_text("SECRET " + slug, encoding="utf-8")
+        book.projects[-1].digest = book.digest(book.projects[-1])
     book.save()
     assert sorted(lock(settings.state, "")) == ["paid", "unfinished"]
-    assert lock(settings.state, key) == []
     vault = settings.state / "artifacts"
-    assert sorted(p.name for p in vault.glob("*.zip*")) == ["free.zip", "paid.zip.enc", "unfinished.zip.enc"]
+    assert [p.name for p in vault.glob("*.zip*")] == ["free.zip"]  # exactly what everybody can download already
+    (vault / "free.zip").unlink(), (vault / "free/product/index.html").write_text("SECRET the paid version it becomes", encoding="utf-8")
+    assert sorted(lock(settings.state, "")) == ["free", "paid", "unfinished"] and not list(vault.glob("*.zip*"))
+    assert lock(settings.state, "x" * 40) == [] and lock(settings.state, key) == []  # a new key: what is here is stored again with it
+    assert sorted(p.name for p in vault.glob("*.zip*")) == ["free.zip.enc", "paid.zip.enc", "unfinished.zip.enc"]
     (vault / "paid/product/index.html").unlink(), (vault / "paid/product").rmdir()
     assert unlock(settings.state, key) == 1 and (vault / "paid/product/index.html").read_text(encoding="utf-8") == "SECRET paid"
     with pytest.raises(SystemExit):

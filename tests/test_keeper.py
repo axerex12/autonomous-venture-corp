@@ -139,8 +139,37 @@ def test_a_whole_live_sprint_from_git_to_git(tmp_path, monkeypatch):
     seen = (first / "state" / "seen.txt").read_text()
     assert (first / "docs" / "index.html").read_text() == "new" and (first / "state" / "a.txt").read_text() == "2"
     assert "real" not in seen and "gh-secret" not in seen and '"200' not in seen and "'status': 200" in seen
-    (here / "state" / "a.txt").write_text("by hand")
-    assert live(here, here / "state", **run) == 4  # never commits somebody's unfinished work
+    # a crash, or the owner's `avc yes`, leaves changed records: they are stored and the next sprint goes on
+    (here / "state" / "a.txt").write_text("a sale from before the crash")
+    (first / "other.txt").write_text("x"), git(first, "add", "-A"), git(first, "commit", "-qm", "3"), git(first, "push", "-q", "origin", "HEAD:main")
+    assert live(here, here / "state", **run) == 0
+    git(first, "pull", "-q", "origin", "main")
+    assert (first / "state" / "a.txt").read_text() == "a sale from before the crash"
+    # paused: stored, but the website does not go online; after /resume it does
+    before = git(away, "rev-parse", "main")
+    (here / "PAUSED").touch(), (here / "docs" / "index.html").write_text("bad page")
+    assert live(here, here / "state", **{**run, "command": [sys.executable, "-c", ""]}) == 0 and git(away, "rev-parse", "main") == before
+    (here / "PAUSED").unlink()
+    assert live(here, here / "state", **{**run, "command": [sys.executable, "-c", ""]}) == 0 and git(away, "show", "main:docs/index.html") == "bad page"
+    # another sprint at work: nothing of it is stored
+    before = git(away, "rev-parse", "main")
+    busy = [sys.executable, "-c", "import pathlib, sys; pathlib.Path('state/half.txt').write_text('half'); sys.exit(3)"]
+    assert live(here, here / "state", **{**run, "command": busy}) == 3 and "half" in git(here, "status", "--porcelain") and git(away, "rev-parse", "main") == before
+    lock = keeper.SprintProcessLock(keys.folder, lock_filename=".live.lock")
+    assert lock.acquire(blocking=False) and live(here, here / "state", **run) == 3
+    lock.release()
+    # the program's own files are somebody's work: not touched, and the owner hears about it
+    told, sprint = [], (here / "sprint.py").read_text()
+    (here / "sprint.py").write_text("by hand")
+    keys.all["TELEGRAM_CHAT_ID"] = "7"
+    assert live(here, here / "state", **{**run, "transport": httpx.MockTransport(lambda r: told.append(r) or httpx.Response(200, json={}))}) == 4
+    assert len(told) == 1 and "clean folder" in told[0].content.decode()
+    (here / "sprint.py").write_text(sprint)
+    # the same record changed on both sides: nothing is lost, nothing is half merged, and the owner hears about it
+    git(first, "fetch", "-q", "origin"), git(first, "reset", "-q", "--hard", "origin/main")
+    (first / "state" / "a.txt").write_text("there"), git(first, "commit", "-qam", "4"), git(first, "push", "-q", "origin", "HEAD:main")
+    (here / "state" / "a.txt").write_text("here")
+    assert live(here, here / "state", **{**run, "transport": httpx.MockTransport(lambda r: told.append(r) or httpx.Response(200, json={}))}) == 6 and len(told) == 2 and (here / "state" / "a.txt").read_text() == "here" and not (here / ".git" / "rebase-merge").exists()
     before = git(away, "rev-parse", "main")
     (here / "docs" / "index.html").write_text("x")
     assert live(here, here / "state", practice=True, **run) == 0 and git(away, "rev-parse", "main") == before
@@ -178,3 +207,11 @@ def test_git_never_changes_what_the_agents_made(tmp_path):
     git("init", "-q"), git("add", "-A"), git("commit", "-qm", "x")
     git("clone", "-q", str(tmp_path / "a"), str(tmp_path / "b"), at=tmp_path)
     assert (tmp_path / "b/state/artifacts/lamp/index.html").read_bytes() == b"<p>\none\r\ntwo\n</p>"
+
+
+def test_everything_that_runs_beside_the_keys_is_protected():
+    from avc.protected import is_protected
+    code = "import sys, avc.keeper; print(' '.join(m for m in sys.modules if m.split('.')[0] == 'avc'))"
+    beside = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env={**os.environ, "PYTHONPATH": str(keeper.Path(keeper.__file__).parents[1])}).stdout.split()
+    assert "avc.artifact_vault" in beside
+    assert [m for m in beside if not is_protected("src/avc/__init__.py" if m == "avc" else f"src/{m.replace('.', '/')}.py")] == []

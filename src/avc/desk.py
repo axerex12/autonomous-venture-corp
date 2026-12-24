@@ -150,8 +150,9 @@ class Desk:
 
     def _was_decided(self, p: Project, what: str) -> None:
         """Buyers and visitors lose something, so it has to be in the plan everybody agreed to; one agent that read a clever page is not enough."""
-        if self.decided is not None and p.title.lower() not in self.decided.lower():
-            raise Refused(f'{what} "{p.title}" is something the studio decides together, and the plan you all agreed to does not name it. Tell the others about it in <done>')
+        name = str(p.public["title"])  # the name it is online with: a new one is only a draft, and any agent can write it
+        if self.decided is not None and not re.search(rf"(?i)(?<!\w){re.escape(name)}(?!\w)", self.decided):
+            raise Refused(f'{what} "{name}" is something the studio decides together, and the plan you all agreed to does not name it. Tell the others about it in <done>')
 
     def _only_own_links(self, text: str) -> None:
         if away := links_away(text, self.public_url):
@@ -536,6 +537,7 @@ class Desk:
             self.shop.take_off_sale(p)
         first = p.status != "listed"
         p.status, p.url, p.digest, p.works, p.practice, p.sold_at = "listed", url, self.book.digest(p), True, dry, p.price_cents
+        p.online = {"title": p.title, "text": p.text, "price_cents": p.price_cents}
         p.listed = p.listed or now().isoformat(timespec="minutes")
         pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
         pages.write_product_list(self.book, self.docs)

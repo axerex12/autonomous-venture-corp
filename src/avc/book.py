@@ -51,6 +51,7 @@ class Project(BaseModel):
     names: List[str] = Field(default_factory=list)  # what it was called before; the others may still use that
     text: str = ""  # what the listing says
     price_cents: int = 0
+    online: Dict[str, Any] = Field(default_factory=dict)  # title, text and price as they were published; the ones above can be a draft
     status: str = "making"  # making -> checked -> listed -> retired
     made_by: List[str] = Field(default_factory=list)
     history: List[str] = Field(default_factory=list)
@@ -66,6 +67,11 @@ class Project(BaseModel):
     visits: int = 0
     started: str = Field(default_factory=day)
     listed: str = ""
+
+    @property
+    def public(self) -> Dict[str, Any]:
+        """What strangers may read about it: never a draft that nobody checked."""
+        return self.online if self.status == "listed" and self.online else {"title": self.title, "text": self.text, "price_cents": self.price_cents}
 
     def log(self, what: str) -> None:
         self.history.append(f"{day()}: {what[:300]}")
