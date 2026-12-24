@@ -493,7 +493,7 @@ class Sprint:
         """The project that is named first in a text, by its name as whole words."""
         found = []
         for p in self.book.projects:
-            name = re.escape(p.title) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
+            name = "|".join(map(re.escape, [p.title, *p.names])) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
             if p.status != "retired" and (m := re.search(rf"(?i)(?<!\w)(?:{name})(?!\w)", words)):
                 found.append((m.start(), -len(m.group()), p))
         return min(found, key=lambda f: f[:2])[2] if found else None

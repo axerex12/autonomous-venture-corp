@@ -194,3 +194,21 @@ def test_the_search_description_is_told(tmp_path):
     from avc.browser import use_page
     (tmp_path / "a.html").write_text("<title>x</title><meta name=description content='Lamps that sing'><p>x</p>")
     assert '"Lamps that sing"' in use_page(tmp_path, "a.html", "")[0]
+
+
+def test_a_project_is_still_found_under_the_name_it_had(settings):
+    """2026-12-24: a listing got a shorter title; whoever used the old name got a new empty project, and a finished product was dropped as a phantom."""
+    from avc.actions import parse
+    from avc.book import Book
+    from avc.desk import Desk
+    from avc.protected import Outside
+    from avc.shop import Shop
+    book = Book(settings.state)
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), None, settings.docs, "Mira", public_url="https://noll.pages.dev", have_checked=None, tell_owner=None)
+    do = lambda text: desk.do(parse(text)[1][0])  # noqa: E731
+    do("<project>Lamp Grid \u2014 many lamps</project>"), do('<listing title="Lamp Grid" price="5">Lamps.</listing>')
+    book.save()
+    assert Book(settings.state).find("Lamp Grid \u2014 many lamps").title == "Lamp Grid"
+    assert do("<project>Lamp Grid \u2014 many lamps</project>").startswith("Opened.") and len(book.projects) == 1
+    said = do("<project>Lamp Grid: the book</project>")
+    assert "new, empty one" in said and 'There is also "Lamp Grid"' in said and len(book.projects) == 2

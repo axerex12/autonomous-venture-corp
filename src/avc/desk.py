@@ -221,7 +221,8 @@ class Desk:
             return "Which one? There are: " + (", ".join(f'"{p.title}"' for p in self.book.projects if p.status != "retired") or "none yet") + ". A new one needs a name of its own."
         self.project = found or self.book.start(title, self.who)
         self.touched.append(f'{"opened" if found else "started"} "{self.project.title}"')
-        return ("Opened. " if found else "Started. ") + self.about()
+        like = "" if found else ", ".join(f'"{t}"' for t in self.book.like(self.project.title))
+        return ("Opened. " if found else f"Started a new, empty one.{f' There is also {like}: open that by its own name if you meant it.' if like else ''} ") + self.about()
 
     def about(self) -> str:
         p = self._open()
@@ -434,6 +435,8 @@ class Desk:
             other = self.book.find(title)
             if other and other is not p:
                 raise ValueError(f'there is already a project called "{title}"')
+            if title != p.title:
+                p.names = [n for n in p.names if n != title] + [p.title]
             p.title = title  # the address stays what it was: links to it must keep working
         p.text, p.price_cents = a.body.strip()[:5000] or p.text, cents
         self._changed()

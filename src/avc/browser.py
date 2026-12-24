@@ -514,6 +514,7 @@ class Browser:
 def field_and_value(line: str) -> Tuple[str, str]:
     """Which field and what to put in it, in the ways people write that. No field named: "", so the only one on the page."""
     bare = lambda s: s.strip().strip("\"'").strip()  # noqa: E731
+    line = re.sub(r"(?i)^in(?:to)?\s+(?=[^:=]+[:=])", "", line)  # type in words: a, b
     if m := re.match(r"""(["'])(.+)\1\s+(?:into|in)\s+(?:the\s+)?(.+)$""", line):
         what, value = m.group(3), m.group(2)
     elif m := re.match(r"""([^"']+?)\s+(?:into|in)\s+(?:the\s+)?((?:[\w ]*\s)?(["']).+\3(?:\s+\w+)?)$""", line):  # hello into "Your name"
@@ -567,7 +568,14 @@ def use_page(folder: Path, file: str, steps: str, *, phone: bool = False, chars:
                 b.size(390, 800, phone=True)
             b.open(file)
             report: List[str] = []
-            todo = [s.strip() for s in re.split(rf"\n|\s/\s(?={_WORDS}\b)", steps) if s.strip()][:40]
+            todo: List[str] = []
+            for s in filter(None, map(str.strip, re.split(rf"\n|\s/\s(?={_WORDS}\b)", steps))):
+                more = todo and re.match(r"(?i)\W*(type|fill|run)\b", todo[-1])  # the next line of a text or of a piece of code
+                if more and not re.match(rf"(?i)[\W\d]*(?:(?:then|and|now)\s+)?{_WORDS}\b", s):
+                    todo[-1] += ("\n" if more[1].lower() == "run" else "\\n") + s
+                else:
+                    todo.append(s)
+            todo = todo[:40]
             for step in todo:
                 try:
                     said = b.do(step)

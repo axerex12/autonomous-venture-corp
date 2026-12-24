@@ -48,6 +48,7 @@ class Agent(BaseModel):
 class Project(BaseModel):
     slug: str
     title: str
+    names: List[str] = Field(default_factory=list)  # what it was called before; the others may still use that
     text: str = ""  # what the listing says
     price_cents: int = 0
     status: str = "making"  # making -> checked -> listed -> retired
@@ -166,7 +167,13 @@ class Book:
         want = slugify(title)
         if want in ("our-website", "the-website", "studio-website", "own-website", WEBSITE):
             want = WEBSITE
-        return next((p for p in self.projects if p.slug == want or slugify(p.title) == want), None)
+        return next((p for p in self.projects if p.slug == want or slugify(p.title) == want), None) or \
+            next((p for p in self.projects if want in map(slugify, p.names)), None)
+
+    def like(self, title: str) -> List[str]:
+        """Other projects whose name begins the same way: "Lamp" and "Lamp: the big one"."""
+        head = lambda t: slugify(re.split(r"\s+[-\u2013\u2014|]\s+|:\s", t)[0])  # noqa: E731
+        return [p.title for p in self.projects if p.title != title and p.status != "retired" and head(p.title) == head(title)]
 
     def start(self, title: str, who: str) -> Project:
         title = " ".join(title.split())[:80]
