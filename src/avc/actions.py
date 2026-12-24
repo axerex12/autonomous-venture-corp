@@ -6,13 +6,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
+NAMES = ("done", "search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
          "project", "write", "append", "edit", "view", "delete", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
-_EMPTY = {"agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
+_EMPTY = {"done", "agree", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
 
 
 RAW = ("write", "append", "edit", "tool", "change")  # code: nothing in it is touched

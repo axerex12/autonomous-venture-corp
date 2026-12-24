@@ -178,6 +178,7 @@ def test_more_steps_from_real_sprints(tmp_path):
                                      "<option value=12>1200 \u00d7 900 px</select></label><label>Frames<select onchange='o.textContent = value'><option value=600>600 (rich)<option value=300>300 (balanced)</select></label><p id=o></p>")
     (tmp_path / "b.html").write_text("<input placeholder='Hex colors' oninput='o.textContent = value'><p id=o></p>")
     for page, step, seen in (("a", "choose resolution 1200\u00d7900", "12"), ("a", "choose frames 300", "300"), ("a", "choose Frames: 300 (balanced)", "300"), ("a", "type ocean in the text box Words (one per line)", "ocean"),
-                             ("a", "type words (all of them): moss", "moss"), ("b", "type #E63946, #F1FAEE:", "#E63946, #F1FAEE"), ("a", "run javascript in the page: o.textContent = 'ran'", "ran")):
+                             ("a", "type words (all of them): moss", "moss"), ("b", "type #E63946, #F1FAEE:", "#E63946, #F1FAEE"), ("a", "run javascript in the page: o.textContent = 'ran'", "ran"),
+                             ("a", "clear the words and type: ocean (then press Enter) ember", "ocean ember"), ("a", "run this javascript in the console: o.textContent = 'ran2'", "ran2")):
         said = use_page(tmp_path, f"{page}.html", step)[0]
         assert "FAILED" not in said and seen in said.split("Text on the page:")[1].split("Things to press")[0].splitlines(), (step, said)

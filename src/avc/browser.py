@@ -496,9 +496,10 @@ class Browser:
             if what.lower() not in (self.js("document.body.innerText") or "").lower():
                 raise LookupError(f'the page does not show "{what}"')
         elif word == "clear":
-            return self.do(f"fill {re.sub(r'(?i)^the +', '', rest)}: ")
+            what, _, value = re.sub(r"(?i)^the +", "", rest).partition(" and type")  # clear the words and type: a (then press Enter) b
+            return self.do(f"fill {what}: " + re.sub(r"(?i)\s*\((?:then )?(?:press )?enter\)\s*", r"\\n", value.lstrip(" :")))
         elif word == "run":
-            rest = re.sub(r"(?i)^(?:some +)?(?:javascript|js)\b(?: +(?:in|on) the page)?[ :]*", "", line)
+            rest = re.sub(r"(?i)^(?:(?:some|this|the) +)*(?:javascript|js)\b(?: +code)?(?: +(?:in|on) the (?:page|console|browser))?[ :]*", "", line)
             rest = rest[1:-1] if rest.startswith("(") and rest.endswith(")") and ";" in rest and not rest.startswith("((") else rest
             said = f"= {json.dumps(self.js(rest))[:400]}"
         elif word not in ("look", "open"):

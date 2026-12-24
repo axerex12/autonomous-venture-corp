@@ -462,3 +462,23 @@ def test_who_judges_does_not_use_old_notes(settings):
 def test_leftover_tags_and_the_same_words_again_are_silence():
     from avc.actions import parse_talk
     assert parse_talk("</parameter>") == ("", []) and parse_talk("Yes.</function>")[0] == "Yes."
+
+
+def test_the_agents_can_end_a_sprint_themselves(settings):
+    """2026-12-24: four agents told each other "close clean" for ten minutes, because only a plan or the clock could end a talk."""
+    s = sprint(settings, lambda f, l: "That was it for me. <done/>")
+    s.board = s._board()
+    assert s._converse() is None and [m["who"] for m in s.talk].count("program") == 1 and "Everybody is done" in s.talk[-1]["text"] and len(s.talk) == len(s.team) + 1
+
+
+def test_a_new_plan_goes_before_going_home(settings):
+    said = []
+
+    def play(first, last):
+        said.append(1)
+        return "Wait! <propose>Make a lamp.\nMira: makes it</propose>" if len(said) == 4 else "Fine. <agree/> <done/>" if len(said) > 4 else "Enough. <done/>"
+
+    s = sprint(settings, play)
+    s.board = s._board()
+    plan, _ = s._converse()
+    assert "Make a lamp" in plan

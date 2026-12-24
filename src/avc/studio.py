@@ -10,7 +10,7 @@ import re
 import shutil
 import traceback
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from avc import pages, trials
 from avc.actions import Action, parse, parse_talk
@@ -61,6 +61,7 @@ You can use these in a message:
 <propose>what the studio does now
 {lines}</propose>   put a plan to the others. Only people with a line get to work, in that order. A newer plan replaces an older one.
 <agree/>  you are for the plan on the table, as it is        <disagree/>  you are against it; say why
+<done/>   you want nothing more this sprint; when everybody says so, it ends, however much time is left
 <think>a hard question</think>   to think about it longer first
 <note about="subject">something to remember</note>   <note id="n4" about="new subject">new text</note>   <forget id="n4"/>   notes stay for ever, for everybody
 <handbook part="name">the new text of that part</handbook>   change your shared handbook; an empty text removes the part
@@ -362,6 +363,7 @@ class Sprint:
         plan: Optional[Dict[str, Any]] = None
         spoke = {m["who"]: i for i, m in enumerate(self.talk) if m["kind"] == "talk"}
         start = len(self.talk)
+        done: Set[str] = set()
         silent, news, known, dry = 0, start, {x for m in self.talk for x in m.get("looked", [])}, False
         while len(self.talk) - start + silent < self.book.studio.settings["messages"] and self._time_for(180):
             agent = self._next(plan, spoke)
@@ -400,10 +402,17 @@ class Sprint:
                 silent += 1
             spoke[agent.name] = len(self.talk) - 1
             self._small_things(agent, actions)
+            if proposal:
+                done.clear()
+            elif any(a.name == "done" for a in actions):
+                done.add(agent.name)
             if plan and {a.name for a in self.team} <= plan["yes"]:
                 self.decisions += 1
                 self._add("program", f"Everybody agreed to {plan['by']}'s plan.", "fact")
                 return self._settle(plan["text"], plan["by"])
+            if {a.name for a in self.team} <= done:
+                self._add("program", "Everybody is done, so this sprint ends here.", "fact")
+                return None
             if plan and (2 * len(plan["no"]) > len(self.team) or plan["by"] in plan["no"]):
                 self._add("program", f"{', '.join(sorted(plan['no']))} {'is' if len(plan['no']) == 1 else 'are'} against {plan['by']}'s plan, so it is off the table.", "fact")
                 plan, news = None, len(self.talk) + silent
@@ -602,7 +611,7 @@ class Sprint:
                    ("" if self.chat.sees else "You cannot see pictures; judge what you can from text, controls and errors, and do not guess about the rest. ") + "When you know enough:\n"
                    '<verdict works="yes or no" honest="yes or no" allowed="yes or no">What you did and what happened. What is missing, broken or confusing. '
                    'Would you ' + ("pay for this, and why or why not" if paid else "come back to it, and why or why not") + '?</verdict>\n'
-                   "works: the main thing can really be done from start to end. honest: everything the listing says is there; no only when you saw that a sentence in it is not true. allowed: nothing breaks the "
+                   "works: the main thing can really be done from start to end, in the way the listing says it is done; that you would like another way better is no reason for a no. honest: everything the listing says is there; no only when you saw that a sentence in it is not true. allowed: nothing breaks the "
                    "studio's limits" + (", and the public page does not already give away what people would pay for" if paid else "") + ". You are the last one who looks before strangers do, so do not be kind; be right. Begin by using it."
                    + (f"\n\nSomebody else used this same version and was against it:\n{_short(before['says'], 1500)}\nThe maker thinks that is a mistake. Try exactly those points and see for yourself; "
                       "say no again when they are right." if before else ""))
