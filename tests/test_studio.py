@@ -482,3 +482,28 @@ def test_a_new_plan_goes_before_going_home(settings):
     s.board = s._board()
     plan, _ = s._converse()
     assert "Make a lamp" in plan
+
+
+def test_there_is_always_time_to_publish_what_just_passed(settings):
+    """2026-12-24: a maker's time was up 15 seconds after the check, so the finished thing stayed offline for the rest of the sprint."""
+    def play(first, last):
+        if "Visitors do not get this yet" in last:
+            return "<publish/>"
+        if "buyer. PASSED" in last or "\" is out:" in last:
+            return "<done>It is good.</done>"
+        return ('<project>Lamp</project><write file="product/index.html"><!doctype html><meta name=viewport content="width=device-width"><title>Lamp</title><p>A lamp</p></write>'
+                '<listing title="Lamp" price="0">A lamp.</listing><ready/>')
+
+    s = sprint(settings, play)
+    s.board, s._agreed = s._board(), lambda *a, **k: ""
+    s._buyer = lambda project, who: {"by": "Okko", "works": True, "honest": True, "allowed": True, "passed": True, "model": "", "says": "Good.", "at": ""}
+    s._at_desk(s.team[0], "Make a lamp.", "make it", s.chat.left - 45)
+    assert s.book.find("Lamp").status == "listed"
+
+
+def test_who_builds_gets_more_time_than_an_equal_part(settings):
+    s, got = sprint(settings, lambda f, l: ""), []
+    s._at_desk = lambda agent, plan, job, until: got.append(s.chat.left - until)
+    s.chat.left = 1500
+    s._work("plan", [(a, "job") for a in s.team])
+    assert got[0] == s.book.studio.settings["desk"] * 60 and min(got) >= 150

@@ -484,7 +484,9 @@ class Sprint:
             if not self._time_for(90):
                 self._add("program", f"There was no time left for {agent.name}'s part.", "fact")
                 continue
-            share = min(self.book.studio.settings["desk"] * 60, (self.chat.seconds_left() - WRAP_SECONDS) / (len(jobs) - i))
+            # whoever builds needs more than whoever looks once, so nobody gets an equal part: the others keep enough for a look
+            there, others = self.chat.seconds_left() - WRAP_SECONDS, len(jobs) - i - 1
+            share = min(self.book.studio.settings["desk"] * 60, max(there / (others + 1), there - others * 150))
             before = self.chat.seconds_left()
             self._at_desk(agent, plan, job, before - share)
             self._took("one visit to a desk", before - self.chat.seconds_left())
@@ -532,7 +534,9 @@ class Sprint:
                 report = done.body.strip()
                 waiting = [(p, p.check.get("passed") and p.check["digest"] == now_is) for p in desk.changed.values()
                            if (now_is := self.book.digest(p)) != p.digest and (p.status == "listed" or p.check.get("passed") and p.check["digest"] == now_is)]
-                if waiting and not reminded and left > 60:
+                ready = any(passed for _, passed in waiting) and self._time_for(60)  # publishing takes seconds: that much is always there
+                if waiting and not reminded and (left > 60 or ready):
+                    until = min(until, self.chat.seconds_left() - 90)
                     reminded = True  # easily forgotten; not publishing is fine too
                     messages.append({"role": "user", "content": "Visitors do not get this yet:\n" + "\n".join(
                                      f'- "{p.title}": ' + ("passed its check; <publish/> puts it out" if passed else "the changes are not online; <ready/> and then <publish/> put them out") for p, passed in waiting)
