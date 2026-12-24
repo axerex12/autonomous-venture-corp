@@ -320,10 +320,11 @@ def live(root: Path, state: Path, *, seconds: int, practice: bool = False, keys:
     """Fetch the newest state, run one sprint without keys, store and publish what came of it."""
     keys = keys or Keys()
     if practice:
-        if shut := artifact_vault.closed(state, keys.all.get("AVC_ARTIFACT_KEY", "")):
-            print(f"A live sprint would stop here: AVC_ARTIFACT_KEY is missing or is not the old one, so these files cannot be opened: {', '.join(shut)}", file=sys.stderr)
-            return 6
-        return _run(root, seconds, True, keys, command, transport)
+        code = _run(root, seconds, True, keys, command, transport)
+        if shut := artifact_vault.closed(state, keys.all.get("AVC_ARTIFACT_KEY", "")):  # last, on the screen: that is what the owner reads
+            print(f"NOT READY FOR LIVE: AVC_ARTIFACT_KEY is missing or is not the old one. These files cannot be opened, and a live sprint would stop there: {', '.join(shut)}")
+            return code or 6
+        return code
     keys.folder.mkdir(parents=True, exist_ok=True)
     lock = SprintProcessLock(keys.folder, lock_filename=".live.lock")  # around everything: a second one would store the first one's half-finished work
     if not lock.acquire(blocking=False):

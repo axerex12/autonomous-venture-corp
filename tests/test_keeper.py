@@ -182,8 +182,9 @@ def test_trying_it_out_tells_that_the_vault_key_is_wrong(tmp_path, capsys):
     keys = Keys(tmp_path / "k")
     for key, code in (("", 6), ("n" * 40, 6), ("o" * 40, 0)):
         keys.all = {"AVC_ARTIFACT_KEY": key}
-        assert live(tmp_path, tmp_path / "state", seconds=60, practice=True, keys=keys, command=[sys.executable, "-c", ""]) == code
-        assert ("lamp.zip.enc" in capsys.readouterr().err) is (code == 6)
+        assert live(tmp_path, tmp_path / "state", seconds=60, practice=True, keys=keys, command=[sys.executable, "-c", "open('ran', 'a').write('x')"]) == code
+        assert ("lamp.zip.enc" in capsys.readouterr().out) is (code == 6)
+    assert (tmp_path / "ran").read_text() == "xxx"  # practising goes on without the key
 
 
 def test_a_sprint_that_hangs_is_ended(tmp_path, monkeypatch):
