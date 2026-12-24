@@ -559,3 +559,17 @@ def test_a_title_written_the_html_way_is_the_same_title(settings):
     desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example", have_checked=None, tell_owner=None)
     desk.do(Action("project", "Seeds &amp; Flow")), desk.do(Action("listing", "A guide.", {"title": "Seeds &amp; Flow", "price": "0"}))
     assert [p.title for p in book.projects] == ["Seeds & Flow"]
+
+
+def test_a_price_with_two_dollar_signs_is_seen_before_visitors_see_it(settings):
+    book = Book(settings.state)
+    paid = book.start("Lamp Pro", "Mira")
+    paid.status, paid.price_cents, paid.text, paid.url = "listed", 500, "A lamp.", "https://s.example/p/lamp-pro/"
+    desk = Desk(book, Shop(settings, Outside(dry_run=True)), NoWeb(), settings.docs, "Mira", public_url="https://s.example", tell_owner=None,
+                have_checked=lambda p, who: {"by": "Tove", "passed": True, "works": True, "honest": True, "allowed": True, "says": "ok"})
+    page = '<!doctype html><meta name="viewport" content="width=device-width"><p>Lamp Pro</p><b id=n></b><script>n.textContent = "$" + "%s"</script>'
+    desk.do(Action("project", "Our website")), desk.do(Action("listing", "Our things.", {"price": "0"}))
+    desk.do(Action("write", page % "$5", {"file": "product/index.html"}))
+    assert "$$5, with two dollar signs" in desk.do(Action("ready"))
+    desk.do(Action("write", page % "5", {"file": "product/index.html"}))
+    assert "PASSED" in desk.do(Action("ready"))

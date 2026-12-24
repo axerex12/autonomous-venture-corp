@@ -461,7 +461,10 @@ class Desk:
                     found.append("page/ needs an index.html")
                 continue
             with self._around(folder / part) as shown:
-                wrong, picture, _ = quick_check(shown, "index.html")
+                wrong, picture, seen = quick_check(shown, "index.html")
+            # four agents and two buyers read past it on 2026-12-24
+            twice = {"$" + pages.price(q.price_cents) for q in self.book.projects if q.price_cents > 0 and "$" + pages.price(q.price_cents) in (seen or {}).get("text", "")}
+            wrong += [f"visitors read {t}, with two dollar signs" for t in sorted(twice)]
             found += [f"{part}/index.html: {w}" for w in wrong]
             if picture:
                 (folder / "picture.png").write_bytes(self.covers.get(p.slug) or picture)
