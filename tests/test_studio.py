@@ -605,6 +605,11 @@ def test_a_project_opens_however_its_name_is_written(settings):
 
     for text in ('<project name="Markdown Table Editor"/>', '<project title="Markdown Table Editor" />', '<project name="Markdown Table Editor"></project>', "<project>Markdown Table Editor</project>"):
         assert do(text).startswith("Opened."), text
+    # what Tove really wrote in the second live sprint; the words after it are no name
+    for text in ('<open project="markdown-table-editor"/>\n\nI build it now.', '<open project="markdown-table-editor">\n\nI build it now.', "<open>Markdown Table Editor</open>", '<project name="Markdown Table Editor">I build it now.</project>'):
+        assert do(text).startswith("Opened."), text
+    assert parse('<open file="product/index.html"/>')[1][0].name == "view"
+    assert parse('<write file="a.html"><open project="x"/></write>')[1][0].body == '<open project="x"/>'
     assert "<project>markdown-table-editor</project>" in do("<project/>") and "<project>markdown-table-editor</project>" in do('<view file="product/index.html"/>')
     assert len(s.book.projects) == 1
 

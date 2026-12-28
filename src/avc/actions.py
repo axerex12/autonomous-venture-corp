@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
-         "project", "write", "append", "edit", "view", "delete", "undo", "try", "look", "print", "listing", "ready", "publish", "retire",
+         "project", "open", "write", "append", "edit", "view", "delete", "undo", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
 _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
@@ -76,8 +76,9 @@ def parse(text: str) -> Tuple[str, List[Action]]:
         said.append(text[at:match.start()])
         name = match.group(1).lower()
         args = {a.lower(): b or c or d for a, b, c, d in _ATTR.findall(match.group(2))}
+        kind = name if name != "open" else "view" if "file" in args else "project"  # 2026-12-28: <open project="..."/> did nothing, and the page written after it was lost
         if match.group(3):
-            actions.append(Action(name, "", args))
+            actions.append(Action(kind, "", args))
             at = match.end()
             continue
         close = re.compile(rf"</{name}\s*>", re.IGNORECASE).search(text, match.end())
@@ -89,7 +90,7 @@ def parse(text: str) -> Tuple[str, List[Action]]:
             following = None if name in RAW else _OPEN.search(text, match.end())
             at = following.start() if following else len(text)
             body, whole = text[match.end():at], False
-        actions.append(Action(name, body if name in RAW else _STRAY.sub("", body), args, whole))
+        actions.append(Action(kind, body if name in RAW else _STRAY.sub("", body), args, whole))
     said.append(text[at:])
     words = _STRAY.sub("", "".join(said))
     return re.sub(r"\n{3,}", "\n\n", words).strip(), actions

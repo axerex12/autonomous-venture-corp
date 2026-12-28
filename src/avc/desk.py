@@ -221,8 +221,8 @@ class Desk:
 
     def _project(self, a: Action) -> str:
         # only the name; some put the whole listing in there, some write <project name="...">
-        named = a.args.get("title") or a.args.get("name") or ""
-        title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), named).strip()[:120]
+        named = a.args.get("title") or a.args.get("name") or a.args.get("project")
+        title = (named or next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), "")).strip()[:120]
         title = html.unescape(title)
         found = self.book.find(title)
         if not title or not found and title.lower().strip(". ") in ("", "title", "its name", "name", "the title", "project title"):  # copied from the explanation
