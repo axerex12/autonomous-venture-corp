@@ -132,6 +132,11 @@ def slugify(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50].strip("-") or "project"
 
 
+def spelled(name: str) -> str:
+    """A pattern for a name in a text: "table-editor" is also the table editor."""
+    return r"[\s_-]+".join(map(re.escape, re.split(r"[\s_-]+", name)))
+
+
 class Book:
     def __init__(self, state: Path) -> None:
         self.dir = Path(state)

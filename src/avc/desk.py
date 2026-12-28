@@ -14,7 +14,7 @@ from typing import Callable, Dict, Iterator, List, Optional
 
 from avc import pages
 from avc.actions import Action, file_body
-from avc.book import WEBSITE, Book, Project, now
+from avc.book import WEBSITE, Book, Project, now, spelled
 from avc.browser import NoBrowser, print_page, quick_check, use_page
 from avc.chat import NoModel, OutOfTime
 from avc.machines import Machines
@@ -127,7 +127,7 @@ class Desk:
                 return f"<{a.name}> does nothing here."
             if a.name in ("write", "append", "edit", "view", "delete", "undo", "try", "print", "picture", "colab", "listing", "ready", "publish", "retire") \
                     and self.project is None:
-                return "No project is open. Open or start one first: <project>its name</project>"
+                return "No project is open. " + self._which()
             return method(a)
         except (LookupError, ValueError, OSError, Refused, NoBrowser) as exc:
             return f"<{a.name}> did not work: {exc}"
@@ -151,7 +151,7 @@ class Desk:
     def _was_decided(self, p: Project, what: str) -> None:
         """Buyers and visitors lose something, so it has to be in the plan everybody agreed to; one agent that read a clever page is not enough."""
         name = str(p.public["title"])  # the name it is online with: a new one is only a draft, and any agent can write it
-        if self.decided is not None and not re.search(rf"(?i)(?<!\w){re.escape(name)}(?!\w)", self.decided):
+        if self.decided is not None and not re.search(rf"(?i)(?<!\w){spelled(name)}(?!\w)", self.decided):
             raise Refused(f'{what} "{name}" is something the studio decides together, and the plan you all agreed to does not name it. Tell the others about it in <done>')
 
     def _only_own_links(self, text: str) -> None:
@@ -213,13 +213,20 @@ class Desk:
         if self.who not in p.made_by:
             p.made_by.append(self.who)
 
+    def _which(self) -> str:
+        """How to open one, with a real name in it: what stands here is copied letter by letter."""
+        there = [p.title for p in self.book.projects if p.status != "retired"]
+        names = ", ".join(f'"{t}"' for t in there)
+        return (f"There are: {names}. This opens the newest: <project>{there[-1]}</project>. " if there else "There are none yet. ") + "A new one needs a name of its own."
+
     def _project(self, a: Action) -> str:
-        # only the name; some put the whole listing in there
-        title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), a.args.get("title", "")).strip()[:120]
+        # only the name; some put the whole listing in there, some write <project name="...">
+        named = a.args.get("title") or a.args.get("name") or ""
+        title = next((line for line in re.sub(r"<[^>]*>", "\n", a.body).splitlines() if line.strip()), named).strip()[:120]
         title = html.unescape(title)
         found = self.book.find(title)
         if not title or not found and title.lower().strip(". ") in ("", "title", "its name", "name", "the title", "project title"):  # copied from the explanation
-            return "Which one? There are: " + (", ".join(f'"{p.title}"' for p in self.book.projects if p.status != "retired") or "none yet") + ". A new one needs a name of its own."
+            return "Which one? " + self._which()
         self.project = found or self.book.start(title, self.who)
         self.touched.append(f'{"opened" if found else "started"} "{self.project.title}"')
         like = "" if found else ", ".join(f'"{t}"' for t in self.book.like(self.project.title))

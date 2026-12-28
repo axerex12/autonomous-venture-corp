@@ -503,7 +503,7 @@ def test_there_is_always_time_to_publish_what_just_passed(settings):
 
 def test_who_builds_gets_more_time_than_an_equal_part(settings):
     s, got = sprint(settings, lambda f, l: ""), []
-    s._at_desk = lambda agent, plan, job, until: got.append(s.chat.left - until)
+    s._at_desk = lambda agent, plan, job, until, last: got.append(s.chat.left - until)
     s.chat.left = 1500
     s._work("plan", [(a, "job") for a in s.team])
     assert got[0] == s.book.studio.settings["desk"] * 60 and min(got) >= 150
@@ -588,3 +588,35 @@ def test_after_work_everybody_sees_what_changed(settings):
     s._at_desk = at_desk
     s._work("plan", [(a, "job") for a in s.team[:2]])
     assert "NOT OUT YET" in seen[0] and "DROPPED OR TAKEN OFFLINE" in seen[1] and "NOT OUT YET" not in s.board
+
+
+def test_a_project_opens_however_its_name_is_written(settings):
+    """2026-12-28, the first live sprint: Tove wrote a whole page six times with no project open, and later could not open the one there was."""
+    from avc.actions import parse
+    from avc.desk import Desk
+    s = sprint(settings, lambda f, l: "")
+    s.book.start("markdown-table-editor", "Mira")
+    assert s._named("fixes the Markdown Table Editor").slug == "markdown-table-editor"
+    assert s._named("fixes the markdown editor") is None
+
+    def do(text):
+        desk = Desk(s.book, s.shop, None, s.docs, "Tove", public_url="", have_checked=None, tell_owner=None)
+        return desk.do(parse(text)[1][0])
+
+    for text in ('<project name="Markdown Table Editor"/>', '<project title="Markdown Table Editor" />', '<project name="Markdown Table Editor"></project>', "<project>Markdown Table Editor</project>"):
+        assert do(text).startswith("Opened."), text
+    assert "<project>markdown-table-editor</project>" in do("<project/>") and "<project>markdown-table-editor</project>" in do('<view file="product/index.html"/>')
+    assert len(s.book.projects) == 1
+
+
+def test_the_next_desk_gets_the_project_the_last_one_started(settings, caplog):
+    replies = iter(["<project>Lamp</project>", "<done>Started.</done>", '<write file="product/index.html"><!doctype html><title>Lamp</title><p>Light</p></write>', "I open it now.", "<done>Built.</done>"])
+    s = sprint(settings, lambda f, l: next(replies))
+    s.board = s._board()
+    with caplog.at_level("INFO"):
+        s._work("Make something small.", [(s.team[0], "writes down what it does"), (s.team[1], "builds the file")])
+    assert (s.book.folder(s.book.find("Lamp")) / "product" / "index.html").is_file()
+    assert "I open it now." in caplog.text  # a message without an action says in the log what it was
+    replies = iter(["<done>Nothing.</done>"])
+    s._work("Make something else.", [(s.team[0], "starts it")])
+    assert "This project is open" not in s.chat.prompts[-1][1]["content"]  # a new plan never lies on top of the old thing

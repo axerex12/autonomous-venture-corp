@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from avc import pages, trials
 from avc.actions import Action, parse, parse_talk
-from avc.book import WEBSITE, Agent, Book, Project, Request, ago, now
+from avc.book import WEBSITE, Agent, Book, Project, Request, ago, now, spelled
 from avc.browser import NoBrowser, quick_check, use_page
 from avc.chat import Chat, NoModel, OutOfTime
 from avc.desk import FILES, HOW, LOOK, Desk, note
@@ -497,6 +497,7 @@ class Sprint:
 
     # -- working ------------------------------------------------------------------------------------------------
     def _work(self, plan: str, jobs: List[Tuple[Agent, str]]) -> None:
+        last: Optional[Project] = None  # what lay open on the desk before, for a job that names nothing; a new plan starts empty
         for i, (agent, job) in enumerate(jobs):
             if not self._time_for(90):
                 self._add("program", f"There was no time left for {agent.name}'s part.", "fact")
@@ -507,7 +508,7 @@ class Sprint:
             before = self.chat.seconds_left()
             later = " and ".join(dict.fromkeys(a.name for a, _ in jobs[i + 1:] if a is not agent))
             turn = f"\n(Everybody works one after another. {later} did not start yet, so nothing of their part is there now.)" if later else ""
-            self._at_desk(agent, plan, job + turn, before - share)
+            last = self._at_desk(agent, plan, job + turn, before - share, last)
             self._took("one visit to a desk", before - self.chat.seconds_left())
             self.board = self._board()  # with the old one, 2026-12-24, they decided three times to drop what was already gone
 
@@ -515,17 +516,17 @@ class Sprint:
         """The project that is named first in a text, by its name as whole words."""
         found = []
         for p in self.book.projects:
-            name = "|".join(map(re.escape, [p.title, *p.names])) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
+            name = "|".join(map(spelled, [p.title, *p.names])) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
             if p.status != "retired" and (m := re.search(rf"(?i)(?<!\w)(?:{name})(?!\w)", words)):
                 found.append((m.start(), -len(m.group()), p))
         return min(found, key=lambda f: f[:2])[2] if found else None
 
-    def _at_desk(self, agent: Agent, plan: str, job: str, until: float) -> None:
+    def _at_desk(self, agent: Agent, plan: str, job: str, until: float, last: Optional[Project] = None) -> Optional[Project]:
         """One agent working with tools, step by step, until it says it is done or its time is up."""
         desk = Desk(self.book, self.shop, self.web, self.docs, agent.name, public_url=self.public_url,
                     have_checked=self._checked, tell_owner=self._to_owner, places=self.places, machines=self.machines, look=self.chat.look if self.chat.can_look else lambda picture, question: "")
         # the project they talked about lies open on the desk; another one is a <project> away
-        desk.project = self._named(plan if job.startswith("what the plan says") else job)
+        desk.project = self._named(plan if job.startswith("what the plan says") else job) or (last if last and last.status != "retired" else None)
         opened = f"This project is open (something new needs its own <project>its name</project> first): {desk.about()}\n\n" if desk.project else ""
         ask = (f"{self.board}\n\nWHAT WAS SAID:\n\n{self._transcript(24)}\n\n----\n{self._me(agent)}\n\nThe studio agreed on this:\n{plan}\n\nYour part: {job}\n\n"
                f"You are at your desk now, alone. This is what you can do; you get the result after each message:\n{HOW.replace('{look}', LOOK if self.chat.can_look else '').replace('{machines}', made + chr(10) if (made := self.machines.how()) else '')}\n\n{FILES}\n\nWHERE YOU CAN SPEAK IN PUBLIC, with each site's own rules:\n{self.places.rules()}\n\n{opened}"
@@ -564,6 +565,8 @@ class Sprint:
                     continue
                 break
             idle = 0 if actions else idle + 1
+            if not actions:  # on 2026-12-28 nobody could tell afterwards what the agent had tried to say
+                logger.info("%s at the desk, no action in: %s", agent.name, " ".join(reply.split())[:200])
             if idle >= 3:
                 break
             left = self.chat.seconds_left() - until
@@ -585,6 +588,7 @@ class Sprint:
         self.published += [t for t in desk.touched if t.startswith("PUBLISHED")]
         self._add(agent.name, f"{_short(report, 1200) or 'My time is up; it is not finished.'}\n[the program saw: {_short(facts, 900)}]", "work",
                   project=desk.project.title if desk.project else "")
+        return desk.project
 
     def _agreed(self, agent: Agent, plan: str, job: str, what: str, project: Optional[Project]) -> str:
         """The second yes for everything that goes out. This teammate sees the studio's own decision and the act, and nothing that came from outside:
