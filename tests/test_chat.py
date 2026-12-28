@@ -118,3 +118,35 @@ def test_an_empty_reply_is_asked_again_and_never_ends_a_sprint():
 def test_nothing_after_a_cut_reply_is_its_end():
     pieces = [reply("all of it", "length"), reply("")]
     assert chat(lambda r: pieces.pop(0)).say([{"role": "user", "content": "go"}], max_tokens=9000) == "all of it"
+
+
+def test_a_model_that_never_answers_costs_little_of_the_sprint():
+    """2026-12-24: seven waits of 2 minutes took 14 of a sprint's 36 minutes."""
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        if request.url.host == "slow":
+            c.test_clock["t"] += 120
+            raise httpx.ReadTimeout("no answer", request=request)
+        if request.url.host == "gone":
+            raise httpx.ConnectError("no network", request=request)
+        c.test_clock["t"] += 60
+        return reply("ok")
+
+    c = chat(handler, Provider("slow", "http://slow/x", "m"), Provider("gone", "http://gone/x", "m"), Provider("here", "http://here/x", "m", local=True), seconds=9000)
+    for _ in range(40):
+        c.say([{"role": "user", "content": "go"}])
+    assert asked.count("slow") == 2 and asked.count("gone") > 2  # a short break in the network is over soon
+
+
+def test_a_model_that_thinks_unseen_gets_room_for_it():
+    asked = []
+
+    def handler(request):
+        asked.append(json.loads(request.content)["max_tokens"])
+        return reply("", "length") if asked[-1] < 3000 else reply("Hello")
+
+    c = chat(handler)
+    assert [c.say([{"role": "user", "content": "go"}], max_tokens=500) for _ in range(2)] == ["Hello", "Hello"]
+    assert asked == [500, 4500, 4500]

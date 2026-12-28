@@ -54,6 +54,7 @@ class Provider:
     resumes: bool = False  # goes on by itself from a reply that ends in the middle
     down_until: float = 0.0
     failures: int = 0
+    room: int = 0  # extra tokens for a model that thinks unseen; found out by an empty reply that ran out of tokens
 
 
 def clean_text(text: str) -> str:
@@ -109,6 +110,7 @@ class Chat:
         self.tokens = 0
         self.used: Dict[str, int] = {}
         self.errors: List[str] = []
+        self.transport = transport
         self.http = httpx.Client(transport=transport, trust_env=not all(p.local for p in providers))
 
     def limit(self, seconds: float) -> None:
@@ -171,6 +173,7 @@ class Chat:
             for provider in sorted(ready, key=lambda p: (p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
                 if self.seconds_left() <= 5 or self.calls_left() <= 0:
                     raise OutOfTime("the sprint's time or number of calls is used up")
+                started = self.clock()
                 try:
                     while True:
                         try:
@@ -180,18 +183,20 @@ class Chat:
                             if empty >= 3 or messages[-1]["role"] == "assistant" or self.seconds_left() <= 5 or self.calls_left() <= 0:
                                 return "", False
                 except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-                    last = self._failed(provider, exc)
+                    last = self._failed(provider, exc, self.clock() - started)
             wait = min((p.down_until for p in self.providers), default=0) - self.clock()
             if attempt or wait > min(90, self.seconds_left() - 30):
                 break
             self.sleep(max(1.0, wait))
         raise NoModel(f"no model answered: {last or 'all are resting after errors'}")
 
-    def _failed(self, provider: Provider, exc: Exception) -> str:
+    def _failed(self, provider: Provider, exc: Exception, took: float) -> str:
         status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else 0
         provider.failures += 1
         # a used-up quota or a bad key will not get better during this sprint; the rest may
         rest = 3600.0 if status in (401, 402, 403, 404) else 60.0 * provider.failures if status == 429 else 20.0 * provider.failures
+        if isinstance(exc, httpx.TransportError) and not provider.local:  # 2026-12-24: seven waits of 2 minutes for a model that never answered
+            rest = max(rest, 10.0 * took * provider.failures)
         provider.down_until = self.clock() + rest
         note = f"{provider.name}: {type(exc).__name__} {status or ''}".strip()  # never the exception text: it can hold a key
         self.errors.append(note)
@@ -211,7 +216,7 @@ class Chat:
         if think:  # what it thinks counts as tokens too
             max_tokens = 8000
         body = {"model": p.model, "messages": messages, "temperature": temperature,
-                "max_tokens": max_tokens if think else min(max_tokens, p.piece), "stream": True, **p.body}
+                "max_tokens": (max_tokens if think else min(max_tokens, p.piece)) + p.room, "stream": True, **p.body}
         if think:
             body.pop("reasoning_effort", None)
         elif p.local:
@@ -239,6 +244,8 @@ class Chat:
             if think:  # it thought until its tokens were used up
                 return self._call(p, messages, 2000, temperature, False, images)
             logger.info("%s wrote nothing in %.0f s (%d characters of thinking, %s)", p.name, self.clock() - started, thought, finish)
+            if finish == "length":
+                p.room = 4000
             raise Empty("empty reply")
         p.failures = 0
         self.tokens += len(text) // 4

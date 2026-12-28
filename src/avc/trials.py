@@ -52,10 +52,10 @@ def _build(chat: Chat) -> int:
     return sum((not errors and "FAILED" not in report, bool(values) and "23.00" in values[0], len(values) > 1 and "people" in values[1].lower(), "wider than the" not in report and bool(values)))
 
 
-def trial(p: Provider, seconds: float) -> Dict[str, Any]:
+def trial(p: Provider, seconds: float, transport: Any) -> Dict[str, Any]:
     """All jobs for one model, straight to it and to nobody else."""
     done: Dict[str, Any] = {"model": p.model, "at": day()}
-    chat = Chat([p], seconds=seconds, max_calls=12)
+    chat = Chat([p], seconds=seconds, max_calls=12, transport=transport)
     for name, job in (("reading", _read), ("finding faults", _check), ("building", _build)):
         before = chat.seconds_left()
         try:
@@ -72,8 +72,8 @@ def trial(p: Provider, seconds: float) -> Dict[str, Any]:
     return done
 
 
-def try_models(book: Book, providers: List[Provider], seconds: float) -> None:
-    """Every model that was never tried, as far as the time goes."""
+def try_models(book: Book, providers: List[Provider], seconds: float, transport: Any) -> None:
+    """Every model that was never tried, as far as the time goes. `transport`: the way the sprint itself reaches the models, because only the keeper has the keys."""
     results = {n: r for n, r in book.models.items()}
     for p in providers:
         if seconds < 60:
@@ -82,7 +82,7 @@ def try_models(book: Book, providers: List[Provider], seconds: float) -> None:
             continue
         logger.info("trying the model %s (%s)", p.name, p.model)
         try:
-            results[p.name] = trial(p, min(seconds, 150))
+            results[p.name] = trial(p, min(seconds, 150), transport)
         except NoBrowser:
             return
         seconds -= sum(v[1] for v in results[p.name].values() if isinstance(v, list))

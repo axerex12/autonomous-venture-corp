@@ -70,7 +70,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
         chat.limit(book.studio.settings["minutes"] * 60)
         shop = Shop(settings, outside)
         if chat.providers and chat.seconds_left() > 900:
-            try_models(book, chat.providers, 240)
+            try_models(book, chat.providers, 240, chat.transport)
         run = Sprint(book, chat, shop, Web(), settings.docs, public_url=live_url, tell=telegram.send)  # type: ignore[arg-type]
         ended = run.run()
         pages.write_product_list(book, settings.docs)

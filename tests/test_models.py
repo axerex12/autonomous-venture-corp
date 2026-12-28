@@ -41,7 +41,7 @@ def test_slow_thinking_gets_room_and_a_way_back():
     assert [("reasoning_effort" in b, b["max_tokens"]) for _, b in asked] == [(False, 8000), (True, 2000)] and chat.providers[1].failures == 0
 
 
-def test_every_model_gets_the_same_trial_once(settings, monkeypatch):
+def test_every_model_gets_the_same_trial_once(settings):
     def able(body):
         text = str(body["messages"])
         if "Tilla" in text:
@@ -52,15 +52,13 @@ def test_every_model_gets_the_same_trial_once(settings, monkeypatch):
 
     asked = []
     chat = room(asked, {"a": able, "b": lambda body: reply("I do not know.")})
-    transport = chat.http._transport
-    monkeypatch.setattr(trials, "Chat", lambda providers, **kw: Chat(providers, transport=transport, **kw))
     book = Book(settings.state)
-    trials.try_models(book, chat.providers[:2], 200)
+    trials.try_models(book, chat.providers[:2], 200, chat.transport)
     a, b = book.models["a"], book.models["b"]
     assert (a["reading"][0], a["finding faults"][0], a["building"][0], a["an idea"][0]) == (4, 4, 4, "A lamp.")
     assert b["reading"][0] == 0 and b["finding faults"][0] <= 2 and b["building"][0] <= 1
     count = len(asked)
-    trials.try_models(Book(settings.state), chat.providers[:2], 200)
+    trials.try_models(Book(settings.state), chat.providers[:2], 200, chat.transport)
     assert len(asked) == count
     shown = trials.told(book, chat.providers)
     assert "building 4 of 4" in shown and "- c (model-c): not tried yet" in shown
