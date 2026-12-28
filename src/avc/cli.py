@@ -10,7 +10,7 @@ import sys
 import zlib
 from typing import List, Optional
 
-from avc import keeper, pages
+from avc import gaming, keeper, pages
 from avc.book import WEBSITE, Book
 from avc.chat import Chat, NoModel, build_eyes, build_providers
 from avc.config import Settings
@@ -66,7 +66,8 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
             return 0
         chat = MockChat(seed=zlib.crc32(str(settings.state).encode()), seconds=settings.seconds) if mock else Chat(
             build_providers(settings), seconds=settings.seconds, max_calls=settings.sprint_calls, eyes=build_eyes(settings), transport=net)
-        chat.stopped = lambda: telegram.paused(book)
+        playing = gaming.watch() if settings.llm_backend == "pc" and not mock else lambda: False
+        chat.stopped = lambda: telegram.paused(book) or playing()
         chat.limit(book.studio.settings["minutes"] * 60)
         shop = Shop(settings, outside)
         if chat.providers and chat.seconds_left() > 900:

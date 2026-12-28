@@ -101,7 +101,7 @@ class Chat:
         self.providers = providers
         self.prefer: Dict[str, str] = {}  # job -> provider, as the agents chose
         self.last = ""  # who answered last
-        self.stopped: Callable[[], bool] = lambda: False  # asked before every message: did the owner press pause?
+        self.stopped: Callable[[], bool] = lambda: False  # asked before every message: did the owner press pause, or start a game?
         self.eyes = eyes  # a second model on this PC, only asked to look at pictures
         self.clock, self.sleep = clock, sleep
         self.began, self.most = clock(), seconds
@@ -153,7 +153,7 @@ class Chat:
         model the agents chose for it; `avoid` is the one that made what is being checked, used only when there is no other."""
         order = {"job": self.prefer.get(job, ""), "avoid": avoid}
         if self.stopped():
-            raise OutOfTime("the owner paused the studio")
+            raise OutOfTime("the owner paused the studio or started a game")
         text, wanted, tries = "", max_tokens, 0
         while True:
             turn = list(messages)
