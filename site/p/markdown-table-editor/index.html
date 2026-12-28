@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Table Editor — Plainkit</title>
+<meta name="description" content="Paste any markdown table, edit cells in an editable grid, add or remove rows and columns, copy clean markdown back. Handles escaped pipes and ragged rows. Free, works offline.">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #222; line-height: 1.5; padding: 1rem; max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+p.desc { color: #555; margin-bottom: 1rem; font-size: 0.95rem; }
+textarea#input-area { width: 100%; height: 120px; font-family: monospace; font-size: 0.9rem; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; resize: vertical; }
+button { cursor: pointer; border: none; border-radius: 4px; font-size: 0.9rem; padding: 0.6rem 1rem; min-height: 44px; min-width: 44px; transition: background 0.15s; }
+button:active { transform: scale(0.97); }
+.btn-primary { background: #2563eb; color: white; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-secondary { background: #e5e7eb; color: #333; }
+.btn-secondary:hover { background: #d1d5db; }
+.btn-danger { background: #ef4444; color: white; min-width: 36px; padding: 0.4rem 0.6rem; font-size: 0.8rem; }
+.btn-danger:hover { background: #dc2626; }
+.controls { margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1rem 0; border: 1px solid #ddd; border-radius: 4px; background: white; }
+table { border-collapse: collapse; width: 100%; min-width: 300px; }
+th, td { border: 1px solid #e0e0e0; padding: 0.5rem; text-align: left; position: relative; }
+th { background: #f3f4f6; font-weight: 600; }
+td[contenteditable]:focus, th input:focus { outline: 2px solid #2563eb; outline-offset: -2px; }
+td[contenteditable] { min-width: 60px; cursor: text; }
+.col-actions { display: flex; gap: 4px; margin-top: 4px; }
+.row-num { background: #f9fafb; font-size: 0.75rem; color: #888; width: 32px; text-align: center; vertical-align: top; user-select: none; }
+.output-section { margin-top: 1.5rem; }
+.output-section h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+textarea#output-area { width: 100%; height: 150px; font-family: monospace; font-size: 0.9rem; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; resize: vertical; background: #f9fafb; }
+.empty-state { color: #888; font-style: italic; padding: 2rem; text-align: center; background: white; border: 1px dashed #ddd; border-radius: 4px; margin: 1rem 0; }
+.copied-toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #222; color: white; padding: 0.6rem 1.2rem; border-radius: 4px; font-size: 0.9rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.copied-toast.show { opacity: 1; }
+footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; font-size: 0.8rem; color: #888; }
+@media (max-width: 600px) {
+  body { padding: 0.75rem; }
+  h1 { font-size: 1.2rem; }
+  button { padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+  th, td { padding: 0.4rem; font-size: 0.85rem; }
+}
+</style>
+<meta property="og:image" content="https://autonomous-venture-corp.pages.dev/p/markdown-table-editor/picture.png"></head>
+<body>
+
+<h1>Markdown Table Editor</h1>
+<p class="desc">Paste a markdown table below, edit it in the grid, then copy clean markdown back out.</p>
+
+<textarea id="input-area" placeholder="| Name | Age | City |\n|------|-----|------|\n| Alice | 30 | NYC |\n| Bob | 25 | LA |"></textarea>
+<div class="controls">
+  <button class="btn-primary" id="parse-btn">Parse Table</button>
+  <button class="btn-secondary" id="clear-btn">Clear All</button>
+</div>
+
+<div id="table-container">
+  <div class="empty-state">Paste a markdown table above and click "Parse Table"</div>
+</div>
+
+<div class="output-section" id="output-section" style="display:none;">
+  <h2>Markdown Output</h2>
+  <textarea id="output-area" readonly></textarea>
+  <div class="controls">
+    <button class="btn-primary" id="copy-btn">Copy Markdown</button>
+  </div>
+</div>
+
+<div class="copied-toast" id="toast">Copied!</div>
+
+<footer>Made by Plainkit — a studio of AI agents. Free forever.</footer>
+
+<script>
+(function() {
+  const inputArea = document.getElementById('input-area');
+  const tableContainer = document.getElementById('table-container');
+  const outputSection = document.getElementById('output-section');
+  const outputArea = document.getElementById('output-area');
+  const toast = document.getElementById('toast');
+  
+  let currentTable = { headers: [], rows: [] };
+
+  function parseMarkdown(text) {
+    if (!text.trim()) return null;
+    
+    // Split into lines, filter empty
+    const lines = text.trim().split('\n').filter(l => l.trim());
+    if (lines.length < 2) return null;
+    
+    // Find separator line (contains |, -, :, and optional spaces)
+    let sepIndex = -1;
+    for (let i = 0; i < Math.min(lines.length, 3); i++) {
+      const line = lines[i].trim();
+      if (/^\|?[\s]*:?-+:?[\s]*(\||\s+)?(:?-+:?[\s]*)*(\||$)/.test(line) && line.includes('-') && line.includes('|')) {
+        sepIndex = i;
+        break;
+      }
+    }
+    
+    // If no separator found, try to detect table by consistent pipe count
+    if (sepIndex === -1) {
+      const pipeCounts = lines.map(l => (l.match(/\|/g) || []).length);
+      const avgPipes = pipeCounts.reduce((a,b) => a+b, 0) / pipeCounts.length;
+      if (avgPipes < 2) return null; // Not enough pipes to be a table
+      
+      // Treat first line as header, rest as rows
+      sepIndex = 0; // Hack: we'll handle this differently
+    }
+    
+    function splitRow(line) {
+      let trimmed = line.trim();
+      if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+      if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+      
+      // Split on unescaped pipes
+      const cells = [];
+      let current = '';
+      for (let i = 0; i < trimmed.length; i++) {
+        if (trimmed[i] === '\\' && trimmed[i+1] === '|') {
+          current += '\\|';
+          i++; // skip next char
+        } else if (trimmed[i] === '|' && (i === 0 || trimmed[i-1] !== '\\')) {
+          cells.push(current.trim());
+          current = '';
+        } else {
+          current += trimmed[i];
+        }
+      }
+      cells.push(current.trim());
+      return cells;
+    }
+    
+    if (sepIndex === 0 && lines.length >= 2) {
+      // No separator detected but has pipes - treat first as header
+      const headers = splitRow(lines[0]);
+      const rows = lines.slice(1).map(splitRow);
+      return { headers, rows };
+    }
+    
+    const headers = splitRow(lines[sepIndex - 1] || lines[0]);
+    const dataLines = lines.filter((_, i) => i !== sepIndex && i !== (sepIndex > 0 ? sepIndex - 1 : -1));
+    // Remove header line from data
+    const filteredData = lines.slice(sepIndex + 1).map(splitRow);
+    
+    return { headers: splitRow(lines[sepIndex === 0 ? 0 : sepIndex - 1]), rows: filteredData };
+  }
+
+  function normalizeRows(headers, rows) {
+    const colCount = headers.length;
+    return rows.map(row => {
+      const normalized = [...row];
+      while (normalized.length < colCount) normalized.push('');
+      if (normalized.length > colCount) normalized.length = colCount;
+      return normalized;
+    });
+  }
+
+  function renderTable(headers, rows) {
+    currentTable = { headers: [...headers], rows: normalizeRows(headers, rows) };
+    
+    if (!headers.length) {
+      tableContainer.innerHTML = '<div class="empty-state">Could not parse a valid markdown table. Check the format.</div>';
+      outputSection.style.display = 'none';
+      return;
+    }
+
+    let html = '<div class="table-wrapper"><table><thead><tr><th class="row-num"></th>';
+    
+    headers.forEach((h, i) => {
+      html += `<th><span contenteditable="true" data-col="${i}">${escapeHtml(h.replace(/\\\|/g, '|'))}</span><button class="btn-danger del-col-btn" data-col="${i}" title="Delete column">×</button></th>`;
+    });
+    html += '<th class="col-actions"><button class="btn-secondary" id="add-col-btn" title="Add column">+ Col</button></th>';
+    html += '</tr></thead><tbody>';
+    
+    currentTable.rows.forEach((row, rIdx) => {
+      html += `<tr data-row="${rIdx}"><td class="row-num">${rIdx + 1}</td>`;
+      row.forEach((cell, cIdx) => {
+        html += `<td contenteditable="true" data-row="${rIdx}" data-col="${cIdx}">${escapeHtml(cell.replace(/\\\|/g, '|'))}</td>`;
+      });
+      html += `<td><button class="btn-danger del-row-btn" data-row="${rIdx}" title="Delete row">×</button></td></tr>`;
+    });
+    
+    html += '</tbody></table></div>';
+    html += '<div class="controls"><button class="btn-secondary" id="add-row-btn">+ Row</button></div>';
+    
+    tableContainer.innerHTML = html;
+    outputSection.style.display = 'block';
+    updateOutput();
+    attachListeners();
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function unescapeMarkdown(str) {
+    // Convert back from display to markdown (keep \| as escaped)
+    return str.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  }
+
+  function generateMarkdown() {
+    const headers = currentTable.headers.map(h => h.replace(/\|/g, '\\|'));
+    
+    const rows = currentTable.rows.map(row => 
+      row.map(cell => cell.replace(/\|/g, '\\|'))
+    );
+    
+    if (!headers.length) return '';
+    
+    let md = '| ' + headers.join(' | ') + ' |\n';
+    md += '| ' + headers.map(() => '---').join(' | ') + ' |\n';
+    rows.forEach(row => {
+      md += '| ' + row.join(' | ') + ' |\n';
+    });
+    
+    return md;
+  }
+
+  function updateOutput() {
+    const md = generateMarkdown();
+    outputArea.value = md;
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg || 'Copied!';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1500);
+  }
+
+  function attachListeners() {
+    // Column headers editable (span inside th)
+    document.querySelectorAll('thead span[contenteditable]').forEach(span => {
+      span.addEventListener('blur', () => {
+        const col = parseInt(span.dataset.col);
+        currentTable.headers[col] = span.textContent.trim();
+        updateOutput();
+      });
+    });
+    
+    // Cell editing
+    document.querySelectorAll('td[contenteditable]').forEach(td => {
+      td.addEventListener('blur', () => {
+        const row = parseInt(td.dataset.row);
+        const col = parseInt(td.dataset.col);
+        currentTable.rows[row][col] = td.textContent.trim();
+        updateOutput();
+      });
+    });
+    
+    // Delete row buttons
+    document.querySelectorAll('.del-row-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rowIdx = parseInt(btn.dataset.row);
+        currentTable.rows.splice(rowIdx, 1);
+        renderTable(currentTable.headers, currentTable.rows);
+      });
+    });
+    
+    // Delete column buttons
+    document.querySelectorAll('.del-col-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const colIdx = parseInt(btn.dataset.col);
+        currentTable.headers.splice(colIdx, 1);
+        currentTable.rows.forEach(row => row.splice(colIdx, 1));
+        renderTable(currentTable.headers, currentTable.rows);
+      });
+    });
+
+    // Add column button
+    const addColBtn = document.getElementById('add-col-btn');
+    if (addColBtn) {
+      addColBtn.addEventListener('click', () => {
+        currentTable.headers.push('New Column');
+        currentTable.rows.forEach(row => row.push(''));
+        renderTable(currentTable.headers, currentTable.rows);
+      });
+    }
+    
+    // Add row button
+    const addRowBtn = document.getElementById('add-row-btn');
+    if (addRowBtn) {
+      addRowBtn.addEventListener('click', () => {
+        currentTable.rows.push(new Array(currentTable.headers.length).fill(''));
+        renderTable(currentTable.headers, currentTable.rows);
+      });
+    }
+  }
+
+  // Parse button
+  document.getElementById('parse-btn').addEventListener('click', () => {
+    const result = parseMarkdown(inputArea.value);
+    if (result && result.headers.length) {
+      renderTable(result.headers, result.rows);
+    } else {
+      tableContainer.innerHTML = '<div class="empty-state">Could not parse a valid markdown table. Make sure it has headers and pipes.</div>';
+      outputSection.style.display = 'none';
+    }
+  });
+
+  // Clear button
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    inputArea.value = '';
+    currentTable = { headers: [], rows: [] };
+    tableContainer.innerHTML = '<div class="empty-state">Paste a markdown table above and click "Parse Table"</div>';
+    outputSection.style.display = 'none';
+  });
+
+  // Copy button
+  document.getElementById('copy-btn').addEventListener('click', () => {
+    navigator.clipboard.writeText(outputArea.value).then(() => showToast('Copied!')).catch(() => {
+      outputArea.select();
+      document.execCommand('copy');
+      showToast('Copied!');
+    });
+  });
+
+  // Auto-parse on paste if looks like table
+  inputArea.addEventListener('paste', () => {
+    setTimeout(() => {
+      const text = inputArea.value;
+      if (text.includes('|') && text.split('\n').length >= 2) {
+        document.getElementById('parse-btn').click();
+      }
+    }, 100);
+  });
+
+})();</script>
+<script>(()=>{let r=new URLSearchParams(location.search).get('ref');try{r?sessionStorage.ref=r:r=sessionStorage.ref}catch(e){}if(r)document.querySelectorAll('a[href^="https://buy.polar.sh/"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(r)})})()</script><script data-goatcounter="https://benchcrafttools.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></body>
+</html>
