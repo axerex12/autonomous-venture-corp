@@ -173,7 +173,7 @@ class Chat:
             ready = [p for p in self.providers if p.down_until <= self.clock()]
             for provider in sorted(ready, key=lambda p: (p.slow, p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
                 if self.seconds_left() <= 5 or self.calls_left() <= 0:
-                    raise OutOfTime("the sprint's time or number of calls is used up")
+                    raise OutOfTime("time was up")
                 started = self.clock()
                 try:
                     while True:

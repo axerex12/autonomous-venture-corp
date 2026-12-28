@@ -3,6 +3,8 @@ import re
 
 from avc.actions import Action
 from avc.book import Book, Project
+from avc.chat import OutOfTime
+from avc.cli import report
 from avc.desk import FILES, Desk
 from avc.protected import Outside
 from avc.shop import Shop
@@ -181,6 +183,17 @@ def test_later_sprints_remember(settings):
     later.book.studio.sprints += 1
     assert "We made the lighthouse." in later._board()
     assert "Hello." in later.book.recall("hello everyone")
+
+
+def test_a_stopped_sprint_does_not_report_an_older_diary(settings):
+    """2026-12-28: a sprint the owner stopped sent the summary of the one before it."""
+    def stopped(f, l):
+        raise OutOfTime("the owner paused the studio or started a game")
+    s = sprint(settings, lambda f, l: "We made the lighthouse." if "diary entry" in f else "Hello.", seconds=500)
+    assert "We made the lighthouse." in report(s.book, s, s.run(), "")
+    later = sprint(settings, stopped)
+    said = report(later.book, later, later.run(), "")
+    assert later.book.studio.diary and "lighthouse" not in said and "It ended early: the owner paused the studio or started a game" in said
 
 
 def test_everybody_named_in_a_loose_plan_gets_work(settings):

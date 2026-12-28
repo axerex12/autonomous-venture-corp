@@ -96,6 +96,7 @@ class Sprint:
         self.anew = 0  # where the talk began again after it had run dry
         self.decisions = 0
         self.published: List[str] = []
+        self.diary = ""  # what this sprint wrote; "" when it was stopped before that
         self.coming = ""  # what the next sprint is for, when they say so
 
     # -- the whole evening --------------------------------------------------------------------------------------
@@ -114,9 +115,7 @@ class Sprint:
                 if not plan:
                     break
                 self._work(*plan)
-        except OutOfTime:
-            ended = "time was up"
-        except NoModel as exc:
+        except (OutOfTime, NoModel) as exc:
             ended = str(exc)
         except Exception as exc:  # noqa: BLE001 - the sprint's record must survive any bug
             logger.error("sprint broke: %s", traceback.format_exc())
@@ -729,7 +728,8 @@ class Sprint:
             self._add("program", f"The studio is called {named} from now on.", "fact")
         with contextlib.suppress(ValueError, AttributeError):  # some models answer with JSON
             text = str(json.loads(text).get("diary") or text)
-        self.book.studio.diary = [*self.book.studio.diary, f"{now():%d %b} ({writer.name}): {_short(self._own_words(writer, text), 900)}"][-60:]
+        self.diary = f"{now():%d %b} ({writer.name}): {_short(self._own_words(writer, text), 900)}"
+        self.book.studio.diary = [*self.book.studio.diary, self.diary][-60:]
         for gone in self.book.memory.age(self._facts):
             self._add("program", f"A lesson was removed, because the facts behind it changed and nobody confirmed it: {gone}", "fact")
 

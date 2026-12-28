@@ -98,7 +98,7 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
 def report(book: Book, run: Sprint, ended: str, url: str) -> str:
     score = book.score()
     lines = [f"Sprint {book.studio.sprints}: {score['working']} online and working, ${score['earned_cents'] / 100:.2f} earned.",
-             "\n".join(run.published), book.studio.diary[-1] if book.studio.diary else "", f"It ended early: {ended}" if ended not in ("done", "time was up") else "", url]
+             "\n".join(run.published), run.diary, f"It ended early: {ended}" if ended not in ("done", "time was up") else "", url]
     return "\n\n".join(line for line in lines if line)
 
 
