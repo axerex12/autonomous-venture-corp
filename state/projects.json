@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "markdown-table-editor",
+    "title": "Markdown Table Editor",
+    "names": [
+      "markdown-table-editor"
+    ],
+    "text": "Paste any markdown table — from a GitHub issue, README, or doc — get an editable grid where you can fix cells, add or remove rows and columns, then copy clean markdown back out. Handles escaped pipes, ragged rows, and wide tables on mobile. One file, no account, works offline.",
+    "price_cents": 0,
+    "online": {},
+    "status": "making",
+    "made_by": [
+      "Mira",
+      "Jules"
+    ],
+    "history": [
+      "2026-12-28: Mira started it",
+      "2026-12-28: Okko used it like a buyer: not good yet",
+      "2026-12-28: Tove used it like a buyer: not good yet"
+    ],
+    "check": {
+      "by": "Tove",
+      "works": true,
+      "honest": false,
+      "allowed": true,
+      "passed": false,
+      "model": "local",
+      "says": "**What I tested and what happened:**\n\n1. **Parsing**: Pasted a standard markdown table → grid appeared correctly with matching columns and rows. ✓\n2. **Escaped pipes**: `a\\|b` preserved in both grid display and output. ✓\n3. **Ragged rows**: A row missing a cell got padded with an empty string. Extra cells beyond the header count were silently dropped — reasonable behavior. ✓\n4. **Cell editing**: Cells use `<span contenteditable=\"true\">`. Changing text updated both the grid view and the markdown output in real time. ✓\n5. **Column deletion**: Clicking a column's × button removed that column from all rows, including data cells. Output updated correctly. ✓\n6. **+ Row / + Column**: Both buttons work (tested earlier). ✓\n7. **Copy to clipboard**: Produces correct markdown output matching the current grid state. ✓\n\n**What doesn't hold up:**\n\nThe listing says \"Handles escaped pipes, ragged rows, and **wide tables on mobile**.\" The × delete buttons are rendered at 10px font size. That is far below any accessibility or usability standard for touch targets (WCAG recommends 44×44 CSS pixels minimum). On a phone, those buttons would be nearly impossible to tap accurately — you'd likely hit the wrong column or miss entirely. I could not verify successful mobile deletion through normal tapping; it only worked via programmatic JS click. The \"wide tables on mobile\" claim is misleading when the primary interaction for wide-table management (column deletion) requires pixel-perfect taps on 10px targets.\n\nAdditionally, row deletion has no visible button at all — there's a × per column header and a trailing × per data row, but that trailing × is also 10px. The tool functions, but its mobile story is weak enough that the listing overstates it.\n\n**Would I come back?** Yes, for desktop use. It does exactly what a markdown table editor should: paste in, fix cells, add/remove rows and columns, copy clean output. For mobile, I'd want larger touch targets before trusting it with anything importa",
+      "at": "2026-12-28T14:43:31+00:00",
+      "digest": "3559459a39dbaf3f"
+    },
+    "digest": "",
+    "sold_at": -1,
+    "built_with": "local",
+    "shop": {},
+    "url": "",
+    "copy_of": "",
+    "works": false,
+    "practice": false,
+    "visits": 0,
+    "started": "2026-12-28",
+    "listed": ""
+  }
+]
