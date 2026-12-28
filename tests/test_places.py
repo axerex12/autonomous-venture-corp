@@ -141,6 +141,23 @@ def test_a_key_can_only_go_to_its_own_site(connect):
         _connector("forum.example", connect)
 
 
+def test_a_post_links_to_what_it_is_about(settings):
+    """2026-12-29: a post about the table editor led to the UUID generator, because that one lay open."""
+    p, _ = places(settings, live=False)
+    asked = []
+    desk = Desk(p.book, Shop(settings, p.out), None, settings.docs, "Tove", public_url="https://noll.example", have_checked=None, tell_owner=lambda *a: "ok", places=p)
+    desk.agreed = lambda what: asked.append(what) or ""
+    for title in ("Table Editor", "UUID Generator"):
+        desk.do(Action("project", title))
+        desk.project.status, desk.project.url = "listed", f"https://noll.example/p/{desk.project.slug}/"
+    for text, leads in (("The table editor is live: {{link}}", "p/table-editor/"),  # not the open one
+                        ("A friend for the Table Editor, the UUID Generator: {{link}}", "p/uuid-generator/"),  # the open one is in it too
+                        ("Fifty ids at once: {{link}}", "p/uuid-generator/")):
+        said = desk.do(Action("post", text, {"where": "bluesky"}))
+        assert f"leads to https://noll.example/{leads}." in said and f"leads to https://noll.example/{leads}." in asked[-1] and f"https://noll.example/{leads}?ref=bluesky" in p.out.would_have[-1], said
+    assert [post["project"] for post in p.data["posts"]] == ["table-editor", "uuid-generator", "uuid-generator"]
+
+
 def test_practice_reaches_nothing_but_can_try_everything(settings, monkeypatch):
     p, net = places(settings, live=False)
     monkeypatch.setattr("avc.protected.connect", lambda *a, **k: pytest.fail("practice opened a connection"))

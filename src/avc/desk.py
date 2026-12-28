@@ -47,7 +47,7 @@ HOW = """\
    product gets LICENCE.txt from the program: the buyer may use it, not resell or share the files.
 <retire>why</retire>  take it offline (buyers keep what they bought)
 <post where="bluesky" picture="post/card.png" alt="what the picture shows">what you say in public</post>  about anything: a thing, your work, the website. {{link}}
-   in it becomes the address of the open project (or else the website), and the program counts who comes through it. title="..." for an article. A picture is
+   in it becomes the address of the thing the post names, or else of the open project (or else the website), and the program counts who comes through it. title="..." for an article. A picture is
    optional: write a page like post/card.html and <print> it to a PNG. The program sends it as it is, at once.
 <reply to="a3">your answer</reply>  to somebody who answered you or named you      <profile where="bluesky" name="..." picture="post/me.png">the profile text</profile>
 <account site="..." name="..." link="https://the sign-up page" rules="https://where the site says bots are allowed" key="which key, with which rights" why="..."
@@ -586,8 +586,11 @@ class Desk:
         return path.read_bytes()
 
     def _post(self, a: Action) -> str:
-        p = self.project
+        p, named = self.project, self.book.named(f"{a.args.get('title', '')}\n{a.body}")
+        if named and p not in named:  # 2026-12-29: a post about the table editor led to the UUID generator, which lay open
+            p = named[0]
         url = p.url if p and p.status == "listed" else f"{self.public_url}/"
+        leads = f" {{{{link}}}} in it leads to {url}." if "{{link}}" in a.body else ""
         place = a.args.get("where", "").strip().lower()
         not_there(place, a.body, a.args.get("title", ""))
         self.places.fits(place, a.body)
@@ -596,14 +599,14 @@ class Desk:
         if taken := pages.given_away(self.book, None, None, a.body):
             return "Not posted: " + "; ".join(taken)
         away = links_away(a.body, self.public_url)
-        self._go_out("post", f"post on {place}: {a.args.get('title', '')}\n{a.body.strip()[:4000]}" + (f"\nIt links to other websites: {', '.join(away)}" if away else ""))
+        self._go_out("post", f"post on {place}: {a.args.get('title', '')}\n{a.body.strip()[:4000]}" + (f"\n{leads.strip()}" if leads else "") + (f"\nIt links to other websites: {', '.join(away)}" if away else ""))
         where = self.places.post(self.who, place, a.body, title=a.args.get("title", ""), project=p, url=url, picture=self._picture(a), alt=a.args.get("alt", ""))
         if p:
             p.log(f"{self.who} posted about it on {place}")
         self.touched.append(f"posted on {place}")
         if self.shop.out.dry_run:  # agents who looked for their post on the web called three working places dead
-            return f"Posted: {where}. This sprint is a rehearsal: the post counts as sent but stays on this computer, so nobody, you included, can find it or a profile on the web. That says nothing about the place."
-        return f"Posted: {where}. The program keeps an eye on it: answers, likes and visits come on the board by themselves, so nobody has to look for it."
+            return f"Posted: {where}.{leads} This sprint is a rehearsal: the post counts as sent but stays on this computer, so nobody, you included, can find it or a profile on the web. That says nothing about the place."
+        return f"Posted: {where}.{leads} The program keeps an eye on it: answers, likes and visits come on the board by themselves, so nobody has to look for it."
 
     def _reply(self, a: Action) -> str:
         self._only_own_links(a.body)

@@ -181,6 +181,15 @@ class Book:
         return next((p for p in self.projects if p.slug == want or slugify(p.title) == want), None) or \
             next((p for p in self.projects if want in map(slugify, p.names)), None)
 
+    def named(self, words: str) -> List[Project]:
+        """The projects that are named in a text, by their names as whole words, the first one first."""
+        found = []
+        for p in self.projects:
+            name = "|".join(map(spelled, [p.title, *p.names])) + (r"|(?:our |the |studio'?s? )?(?:website|home ?page|landing page|front page)" if p.slug == WEBSITE else "")
+            if p.status != "retired" and (m := re.search(rf"(?i)(?<!\w)(?:{name})(?!\w)", words)):
+                found.append((m.start(), -len(m.group()), p))
+        return [f[2] for f in sorted(found, key=lambda f: f[:2])]
+
     def like(self, title: str) -> List[str]:
         """Other projects whose name begins the same way: "Lamp" and "Lamp: the big one"."""
         head = lambda t: slugify(re.split(r"\s+[-\u2013\u2014|]\s+|:\s", t)[0])  # noqa: E731

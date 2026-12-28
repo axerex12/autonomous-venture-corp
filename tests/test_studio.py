@@ -341,8 +341,8 @@ def test_the_right_project_lies_open(settings):
     s = sprint(settings, lambda f, l: "")
     for title in ("Title", "Palette", "Palette Pattern", "Our website"):
         s.book.start(title, "Mira")
-    assert s._named("fixes the og:titles on the homepage and links Palette Pattern").slug == "website"
-    assert s._named("tries Palette Pattern on a phone").title == "Palette Pattern" and s._named("makes something new") is None
+    assert s.book.named("fixes the og:titles on the homepage and links Palette Pattern")[0].slug == "website"
+    assert s.book.named("tries Palette Pattern on a phone")[0].title == "Palette Pattern" and not s.book.named("makes something new")
     from avc.actions import Action
     from avc.desk import Desk
     desk = Desk(Book(settings.state.parent / "other"), s.shop, None, s.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
@@ -609,8 +609,8 @@ def test_a_project_opens_however_its_name_is_written(settings):
     from avc.desk import Desk
     s = sprint(settings, lambda f, l: "")
     s.book.start("markdown-table-editor", "Mira")
-    assert s._named("fixes the Markdown Table Editor").slug == "markdown-table-editor"
-    assert s._named("fixes the markdown editor") is None
+    assert s.book.named("fixes the Markdown Table Editor")[0].slug == "markdown-table-editor"
+    assert not s.book.named("fixes the markdown editor")
 
     def do(text):
         desk = Desk(s.book, s.shop, None, s.docs, "Tove", public_url="", have_checked=None, tell_owner=None)
