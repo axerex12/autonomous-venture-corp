@@ -1,5 +1,7 @@
 """The real shop path against a pretend Polar that keeps books like the real one."""
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import pytest
@@ -7,7 +9,7 @@ import pytest
 from avc.artifact_vault import lock, unlock
 from avc.book import Book, Project
 from avc.protected import Outside, Refused
-from avc.shop import Shop
+from avc.shop import Shop, online
 
 
 class Polar:
@@ -188,3 +190,21 @@ def test_no_shop_on_github_pages(settings):
     assert Shop(settings.model_copy(update={**keys, "site_url": "https://noll.pages.dev"}), Outside(dry_run=False)).can_sell
     for home in ({"github_repo_slug": "me/studio"}, {"site_url": "https://me.github.io/studio"}, {}):
         assert not Shop(settings.model_copy(update={**keys, **home}), Outside(dry_run=False)).can_sell
+
+
+def test_online_asks_the_real_address():
+    """2026-12-29: the first sprint with a product online crashed here, because no test had ever called it."""
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response({"/moved": 301, "/here": 200}.get(self.path, 404))
+            self.send_header("location", "/here")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    with HTTPServer(("127.0.0.1", 0), Site) as site:
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        home = f"http://127.0.0.1:{site.server_port}"
+        assert [online(home + path) for path in ("/here", "/moved", "/gone")] == [True, True, False]
+        site.shutdown()
+    assert not online(home + "/here")  # nobody answers any more

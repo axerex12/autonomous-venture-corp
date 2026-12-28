@@ -164,9 +164,9 @@ class Shop:
             project.visits = sum(int(h.get("count") or 0) for h in got.get("hits", []) if (f"/p/{project.slug}/" in str(h.get("path")) if project.slug != WEBSITE else "/p/" not in str(h.get("path"))))
 
 
-def online(url: str, transport: Optional[httpx.BaseTransport] = None) -> bool:
+def online(url: str) -> bool:
     try:
-        return httpx.get(url, timeout=20, follow_redirects=True, transport=transport).status_code == 200
+        return httpx.get(url, timeout=20, follow_redirects=True).status_code == 200
     except httpx.HTTPError:
         return False
 
