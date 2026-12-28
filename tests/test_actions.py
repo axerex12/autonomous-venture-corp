@@ -210,3 +210,16 @@ def test_press_works_for_keys_and_for_buttons(tmp_path):
     (tmp_path / "a.html").write_text("<button onclick='o.textContent += ` made`'>Generate</button><p id=o></p><script>onkeydown = e => { o.textContent += ` ${e.key}` }</script>")
     said = use_page(tmp_path, "a.html", "press Generate\npress ArrowUp\npress the left arrow key\npress a\npress Esc")[0]
     assert "made ArrowUp ArrowLeft a Escape" in said and "FAILED" not in said
+
+
+def test_a_silent_music_box_is_told_apart_from_one_that_plays(tmp_path):
+    from avc.browser import use_page
+    page = "<title>Box</title><button onclick=\"{}; document.body.append('Playing')\">Play</button>"
+    context = "const c = new AudioContext()"
+    quiet = "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA=="
+    for name, code in {"silent": context, "tone": f"{context}, o = c.createOscillator(); o.connect(c.destination); o.start()",
+                       "buffer": f"{context}, s = c.createBufferSource(); s.buffer = c.createBuffer(1, 9, 8000); s.connect(c.destination); s.start()",
+                       "file": f"new Audio('data:audio/wav;base64,{quiet}').play()"}.items():
+        (tmp_path / f"{name}.html").write_text(page.format(code), encoding="utf-8")
+        said = use_page(tmp_path, f"{name}.html", "click Play")[0]
+        assert "Playing" in said and f"Sounds it has started since it was opened: {'none' if name == 'silent' else '1'}" in said, said

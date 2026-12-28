@@ -71,6 +71,19 @@ _CLIPBOARD_JS = """(() => {
     return true;
   };
 })()"""
+# the test browser is muted, so a music box that makes no sound looked fine; one went online (2026-12-24)
+# shortcut: a sound counts when it starts, also at volume 0; measure the output when a silent thing still gets through
+_SOUND_JS = """(() => {
+  window.__sounds = 0;
+  for (const kind of [window.AudioScheduledSourceNode, window.AudioBufferSourceNode]) {
+    if (!kind || !Object.hasOwn(kind.prototype, 'start')) continue;
+    const start = kind.prototype.start;
+    kind.prototype.start = function (...when) { start.apply(this, when); window.__sounds++; };
+  }
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { return play.call(this).then(() => { if (!this.isConnected) window.__sounds++; }); };
+  document.addEventListener('playing', () => window.__sounds++, true);
+})()"""
 _FOUND_JS = """[["a title", document.title], ["a description (meta name=description)", document.querySelector("meta[name=description]")?.content],
  ].filter(x => !x[1]).map(x => x[0])"""
 # without this, three agents who read their own sales page were sure that it had no picture (2026-12-24)
@@ -259,6 +272,7 @@ class Browser:
         self._send("Fetch.enable", patterns=[{"urlPattern": "*"}])
         self._send("Page.setInterceptFileChooserDialog", enabled=True)
         self._send("Page.addScriptToEvaluateOnNewDocument", source=_CLIPBOARD_JS)
+        self._send("Page.addScriptToEvaluateOnNewDocument", source=_SOUND_JS)
         self._send("Browser.setDownloadBehavior", behavior="deny", eventsEnabled=True)
         self.size(self.width, self.height)
 
@@ -558,6 +572,7 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
         lines.append("Search engines and people who share the link do not get: " + ", ".join(missing))
     if page["wide"]:
         lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
+    lines.append(f"Sounds it has started since it was opened: {b.js('window.__sounds') or 'none'}")
     for title, items in (("Copied to the clipboard", [repr(t) for t in b.js("window.__copied") or []]), ("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),
                          ("It wanted things from the internet, which were blocked in this test", b.outside)):
         if items:
