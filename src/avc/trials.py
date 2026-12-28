@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import tempfile
@@ -62,32 +63,37 @@ def trial(p: Provider, seconds: float, transport: Any) -> Dict[str, Any]:
             done[name] = [job(chat), round(before - chat.seconds_left())]
         except (NoModel, OutOfTime):
             done[name] = [None, round(before - chat.seconds_left())]
-    try:
+            break  # it is busy or shut: the other models get the time
+    else:
         before = chat.seconds_left()
-        idea = chat.say([{"role": "user", "content": "Tell me the one small digital product you would make this week if you had to live from it, and why, in 50 words."}], max_tokens=200, temperature=0.9)
-        done["an idea"] = [" ".join(idea.split())[:350], round(before - chat.seconds_left())]
-    except (NoModel, OutOfTime):
-        pass
-    p.down_until = 0.0  # what went wrong here must not count against it in the sprint
+        with contextlib.suppress(NoModel, OutOfTime):
+            idea = chat.say([{"role": "user", "content": "Tell me the one small digital product you would make this week if you had to live from it, and why, in 50 words."}], max_tokens=200, temperature=0.9)
+            done["an idea"] = [" ".join(idea.split())[:350], round(before - chat.seconds_left())]
+    p.down_until, p.slow = 0.0, False  # what went wrong here must not count against it in the sprint
     return done
 
 
 def try_models(book: Book, providers: List[Provider], seconds: float, transport: Any) -> None:
     """Every model that was never tried, as far as the time goes. `transport`: the way the sprint itself reaches the models, because only the keeper has the keys."""
     results = {n: r for n, r in book.models.items()}
-    for p in providers:
+    for p in sorted(providers, key=lambda p: p.name in results):  # the ones that never had a turn first
         if seconds < 60:
             break
-        if results.get(p.name, {}).get("model") == p.model:
+        r = results.get(p.name, {})
+        if r.get("model") == p.model and (r["at"] == day() or _answered(r)):  # one that was only busy or shut gets another chance, once a day
             continue
         logger.info("trying the model %s (%s)", p.name, p.model)
         try:
-            results[p.name] = trial(p, min(seconds, 150), transport)
+            results[p.name] = trial(p, min(seconds, 80), transport)
         except NoBrowser:
             return
         seconds -= sum(v[1] for v in results[p.name].values() if isinstance(v, list))
         book.models = results
         write_json(book.dir / "models.json", results)
+
+
+def _answered(r: Dict[str, Any]) -> bool:
+    return all((r.get(k) or [None])[0] is not None for k in ("reading", "finding faults", "building"))
 
 
 def told(book: Book, providers: List[Provider]) -> str:

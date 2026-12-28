@@ -81,3 +81,18 @@ def test_thinking_works_in_the_room(settings):
     s = sprint(settings, play)
     text, _, looked = s._speak(s.team[0], "Say something.")
     assert text == "We do it." and looked == ["think: Is it worth it?"] and "because it is small" in seen[-1]
+
+
+def test_a_model_that_was_busy_gets_another_trial_the_next_day(settings, monkeypatch):
+    """2026-12-28: Google was busy during the trials, and "no answer" would have stayed for good."""
+    asked, busy = [], ["a"]
+    chat = room(asked, {"a": lambda body: httpx.Response(401) if busy else reply("6 euros")})
+    book = Book(settings.state)
+    trials.try_models(book, chat.providers[:1], 200, chat.transport)
+    assert book.models["a"]["reading"][0] is None and len(asked) == 1
+    trials.try_models(book, chat.providers[:1], 200, chat.transport)
+    assert len(asked) == 1  # not again on the same day
+    busy.clear()
+    monkeypatch.setattr(trials, "day", lambda: "2100-01-01")
+    trials.try_models(book, chat.providers[:2], 200, chat.transport)
+    assert asked[1][0] == "b" and book.models["a"]["reading"][0] is not None  # the one that never had a turn goes first

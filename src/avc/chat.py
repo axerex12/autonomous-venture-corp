@@ -48,13 +48,14 @@ class Provider:
     body: Dict[str, Any] = field(default_factory=dict)  # extra request fields
     piece: int = 6000  # tokens asked for at once; a longer reply is fetched in pieces
     max_prompt_chars: int = 200_000
-    timeout: float = 120.0
+    timeout: float = 60.0  # of silence
     sees: bool = False  # takes images
     local: bool = False
     resumes: bool = False  # goes on by itself from a reply that ends in the middle
     down_until: float = 0.0
     failures: int = 0
-    room: int = 0  # extra tokens for a model that thinks unseen; found out by an empty reply that ran out of tokens
+    room: int = 0  # extra tokens for a model that thinks unseen; found out by a reply that ran out of tokens after few words or none
+    slow: bool = False  # took over a minute for an answer in this sprint: only asked when no other can
 
 
 def clean_text(text: str) -> str:
@@ -170,7 +171,7 @@ class Chat:
         last, empty = "", 0
         for attempt in range(2):
             ready = [p for p in self.providers if p.down_until <= self.clock()]
-            for provider in sorted(ready, key=lambda p: (p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
+            for provider in sorted(ready, key=lambda p: (p.slow, p.name == order["avoid"], bool(images) and not p.sees, p.name != order["job"])):
                 if self.seconds_left() <= 5 or self.calls_left() <= 0:
                     raise OutOfTime("the sprint's time or number of calls is used up")
                 started = self.clock()
@@ -240,12 +241,13 @@ class Chat:
                     thought += len(delta.get("reasoning_content") or delta.get("reasoning") or "")
                     finish = choice.get("finish_reason") or finish
         text = _THINKING.sub("", text)
+        if finish == "length" and not think and not p.local and len(text) // 4 < min(max_tokens, p.piece) // 2:
+            p.room = 4000
+        p.slow = p.slow or not p.local and self.clock() - started > 60  # 2026-12-28: one check by a slow model took 10 of the 40 minutes
         if not text.strip():
             if think:  # it thought until its tokens were used up
                 return self._call(p, messages, 2000, temperature, False, images)
             logger.info("%s wrote nothing in %.0f s (%d characters of thinking, %s)", p.name, self.clock() - started, thought, finish)
-            if finish == "length":
-                p.room = 4000
             raise Empty("empty reply")
         p.failures = 0
         self.tokens += len(text) // 4

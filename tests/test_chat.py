@@ -150,3 +150,31 @@ def test_a_model_that_thinks_unseen_gets_room_for_it():
     c = chat(handler)
     assert [c.say([{"role": "user", "content": "go"}], max_tokens=500) for _ in range(2)] == ["Hello", "Hello"]
     assert asked == [500, 4500, 4500]
+
+
+def test_a_reply_cut_after_a_few_words_gives_room_too():
+    asked = []
+
+    def handler(request):
+        asked.append(json.loads(request.content)["max_tokens"])
+        return reply("Well, ", "length") if len(asked) == 1 else reply("hello")
+
+    c = chat(handler)
+    assert c.say([{"role": "user", "content": "go"}], max_tokens=500) == "Well, hello" and asked[1] > 4000
+
+
+def test_a_slow_model_is_only_asked_when_no_other_can():
+    """2026-12-28: a check went to a slow model again and again, because it was not the one that made the thing."""
+    asked, shut = [], []
+
+    def handler(request):
+        asked.append(request.url.host)
+        c.test_clock["t"] += 100 if request.url.host == "slow" else 1
+        return httpx.Response(503) if request.url.host in shut else reply("ok")
+
+    c = chat(handler, Provider("slow", "http://slow/x", "m"), Provider("here", "http://here/x", "m", local=True))
+    for _ in range(3):
+        c.say([{"role": "user", "content": "go"}], job="check", avoid="here")
+    shut.append("here")
+    c.say([{"role": "user", "content": "go"}], job="check", avoid="here")
+    assert asked == ["slow", "here", "here", "here", "slow"]
