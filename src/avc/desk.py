@@ -545,7 +545,7 @@ class Desk:
         link = self.shop.put_on_sale(p, pages.bundle(self.book, p), url, self.book.save) if p.price_cents > 0 else ""
         if p.price_cents <= 0 and p.shop.get("product"):  # it had a price before
             self.shop.take_off_sale(p)
-        first = p.status != "listed"
+        first, before = p.status != "listed", p.sold_at
         p.status, p.url, p.digest, p.works, p.practice, p.sold_at = "listed", url, self.book.digest(p), True, dry, p.price_cents
         p.online = {"title": p.title, "text": p.text, "price_cents": p.price_cents}
         p.listed = p.listed or now().isoformat(timespec="minutes")
@@ -553,9 +553,10 @@ class Desk:
         pages.write_product_list(self.book, self.docs)
         p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}")
         self.book.save()
-        self.touched.append(f'PUBLISHED "{p.title}" for {pages.price(p.price_cents)}')
+        self.touched.append(f'PUBLISHED {"" if first else "a new version of "}"{p.title}" for {pages.price(p.price_cents)}'
+                            + (f" (it was {pages.price(before)})" if not first and before not in (-1, p.price_cents) else ""))
         return f'"{p.title}" is out: {url} ({pages.price(p.price_cents)}). You can post about it on: {", ".join(self.places.open) or "nowhere yet"}.' \
-               + (f" Your website has no link that a visitor can click to: {', '.join(lost)}." if (lost := pages.not_linked(self.book, self.docs)) else "")
+               + (f" {missing}" if (missing := pages.front_page(self.book, self.docs)) else "")
 
     def _retire(self, a: Action) -> str:
         p = self._open()

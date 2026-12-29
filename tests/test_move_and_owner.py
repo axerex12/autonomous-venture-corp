@@ -33,7 +33,7 @@ def test_owner_commands(settings):
     book = Book(settings.state)
     book.requests.append(Request(id="r1", who="Mira", title="An account", text="For posting"))
     assert "An account" in command(book, "/requests")
-    command(book, "/yes", "r1", "done, key is ghp_abcdefghijklmnopqrstuvwx")
+    assert "sees your answer from now on" in command(book, "/yes", "r1", "done, key is ghp_abcdefghijklmnopqrstuvwx")
     assert book.requests[0].status == "yes" and "ghp_" not in book.requests[0].answer
     command(book, "/pause")
     assert book.studio.paused and "Paused" in command(book, "/status")
@@ -71,3 +71,13 @@ def test_a_command_beside_a_running_sprint_never_writes_over_it(tmp_path, monkey
     finally:
         lock.release()
     assert cli.main(["resume"]) == 0 and not pause_file(state).exists()
+
+
+def test_the_owner_hears_about_each_thing_once():
+    """2026-12-29: five lines for two products, and the first price ever was only the last of them."""
+    from avc.cli import news
+    brief, plan = '"Brief — "Pro" for you"', '"Plan"'
+    assert news([f"PUBLISHED a new version of {plan} for free", f"PUBLISHED a new version of {brief} for free", f"PUBLISHED a new version of {plan} for free",
+                 f"PUBLISHED a new version of {brief} for $5 (it was free)", 'PUBLISHED "Lamp" for free', 'PUBLISHED a new version of "Lamp" for $4.50 (it was free)']) \
+        == 'Updated: Plan, free\nUpdated: Brief — "Pro" for you, now $5 (was free)\nNew: Lamp, $4.50'
+    assert news([]) == ""

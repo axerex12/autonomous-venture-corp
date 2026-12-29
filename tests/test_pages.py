@@ -151,16 +151,19 @@ def test_the_program_sees_what_the_front_page_does_not_lead_to(settings):
     import json
 
     from avc.book import Book
-    from avc.pages import not_linked
+    from avc.pages import front_page
     book, web = Book(settings.state), settings.docs
     for title in ("Our website", "Lamp", "Clock"):
         book.start(title, "Mira").status = "listed"
     (web / "index.html").parent.mkdir(parents=True, exist_ok=True)
     (web / "l.json").write_text(json.dumps(["lamp"]))
     (web / "index.html").write_text("<div>Clock, $5</div><p id=o></p><script>fetch('l.json').then(r => r.json()).then(l => { o.innerHTML = `<a href='p/${l[0]}/'>Lamp</a>` })</script>")
-    assert not_linked(book, web) == ["Clock"]
+    assert front_page(book, web) == 'Your website has no link that a visitor can click to: "Clock".'
+    book.find("Clock").price_cents, book.find("Lamp").price_cents = 500, 50
+    assert front_page(book, web).endswith('"Clock". The front page of your website does not say that "Lamp" costs $0.50.')
+    book.find("Clock").price_cents, book.find("Lamp").price_cents = 0, 0
     book.find("Our website").status = "making"
-    assert not_linked(book, web) == []
+    assert front_page(book, web) == ""
 
 
 def test_a_file_written_into_the_wrong_project_is_seen_and_can_be_undone(settings):

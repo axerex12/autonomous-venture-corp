@@ -31,6 +31,7 @@ class Telegram:
             return {}
 
     def send(self, text: str) -> None:
+        text = text.replace("**", "")  # the models write bold that way; here it would only show as stars
         self._call(f"tell the owner: {text[:300]}", "POST", "sendMessage",
                    to_owner=True, json={"chat_id": self.s.telegram_chat_id.strip(), "text": text[:4096], "disable_web_page_preview": True})
 
@@ -78,5 +79,5 @@ def command(book: Book, name: str, request_id: str = "", note: str = "") -> str:
         if not request:
             return f"There is no request {request_id or '(add its number, like r3)'}. /requests shows the open ones."
         request.status, request.answer = ("yes" if name in ("/yes", "/resolve") else "no"), _KEY.sub("[key removed]", note.strip())[:1000]
-        return f"The studio will read it next sprint: {request.status} to \"{request.title}\"."
+        return f"Got it: {request.status} to \"{request.title}\". The studio sees your answer from now on."
     return ""

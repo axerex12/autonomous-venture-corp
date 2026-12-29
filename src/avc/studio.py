@@ -243,8 +243,8 @@ class Sprint:
             lines.append("The studio has not made anything yet.")
         if not book.find(WEBSITE):
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
-        if lost := pages.not_linked(book, self.docs):
-            lines.append("Your website has no link that a visitor can click to: " + ", ".join(f'"{t}"' for t in lost) + ".")
+        if missing := pages.front_page(book, self.docs):
+            lines.append(missing)
         lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets." + (f" {COUNTER}" if self.shop.counter else ""))
         lines.append("SELLING: the shop is connected, so anything that is not out for free can get a price now. Its files are then never online: whoever looks at the source of the website only finds the sales page." if self.shop.can_sell else
                      "SELLING: the shop is not connected yet, so only free things can go online now; something with a price can be made and wait.")

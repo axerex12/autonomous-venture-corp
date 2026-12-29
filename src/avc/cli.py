@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 import zlib
 from typing import List, Optional
@@ -95,10 +96,19 @@ def sprint(settings: Settings, *, mock: bool = False) -> int:
     return 1 if ended.startswith("error") or not run.talk else 0
 
 
+def news(published: List[str]) -> str:
+    """One line for each thing that went online, however many versions of it."""
+    seen = {}
+    for title, again, cost, was in (m.group(2, 1, 3, 4) for m in (re.fullmatch(r'PUBLISHED (a new version of )?"(.*)" for (\S+)(?: \(it was (\S+)\))?', line) for line in published) if m):
+        old = seen.get(title, (not again, was, cost))
+        seen[title] = (old[0], old[1] or was, cost)
+    return "\n".join(f"{'New' if new else 'Updated'}: {title}, " + (f"now {cost} (was {was})" if was and was != cost and not new else cost) for title, (new, was, cost) in seen.items())
+
+
 def report(book: Book, run: Sprint, ended: str, url: str) -> str:
     score = book.score()
     lines = [f"Sprint {book.studio.sprints}: {score['working']} online and working, ${score['earned_cents'] / 100:.2f} earned.",
-             "\n".join(run.published), run.diary, f"It ended early: {ended}" if ended not in ("done", "time was up") else "", url]
+             news(run.published), run.diary, f"It ended early: {ended}" if ended not in ("done", "time was up") else "", url]
     return "\n\n".join(line for line in lines if line)
 
 

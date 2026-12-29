@@ -267,18 +267,23 @@ def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#
     return "index.html" if project.slug == WEBSITE else f"p/{project.slug}/index.html"
 
 
-def not_linked(book: Book, web: Path) -> List[str]:
-    """What is online but cannot be reached by clicking on the front page the agents designed. The program's own front page links everything."""
+def front_page(book: Book, web: Path) -> str:
+    """What the front page the agents designed leaves out: links to what is online, and prices. The program's own front page has everything."""
     site, out = book.find(WEBSITE), [p for p in book.projects if p.status == "listed" and p.slug != WEBSITE]
     if not site or site.status != "listed" or not out or not (web / "index.html").is_file():
-        return []
+        return ""
     try:
-        with Browser(web) as b:  # links can be made by a script
+        with Browser(web) as b:  # links and prices can be made by a script
             b.open("index.html")
             links = b.js("[...document.querySelectorAll('a[href]')].map(a => a.href)") or []
+            text = str(b.js("document.body.innerText") or "")
     except (NoBrowser, TimeoutError, ConnectionClosed, OSError, RuntimeError):
-        return []
-    return [p.title for p in out if not any(f"/p/{p.slug}" in link for link in links)]
+        return ""
+    lost = [p.title for p in out if not any(f"/p/{p.slug}" in link for link in links)]
+    # 2026-12-29: the first thing that got a price stayed among the "free tools"
+    costs = [f'"{p.title}" costs {price(p.price_cents)}' for p in out if p.price_cents > 0 and not re.search(re.escape(price(p.price_cents)) + r"(?![.,]?\d)", text)]
+    return " ".join([*(["Your website has no link that a visitor can click to: " + ", ".join(f'"{t}"' for t in lost) + "."] if lost else []),
+                     *([f"The front page of your website does not say that {' and that '.join(costs)}."] if costs else [])])
 
 
 def product_list(book: Book, web: Path) -> List[dict]:
