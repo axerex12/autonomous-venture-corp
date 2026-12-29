@@ -149,6 +149,11 @@ class Shop:
 
     # -- what came of it ----------------------------------------------------------------------------------------
     @property
+    def counter(self) -> str:
+        """The code of the visitor counter in every public page; none in practice."""
+        return "" if self.out.dry_run else self.s.goatcounter_code.strip().lower()
+
+    @property
     def counts_visitors(self) -> bool:
         return self.out.dry_run or bool(re.fullmatch(r"[a-z0-9-]{2,50}", self.s.goatcounter_code.strip().lower()) and self.s.goatcounter_api_token)
 

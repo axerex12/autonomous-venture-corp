@@ -363,7 +363,7 @@ class Desk:
             yield folder
             return
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            pages.stage(self.book, p, self.docs, Path(tmp) / "web", public_url=self.public_url)
+            pages.stage(self.book, p, self.docs, Path(tmp) / "web", public_url=self.public_url, counter=self.shop.counter)
             yield Path(tmp) / "web"
 
     def _print(self, a: Action) -> str:
@@ -549,7 +549,7 @@ class Desk:
         p.status, p.url, p.digest, p.works, p.practice, p.sold_at = "listed", url, self.book.digest(p), True, dry, p.price_cents
         p.online = {"title": p.title, "text": p.text, "price_cents": p.price_cents}
         p.listed = p.listed or now().isoformat(timespec="minutes")
-        pages.build(self.book, p, self.docs, link=link, counter="" if dry else self.shop.s.goatcounter_code.strip().lower())
+        pages.build(self.book, p, self.docs, link=link, counter=self.shop.counter)
         pages.write_product_list(self.book, self.docs)
         p.log(f"{self.who} put {'it' if first else 'a new version'} online, {pages.price(p.price_cents)}")
         self.book.save()

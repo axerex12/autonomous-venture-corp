@@ -251,7 +251,7 @@ def build(book: Book, project: Project, web: Path, *, link: str = "", counter: s
     return target
 
 
-def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#buy", public_url: str = "") -> str:
+def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#buy", public_url: str = "", counter: str = "") -> str:
     """A copy of the public site as it would be with this project in it. Returns the project's page in there."""
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
@@ -260,7 +260,7 @@ def stage(book: Book, project: Project, docs: Path, target: Path, link: str = "#
             if (docs / name).is_dir():
                 shutil.copytree(docs / name, target / name)
         write_product_list(book, target)
-    build(book, project, target, link=link)
+    build(book, project, target, link=link, counter=counter)
     for path in target.rglob("*.html") if public_url else []:  # links to the studio's own address work in the closed browser too
         text = path.read_text(encoding="utf-8", errors="replace")
         path.write_text(re.sub(rf"""(<a\b[^>]*?\bhref=["']){re.escape(public_url.rstrip('/'))}/?""", r"\1/", text), encoding="utf-8", newline="\n")

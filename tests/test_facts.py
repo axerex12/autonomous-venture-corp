@@ -132,6 +132,24 @@ def test_no_counter_is_not_the_same_as_no_visitors(settings):
     assert "nobody counts the visitors yet" in s._board() and "SELLING: the shop is connected" in s._board()
 
 
+def test_the_agents_know_whose_the_visitor_counter_is(settings):
+    """2026-12-29: half a sprint went on taking the counter out of files it was never in, while three pages said "no data collected"."""
+    from avc.browser import use_page
+    from avc.pages import stage
+
+    s = sprint(settings, lambda f, l: "")
+    assert "GoatCounter" not in s._board()  # none is set up, or it is practice
+    s.shop = Shop(settings.model_copy(update={"goatcounter_code": "noll", "goatcounter_api_token": "x"}), Outside(dry_run=False))
+    assert "It is in none of your files" in s._board()
+    lamp = s.book.start("Lamp", "Mira")
+    (s.book.folder(lamp) / "product").mkdir(parents=True)
+    (s.book.folder(lamp) / "product" / "index.html").write_text("<body>No data collected<script src='https://cdn.example/lib.js'></script></body>")
+    web = settings.docs.parent / "web"
+    said = use_page(web, stage(s.book, lamp, settings.docs, web, counter=s.shop.counter), "")[0]
+    assert "is not true of a public page" in said  # the buyer check reads this
+    assert "blocked in this test: https://cdn.example/lib.js" in said.splitlines()[-1] and "count.js" not in said.splitlines()[-1]
+
+
 def test_the_board_says_how_long_something_is_out(settings):
     from datetime import timedelta
 

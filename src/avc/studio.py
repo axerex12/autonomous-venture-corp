@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from avc import pages, trials
 from avc.actions import Action, parse, parse_talk
 from avc.book import WEBSITE, Agent, Book, Project, Request, ago, now
-from avc.browser import NoBrowser, quick_check, use_page
+from avc.browser import COUNTER, NoBrowser, quick_check, use_page
 from avc.chat import Chat, NoModel, OutOfTime
 from avc.desk import FILES, HOW, LOOK, Desk, note
 from avc.machines import Machines
@@ -238,7 +238,7 @@ class Sprint:
             lines.append("The studio's own website is still a plain list that the program made. Nobody has designed it.")
         if lost := pages.not_linked(book, self.docs):
             lines.append("Your website has no link that a visitor can click to: " + ", ".join(f'"{t}"' for t in lost) + ".")
-        lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets.")
+        lines.append(f"The website is at {self.public_url}/ and everything that is online has its own page there; <read> shows you what a visitor gets." + (f" {COUNTER}" if self.shop.counter else ""))
         lines.append("SELLING: the shop is connected, so anything that is not out for free can get a price now. Its files are then never online: whoever looks at the source of the website only finds the sales page." if self.shop.can_sell else
                      "SELLING: the shop is not connected yet, so only free things can go online now; something with a price can be made and wait.")
         if told := self.places.results():
@@ -608,7 +608,7 @@ class Sprint:
         agent = self.random.choice(outsiders)
         folder = self.book.folder(project)
         shown = folder.parent / f".{project.slug}-check"
-        page = pages.stage(self.book, project, self.docs, shown / "web", public_url=self.public_url)
+        page = pages.stage(self.book, project, self.docs, shown / "web", public_url=self.public_url, counter=self.shop.counter)
         got = "\n".join(f"- {f.relative_to(folder / 'product').as_posix()} ({f.stat().st_size:,} bytes)" for f in self.book.files(project) if f.is_relative_to(folder / "product"))
         paid = project.price_cents > 0
         try:

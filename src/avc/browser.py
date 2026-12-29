@@ -554,6 +554,12 @@ def field_and_value(line: str) -> Tuple[str, str]:
     return "" if re.fullmatch(r"(?i)(?:the |only )*(?:text ?area|text ?box|text ?field|text input|input|field|box)(?: field| box)?", what) else what, bare(value)
 
 
+# without this the agents spent half of sprint 70 taking the script out of files it was never in, and wrote "no data collected" on three pages (2026-12-29)
+COUNTER = ("The program puts a visitor counter (GoatCounter, gc.zgo.at/count.js) into every public page when it goes out. It is in none of your files, so editing does not take it out, and the "
+           "visitor numbers on the board come from it. It counts the visit (page, where from, browser, system, language, screen width, country), without cookies, and gets nothing that is typed on the page. "
+           'So "no data collected" or "no tracking" is not true of a public page; "what you type stays in your browser" can be.')
+
+
 def describe(b: Browser, *, chars: int = 2500) -> str:
     """The page as it is now, in words."""
     page = b.look()
@@ -573,8 +579,11 @@ def describe(b: Browser, *, chars: int = 2500) -> str:
     if page["wide"]:
         lines.append(f"The page is wider than the {b.width} pixel screen, so it has to be scrolled sideways.")
     lines.append(f"Sounds it has started since it was opened: {b.js('window.__sounds') or 'none'}")
+    counter = [u for u in b.outside if "//gc.zgo.at/" in u]
+    if counter:
+        lines.append(COUNTER)
     for title, items in (("Copied to the clipboard", [repr(t) for t in b.js("window.__copied") or []]), ("Messages that popped up", b.dialogs), ("Files it offered to download", b.downloads), ("ERRORS", b.errors),
-                         ("It wanted things from the internet, which were blocked in this test", b.outside)):
+                         ("It wanted things from the internet, which were blocked in this test", [u for u in b.outside if u not in counter])):
         if items:
             lines.append(f"{title}: " + " | ".join(items[:8]))
     return "\n".join(lines)
