@@ -480,7 +480,61 @@
       "...kkhh.........",
       "....kk..........",
     ],
+    long: [
+      ".....hhhhhh.....",
+      "...hhhhhhhhhh...",
+      "..hhhlllhhhhhh..",
+      "..hhlhhhhhhhhh..",
+      ".hhhhhhhhhhhhh..",
+      ".hhhhhhhh..hhh..",
+      ".hhhhhhh.....h..",
+      ".hhhhhh.........",
+      ".khhhhh.........",
+      ".khhhhh.........",
+      ".khhhhh.........",
+      ".khhhhhh........",
+      ".kkhhhhh........",
+      ".kkhhhhh........",
+      "..kkhhh.........",
+    ],
+    curly: [
+      "...hh.hhh.hh....",
+      "..hhhhhhhhhhhh..",
+      ".hhlhhlhhhlhhhh.",
+      ".hhhhhhhhhhhhhh.",
+      "hhhlhhhhhhhhhhh.",
+      "hhhhhhhh.hh.hhh.",
+      ".hhlhhh.......h.",
+      "hhhhhh..........",
+      ".hhhhh..........",
+      ".khhlh..........",
+      "..khh...........",
+    ],
+    spiky: [
+      "..h..h..h..h....",
+      "..hh.hh.hh.hh.h.",
+      ".hhhhhhhhhhhhhh.",
+      "..hhllhhhhhhhh..",
+      ".hhhlhhhhhhhhhh.",
+      "..hhhhhh.h.h.h..",
+      "..khhhh.........",
+      "..khhh..........",
+      "...kh...........",
+    ],
+    mohawk: [
+      "....hhhhhhhh....",
+      "...hhhllhhhh....",
+      "...hhhlhhhhh....",
+      "...hhh..........",
+      "...hh...........",
+      "...hh...........",
+      "...kh...........",
+      "...k............",
+    ],
+    bald: [],
   };
+  const wears = (look, thing) => (look.accessory || "").split(" ").includes(thing);
+  const accent = (look) => look.accent || "#9ff0d0";
 
   function paintCells(c, rows, colors, x, y, cell) {
     rows.forEach((row, r) => {
@@ -498,7 +552,7 @@
       s: look.skin,
       d: shade(look.skin, -0.2),
       p: shade(look.skin, -0.08),
-      e: blink ? shade(look.skin, -0.35) : "#1d1830",
+      e: blink ? shade(look.skin, -0.35) : look.eyes || "#1d1830",
       m: shade(look.skin, -0.45),
       h: look.hair,
       l: shade(look.hair, 0.28),
@@ -510,7 +564,12 @@
       c.fillStyle = color;
       c.fillRect(x + cx * cell, y + cy * cell, w * cell, h * cell);
     };
-    if (look.accessory === "glasses") {
+    if (wears(look, "beard")) {
+      at(6, 9.5, 1.5, 3, look.hair);
+      at(7, 11.2, 5, 1.6, look.hair);
+      at(9, 9.2, 4, 0.7, look.hair);
+    }
+    if (wears(look, "glasses")) {
       [[7, 6.5], [11, 6.5]].forEach(([gx, gy]) => {
         at(gx, gy, 3, 0.5, "#2a2347");
         at(gx, gy + 2.5, 3, 0.5, "#2a2347");
@@ -520,7 +579,35 @@
       at(10, 7, 1, 0.5, "#2a2347");
       at(4.5, 7, 2.5, 0.5, "#2a2347");
     }
-    if (look.accessory === "headphones" || look.accessory === "badge") {
+    if (wears(look, "sunglasses")) {
+      at(7, 6.8, 3, 2.4, "#1d1830");
+      at(11, 6.8, 3, 2.4, "#1d1830");
+      at(4.5, 6.8, 9, 0.6, "#1d1830");
+      at(7.5, 7.4, 1, 0.5, "#6f66a0");
+      at(11.5, 7.4, 1, 0.5, "#6f66a0");
+    }
+    if (wears(look, "earring")) at(5, 9, 1, 1.3, "#f2c53d");
+    if (wears(look, "cap")) {
+      at(4, 0, 8, 1.5, accent(look));
+      at(3, 1, 10, 2.6, accent(look));
+      at(10, 3.2, 6, 1, shade(accent(look), -0.25));
+    }
+    if (wears(look, "beanie")) {
+      at(4, -0.5, 9, 1.5, accent(look));
+      at(3, 0.5, 11, 3, accent(look));
+      at(3, 3, 11, 1.3, shade(accent(look), 0.3));
+    }
+    if (wears(look, "crown")) {
+      at(4, 1.5, 9, 1.8, "#f2c53d");
+      [4, 7.7, 11.4].forEach((cx) => at(cx, -0.3, 1.6, 2, "#f2c53d"));
+      at(8, 2, 1, 0.9, "#d8343f");
+    }
+    if (wears(look, "flower")) {
+      at(4, 3, 3, 1, accent(look));
+      at(5, 2, 1, 3, accent(look));
+      at(5, 3, 1, 1, "#ffe08a");
+    }
+    if (wears(look, "headphones")) {
       at(3.5, 3, 1, 4, "#8ff0dc");
       at(4.5, 1, 1, 2, "#8ff0dc");
       at(5.5, 0, 4, 1, "#8ff0dc");
@@ -560,9 +647,11 @@
     put(8, 14.5, 2, 10, outDark);
     put(13, 15, 1.5, 8, outLight);
     put(10, 13.5, 4, 1.5, shade(look.skin, -0.2));
-    if (look.accessory === "pin") put(13, 17, 1, 1, "#ffe08a");
-    if (look.accessory === "collar") put(9.5, 14.5, 5, 1, "#f5f1ff");
-    if (look.accessory === "badge") put(12, 18, 2, 2.5, "#f5f1ff");
+    if (wears(look, "stripes")) [16.5, 18.5, 20.5, 22.5].forEach((y) => put(8, y, 6.5, 0.8, accent(look)));
+    if (wears(look, "tie")) put(12.5, 15, 1.2, 6, accent(look));
+    if (wears(look, "pin")) put(13, 17, 1, 1, "#ffe08a");
+    if (wears(look, "collar")) put(9.5, 14.5, 5, 1, "#f5f1ff");
+    if (wears(look, "badge")) put(12, 18, 2, 2.5, "#f5f1ff");
     // chair back, in front of the back
     put(3, 15, 4.5, 11, "#3b3463");
     put(3, 15, 1, 11, "#5f568f");
@@ -577,6 +666,10 @@
     put(19, 18 + hy, 3, 2, look.skin);
     put(21, 19.5 + hy, 1.5, 1, shade(look.skin, -0.2));
     paintHead(c, look, 2 * cell, headDown ? 1 : 0, cell, blink);
+    if (wears(look, "scarf")) {
+      put(8.5, 13.2, 6.5, 2, accent(look));
+      put(9, 15, 2, 4, shade(accent(look), -0.2));
+    }
   }
 
   const PERSON_W = 50;
@@ -605,7 +698,27 @@
     c.fillRect(cell * 3, cell * 14, cell * 10, cell * 2);
     c.fillStyle = shade(look.outfit, -0.28);
     c.fillRect(cell * 2, cell * 15, cell * 2, cell);
+    const put = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.fillRect(x * cell, y * cell, w * cell, h * cell);
+    };
+    if (wears(look, "stripes")) put(3, 14.9, 10, 0.5, accent(look));
+    if (wears(look, "tie")) put(8, 14, 1, 2, accent(look));
+    if (wears(look, "pin")) put(11, 14.6, 0.8, 0.8, "#ffe08a");
+    if (wears(look, "badge")) put(9.8, 14.5, 1.6, 1.2, "#f5f1ff");
     paintHead(c, look, 0, cell * 0.5, cell, false);
+    if (wears(look, "collar")) put(5, 13.8, 6, 0.8, "#f5f1ff");
+    if (wears(look, "scarf")) {
+      put(4.5, 13, 7, 1.7, accent(look));
+      put(5, 14.7, 2, 1.3, shade(accent(look), -0.2));
+    }
+  }
+
+  // the whole person at a desk, for the mirror the agents look into (src/avc/avatar.py)
+  function paintFigure(canvas, profile) {
+    canvas.width = PERSON_W;
+    canvas.height = PERSON_H;
+    canvas.getContext("2d").drawImage(personSprite(profile.look, false, false, false), 0, 0);
   }
 
   // ---------------------------------------------------------------- the office with its people, and the replay
@@ -750,7 +863,7 @@
     // --- drawing
 
     sprite(profile, handUp, headDown, blink) {
-      const key = `${profile.id}|${handUp}|${headDown}|${blink}`;
+      const key = `${JSON.stringify(profile.look)}|${handUp}|${headDown}|${blink}`;
       if (!this.sprites.has(key)) this.sprites.set(key, personSprite(profile.look, handUp, headDown, blink));
       return this.sprites.get(key);
     }
@@ -885,5 +998,6 @@
   window.AVCOffice = {
     create: (options) => new Office(options),
     paintPortrait,
+    paintFigure,
   };
 })();

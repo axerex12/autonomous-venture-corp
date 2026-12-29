@@ -12,7 +12,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from avc import pages, trials
+from avc import avatar, pages, trials
 from avc.actions import Action, parse, parse_talk
 from avc.book import WEBSITE, Agent, Book, Project, Request, ago, now
 from avc.browser import COUNTER, NoBrowser, quick_check, use_page
@@ -30,12 +30,13 @@ from avc.workshop import Workshop
 logger = logging.getLogger(__name__)
 
 JOBS = ("talk", "think", "build", "check", "read")
+LOOKUPS = ("search", "read", "recall", "think", "mirror")  # answered before the others see the message
 WRAP_SECONDS = 150  # kept for the notes at the end
 
 WHO_WE_ARE = """\
 This is {studio}. {names} are AI agents, and they are the whole studio. There is no boss, no client and no assignment.
 They decide everything themselves, from what they think, what they find out and what they say to each other: what to make and for whom,
-its name, look and price, how to sell it, what their own website is like, who does what, what the studio is called, and when to drop
+its name, look and price, how to sell it, what their own website is like, who does what, what they and the studio are called, how they look, and when to drop
 something or start something completely different.
 
 {counts}
@@ -67,7 +68,8 @@ You can use these in a message:
 <note about="subject">something to remember</note>   <note id="n4" about="new subject">new text</note>   <forget id="n4"/>   notes stay for ever, for everybody
 <handbook part="name">the new text of that part</handbook>   change your shared handbook; an empty text removes the part
 <lesson because="...">what you learned</lesson>   into the handbook; because names what shows it: a project that was checked or is out, or a post like p3
-<me>how you describe yourself from now on</me>
+<me>how you describe yourself from now on</me>   <rename>the name you want</rename>   one word; it starts after this sprint, and everything you did stays yours
+{avatar}
 <ask title="...">something only the owner can give you, such as an account or a tool, and why</ask>   what you make and where the studio goes is for you to decide, not for the owner
 Inside a plan you can also write: <studio>new name</studio>  <invite name="...">who this new teammate is</invite>  <goodbye name="..."/>
    <settings minutes="40" messages="40" desk="10" words="100"/>  <next>what the next sprint is for</next>
@@ -89,6 +91,8 @@ class Sprint:
         self.places, self.machines = Places(shop.s, shop.out, book), Machines(shop.s, shop.out, book)
         self.random = random.Random(seed)
         chat.prefer = book.studio.models
+        for agent in book.studio.team:
+            agent.look = agent.look or avatar.first_look(agent.name)
         self.id = now().strftime("%Y%m%dT%H%M%S")
         self.talk: List[Dict[str, Any]] = []
         self.total = max(1.0, chat.seconds_left())
@@ -125,6 +129,8 @@ class Sprint:
         except (OutOfTime, NoModel) as exc:
             logger.info("no closing notes: %s", exc)
         studio.purpose = self.coming
+        for agent in [a for a in self.team if a.next_name]:
+            self.book.rename(agent)
         self.book.save()
         self._save_talk(ended)
         return ended
@@ -192,6 +198,7 @@ class Sprint:
                  f"SCORE: {score['working']} thing{'' if score['working'] == 1 else 's'} online and working. ${score['earned_cents'] / 100:.2f} from customers."]
         if book.studio.purpose:
             lines.append(f"What you said this sprint is for: {book.studio.purpose}")
+        lines += ["YOU, as everybody sees you in the office on the website:"] + [f"- {a.name}{' (before: ' + ', '.join(a.names) + ')' if a.names else ''}: {avatar.words(a.look)}" for a in self.team]
         lines += ["YOUR HANDBOOK, written by you and changed by you:", book.memory.read_handbook()]
         lines += [f"NOTES in your memory, by subject: {book.memory.subjects()}"] if book.memory.notes else []
         lines.append("SETTINGS, which a plan can change: " + ", ".join(f"{k}={s[k]} ({BOUNDS[k][0]} to {BOUNDS[k][1]})" for k in ("minutes", "messages", "desk", "words"))
@@ -255,7 +262,8 @@ class Sprint:
         return self.book.studio.team
 
     def _agent(self, name: str) -> Optional[Agent]:
-        return next((a for a in self.team if a.name.lower() == name.strip().lower()), None)
+        name = name.strip().lower()
+        return next((a for a in self.team if a.name.lower() == name), None) or next((a for a in self.team if name and name in map(str.lower, (*a.names, a.next_name))), None)
 
     def _system(self) -> str:
         eyes = "" if self.chat.sees else ("\nNone of you can see pictures. When you try something in a browser you get its text, its controls, its errors and "
@@ -282,7 +290,7 @@ class Sprint:
         self._save_talk("running")
 
     def _how_to_talk(self) -> str:
-        return TALK.replace("{lines}", "\n".join(f"{a.name}: what {a.name} does" for a in self.team[:3]))
+        return TALK.replace("{avatar}", avatar.HOW).replace("{lines}", "\n".join(f"{a.name}: what {a.name} does" for a in self.team[:3]))
 
     # -- talking ------------------------------------------------------------------------------------------------
     def _first_thoughts(self) -> None:
@@ -309,16 +317,23 @@ class Sprint:
         """One message. Lookups are answered first, and the agent then writes its message knowing the answers."""
         messages = [{"role": "system", "content": self._system()}, {"role": "user", "content": ask}]
         looked: List[str] = []
+        shown: List[bytes] = []
         for _ in range(3):
-            reply = self.chat.say(messages, max_tokens=900, temperature=0.9)
+            reply = self.chat.say(messages, max_tokens=900, temperature=0.9, images=shown or None)
             text, actions = parse_talk(reply)
-            questions = [a for a in actions if a.name in ("search", "read", "recall", "think") and (a.body.strip() or a.args.get("about"))]
+            questions = [a for a in actions if a.name in LOOKUPS and (a.name == "mirror" or a.body.strip() or a.args.get("about"))]
             if not questions or len(looked) >= lookups:
-                if not text and not [a for a in actions if a.name not in ("search", "read", "recall", "think")]:
+                if not text and not [a for a in actions if a.name not in LOOKUPS]:
                     break  # nothing said at all: ask once more below
                 return self._own_words(agent, text), actions, looked
-            answers = []
+            answers, shown = [], []
             for q in questions[:lookups - len(looked)]:
+                if q.name == "mirror":
+                    looked.append("mirror: " + ("a new look" if q.args else "all of us"))
+                    seen, png = self._mirror(agent, q.args)
+                    answers.append(seen)
+                    shown += [png] if png else []
+                    continue
                 looked.append(f"{q.name}: {(q.body.strip() or q.args.get('about', ''))[:120]}")
                 answer = self._think(messages, q.body) if q.name == "think" else self.book.recall(q.body, q.args.get("about", "")) if q.name == "recall" else self.web.search(q.body) if q.name == "search" else self.web.read(q.body, q.args.get("for", ""))
                 answers.append(f"{q.name} {q.body.strip()[:120]}\n{answer[:5000]}")
@@ -327,8 +342,21 @@ class Sprint:
                          + "\n\nNobody has seen your message yet. Look further, or write the message to the others now. Use what you found: say what "
                          "it is and where it comes from. If it changed your mind, say so."}]
         text, actions = parse_talk(self.chat.say(messages + [{"role": "user", "content": "Write the message to the others now, without looking up more."}],
-                                            max_tokens=900, temperature=0.9))
-        return self._own_words(agent, text), [a for a in actions if a.name not in ("search", "read", "recall", "think")], looked
+                                            max_tokens=900, temperature=0.9, images=shown or None))
+        return self._own_words(agent, text), [a for a in actions if a.name not in LOOKUPS], looked
+
+    def _mirror(self, agent: Agent, args: Dict[str, str]) -> Tuple[str, bytes]:
+        """What the agent sees: everybody as they are, and itself with a look it is trying on. In words too, because the model that answers may not see pictures."""
+        people = [(a.name, a.look) for a in self.team]
+        try:
+            people = ([(f"{agent.name}, trying this on", avatar.choose(agent.look, args))] if args else []) + people
+        except ValueError as exc:
+            return f"mirror: that did not work: {exc}", b""
+        png = avatar.picture(self.docs, people)
+        said = "In the mirror" + (", from left to right (the picture is with this message, if you can see pictures)" if png and self.chat.sees else "") + ":\n" + "\n".join(f"- {name}: {avatar.words(look)}" for name, look in people)
+        if png and not self.chat.sees and self.chat.can_look:
+            said += "\nSomebody who can see says: " + self.chat.look(png, "It is no page: these are small pixel portraits of teammates, each with a name under it. Say for each name how that one comes across.")
+        return said + ("\nNothing has changed yet; <avatar> with the same words keeps it." if args else ""), png
 
     def _think(self, messages: List[Dict[str, Any]], question: str) -> str:
         """Slow thinking about one question, by the model the agents chose for it."""
@@ -354,6 +382,16 @@ class Sprint:
             elif a.name == "me" and a.body.strip():
                 agent.about = self._own_words(agent, a.body)[:500]
                 self._add("program", f"{agent.name} now describes themselves as: {agent.about}", "fact")
+            elif a.name == "avatar" and a.args:
+                try:
+                    agent.look = avatar.choose(agent.look, a.args)
+                    self._add("program", f"{agent.name} looks different in the office from now on: {avatar.words(agent.look)}.", "fact")
+                except ValueError as exc:
+                    self._add("program", f"{agent.name}: the new look did not work: {exc}", "fact")
+            elif a.name == "rename" and (wanted := re.sub(r"[^\w-]", "", a.body or a.args.get("name", ""))[:20]) and wanted != agent.name:
+                taken = wanted.lower() in ("program", "owner") or not wanted[0].isalpha() or self._agent(wanted) not in (None, agent)
+                agent.next_name = agent.next_name if taken else wanted
+                self._add("program", f"{agent.name} cannot be called {wanted}: " + "a name starts with a letter and belongs to nobody else." if taken else f"{agent.name} is called {wanted} after this sprint.", "fact")
             elif a.name == "ask" and a.body.strip() and a.whole:
                 self._add("program", self._to_owner(agent.name, a.args.get("title", "") or a.body.strip()[:60], a.body.strip()), "fact")
 
@@ -473,7 +511,7 @@ class Sprint:
             elif a.name == "invite":
                 name = re.sub(r"[^\w-]", "", a.args.get("name", ""))[:20]
                 if name and not self._agent(name) and len(self.team) < BOUNDS["team"][1] and name.lower() != "program":
-                    self.team.append(Agent(name=name, about=a.body.strip()[:500]))
+                    self.team.append(Agent(name=name, about=a.body.strip()[:500], look=avatar.first_look(name)))
                     self._add("program", f"{name} joined the studio.", "fact")
             elif a.name == "goodbye" and (gone := self._agent(a.args.get("name", ""))) and len(self.team) > 2:
                 self.team.remove(gone)

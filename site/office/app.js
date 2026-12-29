@@ -59,7 +59,7 @@ function openPerson(name, byClick) {
   document.querySelectorAll(".worker").forEach((row) => row.setAttribute("aria-pressed", String(row.dataset.name === agent.name)));
   const top = el("div", "agent-top");
   const who = el("div");
-  who.append(el("div", "agent-name", agent.name), el("p", "sub", `Here since ${agent.joined}`));
+  who.append(el("div", "agent-name", agent.name), el("p", "sub", `Here since ${agent.joined}${agent.names && agent.names.length ? `, before as ${agent.names.join(", ")}` : ""}`));
   top.append(portrait(agent.name, "agent-portrait"), who);
   const about = el("div", "agent-part");
   about.append(el("div", "label", "In their own words"), el("p", "", agent.about));
@@ -218,7 +218,7 @@ async function load() {
     $("notice").hidden = false;
     setText("notice", "There is nothing to show yet, or it could not be loaded. Try the refresh button at the top.");
   }
-  data.team.forEach((a) => window.AVCRoster.person(a.name)); // the team picks its looks first
+  data.team.forEach(window.AVCRoster.meet);
   $("sprint-select").replaceChildren(...data.sprints.slice().reverse().map((s) => {
     const option = el("option", "", when(s.at));
     option.value = s.id;

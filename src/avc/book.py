@@ -43,6 +43,9 @@ class Agent(BaseModel):
     about: str = ""  # in the agent's own words; how it starts is only a way of thinking, and it can change it
     notes: List[str] = Field(default_factory=list)
     joined: str = Field(default_factory=day)
+    look: Dict[str, str] = Field(default_factory=dict)  # see avatar.py; the agent chooses it
+    names: List[str] = Field(default_factory=list)  # what it was called before
+    next_name: str = ""  # chosen this sprint; a plan and its votes go by name, so it starts after the sprint
 
 
 class Project(BaseModel):
@@ -165,6 +168,19 @@ class Book:
         write_json(self.dir / "handbook.json", self.memory.handbook)
         write_json(self.dir / "lessons.json", self.memory.lessons)
         write_json(self.dir / "requests.json", [r.model_dump() for r in self.requests])
+
+    def rename(self, agent: Agent) -> None:
+        """The agent gets the name it chose, and everything that is kept under the old one goes along."""
+        old, agent.name, agent.next_name = agent.name, agent.next_name, ""
+        agent.names = [n for n in (*agent.names, old) if n != agent.name]
+        for kept in (*self.memory.notes, *self.memory.lessons):
+            kept["who"] = agent.name if kept["who"] == old else kept["who"]
+        for p in self.projects:
+            p.made_by = [agent.name if who == old else who for who in p.made_by]
+            if p.check.get("by") == old:
+                p.check["by"] = agent.name
+        for r in self.requests:
+            r.who = agent.name if r.who == old else r.who
 
     # -- projects -----------------------------------------------------------------------------------------------
     def folder(self, project: Project) -> Path:

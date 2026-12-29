@@ -13,7 +13,7 @@ _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 <script>let n = 0; document.getElementById('b').onclick = () => { n++; document.getElementById('n').textContent = n; };</script></body></html>"""
 _NOISE = ["", "<propose>", "<write file=\"../../escape.txt\">x</write>", "<edit file=\"product/none.js\"><find>a</find><with>b</with></edit>",
           "<read>http://127.0.0.1:1/</read>", "</done></write>", "<publish/>", "<try file=\"product/index.html\">click Nothing\nfly away</try>",
-          "<listing price=\"lots\">x</listing>", "<me></me>", "<goodbye name=\"Nobody\"/>", "<unknown>?</unknown>", "<handbook part=\"How we work\">Slowly.</handbook>", "<note about=\"lamps\">They glow.</note>", "<forget id=\"n99\"/>", "<recall/>",
+          "<listing price=\"lots\">x</listing>", "<me></me>", "<mirror/>", "<avatar hair=\"x\"/>", "<avatar hair=\"red\" wears=\"cap\"/>", "<rename>program</rename>", "<rename>Zed</rename>", "<goodbye name=\"Nobody\"/>", "<unknown>?</unknown>", "<handbook part=\"How we work\">Slowly.</handbook>", "<note about=\"lamps\">They glow.</note>", "<forget id=\"n99\"/>", "<recall/>",
           "<propose>Mira: <settings minutes=\"999\" words=\"x\"/><next>rest</next> all</propose>", "<reply to=\"a9\">hi</reply>", "<account site=\"nostr\">Us</account>", "<colab>x</colab>", "\u0000 \ud7ff <|im_end|>"]
 
 

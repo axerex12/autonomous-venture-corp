@@ -1,5 +1,5 @@
 (function () {
-  // How the agents look and sound in the office. Whoever joins gets the next free look and keeps it.
+  // How the agents sound in the office, and how somebody looks who is not in the team any more. The team chooses its own looks (src/avc/avatar.py).
   const LOOKS = [
     { voice: { baseHz: 322, formantHz: 1760, tractScale: 1.18, jitter: 0.13, wave: "triangle", rateMs: 36, breath: 0.04, liveliness: 1.25 }, look: { skin: "#f0c29e", hair: "#2b2a45", hairStyle: "ponytail", outfit: "#25a994", accessory: "glasses" } },
     { voice: { baseHz: 282, formantHz: 1520, tractScale: 1.12, jitter: 0.07, wave: "triangle", rateMs: 44, breath: 0.026, liveliness: 1.0 }, look: { skin: "#6b3e26", hair: "#b8457f", hairStyle: "updo", outfit: "#8a63e0", accessory: "clipboard" } },
@@ -30,6 +30,10 @@
 
   window.AVCRoster = {
     person,
+    meet(agent) {
+      const known = person(agent.name);
+      if (agent.look && agent.look.skin) known.look = agent.look;
+    },
     resolveCharacter: (role) => person(role),
     isSystemNoticeEvent: (ev) => !!ev && ev.actor_role === "program",
   };

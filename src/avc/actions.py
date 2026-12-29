@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "ask", "studio", "invite", "goodbye",
+NAMES = ("search", "read", "recall", "propose", "agree", "disagree", "note", "forget", "handbook", "lesson", "settings", "models", "next", "think", "me", "mirror", "avatar", "rename", "ask", "studio", "invite", "goodbye",
          "project", "open", "write", "append", "edit", "view", "delete", "undo", "try", "look", "print", "listing", "ready", "publish", "retire",
          "post", "reply", "profile", "account", "picture", "colab", "tool", "use", "source", "change", "say", "done", "verdict", "pass")
 _OPEN = re.compile(r"<(" + "|".join(NAMES) + r")((?:\s+[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>\"']+))*)\s*(/?)>", re.IGNORECASE)
@@ -14,7 +14,7 @@ _STRAY = re.compile(r"</?(?:" + "|".join(NAMES) + r")\s*/?>", re.IGNORECASE)
 _ATTR = re.compile(r"([\w-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+))")
 # <read for="the price" https://a.example/>: on 2026-12-24 a whole sprint could not read one page, because the address was inside the tag
 _ADDRESS = re.compile(r"""<read((?:\s+(?:for|about)\s*=\s*(?:"[^"]*"|'[^']*'))*)\s+(?:(?:url|href|address|page|src)\s*=\s*)?["']?(https?://[^\s>"']+?)["']?((?:\s+for\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*/?>(?:\s*</read\s*>)?""", re.IGNORECASE)
-_EMPTY = {"agree", "undo", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source"}  # these mean something without a body
+_EMPTY = {"agree", "undo", "ready", "publish", "pass", "disagree", "settings", "models", "forget", "source", "mirror", "avatar"}  # these mean something without a body
 
 
 RAW = ("write", "append", "edit", "tool", "change")  # code: nothing in it is touched
