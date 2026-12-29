@@ -150,6 +150,20 @@ def test_the_agents_know_whose_the_visitor_counter_is(settings):
     assert "blocked in this test: https://cdn.example/lib.js" in said.splitlines()[-1] and "count.js" not in said.splitlines()[-1]
 
 
+def test_the_programs_own_counter_does_not_stop_the_website(settings):
+    """2026-12-29: the check refused the counter that the program puts in itself, eight times in sprint 72, so the front page kept its false text."""
+    s = sprint(settings, lambda f, l: "")
+    shop = Shop(settings.model_copy(update={"goatcounter_code": "noll", "goatcounter_api_token": "x"}), Outside(dry_run=False))
+    desk = Desk(s.book, shop, None, settings.docs, "Mira", public_url="", have_checked=None, tell_owner=None)
+    desk.project = s.book.start("Our website", "Mira")
+    page = s.book.folder(desk.project) / "product" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text('<meta name="viewport" content="width=device-width">Things we made')
+    assert desk.problems() == []
+    page.write_text(page.read_text() + "<script src='https://cdn.example/lib.js'></script>")
+    assert desk.problems() == ["product/index.html: needs the internet for https://cdn.example/lib.js"]
+
+
 def test_the_board_says_how_long_something_is_out(settings):
     from datetime import timedelta
 

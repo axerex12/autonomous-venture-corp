@@ -343,7 +343,7 @@ class Desk:
             raise LookupError(f"there is no file {self._name(path)}")
         folder = self.book.folder(self._open()) / self._name(path).split("/")[0]
         file = path.relative_to(folder.resolve()).as_posix()
-        with self._around(folder) as folder:
+        with self._around(folder, self.shop.counter) as folder:
             report, picture, _ = use_page(folder, file + (f"?{asked}" if asked else ""), a.body)
         self.pictures, self.screen = [picture] if picture else [], picture
         if picture and self._name(path).startswith("product/") and int.from_bytes(picture[16:20], "big") >= 800:  # a PNG's width: not the phone
@@ -356,14 +356,14 @@ class Desk:
         return self.look(self.screen, a.body or "How does it look?") or "Nobody could look at it just now."
 
     @contextlib.contextmanager
-    def _around(self, folder: Path) -> Iterator[Path]:
+    def _around(self, folder: Path, counter: str = "") -> Iterator[Path]:
         """The website is opened with the other pages around it, as visitors will see it; anything else as it is."""
         p = self._open()
         if p.slug != WEBSITE:
             yield folder
             return
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            pages.stage(self.book, p, self.docs, Path(tmp) / "web", public_url=self.public_url, counter=self.shop.counter)
+            pages.stage(self.book, p, self.docs, Path(tmp) / "web", public_url=self.public_url, counter=counter)
             yield Path(tmp) / "web"
 
     def _print(self, a: Action) -> str:
@@ -467,7 +467,7 @@ class Desk:
                 if part == "page" and (folder / "page").is_dir() and any((folder / "page").iterdir()):
                     found.append("page/ needs an index.html")
                 continue
-            with self._around(folder / part) as shown:
+            with self._around(folder / part) as shown:  # without the program's own counter: it wants the internet, and no version of the website passed (2026-12-29)
                 wrong, picture, seen = quick_check(shown, "index.html")
             # four agents and two buyers read past it on 2026-12-24
             twice = {"$" + pages.price(q.price_cents) for q in self.book.projects if q.price_cents > 0 and "$" + pages.price(q.price_cents) in (seen or {}).get("text", "")}
