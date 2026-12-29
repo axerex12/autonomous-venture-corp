@@ -17,7 +17,7 @@ $env:AVC_LOCAL_LLM_BASE_URL = "http://127.0.0.1:1235/v1"  # llm_tunnel_proxy.py:
 $env:AVC_LOCAL_LLM_CONTEXT_TOKENS = "98304"
 $env:PYTHONIOENCODING = "utf-8"; $env:PYTHONPATH = Join-Path $root "src"
 
-# the owner plays: no sprint, and the model stays off the graphics card; the next one comes in 4 hours
+# the owner plays: no sprint, and the model stays off the graphics card; the next one comes at the next planned time
 $game = & (Join-Path $root ".venv\Scripts\python.exe") -m avc.gaming
 if ($game) { "Skipped: $game is running." | Add-Content $log; "Skipped: $game is running."; exit 0 }
 

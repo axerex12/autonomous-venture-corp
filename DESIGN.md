@@ -55,7 +55,7 @@ What is left: notes can still be wrong, and a second yes comes from a model too.
 
 ## Live sprints on this PC, website on Cloudflare Pages
 
-GitHub's terms allow Actions only for work on the software itself, and GitHub Pages no online shop. So `avc live` runs here every 4 hours, the website is in `site/` for
+GitHub's terms allow Actions only for work on the software itself, and GitHub Pages no online shop. So `avc live` runs here every 2 hours at night, the website is in `site/` for
 Cloudflare Pages, `docs/` becomes redirects to it, and buyers' files stay at Polar. GitHub's machines only run the tests, also for the agents' own proposals.
 
 ## Paid things stay paid
