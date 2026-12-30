@@ -200,7 +200,9 @@
       "2026-12-29: Okko used it like a buyer: it works and is what the listing says",
       "2026-12-29: Tove put a new version online, free",
       "2026-12-29: Okko used it like a buyer: it works and is what the listing says",
-      "2026-12-29: Jules put a new version online, $5"
+      "2026-12-29: Jules put a new version online, $5",
+      "2026-12-30: Okko used it like a buyer: it works and is what the listing says",
+      "2026-12-30: Mira put a new version online, $5"
     ],
     "check": {
       "by": "Okko",
@@ -208,21 +210,22 @@
       "honest": true,
       "allowed": true,
       "passed": true,
-      "model": "gemini_fast",
-      "says": "The tool is fully functional, honest in its claims, and adheres to all studio rules. The discrepancy in the internal `SPEC.md` file regarding the price does not affect the performance or the honesty of the public listing, which is the only thing the customer interacts with. The tool is a clean, efficient, and professional utility that delivers exactly what it promises. I would pay $5 for this tool because it provides immediate value for a common freelance pain point.",
-      "at": "2026-12-29T10:38:27+00:00",
-      "digest": "91809bd8ae8ec26c"
+      "model": "local",
+      "says": "**What I did:** Filled in all fields (required and optional), tested special characters (`&`, `<`, `>`, quotes, apostrophes), tested validation with missing required fields, verified the generated brief HTML structure, confirmed date formatting logic exists, and checked that `window.print()` is called to produce the PDF via the browser's native print-to-PDF dialog.\n\n**What works:**\n- Form captures all fields the listing promises: client details, project scope, deliverables, timeline, budget, notes\n- Brief HTML generates correctly with proper structure (header, prepared-for, project, scope, deliverables as bullet list, target date, budget, notes)\n- Optional sections are omitted when empty — no blank headings\n- Special characters are properly escaped via `textContent`/`escapeHtml`\n- Validation alert fires when required fields are missing\n- Date formatting converts ISO to human-readable (e.g., \"November 30, 2025\")\n- Print stylesheet hides the form and shows only the formatted brief in serif typography\n- No external dependencies — single self-contained HTML file\n- \"What you type stays in your browser\" is true — no network calls anywhere\n\n**Minor notes (not dealbreakers):**\n- The SPEC.md lists $3 as the price but the actual listing charges $5. This is an internal artifact inconsistency, not a buyer-facing lie.\n- The spec mentions showing the brief on screen with a \"Back to editing\" link — the implementation just calls `window.print()` directly. The print dialog handles it fine in practice.\n\n**Would I pay $5?** Yes. It's a clean, functional tool that saves formatting time for anyone who needs to send professional project briefs regularly. The output is well-structured and prints cleanly. For a freelancer who does this weekly or monthly, saving an hour of formatting per brief makes $5 trivially worth it.",
+      "at": "2026-12-30T02:12:51+00:00",
+      "digest": "7117116d4c480774"
     },
-    "digest": "91809bd8ae8ec26c",
+    "digest": "7117116d4c480774",
     "sold_at": 500,
-    "built_with": "local",
+    "built_with": "gemini_fast",
     "shop": {
       "files": [
+        "c6a421c1-fd03-4ef6-adfa-3c0b09a04bc5",
         "ed6c625b-84cd-4598-be7e-216bbe245bea"
       ],
-      "zip": "a239022239b34701c7e6026905e833879d000640a0f51528017e458dca2fc5e3",
+      "zip": "eff249cd1f3ab2f7bfd00b2ed7b62e40b2041f06e609b8f37be91c7616058240",
       "benefit": "4cdfb247-2071-4adb-8623-f68428d31f1a",
-      "benefit_files": 1,
+      "benefit_files": 2,
       "attached": true,
       "product": "bbe3b848-ff36-401e-ae08-9be368a76466",
       "buy": "https://buy.polar.sh/polar_cl_hLGmUiW57zfgmVNNWRcTbN4ApsAXLyITudtX90cXuGN"
