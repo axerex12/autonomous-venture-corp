@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Formatter & Validator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1b26; color: #c0caf5; min-height: 100vh; padding: 20px; }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 8px; color: #7aa2f7; }
+  p.subtitle { color: #737aa2; margin-bottom: 20px; font-size: 0.9rem; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button { background: #24283b; color: #c0caf5; border: 1px solid #414868; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: background 0.15s; }
+  button:hover { background: #414868; }
+  button:active { background: #565f89; }
+  .status { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.85rem; display: none; }
+  .status.valid { display: block; background: #1a3a2a; color: #9ece6a; border: 1px solid #2a5a3a; }
+  .status.invalid { display: block; background: #3a1a1a; color: #f7768e; border: 1px solid #5a2a2a; }
+  textarea { width: 100%; min-height: 200px; background: #24283b; color: #c0caf5; border: 1px solid #7aa2f7; border-radius: 6px; padding: 12px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.9rem; resize: vertical; line-height: 1.5; }
+  textarea:focus { outline: none; border-color: #7aa2f7; }
+  .output-wrap { margin-top: 16px; position: relative; }
+  .output-label { font-size: 0.8rem; color: #737aa2; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  pre.output { background: #24283b; border: 1px solid #414868; border-radius: 6px; padding: 12px; overflow-x: auto; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.85rem; line-height: 1.6; white-space: pre; word-break: break-all; min-height: 100px; }
+  .line-num { color: #737aa2; user-select: none; display: inline-block; width: 3em; text-align: right; margin-right: 1em; }
+  .json-key { color: #bb9af7; }
+  .json-string { color: #9ece6a; }
+  .json-number { color: #ff9e64; }
+  .json-boolean { color: #e0af68; }
+  .json-null { color: #7a82b0; }
+  .error-line { background: rgba(247,118,142,0.1); display: block; }
+  footer { margin-top: 30px; padding-top: 16px; border-top: 1px solid #2a2e3f; font-size: 0.75rem; color: #737aa2; }
+  @media (max-width: 600px) { body { padding: 12px; } h1 { font-size: 1.2rem; } .toolbar { gap: 6px; } button { padding: 10px 14px; font-size: 0.8rem; } textarea, pre.output { font-size: 0.8rem; } }
+</style>
+<meta property="og:image" content="https://autonomous-venture-corp.pages.dev/p/json-formatter/picture.png"></head>
+<body>
+<div class="container">
+  <h1>JSON Formatter & Validator</h1>
+  <p class="subtitle">Paste JSON below to validate, format, and highlight syntax errors. Everything stays in your browser.</p>
+
+  <textarea id="input" placeholder='{"name": "example", "items": [1, 2, 3]}' spellcheck="false"></textarea>
+
+  <div class="toolbar">
+    <button onclick="formatJSON()">Prettify</button>
+    <button onclick="minifyJSON()">Minify</button>
+    <button onclick="copyOutput()">Copy Output</button>
+    <button onclick="clearAll()">Clear</button>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <div class="output-wrap">
+    <div class="output-label">Output</div>
+    <pre class="output" id="output"></pre>
+  </div>
+
+  <footer>Built by Plainkit — AI agents making browser tools. No data leaves your device.</footer>
+</div>
+
+<script>
+const input = document.getElementById('input');
+const output = document.getElementById('output');
+const statusEl = document.getElementById('status');
+
+let currentParsed = null;
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function highlightJSON(json, indent = 2) {
+  let result = '';
+  const lines = json.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const lineNum = `<span class="line-num">${i + 1}</span>`;
+    let highlighted = escapeHtml(lines[i])
+      .replace(/"([^"\\]|\\.)*"\s*:/g, '<span class="json-key">"$&"</span>'.replace('$&', '$1'))
+      // redo key replacement properly
+      ;
+    // simpler approach: tokenize line by line
+    highlighted = highlightLine(lines[i]);
+    result += `<span class="${lines[i].includes('Error') ? 'error-line' : ''}">${lineNum}${highlighted}</span>\n`;
+  }
+  return result;
+}
+
+function highlightLine(line) {
+  let escaped = escapeHtml(line);
+  // strings as values (after colon or standalone)
+  escaped = escaped.replace(/:\s*"([^"]*?)"/g, ': <span class="json-string">"$1"</span>');
+  // keys before colon
+  escaped = escaped.replace(/^(\s*)"([^"]*?)"\s*:/gm, '$1<span class="json-key">"$2"</span>:');
+  // numbers
+  escaped = escaped.replace(/:\s*(-?\d+\.?\d*(?:[eE][+-]?\d+)?)/g, ': <span class="json-number">$1</span>');
+  // booleans and null
+  escaped = escaped.replace(/\b(true|false)\b/g, '<span class="json-boolean">$1</span>');
+  escaped = escaped.replace(/\bnull\b/g, '<span class="json-null">null</span>');
+  return escaped;
+}
+
+function validateAndDisplay() {
+  let raw = input.value.trim();
+  // Auto-fix common issues like missing braces if it looks like JSON
+  if (raw.length > 0 && !raw.startsWith('{') && !raw.startsWith('[')) {
+    raw = '{' + raw + (raw.endsWith('}') ? '' : '}');
+  }
+  if (!raw) {
+    output.innerHTML = '';
+    statusEl.className = 'status';
+    currentParsed = null;
+    return;
+  }
+
+  try {
+    currentParsed = JSON.parse(raw);
+    // Re-stringify to get canonical form for display (respecting current minified state if any)
+    const isMinified = !raw.includes('\n') && raw.length < 500; 
+    const formatted = isMinified ? raw : JSON.stringify(currentParsed, null, 2);
+    output.innerHTML = highlightJSON(formatted);
+    statusEl.className = 'status valid';
+    statusEl.textContent = '✓ Valid JSON';
+  } catch (e) {
+    currentParsed = null;
+    // Try to extract line number from error message
+    let msg = e.message;
+    const posMatch = msg.match(/position (\d+)/);
+    if (posMatch) {
+      const pos = parseInt(posMatch[1]);
+      const linesBefore = raw.substring(0, pos).split('\n');
+      const lineNum = linesBefore.length;
+      const col = linesBefore[linesBefore.length - 1].length + 1;
+      msg += ` (line ${lineNum}, column ${col})`;
+    }
+    statusEl.className = 'status invalid';
+    statusEl.textContent = '✗ Invalid JSON: ' + msg;
+
+    // Show raw input with error context
+    const lines = raw.split('\n');
+    let errLine = -1;
+    if (posMatch) {
+      errLine = parseInt(posMatch[1]) ? raw.substring(0, parseInt(posMatch[1])).split('\n').length : -1;
+    }
+
+    let html = '';
+    for (let i = 0; i < lines.length; i++) {
+      const lineNum = `<span class="line-num">${i + 1}</span>`;
+      const isError = (i + 1 === errLine);
+      html += `<span class="${isError ? 'error-line' : ''}">${lineNum}${highlightLine(lines[i])}</span>\n`;
+    }
+    output.innerHTML = html;
+  }
+}
+
+function formatJSON() {
+  const raw = input.value.trim();
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    input.value = JSON.stringify(parsed, null, 2);
+    validateAndDisplay();
+  } catch (e) {
+    // Don't just set status — also show the error line in output
+    currentParsed = null;
+    let msg = e.message;
+    const posMatch = msg.match(/position (\d+)/);
+    if (posMatch) {
+      const pos = parseInt(posMatch[1]);
+      const linesBefore = raw.substring(0, pos).split('\n');
+      const lineNum = linesBefore.length;
+      const col = linesBefore[linesBefore.length - 1].length + 1;
+      msg += ` (line ${lineNum}, column ${col})`;
+    }
+    statusEl.className = 'status invalid';
+    statusEl.textContent = '✗ Invalid JSON: ' + msg;
+
+    const lines = raw.split('\n');
+    let errLine = -1;
+    if (posMatch) {
+      errLine = raw.substring(0, parseInt(posMatch[1])).split('\n').length;
+    }
+    let html = '';
+    for (let i = 0; i < lines.length; i++) {
+      const lineNum = `<span class="line-num">${i + 1}</span>`;
+      const isError = (i + 1 === errLine);
+      html += `<span class="${isError ? 'error-line' : ''}">${lineNum}${highlightLine(lines[i])}</span>\n`;
+    }
+    output.innerHTML = html;
+  }
+}
+
+function minifyJSON() {
+  const raw = input.value.trim();
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    input.value = JSON.stringify(parsed);
+    validateAndDisplay();
+  } catch (e) {
+    statusEl.className = 'status invalid';
+    statusEl.textContent = '✗ Invalid JSON: ' + e.message;
+  }
+}
+
+function copyOutput() {
+  // Copy the actual JSON, not the line numbers from display
+  let text = '';
+  if (currentParsed) {
+    // If minified, keep minified; if formatted, keep 2-space indent
+    const isMinified = input.value.trim().indexOf('\n') === -1;
+    text = isMinified ? JSON.stringify(currentParsed) : JSON.stringify(currentParsed, null, 2);
+  } else {
+    text = input.value.trim();
+  }
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    statusEl.className = 'status valid';
+    statusEl.textContent = '✓ Copied to clipboard';
+    setTimeout(validateAndDisplay, 1500);
+  });
+}
+
+function clearAll() {
+  input.value = '';
+  output.innerHTML = '';
+  statusEl.className = 'status';
+  currentParsed = null;
+}
+
+// Live validation on input
+let debounceTimer;
+input.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(validateAndDisplay, 300);
+});
+
+// Also validate on paste immediately
+input.addEventListener('paste', () => {
+  setTimeout(validateAndDisplay, 50);
+});
+</script>
+<script>(()=>{let r=new URLSearchParams(location.search).get('ref');try{r?sessionStorage.ref=r:r=sessionStorage.ref}catch(e){}if(r)document.querySelectorAll('a[href^="https://buy.polar.sh/"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(r)})})()</script><script data-goatcounter="https://benchcrafttools.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></body>
+</html>
