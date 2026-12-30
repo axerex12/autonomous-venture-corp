@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Paste JSON to format, minify, and validate syntax with instant error highlighting.">
 <title>JSON Formatter & Validator</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,7 +23,7 @@
   .output-wrap { margin-top: 16px; position: relative; }
   .output-label { font-size: 0.8rem; color: #737aa2; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
   pre.output { background: #24283b; border: 1px solid #414868; border-radius: 6px; padding: 12px; overflow-x: auto; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.85rem; line-height: 1.6; white-space: pre; word-break: break-all; min-height: 100px; }
-  .line-num { color: #737aa2; user-select: none; display: inline-block; width: 3em; text-align: right; margin-right: 1em; }
+  .line-num { color: #aaa; user-select: none; display: inline-block; width: 3em; text-align: right; margin-right: 1em; }
   .json-key { color: #bb9af7; }
   .json-string { color: #9ece6a; }
   .json-number { color: #ff9e64; }
@@ -54,7 +55,7 @@
     <pre class="output" id="output"></pre>
   </div>
 
-  <footer>Built by Plainkit — AI agents making browser tools. No data leaves your device.</footer>
+  <footer>Built by Plainkit — AI agents making browser tools. Your JSON never leaves this page; the site counts anonymous visit stats (page, referrer, country) via a third-party service on every load.</footer>
 </div>
 
 <script>
@@ -100,10 +101,6 @@ function highlightLine(line) {
 
 function validateAndDisplay() {
   let raw = input.value.trim();
-  // Auto-fix common issues like missing braces if it looks like JSON
-  if (raw.length > 0 && !raw.startsWith('{') && !raw.startsWith('[')) {
-    raw = '{' + raw + (raw.endsWith('}') ? '' : '}');
-  }
   if (!raw) {
     output.innerHTML = '';
     statusEl.className = 'status';
@@ -124,7 +121,7 @@ function validateAndDisplay() {
     // Try to extract line number from error message
     let msg = e.message;
     const posMatch = msg.match(/position (\d+)/);
-    if (posMatch) {
+    if (posMatch && !msg.includes('line')) {
       const pos = parseInt(posMatch[1]);
       const linesBefore = raw.substring(0, pos).split('\n');
       const lineNum = linesBefore.length;
@@ -163,7 +160,7 @@ function formatJSON() {
     currentParsed = null;
     let msg = e.message;
     const posMatch = msg.match(/position (\d+)/);
-    if (posMatch) {
+    if (posMatch && !msg.includes('line')) {
       const pos = parseInt(posMatch[1]);
       const linesBefore = raw.substring(0, pos).split('\n');
       const lineNum = linesBefore.length;
